@@ -137,7 +137,9 @@ public interface AlumnoDeporteService {
 	AlumnoDeporte actualizarGradoPorCodigo(Long alumnoId, String deporte, String codigoGrado);
 
 	/**
-	 * Actualiza el estado de aptitud para examen de un alumno en un deporte específico
+	 * Actualiza el estado de aptitud para examen de un alumno en un deporte específico. Es una persona decidiendo: con
+	 * {@code false} marca el «apto quitado a mano» (V32_11) y la tarea nocturna no lo vuelve a poner hasta el siguiente
+	 * cambio de grado; con {@code true} lo limpia.
 	 *
 	 * @param alumnoId ID del alumno
 	 * @param deporte Deporte a actualizar
@@ -147,7 +149,8 @@ public interface AlumnoDeporteService {
 	AlumnoDeporte actualizarAptoParaExamen(Long alumnoId, String deporte, Boolean aptoParaExamen);
 
 	/**
-	 * Actualiza la fecha de grado de un alumno en un deporte específico
+	 * Actualiza la fecha de grado de un alumno en un deporte específico y recalcula el apto; si una persona lo quitó
+	 * (V32_11), sigue sin apto.
 	 *
 	 * @param alumnoId ID del alumno
 	 * @param deporte Deporte a actualizar

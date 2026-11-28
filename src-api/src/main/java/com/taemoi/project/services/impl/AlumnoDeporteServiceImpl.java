@@ -2,7 +2,6 @@ package com.taemoi.project.services.impl;
 
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +25,7 @@ import com.taemoi.project.repositories.CategoriaRepository;
 import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoCategoriasService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
+import com.taemoi.project.services.PlazoGrado;
 import com.taemoi.project.services.ProgresionGradosService;
 import com.taemoi.project.services.TarifasService;
 import com.taemoi.project.utils.FechaUtils;
@@ -404,9 +404,12 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		// Rallas hacia el examen (decisión 510): con otro grado vuelven a 0, por cualquier ruta que llegue aquí.
 		rallas.ponerACeroPorCambioDeGrado(alumnoDeporte, gradoAnterior, grado == null ? null : grado.getId());
 
+		// «Apto quitado a mano» (V32_11): solo un grado distinto lo limpia (con el mismo, como un cambio de fecha).
+		if (!java.util.Objects.equals(gradoAnterior, grado == null ? null : grado.getId())) {
+			alumnoDeporte.setAptoQuitadoAMano(false);
+		}
 		// Recalcular aptitud para examen
-		boolean aptoParaExamen = esAptoParaExamen(alumnoDeporte);
-		alumnoDeporte.setAptoParaExamen(aptoParaExamen);
+		alumnoDeporte.recalcularApto(esAptoParaExamen(alumnoDeporte));
 
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
@@ -418,8 +421,16 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 				.orElseThrow(() -> new IllegalArgumentException(
 						"El alumno no tiene asignado el deporte: " + deporte));
 
-		// Actualizar estado de aptitud
-		alumnoDeporte.setAptoParaExamen(aptoParaExamen);
+		// Una persona decide el apto: quitarlo deja el indicador (V32_11) para que la tarea nocturna no lo vuelva a
+		// poner hasta el siguiente cambio de grado; ponerlo lo limpia. Los dos campos van en el mismo UPDATE.
+		if (Boolean.TRUE.equals(aptoParaExamen)) {
+			alumnoDeporte.ponerAptoAMano();
+		} else if (Boolean.FALSE.equals(aptoParaExamen)) {
+			alumnoDeporte.quitarAptoAMano();
+		} else {
+			// Como antes: null no es válido y lo rechaza la validación de la entidad (los llamantes ya lo filtran).
+			alumnoDeporte.setAptoParaExamen(null);
+		}
 
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
@@ -440,9 +451,8 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		// Actualizar fecha de grado
 		alumnoDeporte.setFechaGrado(fechaGrado);
 
-		// Recalcular aptitud para examen basado en la nueva fecha
-		boolean aptoParaExamen = esAptoParaExamen(alumnoDeporte);
-		alumnoDeporte.setAptoParaExamen(aptoParaExamen);
+		// Recalcular aptitud para examen basado en la nueva fecha; si una persona lo quitó (V32_11), sigue sin apto
+		alumnoDeporte.recalcularApto(esAptoParaExamen(alumnoDeporte));
 
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
@@ -766,13 +776,7 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		}
 
 		// Convertir fecha grado a LocalDate (manejar java.sql.Date que no soporta toInstant())
-		Date fechaGradoDate = alumnoDeporte.getFechaGrado();
-		LocalDate fechaGrado;
-		if (fechaGradoDate instanceof java.sql.Date) {
-			fechaGrado = ((java.sql.Date) fechaGradoDate).toLocalDate();
-		} else {
-			fechaGrado = fechaGradoDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-		}
+		LocalDate fechaGrado = PlazoGrado.comoLocalDate(alumnoDeporte.getFechaGrado());
 
 		// Grupo de edad por disciplina.edad_adulto (año natural); meses del grado en su sistema
 		Date fechaNacimiento = alumnoDeporte.getAlumno().getFechaNacimiento();
@@ -780,16 +784,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		long mesesRequeridos = progresion.obtenerMesesRequeridos(disciplina, alumnoDeporte.getGrado().getCodigo(),
 				esMenor);
 
-		// Verificar si es elegible para examen (sin periodo definido)
-		if (mesesRequeridos == Long.MAX_VALUE) {
-			return false;
-		}
-
-		// Calcular fecha posible de examen
-		LocalDate fechaExamenPosible = fechaGrado.plusMonths(mesesRequeridos);
-
-		// Verificar si ya pasó el tiempo requerido
-		return !LocalDate.now().isBefore(fechaExamenPosible);
+		// Sin periodo definido (Long.MAX_VALUE), nunca; si no, el día en que se cumplen ya cuenta.
+		// Misma regla que la tarea nocturna «apto por tiempo» (AptoExamenPorTiempoService).
+		return PlazoGrado.cumplido(fechaGrado, mesesRequeridos, LocalDate.now());
 	}
 
 	@Override
@@ -798,8 +795,8 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 		for (AlumnoDeporte alumnoDeporte : deportes) {
 			if (alumnoDeporte.getActivo()) {
-				boolean aptoParaExamen = esAptoParaExamen(alumnoDeporte);
-				alumnoDeporte.setAptoParaExamen(aptoParaExamen);
+				// Mismo recálculo que el cambio de fecha: si una persona lo quitó (V32_11), sigue sin apto
+				alumnoDeporte.recalcularApto(esAptoParaExamen(alumnoDeporte));
 				alumnoDeporteRepository.save(alumnoDeporte);
 			}
 		}
