@@ -407,6 +407,8 @@ describe('WebContenidoComponent: guardar (W12d)', () => {
 
   it('Descartar: vuelve a lo guardado, manda el borrador a la vista previa y lo dice', async () => {
     abrir();
+    // La vista previa ya cargó: sin esto, el aviso «Cargando la vista previa…» (a los 300 ms) puede pisar el anuncio.
+    llegar({ canal: CANAL_EDITOR_WEB, tipo: 'listo' });
     cambiar('menu.horarios', 'Horas');
     const enviados = alIframe();
     confirmar.and.resolveTo({ confirmado: true } as never);
@@ -442,6 +444,8 @@ describe('WebContenidoComponent: guardar (W12d)', () => {
 
     it('cancelar no cambia nada: siguen los cambios, no va borrador a la vista previa ni se anuncia', async () => {
       abrir();
+      // La vista previa ya cargó: sin esto, el aviso «Cargando la vista previa…» (a los 300 ms) puede pisar el anuncio.
+      llegar({ canal: CANAL_EDITOR_WEB, tipo: 'listo' });
       cambiar('menu.horarios', 'Horas');
       const enviados = alIframe();
       boton('Descartar').click();
