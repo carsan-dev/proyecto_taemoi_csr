@@ -92,6 +92,10 @@ class PdfServiceContenidoTest {
 		ReflectionTestUtils.setField(servicio, "catalogoDisciplinas", datos.catalogo.catalogo());
 		ReflectionTestUtils.setField(servicio, "progresionGrados", datos.catalogo.progresion());
 		ReflectionTestUtils.setField(servicio, "tarifaSede", tarifaSede);
+		com.taemoi.project.services.impl.AlumnoDeporteServiceImpl alumnoDeporteService = new com.taemoi.project.services.impl.AlumnoDeporteServiceImpl();
+		ReflectionTestUtils.setField(alumnoDeporteService, "catalogo", datos.catalogo.catalogo());
+		ReflectionTestUtils.setField(alumnoDeporteService, "progresion", datos.catalogo.progresion());
+		ReflectionTestUtils.setField(servicio, "alumnoDeporteService", alumnoDeporteService);
 		ReflectionTestUtils.setField(servicio, "marcaEscuela", MarcaEscuelaPruebas.soloMoiskimdo());
 
 		// Las consultas devuelven listas nuevas y modificables (algunos generadores las ordenan en sitio).
@@ -278,7 +282,9 @@ class PdfServiceContenidoTest {
 		assertTrue(lineas.contains("7m 5001 11 Ana Prueba Uno 101 X"), String.join("\n", lineas));
 		assertTrue(lineas.contains("10m NO 13 Carla Prueba Tres 103 –"), String.join("\n", lineas));
 		assertTrue(lineas.contains("16m 5002 36 Bruno Prueba Dos 102 X"), String.join("\n", lineas));
-		assertTrue(lineas.contains("29m 1º 5005 26 Eva Prueba Cinco 105"), String.join("\n", lineas));
+		// Eva (adulta, negro 1.er dan desde hace 29 meses, sin apto) cumple el tiempo: los meses y el aviso, en dos líneas.
+		assertTrue(lineas.contains("29m"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 1º 5005 26 Eva Prueba Cinco 105"), String.join("\n", lineas));
 		// Mismas columnas y una leyenda por página.
 		assertEquals(2, lineas.stream().filter(l -> l.equals("5 12 19 26")).count());
 		assertEquals(2, lineas.stream().filter(l -> l.contains(LEYENDA)).count(), String.join("\n", lineas));

@@ -100,6 +100,13 @@ public class PDFServiceImpl implements PDFService {
 	@Autowired
 	private com.taemoi.project.services.ProgresionGradosService progresionGrados;
 
+	/** La regla de «cumple el tiempo en su grado» (la de {@code esAptoParaExamen} sin el apto), para marcar los PDF. */
+	@Autowired
+	private com.taemoi.project.services.AlumnoDeporteService alumnoDeporteService;
+
+	/** Texto con el que los PDF marcan a quien ya cumple el tiempo de su grado sin ser apto. */
+	private static final String TEXTO_CUMPLE_TIEMPO = "Cumple el tiempo";
+
 	/** Entrega 6-4 (D6-33): cuantía esperada del listado mensual con la tarifa de la sede del alumno para ese mes. */
 	@Autowired
 	private com.taemoi.project.services.TarifaSedeService tarifaSede;
@@ -276,6 +283,9 @@ public class PDFServiceImpl implements PDFService {
 				+ " .grado-nombre, .categoria-nombre { display: inline-block; vertical-align: middle; font-family: "
 				+ EstiloPdf.TITULOS + "; font-weight: 700; font-size: 10.5pt; color: " + EstiloPdf.TINTA
 				+ "; white-space: nowrap; }"
+				// Nota ámbar «Cumple el tiempo» (sin apto con el plazo del grado cumplido), a la izquierda de la fecha.
+				+ " .nota-cumple-tiempo { background-color: #ffe69c; color: #664d03; font-size: 7pt; font-weight: 600;"
+				+ " padding: 0.3mm 1.6mm; margin-right: 2.5mm; border-radius: 0.8mm; }"
 				// Celdas con cinturón dibujado (licencias, promociones).
 				+ " .grado-cell { vertical-align: middle; }"
 				+ " .grado-belt { margin: 0 0 1mm 0; }"
@@ -386,6 +396,7 @@ public class PDFServiceImpl implements PDFService {
 			return Integer.compare(orden2, orden1);
 		});
 
+		java.util.function.Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeporteService.evaluadorCumpleTiempoEnGrado();
 		for (Map.Entry<String, List<AlumnoDeporte>> entry : entradasOrdenadas) {
 			Grado grado = entry.getValue().get(0).getGrado();
 			List<AlumnoDeporte> alumnosGrado = entry.getValue();
@@ -439,7 +450,12 @@ public class PDFServiceImpl implements PDFService {
 							.atZone(ZoneId.systemDefault()).toLocalDate();
 					fechaGrado = fecha.format(dateFormatter);
 				}
-				html.append("<td class='num'>").append(fechaGrado).append("</td>");
+				html.append("<td class='num'>");
+				// Sin apto pero con el tiempo del grado cumplido: la nota ámbar junto a la fecha.
+				if (!Boolean.TRUE.equals(alumnoDeporte.getAptoParaExamen()) && cumpleTiempo.test(alumnoDeporte)) {
+					html.append("<span class='nota-cumple-tiempo'>").append(TEXTO_CUMPLE_TIEMPO).append("</span>");
+				}
+				html.append(fechaGrado).append("</td>");
 
 				html.append("</tr>");
 			}
@@ -1438,7 +1454,8 @@ public class PDFServiceImpl implements PDFService {
 				".compact .main-table tbody td, .compact .side-table tbody td { height: 5.4mm; max-height: 5.4mm; min-height: 5.4mm; line-height: 5.4mm; font-size: 7.2pt; }");
 		html.append(
 				".compact .main-table th, .compact .side-table th { height: 7mm; min-height: 7mm; max-height: 7mm; font-size: 7.2pt; padding: 1mm 0.5mm; }");
-		html.append(".main-table th:first-child, .main-table td:first-child { width: 11mm; font-size: 7pt; }");
+		// «Apto» lleva 18 mm (antes 11): cabe «Cumple el tiempo» en 5,5 pt bajo los meses; el resto del ancho no cambia.
+		html.append(".main-table th:first-child, .main-table td:first-child { width: 18mm; font-size: 7pt; }");
 		html.append(".main-table th:nth-child(2), .main-table td:nth-child(2) { width: 13mm; }");
 		html.append(".main-table th:nth-child(3), .main-table td:nth-child(3) { width: 11mm; font-size: 7.5pt; }");
 		html.append(".main-table th:nth-child(4), .main-table td:nth-child(4) { width: 9mm; font-size: 7.5pt; }");
@@ -1464,6 +1481,13 @@ public class PDFServiceImpl implements PDFService {
 				".apto-examen { background-color: #d4edda; color: #155724; font-weight: 700; font-size: 7pt; vertical-align: middle; }");
 		html.append(
 				".no-apto-examen { background-color: #ffffff; color: #6c757d; font-size: 7pt; vertical-align: middle; }");
+		// Cumple el tiempo de su grado sin ser apto (p. ej. el profesor le quitó el apto): ámbar suave y el texto, para
+		// que se lea igual en blanco y negro. Los meses arriba y el aviso debajo, en dos líneas dentro de la fila.
+		html.append(
+				".cumple-tiempo { background-color: #ffe69c; color: #664d03; font-size: 7pt; vertical-align: middle; }");
+		html.append(".cumple-tiempo .ct-meses { display: block; line-height: 2.9mm; font-weight: 700; }");
+		html.append(
+				".cumple-tiempo .ct-texto { display: block; line-height: 2.3mm; font-size: 5.5pt; font-weight: 600; white-space: nowrap; }");
 		html.append(
 				".side-table { margin-left: 3.3mm; margin-top: 0; border: 0.5pt solid #cfcfc8; table-layout: fixed; font-size: 6.5pt; max-width: 95%; width: auto; display: inline-table; border-collapse: collapse; }");
 		html.append(
@@ -1533,6 +1557,8 @@ public class PDFServiceImpl implements PDFService {
 		html.append("</tr></thead><tbody>");
 
 		boolean conRallas = false;
+		// Una sola evaluación por (disciplina, grado, grupo de edad): sin una consulta del catálogo por alumno.
+		java.util.function.Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeporteService.evaluadorCumpleTiempoEnGrado();
 		for (AlumnoDeporte ad : alumnos) {
 			Alumno a = ad.getAlumno();
 			LocalDate nac = Instant.ofEpochMilli(a.getFechaNacimiento().getTime())
@@ -1574,8 +1600,13 @@ public class PDFServiceImpl implements PDFService {
 				mesesConGrado = (int) Period.between(fechaGrado, LocalDate.now()).toTotalMonths();
 			}
 			boolean aptoExamen = Boolean.TRUE.equals(ad.getAptoParaExamen());
-			String aptoClass = aptoExamen ? "apto-examen" : "no-apto-examen";
-			String aptoText = mesesConGrado + "m";
+			// Apto: como siempre. Sin apto pero con el tiempo cumplido: los meses y «Cumple el tiempo» debajo.
+			boolean cumpleSinApto = !aptoExamen && cumpleTiempo.test(ad);
+			String aptoClass = aptoExamen ? "apto-examen" : cumpleSinApto ? "cumple-tiempo" : "no-apto-examen";
+			String aptoText = cumpleSinApto
+					? "<span class='ct-meses'>" + mesesConGrado + "m</span><span class='ct-texto'>" + TEXTO_CUMPLE_TIEMPO
+							+ "</span>"
+					: mesesConGrado + "m";
 
 			html.append("<tr>");
 			html.append("<td class='").append(aptoClass).append("'>").append(aptoText).append("</td>");

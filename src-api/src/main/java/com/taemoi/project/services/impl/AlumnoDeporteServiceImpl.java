@@ -764,29 +764,44 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 	@Override
 	public boolean esAptoParaExamen(AlumnoDeporte alumnoDeporte) {
-		// Deportes sin grados no tienen exámenes
-		String disciplina = alumnoDeporte.getDeporte();
-		if (!progresion.tieneProgresion(disciplina)) {
-			return false;
-		}
+		return cumpleTiempoEnGrado(alumnoDeporte);
+	}
 
-		// Verificar que tiene grado y fecha de grado
-		if (alumnoDeporte.getGrado() == null || alumnoDeporte.getFechaGrado() == null) {
-			return false;
-		}
+	@Override
+	public boolean cumpleTiempoEnGrado(AlumnoDeporte alumnoDeporte) {
+		return evaluadorCumpleTiempoEnGrado().test(alumnoDeporte);
+	}
 
-		// Convertir fecha grado a LocalDate (manejar java.sql.Date que no soporta toInstant())
-		LocalDate fechaGrado = PlazoGrado.comoLocalDate(alumnoDeporte.getFechaGrado());
+	@Override
+	public java.util.function.Predicate<AlumnoDeporte> evaluadorCumpleTiempoEnGrado() {
+		java.util.Map<String, Boolean> conProgresion = new java.util.HashMap<>();
+		java.util.Map<String, Long> meses = new java.util.HashMap<>();
+		return alumnoDeporte -> {
+			// Deportes sin grados no tienen exámenes
+			String disciplina = alumnoDeporte.getDeporte();
+			if (disciplina == null || !conProgresion.computeIfAbsent(disciplina, progresion::tieneProgresion)) {
+				return false;
+			}
 
-		// Grupo de edad por disciplina.edad_adulto (año natural); meses del grado en su sistema
-		Date fechaNacimiento = alumnoDeporte.getAlumno().getFechaNacimiento();
-		boolean esMenor = catalogo.esMenorPorAnioNatural(fechaNacimiento, disciplina);
-		long mesesRequeridos = progresion.obtenerMesesRequeridos(disciplina, alumnoDeporte.getGrado().getCodigo(),
-				esMenor);
+			// Verificar que tiene grado y fecha de grado
+			if (alumnoDeporte.getGrado() == null || alumnoDeporte.getFechaGrado() == null) {
+				return false;
+			}
 
-		// Sin periodo definido (Long.MAX_VALUE), nunca; si no, el día en que se cumplen ya cuenta.
-		// Misma regla que la tarea nocturna «apto por tiempo» (AptoExamenPorTiempoService).
-		return PlazoGrado.cumplido(fechaGrado, mesesRequeridos, LocalDate.now());
+			// Convertir fecha grado a LocalDate (manejar java.sql.Date que no soporta toInstant())
+			LocalDate fechaGrado = PlazoGrado.comoLocalDate(alumnoDeporte.getFechaGrado());
+
+			// Grupo de edad por disciplina.edad_adulto (año natural); meses del grado en su sistema
+			Date fechaNacimiento = alumnoDeporte.getAlumno().getFechaNacimiento();
+			boolean esMenor = catalogo.esMenorPorAnioNatural(fechaNacimiento, disciplina);
+			String codigoGrado = alumnoDeporte.getGrado().getCodigo();
+			long mesesRequeridos = meses.computeIfAbsent(disciplina + "|" + codigoGrado + "|" + esMenor,
+					k -> progresion.obtenerMesesRequeridos(disciplina, codigoGrado, esMenor));
+
+			// Sin periodo definido (Long.MAX_VALUE), nunca; si no, el día en que se cumplen ya cuenta.
+			// Misma regla que la tarea nocturna «apto por tiempo» (AptoExamenPorTiempoService).
+			return PlazoGrado.cumplido(fechaGrado, mesesRequeridos, LocalDate.now());
+		};
 	}
 
 	@Override

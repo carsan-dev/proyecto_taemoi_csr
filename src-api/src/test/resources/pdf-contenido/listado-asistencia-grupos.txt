@@ -21,7 +21,7 @@ LUNES - Turno de 20:00 a 21:00
 APTO GRADO LIC. EDAD NOMBRE Y APELLIDOS Nº EXP. 5 12 19 26
 FED
 16m 5002 36 Bruno Prueba Dos 102
-29m 1º 5005 26 Eva Prueba Cinco 105
+29m Cumple el tiempo 1º 5005 26 Eva Prueba Cinco 105
 5 12 19 26
 ~ CLUB MOI'S KIM DO
 ~ Tae Kwon Do
