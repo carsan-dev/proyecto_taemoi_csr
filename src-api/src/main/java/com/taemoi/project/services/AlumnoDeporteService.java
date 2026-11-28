@@ -367,6 +367,20 @@ public interface AlumnoDeporteService {
 	boolean esAptoParaExamen(AlumnoDeporte alumnoDeporte);
 
 	/**
+	 * Si la inscripción ya lleva en su grado los meses mínimos para examinarse, sin mirar el apto guardado: es la regla
+	 * de {@link #esAptoParaExamen} sin nada más (disciplina con grados, grado y fecha de grado, meses del grado según
+	 * el grupo de edad y el plazo cumplido hoy). Un alumno al que el profesor le quitó el apto sigue cumpliendo.
+	 */
+	boolean cumpleTiempoEnGrado(AlumnoDeporte alumnoDeporte);
+
+	/**
+	 * Lo mismo que {@link #cumpleTiempoEnGrado}, para evaluar muchas inscripciones de una vez (un PDF): recuerda por
+	 * (disciplina, grado, grupo de edad) los meses requeridos y por disciplina si tiene grados, para no consultar el
+	 * catálogo por cada alumno. Un evaluador por uso: no se comparte entre hilos.
+	 */
+	java.util.function.Predicate<AlumnoDeporte> evaluadorCumpleTiempoEnGrado();
+
+	/**
 	 * Actualiza el estado de aptitud para examen de todos los deportes de un alumno
 	 *
 	 * @param alumnoId ID del alumno

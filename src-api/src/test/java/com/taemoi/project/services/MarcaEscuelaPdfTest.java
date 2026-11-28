@@ -461,6 +461,10 @@ class MarcaEscuelaPdfTest {
 		PDFServiceImpl servicio = new PDFServiceImpl();
 		ReflectionTestUtils.setField(servicio, "alumnoDeporteRepository", alumnoDeportes);
 		ReflectionTestUtils.setField(servicio, "turnoRepository", turnos);
+		com.taemoi.project.services.AlumnoDeporteService cumpleTiempo = org.mockito.Mockito
+				.mock(com.taemoi.project.services.AlumnoDeporteService.class);
+		when(cumpleTiempo.evaluadorCumpleTiempoEnGrado()).thenReturn(ad -> false);
+		ReflectionTestUtils.setField(servicio, "alumnoDeporteService", cumpleTiempo);
 		ReflectionTestUtils.setField(servicio, "marcaEscuela", marca);
 		return servicio;
 	}

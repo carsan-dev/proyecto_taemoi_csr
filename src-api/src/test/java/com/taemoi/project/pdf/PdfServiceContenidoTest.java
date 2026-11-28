@@ -92,6 +92,10 @@ class PdfServiceContenidoTest {
 		ReflectionTestUtils.setField(servicio, "catalogoDisciplinas", datos.catalogo.catalogo());
 		ReflectionTestUtils.setField(servicio, "progresionGrados", datos.catalogo.progresion());
 		ReflectionTestUtils.setField(servicio, "tarifaSede", tarifaSede);
+		com.taemoi.project.services.impl.AlumnoDeporteServiceImpl alumnoDeporteService = new com.taemoi.project.services.impl.AlumnoDeporteServiceImpl();
+		ReflectionTestUtils.setField(alumnoDeporteService, "catalogo", datos.catalogo.catalogo());
+		ReflectionTestUtils.setField(alumnoDeporteService, "progresion", datos.catalogo.progresion());
+		ReflectionTestUtils.setField(servicio, "alumnoDeporteService", alumnoDeporteService);
 		ReflectionTestUtils.setField(servicio, "marcaEscuela", MarcaEscuelaPruebas.soloMoiskimdo());
 
 		// Las consultas devuelven listas nuevas y modificables (algunos generadores las ordenan en sitio).
@@ -275,10 +279,12 @@ class PdfServiceContenidoTest {
 		List<String> lineas = ContenidoPdf.lineas(
 				conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(11L, 9L), true)));
 
-		assertTrue(lineas.contains("7m 5001 11 Ana Prueba Uno 101 X"), String.join("\n", lineas));
-		assertTrue(lineas.contains("10m NO 13 Carla Prueba Tres 103 –"), String.join("\n", lineas));
-		assertTrue(lineas.contains("16m 5002 36 Bruno Prueba Dos 102 X"), String.join("\n", lineas));
-		assertTrue(lineas.contains("29m 1º 5005 26 Eva Prueba Cinco 105"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 5001 11 Ana Prueba Uno 101 X"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo NO 13 Carla Prueba Tres 103 –"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 5002 36 Bruno Prueba Dos 102 X"), String.join("\n", lineas));
+		// Eva (adulta, negro 1.er dan desde hace 29 meses, sin apto) cumple el tiempo: los meses y el aviso, en dos líneas.
+		assertTrue(lineas.contains("29m"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 1º 5005 26 Eva Prueba Cinco 105"), String.join("\n", lineas));
 		// Mismas columnas y una leyenda por página.
 		assertEquals(2, lineas.stream().filter(l -> l.equals("5 12 19 26")).count());
 		assertEquals(2, lineas.stream().filter(l -> l.contains(LEYENDA)).count(), String.join("\n", lineas));
@@ -297,7 +303,7 @@ class PdfServiceContenidoTest {
 		List<String> lineas = ContenidoPdf.lineas(
 				conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Lunes"), null, null, true)));
 
-		assertTrue(lineas.contains("7m 5001 11 Ana Prueba Uno 101 X"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 5001 11 Ana Prueba Uno 101 X"), String.join("\n", lineas));
 		verify(claseAsistenciaRepository, times(1)).findByTurnoIdInAndFechaBetween(any(), any(), any());
 		verify(asistenciaAlumnoRepository, times(1)).findByClaseIdIn(any());
 	}
@@ -307,7 +313,7 @@ class PdfServiceContenidoTest {
 		List<String> lineas = ContenidoPdf.lineas(
 				conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(9L), true)));
 
-		assertTrue(lineas.contains("7m 5001 11 Ana Prueba Uno 101"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 5001 11 Ana Prueba Uno 101"), String.join("\n", lineas));
 		assertTrue(lineas.stream().anyMatch(l -> l.contains(LEYENDA)), String.join("\n", lineas));
 		// Sin clases guardadas no hay nada que leer en las filas.
 		verifyNoInteractions(asistenciaAlumnoRepository);
@@ -334,8 +340,8 @@ class PdfServiceContenidoTest {
 		List<String> lineas = ContenidoPdf.lineas(
 				conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(9L), true)));
 
-		assertTrue(lineas.contains("7m 5001 11 Ana Prueba Uno 101 I M F J"), String.join("\n", lineas));
-		assertTrue(lineas.contains("10m NO 13 Carla Prueba Tres 103 – X X"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo 5001 11 Ana Prueba Uno 101 I M F J"), String.join("\n", lineas));
+		assertTrue(lineas.contains("Cumple el tiempo NO 13 Carla Prueba Tres 103 – X X"), String.join("\n", lineas));
 		assertTrue(lineas.stream().anyMatch(l -> l.contains(LEYENDA)), String.join("\n", lineas));
 	}
 
@@ -364,8 +370,8 @@ class PdfServiceContenidoTest {
 		String texto = String.join("\n", lineas);
 
 		assertEquals(1, texto.split("Festivo", -1).length - 1, texto);
-		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("7m 5001 11 Ana Prueba Uno 101") && l.endsWith(" X")), texto);
-		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("10m NO 13 Carla Prueba Tres 103") && l.endsWith(" M")),
+		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("Cumple el tiempo 5001 11 Ana Prueba Uno 101") && l.endsWith(" X")), texto);
+		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("Cumple el tiempo NO 13 Carla Prueba Tres 103") && l.endsWith(" M")),
 				texto);
 		verify(festivoService, times(1)).festivosEn(any(), any(), any());
 	}
@@ -390,8 +396,8 @@ class PdfServiceContenidoTest {
 				conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Lunes"), null, null, true)));
 		String texto = String.join("\n", lineas);
 
-		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("7m 5001 11 Ana Prueba Uno 101") && l.endsWith(" M X")), texto);
-		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("10m NO 13 Carla Prueba Tres 103") && l.endsWith(" – F")),
+		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("Cumple el tiempo 5001 11 Ana Prueba Uno 101") && l.endsWith(" M X")), texto);
+		assertTrue(lineas.stream().anyMatch(l -> l.startsWith("Cumple el tiempo NO 13 Carla Prueba Tres 103") && l.endsWith(" – F")),
 				texto);
 		assertEquals(1, texto.split("Festivo", -1).length - 1, texto);
 		assertTrue(lineas.stream().anyMatch(l -> l.contains(LEYENDA)), texto);
