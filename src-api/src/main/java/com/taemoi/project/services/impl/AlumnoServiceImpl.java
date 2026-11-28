@@ -352,9 +352,19 @@ public class AlumnoServiceImpl implements AlumnoService {
 	@Override
 	public Page<Alumno> obtenerAlumnosFiltrados(String nombre, Long gradoId, Long categoriaId, EstadoAlumnos estado,
 			boolean aptoParaExamen, Long sedeId, @NonNull Pageable pageable) {
+		return obtenerAlumnosFiltrados(nombre, gradoId, categoriaId, estado, aptoParaExamen, false, sedeId, pageable);
+	}
+
+	@Override
+	public Page<Alumno> obtenerAlumnosFiltrados(String nombre, Long gradoId, Long categoriaId, EstadoAlumnos estado,
+			boolean aptoParaExamen, boolean cumpleTiempo, Long sedeId, @NonNull Pageable pageable) {
 		gestionPorSede.exigirSedeDeFiltro(sedeId);
 		org.springframework.data.jpa.domain.Specification<Alumno> filtro =
 				buildAlumnoSpecification(nombre, gradoId, categoriaId, estado, aptoParaExamen);
+		if (cumpleTiempo) {
+			// «Hoy» como esAptoParaExamen (LocalDate.now()).
+			filtro = filtro.and(com.taemoi.project.services.FiltroCumpleTiempo.de(LocalDate.now(), null));
+		}
 		java.util.Optional<com.taemoi.project.organizacion.AlcanceSesion> restriccion = gestionPorSede.restriccion();
 		if (restriccion.isPresent()) {
 			// Responsable de sede (entrega 6-1c): D9 por sus sedes.
@@ -388,6 +398,14 @@ public class AlumnoServiceImpl implements AlumnoService {
 	@Override
 	public Page<Alumno> obtenerAlumnosPorDeporte(String deporte, String nombre, Long gradoId, Long categoriaId,
 			EstadoAlumnos estado, boolean aptoParaExamen, Long sedeId, @NonNull Pageable pageable) {
+		return obtenerAlumnosPorDeporte(deporte, nombre, gradoId, categoriaId, estado, aptoParaExamen, false, sedeId,
+				pageable);
+	}
+
+	@Override
+	public Page<Alumno> obtenerAlumnosPorDeporte(String deporte, String nombre, Long gradoId, Long categoriaId,
+			EstadoAlumnos estado, boolean aptoParaExamen, boolean cumpleTiempo, Long sedeId,
+			@NonNull Pageable pageable) {
 		gestionPorSede.exigirSedeDeFiltro(sedeId);
 		// El nombre no va al filtro común (que busca también en «nombre apellidos» y sin distinguir tildes).
 		// El estado lo resuelve el filtro del deporte (solo inactivos es el complemento de solo activos): el común solo
@@ -396,6 +414,10 @@ public class AlumnoServiceImpl implements AlumnoService {
 				buildAlumnoSpecification(null, gradoId, categoriaId,
 						estado == EstadoAlumnos.ACTIVOS ? EstadoAlumnos.ACTIVOS : EstadoAlumnos.TODOS, aptoParaExamen)
 						.and(filtroDeporteComoElNavegador(deporte, nombre, estado));
+		if (cumpleTiempo) {
+			// Solo la inscripción de esa disciplina; «hoy» como esAptoParaExamen (LocalDate.now()).
+			filtro = filtro.and(com.taemoi.project.services.FiltroCumpleTiempo.de(LocalDate.now(), deporte));
+		}
 		java.util.Optional<com.taemoi.project.organizacion.AlcanceSesion> restriccion = gestionPorSede.restriccion();
 		if (restriccion.isPresent()) {
 			filtro = filtro.and(com.taemoi.project.acceso.PredicadosAlcance.alumnosDeSusSedes(restriccion.get()));

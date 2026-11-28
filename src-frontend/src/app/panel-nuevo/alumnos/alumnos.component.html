@@ -73,6 +73,12 @@
           <i class="bi" [class.bi-award]="!aptos" [class.bi-award-fill]="aptos" aria-hidden="true"></i>
           <span>Solo aptos</span>
         </button>
+        <button type="button" class="alumnos__filtro alumnos__filtro--cumple-tiempo" [attr.aria-pressed]="cumpleTiempo"
+          (click)="alternarCumpleTiempo()">
+          <i class="bi" [class.bi-calendar-check]="!cumpleTiempo" [class.bi-calendar-check-fill]="cumpleTiempo"
+            aria-hidden="true"></i>
+          <span>Cumple tiempo</span>
+        </button>
       </div>
       <p class="alumnos__contador" data-cifras aria-live="polite">{{ estado === 'listo' ? contador : '' }}</p>
       <div class="alumnos__vista" role="group" aria-label="Vista">

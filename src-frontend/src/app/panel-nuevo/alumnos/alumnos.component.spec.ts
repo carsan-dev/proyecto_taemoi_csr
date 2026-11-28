@@ -1144,6 +1144,106 @@ describe('AlumnosComponent (8b-3a, listado de alumnos C)', () => {
     flush();
   }));
 
+  describe('«Cumple tiempo»', () => {
+    function boton(): HTMLButtonElement {
+      return el().querySelector<HTMLButtonElement>('.alumnos__filtro--cumple-tiempo')!;
+    }
+
+    function atender(total = 60): void {
+      const [p] = listados();
+      p.flush(pagina(total));
+      http.match(() => true).forEach((r) => r.flush([]));
+      fixture.detectChanges();
+    }
+
+    it('es un conmutador junto a «Solo aptos», con aria-pressed', () => {
+      crear();
+      responder(60);
+      const filtros = el().querySelector('.alumnos__filtros')!;
+      const botones = Array.from(filtros.querySelectorAll('button')).map((b) => b.textContent!.trim());
+      expect(botones).toEqual(['Solo aptos', 'Cumple tiempo']);
+      expect(boton().getAttribute('type')).toBe('button');
+      expect(boton().getAttribute('aria-pressed')).toBe('false');
+      boton().click();
+      atender();
+      expect(boton().getAttribute('aria-pressed')).toBe('true');
+      expect(boton().querySelector('i')!.classList).toContain('bi-calendar-check-fill');
+      boton().click();
+      atender();
+      expect(boton().getAttribute('aria-pressed')).toBe('false');
+      expect(boton().querySelector('i')!.classList).toContain('bi-calendar-check');
+    });
+
+    it('envía cumpleTiempo=true, vuelve a la página 1 y se combina con disciplina, estado y «Solo aptos»', () => {
+      crear();
+      responder(60);
+      expect(listados().length).toBe(0);
+      fixture.componentInstance.irAPagina(2);
+      atender();
+      const disciplina = el().querySelector<HTMLSelectElement>('#alumnos-disciplina')!;
+      disciplina.value = 'PILATES';
+      disciplina.dispatchEvent(new Event('change'));
+      atender();
+      el().querySelector<HTMLButtonElement>('[data-estado="todos"]')!.click();
+      atender();
+      el().querySelector<HTMLButtonElement>('.alumnos__filtro--aptos')!.click();
+      atender();
+      fixture.componentInstance.irAPagina(2);
+      atender();
+
+      boton().click();
+      let [p] = listados();
+      expect(p.request.params.get('cumpleTiempo')).toBe('true');
+      expect(p.request.params.get('aptoParaExamen')).toBe('true');
+      expect(p.request.params.get('deporte')).toBe('PILATES');
+      expect(p.request.params.get('estado')).toBe('todos');
+      expect(p.request.params.get('page')).toBe('1');
+      p.flush(pagina(3, 3));
+      http.match(() => true).forEach((r) => r.flush([]));
+      fixture.detectChanges();
+      expect(el().querySelector('.alumnos__contador')!.textContent).toContain('3');
+
+      // Sin «Solo aptos», sigue solo.
+      el().querySelector<HTMLButtonElement>('.alumnos__filtro--aptos')!.click();
+      [p] = listados();
+      expect(p.request.params.get('cumpleTiempo')).toBe('true');
+      expect(p.request.params.has('aptoParaExamen')).toBeFalse();
+      p.flush(pagina(5, 5));
+      http.match(() => true).forEach((r) => r.flush([]));
+      fixture.detectChanges();
+
+      boton().click();
+      [p] = listados();
+      expect(p.request.params.has('cumpleTiempo')).toBeFalse();
+      p.flush(pagina(60));
+      http.match(() => true).forEach((r) => r.flush([]));
+    });
+
+    it('queda en la dirección, se lee de ella y «Quitar filtros» lo apaga', () => {
+      Object.defineProperty(TestBed.inject(ActivatedRoute).snapshot, 'queryParamMap', {
+        value: convertToParamMap({ cumpleTiempo: 'true' }),
+      });
+      crear();
+      const [primera] = listados();
+      expect(primera.request.params.get('cumpleTiempo')).toBe('true');
+      primera.flush(pagina(4, 4));
+      http.match(() => true).forEach((r) => r.flush([]));
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.componentInstance.hayFiltros).toBeTrue();
+
+      const navegar = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      fixture.componentInstance.quitarFiltros();
+      const [p] = listados();
+      expect(p.request.params.has('cumpleTiempo')).toBeFalse();
+      expect(navegar.calls.mostRecent().args[1]!.queryParams!['cumpleTiempo']).toBeNull();
+      p.flush(pagina(60));
+      http.match(() => true).forEach((r) => r.flush([]));
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-pressed')).toBe('false');
+    });
+  });
+
   describe('filtro por sede (9-6, decisión 376)', () => {
     function conPermisos(permisos: PermisosSesion): void {
       spyOn(TestBed.inject(PermisosSesionService), 'obtener').and.returnValue(of(permisos));
