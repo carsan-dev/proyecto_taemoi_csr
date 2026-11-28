@@ -1123,10 +1123,31 @@
     margin-left: auto;
   }
 
+  // El menú se ancla a la fila de acciones (ancho de la página), no al botón: así nunca
+  // sobrepasa el viewport aunque «Herramientas» quede a la derecha. El top automático
+  // lo deja justo debajo del botón; las etiquetas largas parten en vez de recortarse.
+  .alumnos__acciones {
+    position: relative;
+  }
+
+  .alumnos__menu-zona {
+    position: static;
+  }
+
   .alumnos__menu {
+    top: auto;
     left: 0;
-    right: auto;
-    min-width: min(300px, calc(100vw - 32px));
+    right: 0;
+    min-width: 0;
+    margin-top: 6px;
+  }
+
+  .alumnos__menu-opcion {
+    height: auto;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    text-align: left;
+    white-space: normal;
   }
 
   .alumnos__resumen,
