@@ -2,7 +2,6 @@ package com.taemoi.project.services.impl;
 
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +25,7 @@ import com.taemoi.project.repositories.CategoriaRepository;
 import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoCategoriasService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
+import com.taemoi.project.services.PlazoGrado;
 import com.taemoi.project.services.ProgresionGradosService;
 import com.taemoi.project.services.TarifasService;
 import com.taemoi.project.utils.FechaUtils;
@@ -766,13 +766,7 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		}
 
 		// Convertir fecha grado a LocalDate (manejar java.sql.Date que no soporta toInstant())
-		Date fechaGradoDate = alumnoDeporte.getFechaGrado();
-		LocalDate fechaGrado;
-		if (fechaGradoDate instanceof java.sql.Date) {
-			fechaGrado = ((java.sql.Date) fechaGradoDate).toLocalDate();
-		} else {
-			fechaGrado = fechaGradoDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-		}
+		LocalDate fechaGrado = PlazoGrado.comoLocalDate(alumnoDeporte.getFechaGrado());
 
 		// Grupo de edad por disciplina.edad_adulto (año natural); meses del grado en su sistema
 		Date fechaNacimiento = alumnoDeporte.getAlumno().getFechaNacimiento();
@@ -780,16 +774,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		long mesesRequeridos = progresion.obtenerMesesRequeridos(disciplina, alumnoDeporte.getGrado().getCodigo(),
 				esMenor);
 
-		// Verificar si es elegible para examen (sin periodo definido)
-		if (mesesRequeridos == Long.MAX_VALUE) {
-			return false;
-		}
-
-		// Calcular fecha posible de examen
-		LocalDate fechaExamenPosible = fechaGrado.plusMonths(mesesRequeridos);
-
-		// Verificar si ya pasó el tiempo requerido
-		return !LocalDate.now().isBefore(fechaExamenPosible);
+		// Sin periodo definido (Long.MAX_VALUE), nunca; si no, el día en que se cumplen ya cuenta.
+		// Misma regla que la tarea nocturna «apto por tiempo» (AptoExamenPorTiempoService).
+		return PlazoGrado.cumplido(fechaGrado, mesesRequeridos, LocalDate.now());
 	}
 
 	@Override

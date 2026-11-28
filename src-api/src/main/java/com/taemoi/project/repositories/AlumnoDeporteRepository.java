@@ -115,6 +115,49 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	@Query("SELECT ad.mediasRallas, g.id, ad.aptoParaExamen FROM AlumnoDeporte ad LEFT JOIN ad.grado g WHERE ad.id = :id")
 	List<Object[]> leerRallas(@Param("id") Long id);
 
+	// ------------------------------------------------------------------ apto por tiempo (tarea nocturna)
+
+	/** Lo que la tarea «apto por tiempo» necesita de cada inscripción candidata, sin cargar la entidad. */
+	interface CandidataAptoPorTiempo {
+		Long getId();
+
+		Long getGradoId();
+
+		String getCodigoGrado();
+
+		java.util.Date getFechaGrado();
+
+		java.util.Date getFechaNacimiento();
+
+		String getDisciplina();
+	}
+
+	/**
+	 * Inscripciones de la escuela activa que podrían pasar a apto por tiempo: activas, aún no aptas, con grado y fecha de
+	 * grado. Una sola consulta (sin entidades, sin N+1); los meses de cada grado los decide el servicio.
+	 */
+	@Query("""
+			SELECT ad.id AS id, g.id AS gradoId, g.codigo AS codigoGrado, ad.fechaGrado AS fechaGrado,
+			       a.fechaNacimiento AS fechaNacimiento, d.codigo AS disciplina
+			FROM AlumnoDeporte ad JOIN ad.alumno a JOIN ad.disciplina d JOIN ad.grado g
+			WHERE ad.activo = TRUE AND ad.aptoParaExamen = FALSE AND ad.fechaGrado IS NOT NULL
+			ORDER BY ad.id""")
+	List<CandidataAptoPorTiempo> buscarCandidatasAptoPorTiempo();
+
+	/**
+	 * Apto por tiempo: solo pone {@code TRUE}, y solo si la inscripción sigue en el grado y la fecha de grado leídos y aún
+	 * no era apta. Así un cambio de grado o de fecha (o un apto puesto a mano) hecho entre la lectura y la escritura no se
+	 * pisa: 0 filas. Las medias rallas no se tocan. Nativa y con {@code organizacion_id} explícito, como las de rallas.
+	 */
+	@Modifying
+	@Query(value = """
+			UPDATE alumno_deporte SET apto_para_examen = TRUE
+			WHERE id = :id AND organizacion_id = :organizacion AND grado_id = :grado AND fecha_grado = :fechaGrado
+			  AND activo = TRUE AND apto_para_examen = FALSE""",
+			nativeQuery = true)
+	int marcarAptoPorTiempo(@Param("id") Long id, @Param("organizacion") Long organizacion, @Param("grado") Long grado,
+			@Param("fechaGrado") java.time.LocalDate fechaGrado);
+
 	/**
 	 * Encuentra todos los alumnos que practican un deporte específico
 	 */
