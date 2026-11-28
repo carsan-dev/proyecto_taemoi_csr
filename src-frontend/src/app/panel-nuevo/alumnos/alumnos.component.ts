@@ -183,6 +183,8 @@ export class AlumnosComponent implements OnInit, OnDestroy {
   /** Qué alumnos lista la pantalla: solo activos (por defecto), solo inactivos o todos. */
   filtroEstado: FiltroEstado = 'activos';
   aptos = false;
+  /** «Cumple tiempo»: ya llevan en su grado los meses mínimos, aptos o no (por Y con «Solo aptos»). */
+  cumpleTiempo = false;
   /** Sede principal (decisión 376); `null`, todas. */
   sedeId: number | null = null;
   pagina = 1;
@@ -226,7 +228,7 @@ export class AlumnosComponent implements OnInit, OnDestroy {
   }
 
   get hayFiltros(): boolean {
-    return this.nombre.trim() !== '' || this.deporte !== '' || this.inactivos || this.aptos || this.sedeId !== null;
+    return this.nombre.trim() !== '' || this.deporte !== '' || this.inactivos || this.aptos || this.cumpleTiempo || this.sedeId !== null;
   }
 
   get contador(): string {
@@ -280,6 +282,7 @@ export class AlumnosComponent implements OnInit, OnDestroy {
           ? 'todos'
           : 'activos';
     this.aptos = parametros?.get('aptoParaExamen') === 'true';
+    this.cumpleTiempo = parametros?.get('cumpleTiempo') === 'true';
     const pagina = Number(parametros?.get('pagina'));
     this.pagina = Number.isInteger(pagina) && pagina > 1 ? pagina : 1;
     const vista = parametros?.get('vista');
@@ -330,7 +333,8 @@ export class AlumnosComponent implements OnInit, OnDestroy {
       this.escribirEstado();
     }
     this.carga = this.lecturas
-      .alumnos(this.pagina, POR_PAGINA, this.nombre.trim(), this.inactivos, this.aptos, this.deporte || null, this.filtroEstado, this.sedeId)
+      .alumnos(this.pagina, POR_PAGINA, this.nombre.trim(), this.inactivos, this.aptos, this.deporte || null, this.filtroEstado, this.sedeId,
+        this.cumpleTiempo)
       .subscribe({
         next: (respuesta) => {
           this.alumnos = Array.isArray(respuesta?.content) ? respuesta.content : [];
@@ -436,6 +440,13 @@ export class AlumnosComponent implements OnInit, OnDestroy {
     this.cargar();
   }
 
+  /** Como «Solo aptos»: conmutador, vuelve a la primera página y queda en la dirección (`?cumpleTiempo=true`). */
+  alternarCumpleTiempo(): void {
+    this.cumpleTiempo = !this.cumpleTiempo;
+    this.pagina = 1;
+    this.cargar();
+  }
+
   quitarFiltros(): void {
     const buscador = this.host.nativeElement.querySelector<HTMLInputElement>('#alumnos-buscar');
     if (buscador) {
@@ -446,6 +457,7 @@ export class AlumnosComponent implements OnInit, OnDestroy {
     this.deporte = '';
     this.sedeId = null;
     this.filtroEstado = 'activos';
+    this.cumpleTiempo = false;
     if (this.aptos) {
       this.alternarAptos();
       return;
@@ -469,8 +481,8 @@ export class AlumnosComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Búsqueda, disciplina, «Activos | Inactivos | Todos», «Solo aptos», página y vista en la dirección (sin apilar historial): al volver
-   * desde la ficha («← Alumnos») el listado sale como estaba. Solo los valores que no son los de por defecto.
+   * Búsqueda, disciplina, «Activos | Inactivos | Todos», «Solo aptos», «Cumple tiempo», página y vista en la dirección
+   * (sin apilar historial): al volver desde la ficha («← Alumnos») el listado sale como estaba. Solo los valores que no son los de por defecto.
    */
   private escribirEstado(): void {
     void this.router.navigate([], {
@@ -482,6 +494,7 @@ export class AlumnosComponent implements OnInit, OnDestroy {
         // Se limpia el parámetro de antes (`inactivos=true`) al reescribir la dirección.
         inactivos: null,
         aptoParaExamen: this.aptos ? 'true' : null,
+        cumpleTiempo: this.cumpleTiempo ? 'true' : null,
         sedeId: this.sedeId === null ? null : String(this.sedeId),
         pagina: this.pagina > 1 ? String(this.pagina) : null,
         vista: this.vista === 'tarjetas' ? 'tarjetas' : null,

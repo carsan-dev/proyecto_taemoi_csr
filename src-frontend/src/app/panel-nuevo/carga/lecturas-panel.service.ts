@@ -39,7 +39,8 @@ export class LecturasPanelService {
     aptoParaExamen = false,
     deporte: string | null = null,
     estado: 'activos' | 'inactivos' | 'todos' | null = null,
-    sedeId: number | null = null
+    sedeId: number | null = null,
+    cumpleTiempo = false
   ): Observable<any> {
     let params = new HttpParams()
       .set('page', page.toString())
@@ -54,6 +55,9 @@ export class LecturasPanelService {
     }
     if (aptoParaExamen) {
       params = params.set('aptoParaExamen', 'true');
+    }
+    if (cumpleTiempo) {
+      params = params.set('cumpleTiempo', 'true');
     }
     if (deporte) {
       params = params.set('deporte', deporte);

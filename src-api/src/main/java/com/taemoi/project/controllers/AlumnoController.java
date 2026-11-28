@@ -151,6 +151,9 @@ public class AlumnoController {
 	 *                    criterio que aplicaba el navegador (ver {@link AlumnoService#obtenerAlumnosPorDeporte}).
 	 * @param estado      {@code activos}, {@code inactivos} o {@code todos} (opcional, sin distinguir mayúsculas):
 	 *                    manda sobre {@code incluirInactivos}; otro valor, 400.
+	 * @param cumpleTiempo «Cumple tiempo» (opcional): solo los alumnos con alguna inscripción activa (de esa
+	 *                    disciplina, con {@code deporte}) que ya lleva en su grado los meses mínimos, sean aptos o no
+	 *                    (ver {@link com.taemoi.project.services.FiltroCumpleTiempo}); por AND con el resto.
 	 * @return ResponseEntity que contiene una lista paginada o filtrada de alumnos.
 	 * @throws ListaAlumnosVaciaException si no se encuentran alumnos en el sistema.
 	 */
@@ -164,7 +167,8 @@ public class AlumnoController {
 			@RequestParam(required = false) Boolean aptoParaExamen,
 			@RequestParam(required = false) String deporte,
 			@RequestParam(required = false) String estado,
-			@RequestParam(required = false) Long sedeId) {
+			@RequestParam(required = false) Long sedeId,
+			@RequestParam(required = false) Boolean cumpleTiempo) {
 
 		logger.info("## AlumnoController :: obtenerAlumnosDTO :: Iniciando método");
 		logger.info(
@@ -191,15 +195,17 @@ public class AlumnoController {
 			estadoFichas = EstadoAlumnos.desdeIncluirInactivos(incluirInactivos != null && incluirInactivos);
 		}
 		boolean soloAptos = aptoParaExamen != null && aptoParaExamen;
+		// «Cumple tiempo»: ya llevan en su grado los meses mínimos, aptos o no (por AND con «Solo aptos»).
+		boolean soloCumpleTiempo = cumpleTiempo != null && cumpleTiempo;
 
-		// Pieza 9-6 (decisión 376): sedeId, por sede principal; sin él, las llamadas de siempre.
+		// Pieza 9-6 (decisión 376): sedeId, por sede principal; sin él (y sin «Cumple tiempo»), las llamadas de siempre.
 		Page<Alumno> alumnos;
-		if (sedeId != null) {
+		if (sedeId != null || soloCumpleTiempo) {
 			alumnos = porDeporte
 					? alumnoService.obtenerAlumnosPorDeporte(deporte, nombre, gradoId, categoriaId, estadoFichas, soloAptos,
-							sedeId, pageable)
-					: alumnoService.obtenerAlumnosFiltrados(nombre, gradoId, categoriaId, estadoFichas, soloAptos, sedeId,
-							pageable);
+							soloCumpleTiempo, sedeId, pageable)
+					: alumnoService.obtenerAlumnosFiltrados(nombre, gradoId, categoriaId, estadoFichas, soloAptos,
+							soloCumpleTiempo, sedeId, pageable);
 		} else {
 			alumnos = porDeporte
 					? alumnoService.obtenerAlumnosPorDeporte(deporte, nombre, gradoId, categoriaId, estadoFichas, soloAptos,

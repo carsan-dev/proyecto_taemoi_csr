@@ -51,6 +51,14 @@ public interface AlumnoService {
 			boolean aptoParaExamen, Long sedeId, @NonNull Pageable pageable);
 
 	/**
+	 * Como el anterior, con el filtro «Cumple tiempo» (ver {@link FiltroCumpleTiempo}): con {@code cumpleTiempo}, solo
+	 * los alumnos con alguna inscripción activa que ya lleva en su grado los meses mínimos, sean aptos o no. Se suma por
+	 * AND al resto de filtros (también a {@code aptoParaExamen}).
+	 */
+	Page<Alumno> obtenerAlumnosFiltrados(String nombre, Long gradoId, Long categoriaId, EstadoAlumnos estado,
+			boolean aptoParaExamen, boolean cumpleTiempo, Long sedeId, @NonNull Pageable pageable);
+
+	/**
 	 * R2-P6 (decisión D5): el listado filtrado por deporte en el servidor, con el criterio que aplicaba el navegador
 	 * sobre la lista completa de alumnos con sus deportes (listado-alumnos, {@code actualizarAlumnosPaginadosCliente}):
 	 * <ul>
@@ -77,6 +85,13 @@ public interface AlumnoService {
 	/** Pieza 9-6: el mismo listado por deporte solo con los alumnos de esa sede principal; sin sede, el de siempre. */
 	Page<Alumno> obtenerAlumnosPorDeporte(String deporte, String nombre, Long gradoId, Long categoriaId,
 			EstadoAlumnos estado, boolean aptoParaExamen, Long sedeId, @NonNull Pageable pageable);
+
+	/**
+	 * Como el anterior, con el filtro «Cumple tiempo»: solo cuenta la inscripción de esa disciplina (ver
+	 * {@link FiltroCumpleTiempo}).
+	 */
+	Page<Alumno> obtenerAlumnosPorDeporte(String deporte, String nombre, Long gradoId, Long categoriaId,
+			EstadoAlumnos estado, boolean aptoParaExamen, boolean cumpleTiempo, Long sedeId, @NonNull Pageable pageable);
 
 	List<Long> obtenerIdsAlumnos(boolean incluirInactivos);
 
