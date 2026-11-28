@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +25,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.taemoi.project.jobs.AptoExamenPorTiempoJob;
+import com.taemoi.project.organizacion.EjecutorPorOrganizacion;
 import com.taemoi.project.organizacion.TransaccionEnEscuela;
 import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.AlumnoDeporteRepository;
@@ -185,22 +189,50 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 	// ------------------------------------------------------------------ organizaciones
 
 	@Test
-	void cadaOrganizacionSoloLaSuya_yLaTareaLasRecorreTodas() {
+	void cadaOrganizacionSoloLaSuya() {
 		long deA = inscripcion(a, nacidoMenor, a.naranjaVerde, hoy.minusMonths(5));
 		long deB = inscripcion(b, nacidoMenor, b.naranjaVerde, hoy.minusMonths(5));
-
-		job.recalcularOrganizacion(1L);
-		assertFalse(apto(deA), "Ejecutar para la organización 1 no toca otras escuelas");
-		assertFalse(apto(deB));
 
 		job.recalcularOrganizacion(a.org);
 		assertTrue(apto(deA));
 		assertFalse(apto(deB), "Ejecutar para A no toca B");
 
-		long otraDeA = inscripcion(a, nacidoMenor, a.naranjaVerde, hoy.minusMonths(5));
-		job.ejecutarRecalculoApto();
-		assertTrue(apto(deB), "La tarea programada pasa por cada organización activa");
-		assertTrue(apto(otraDeA));
+		job.recalcularOrganizacion(b.org);
+		assertTrue(apto(deB));
+	}
+
+	/**
+	 * La tarea programada pasa por cada organización que le da el ejecutor, con la suya fijada. Ejecutor falso con solo
+	 * escuelas de este test: el real recorrería todas las del contenedor compartido y tocaría datos de otras clases.
+	 */
+	@Test
+	void laTareaProgramada_recorreLasOrganizacionesDelEjecutor_yNoOtras() {
+		Escuela d = escuela("it-apto-d");
+		Escuela f = escuela("it-apto-f");
+		Escuela control = escuela("it-apto-control");
+		long deD = inscripcion(d, nacidoMenor, d.naranjaVerde, hoy.minusMonths(5));
+		long deF = inscripcion(f, nacidoAdulto, f.naranja, hoy.minusMonths(6));
+		long deControl = inscripcion(control, nacidoMenor, control.naranjaVerde, hoy.minusMonths(5));
+		List<Long> vistas = new ArrayList<>();
+		EjecutorPorOrganizacion soloDelTest = new EjecutorPorOrganizacion(null, null) {
+			@Override
+			public int paraCadaOrganizacionActiva(String tarea, Consumer<Long> accion) {
+				for (Long id : List.of(d.org, f.org)) {
+					TenantContext.ejecutarCon(id, () -> {
+						vistas.add(TenantContext.get());
+						accion.accept(id);
+					});
+				}
+				return 2;
+			}
+		};
+
+		new AptoExamenPorTiempoJob(servicio, soloDelTest).ejecutarRecalculoApto();
+
+		assertEquals(List.of(d.org, f.org), vistas);
+		assertTrue(apto(deD));
+		assertTrue(apto(deF));
+		assertFalse(apto(deControl), "Una organización que el ejecutor no da no se toca");
 		assertNull(TenantContext.get());
 	}
 
