@@ -286,6 +286,7 @@ public class PDFServiceImpl implements PDFService {
 				// Nota ámbar «Cumple el tiempo» (sin apto con el plazo del grado cumplido), a la izquierda de la fecha.
 				+ " .nota-cumple-tiempo { background-color: #ffe69c; color: #664d03; font-size: 7pt; font-weight: 600;"
 				+ " padding: 0.3mm 1.6mm; margin-right: 2.5mm; border-radius: 0.8mm; }"
+				+ " .nota-cumple-tiempo.nota-apto { background-color: #d4edda; color: #155724; }"
 				// Celdas con cinturón dibujado (licencias, promociones).
 				+ " .grado-cell { vertical-align: middle; }"
 				+ " .grado-belt { margin: 0 0 1mm 0; }"
@@ -451,9 +452,11 @@ public class PDFServiceImpl implements PDFService {
 					fechaGrado = fecha.format(dateFormatter);
 				}
 				html.append("<td class='num'>");
-				// Sin apto pero con el tiempo del grado cumplido: la nota ámbar junto a la fecha.
-				if (!Boolean.TRUE.equals(alumnoDeporte.getAptoParaExamen()) && cumpleTiempo.test(alumnoDeporte)) {
-					html.append("<span class='nota-cumple-tiempo'>").append(TEXTO_CUMPLE_TIEMPO).append("</span>");
+				// Con el tiempo del grado cumplido: la nota junto a la fecha, verde si es apto y ámbar si no.
+				if (cumpleTiempo.test(alumnoDeporte)) {
+					html.append(Boolean.TRUE.equals(alumnoDeporte.getAptoParaExamen())
+							? "<span class='nota-cumple-tiempo nota-apto'>"
+							: "<span class='nota-cumple-tiempo'>").append(TEXTO_CUMPLE_TIEMPO).append("</span>");
 				}
 				html.append(fechaGrado).append("</td>");
 
@@ -1485,9 +1488,10 @@ public class PDFServiceImpl implements PDFService {
 		// que se lea igual en blanco y negro. Los meses arriba y el aviso debajo, en dos líneas dentro de la fila.
 		html.append(
 				".cumple-tiempo { background-color: #ffe69c; color: #664d03; font-size: 7pt; vertical-align: middle; }");
-		html.append(".cumple-tiempo .ct-meses { display: block; line-height: 2.9mm; font-weight: 700; }");
+		// El aviso va también bajo los meses del apto que cumple el tiempo (verde): así se distingue del apto puesto antes.
+		html.append(".ct-meses { display: block; line-height: 2.9mm; font-weight: 700; }");
 		html.append(
-				".cumple-tiempo .ct-texto { display: block; line-height: 2.3mm; font-size: 5.5pt; font-weight: 600; white-space: nowrap; }");
+				".ct-texto { display: block; line-height: 2.3mm; font-size: 5.5pt; font-weight: 600; white-space: nowrap; }");
 		html.append(
 				".side-table { margin-left: 3.3mm; margin-top: 0; border: 0.5pt solid #cfcfc8; table-layout: fixed; font-size: 6.5pt; max-width: 95%; width: auto; display: inline-table; border-collapse: collapse; }");
 		html.append(
@@ -1600,10 +1604,11 @@ public class PDFServiceImpl implements PDFService {
 				mesesConGrado = (int) Period.between(fechaGrado, LocalDate.now()).toTotalMonths();
 			}
 			boolean aptoExamen = Boolean.TRUE.equals(ad.getAptoParaExamen());
-			// Apto: como siempre. Sin apto pero con el tiempo cumplido: los meses y «Cumple el tiempo» debajo.
-			boolean cumpleSinApto = !aptoExamen && cumpleTiempo.test(ad);
-			String aptoClass = aptoExamen ? "apto-examen" : cumpleSinApto ? "cumple-tiempo" : "no-apto-examen";
-			String aptoText = cumpleSinApto
+			// Cumple el tiempo (sea apto o no): los meses y «Cumple el tiempo» debajo. El color dice si es apto: verde,
+			// o ámbar si cumple sin serlo. Apto sin cumplir (puesto antes de tiempo): verde y sin texto.
+			boolean cumple = cumpleTiempo.test(ad);
+			String aptoClass = aptoExamen ? "apto-examen" : cumple ? "cumple-tiempo" : "no-apto-examen";
+			String aptoText = cumple
 					? "<span class='ct-meses'>" + mesesConGrado + "m</span><span class='ct-texto'>" + TEXTO_CUMPLE_TIEMPO
 							+ "</span>"
 					: mesesConGrado + "m";

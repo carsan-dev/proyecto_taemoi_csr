@@ -34,7 +34,7 @@ import com.taemoi.project.services.impl.PDFServiceImpl;
 
 /**
  * «Cumple el tiempo» en el listado de asistencia (celda «Apto») y en el informe de alumnos por grado: sale solo en
- * quien lleva en su grado los meses mínimos sin ser apto. Con «hoy» = {@link ContenidoPdf#HOY} (15/10/2026) y los
+ * quien lleva en su grado los meses mínimos, sea apto o no. Con «hoy» = {@link ContenidoPdf#HOY} (15/10/2026) y los
  * meses de Taekwondo de Taemoi: NARANJA, menor 4 y adulto 6; ROJO_NEGRO_3_PUM, sin meses.
  */
 class PdfCumpleTiempoTest {
@@ -76,8 +76,16 @@ class PdfCumpleTiempoTest {
 	}
 
 	@Test
-	void aptoNoLlevaNada() throws Exception {
+	void aptoQueCumpleElTiempoTambienLoLleva() throws Exception {
 		AlumnoDeporte ad = inscripcion(ADULTO, "NARANJA", fecha(2026, 3, 1), true);
+		assertEquals(1, enAsistencia(ad));
+		assertEquals(1, enInforme(ad));
+	}
+
+	@Test
+	void aptoSinElTiempoCumplidoNoLlevaNada() throws Exception {
+		// Apto puesto antes de tiempo (a mano o por rallas): verde y sin texto.
+		AlumnoDeporte ad = inscripcion(ADULTO, "NARANJA", fecha(2026, 8, 1), true);
 		assertEquals(0, enAsistencia(ad));
 		assertEquals(0, enInforme(ad));
 	}
@@ -117,15 +125,17 @@ class PdfCumpleTiempoTest {
 	// ------------------------------------------------------------------ varios en el mismo PDF
 
 	@Test
-	void unaMezclaMarcaSoloACuantosCumplenSinApto() throws Exception {
+	void unaMezclaMarcaATodosLosQueCumplen() throws Exception {
 		AlumnoDeporte apto = inscripcion(ADULTO, "NARANJA", fecha(2026, 3, 1), true);
 		AlumnoDeporte cumple = inscripcion(ADULTO, "NARANJA", fecha(2026, 3, 1), false);
 		AlumnoDeporte noCumple = inscripcion(ADULTO, "NARANJA", fecha(2026, 8, 1), false);
 		AlumnoDeporte cumpleMenor = inscripcion(MENOR, "NARANJA", fecha(2026, 6, 1), false);
 		AlumnoDeporte sinMeses = inscripcion(MENOR, "ROJO_NEGRO_3_PUM", fecha(2018, 1, 1), false);
-		List<AlumnoDeporte> todos = List.of(apto, cumple, noCumple, cumpleMenor, sinMeses);
-		assertEquals(2, enAsistencia(todos));
-		assertEquals(2, enInforme(todos));
+		AlumnoDeporte aptoSinTiempo = inscripcion(ADULTO, "NARANJA", fecha(2026, 8, 1), true);
+		List<AlumnoDeporte> todos = List.of(apto, cumple, noCumple, cumpleMenor, sinMeses, aptoSinTiempo);
+		// Cumplen: el apto con tiempo, el que cumple sin apto y el menor (4 meses); no: los otros tres.
+		assertEquals(3, enAsistencia(todos));
+		assertEquals(3, enInforme(todos));
 	}
 
 	// ------------------------------------------------------------------ montaje
