@@ -84,6 +84,17 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 	@NotNull(message = "El campo aptoParaExamen no puede ser nulo")
 	private Boolean aptoParaExamen = false;
 
+	/**
+	 * «Apto quitado a mano» (V32_11): la última decisión sobre el apto fue una persona quitándolo (interruptor a no o
+	 * bajar desde las 10 medias). Con {@code TRUE}, la tarea nocturna «apto por tiempo» no vuelve a poner el apto ni lo
+	 * recalculan los cambios de fecha de grado; el cambio de grado y el apto puesto por una persona lo limpian. Se escribe
+	 * siempre junto con {@link #aptoParaExamen}, en la misma sentencia ({@link #quitarAptoAMano()},
+	 * {@link #ponerAptoAMano()} o las sentencias atómicas de {@code AlumnoDeporteRepository}). Nunca sale en el JSON.
+	 */
+	@JsonIgnore
+	@Column(name = "apto_quitado_a_mano", nullable = false)
+	private Boolean aptoQuitadoAMano = false;
+
 	@Column(nullable = false)
 	@NotNull(message = "El campo activo no puede ser nulo")
 	private Boolean activo = true;
@@ -216,6 +227,37 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 
 	public void setAptoParaExamen(Boolean aptoParaExamen) {
 		this.aptoParaExamen = aptoParaExamen;
+	}
+
+	/** Si la última decisión sobre el apto fue una persona quitándolo ({@link #aptoQuitadoAMano}). */
+	@JsonIgnore
+	public Boolean getAptoQuitadoAMano() {
+		return aptoQuitadoAMano;
+	}
+
+	@JsonIgnore
+	public void setAptoQuitadoAMano(Boolean aptoQuitadoAMano) {
+		this.aptoQuitadoAMano = aptoQuitadoAMano;
+	}
+
+	/** Una persona quita el apto: sin apto y con el indicador, que se guardan juntos. */
+	public void quitarAptoAMano() {
+		this.aptoParaExamen = false;
+		this.aptoQuitadoAMano = true;
+	}
+
+	/** Una persona pone el apto: apto y sin el indicador. */
+	public void ponerAptoAMano() {
+		this.aptoParaExamen = true;
+		this.aptoQuitadoAMano = false;
+	}
+
+	/**
+	 * Apto recalculado por la regla de meses (cambio de fecha de grado): si una persona lo quitó, se queda sin apto; si
+	 * no, el resultado de la regla. No toca el indicador.
+	 */
+	public void recalcularApto(boolean cumpleLosMeses) {
+		this.aptoParaExamen = cumpleLosMeses && !Boolean.TRUE.equals(aptoQuitadoAMano);
 	}
 
 	public Boolean getActivo() {

@@ -661,6 +661,51 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		assertTrue(ok.get("aptoParaExamen").asBoolean());
 		assertTrue(apto(a));
 		assertTrue(existeCargo(pase));
+		assertFalse(quitado(a), "bajar desde menos de 10 no quita el apto: no marca el indicador");
+	}
+
+	/**
+	 * «Apto quitado a mano» (V32_11): lo marcan bajar desde las 10 medias y el interruptor de la ficha a no; lo limpian
+	 * marcar apto desde la hoja, el interruptor a sí y el cambio de grado. Nunca sale en el JSON.
+	 */
+	@Test
+	void aptoQuitadoAMano_loMarcanYLoLimpianLasRutasDeLasPersonas_yNoSaleEnElJson() throws Exception {
+		long a = alumno("QUITADO", e.gA, gAmarillo);
+		fijar(a, 10);
+		ponerApto(a);
+		assertFalse(quitado(a));
+
+		leer(quitar(prof(e.gA, a), -1, true, null, null), tTitular, 200);
+		assertEquals(9, medias(a));
+		assertFalse(apto(a));
+		assertTrue(quitado(a), "bajar desde las 10 lo marca");
+
+		fijar(a, 10);
+		assertTrue(leer(post(prof(e.gA, a) + "/apto"), tTitular, 200).get("aptoParaExamen").asBoolean());
+		assertFalse(quitado(a), "marcar apto desde la hoja lo limpia");
+
+		JsonNode ficha = leer(put("/api/alumnos/" + a + "/deportes/TAEKWONDO/apto-examen")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"aptoParaExamen\":false}"), tGestor, 200);
+		assertFalse(ficha.has("aptoQuitadoAMano"), ficha.toString());
+		assertFalse(apto(a));
+		assertTrue(quitado(a), "el interruptor a no lo marca");
+
+		JsonNode deportes = leer(get("/api/alumnos/" + a + "/deportes"), tGestor, 200);
+		assertTrue(deportes.size() > 0);
+		for (JsonNode d : deportes) {
+			assertFalse(d.has("aptoQuitadoAMano"), d.toString());
+		}
+
+		assertEquals(200, estado(put("/api/profesor/alumnos/" + a + "/deportes/TAEKWONDO/apto")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"aptoParaExamen\":true}"), tTitular));
+		assertTrue(apto(a));
+		assertFalse(quitado(a), "el interruptor a sí lo limpia");
+
+		assertEquals(200, estado(put("/api/alumnos/" + a + "/deportes/TAEKWONDO/apto-examen")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"aptoParaExamen\":false}"), tGestor));
+		assertTrue(quitado(a));
+		assertFalse(leer(cambiarGrado(a, "ROJO"), tGestor, 200).has("aptoQuitadoAMano"));
+		assertFalse(quitado(a), "el cambio de grado lo limpia");
 	}
 
 	@Test
@@ -1518,6 +1563,12 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 	private boolean apto(long alumno) {
 		return Boolean.TRUE.equals(jdbc.queryForObject(
 				"SELECT apto_para_examen FROM alumno_deporte WHERE alumno_id = ? AND disciplina_id = ?", Boolean.class,
+				alumno, e.disciplina));
+	}
+
+	private boolean quitado(long alumno) {
+		return Boolean.TRUE.equals(jdbc.queryForObject(
+				"SELECT apto_quitado_a_mano FROM alumno_deporte WHERE alumno_id = ? AND disciplina_id = ?", Boolean.class,
 				alumno, e.disciplina));
 	}
 

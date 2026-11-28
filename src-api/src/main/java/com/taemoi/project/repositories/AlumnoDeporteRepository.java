@@ -60,11 +60,12 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 
 	/**
 	 * «Marcar apto» desde la hoja: apto, sin tocar las rallas (se quedan en 10), solo si tiene las 10 medias, sigue en
-	 * ese grado y aún no era apto. 0 filas: grado cambiado, menos de 10 medias o ya apto.
+	 * ese grado y aún no era apto. 0 filas: grado cambiado, menos de 10 medias o ya apto. Lo pone una persona: limpia el
+	 * «apto quitado a mano» (V32_11) en la misma sentencia.
 	 */
 	@Modifying
 	@Query(value = """
-			UPDATE alumno_deporte SET apto_para_examen = TRUE
+			UPDATE alumno_deporte SET apto_para_examen = TRUE, apto_quitado_a_mano = FALSE
 			WHERE id = :id AND organizacion_id = :organizacion AND grado_id = :grado AND medias_rallas = 10
 			  AND apto_para_examen = FALSE""",
 			nativeQuery = true)
@@ -74,11 +75,12 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	/**
 	 * Bajar desde las 10 medias ({@code paso} −1 o −2): medias {@code 10 + paso} y sin apto a la vez, solo si sigue con
 	 * 10 medias y en ese grado. Las asignaciones no leen {@code medias_rallas} (MySQL las evalúa de izquierda a derecha
-	 * con el valor ya cambiado). 0 filas: grado o medias cambiados.
+	 * con el valor ya cambiado). 0 filas: grado o medias cambiados. Es una persona quitando el apto: marca el «apto
+	 * quitado a mano» (V32_11) en la misma sentencia, para que la tarea nocturna no lo vuelva a poner.
 	 */
 	@Modifying
 	@Query(value = """
-			UPDATE alumno_deporte SET apto_para_examen = FALSE, medias_rallas = 10 + :paso
+			UPDATE alumno_deporte SET apto_para_examen = FALSE, apto_quitado_a_mano = TRUE, medias_rallas = 10 + :paso
 			WHERE id = :id AND organizacion_id = :organizacion AND grado_id = :grado AND medias_rallas = 10
 			  AND :paso IN (-1, -2)""",
 			nativeQuery = true)
@@ -133,27 +135,30 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	}
 
 	/**
-	 * Inscripciones de la escuela activa que podrían pasar a apto por tiempo: activas, aún no aptas, con grado y fecha de
-	 * grado. Una sola consulta (sin entidades, sin N+1); los meses de cada grado los decide el servicio.
+	 * Inscripciones de la escuela activa que podrían pasar a apto por tiempo: activas, aún no aptas, sin el apto quitado a
+	 * mano (V32_11), con grado y fecha de grado. Una sola consulta (sin entidades, sin N+1); los meses de cada grado los
+	 * decide el servicio.
 	 */
 	@Query("""
 			SELECT ad.id AS id, g.id AS gradoId, g.codigo AS codigoGrado, ad.fechaGrado AS fechaGrado,
 			       a.fechaNacimiento AS fechaNacimiento, d.codigo AS disciplina
 			FROM AlumnoDeporte ad JOIN ad.alumno a JOIN ad.disciplina d JOIN ad.grado g
-			WHERE ad.activo = TRUE AND ad.aptoParaExamen = FALSE AND ad.fechaGrado IS NOT NULL
+			WHERE ad.activo = TRUE AND ad.aptoParaExamen = FALSE AND ad.aptoQuitadoAMano = FALSE
+			  AND ad.fechaGrado IS NOT NULL
 			ORDER BY ad.id""")
 	List<CandidataAptoPorTiempo> buscarCandidatasAptoPorTiempo();
 
 	/**
-	 * Apto por tiempo: solo pone {@code TRUE}, y solo si la inscripción sigue en el grado y la fecha de grado leídos y aún
-	 * no era apta. Así un cambio de grado o de fecha (o un apto puesto a mano) hecho entre la lectura y la escritura no se
-	 * pisa: 0 filas. Las medias rallas no se tocan. Nativa y con {@code organizacion_id} explícito, como las de rallas.
+	 * Apto por tiempo: solo pone {@code TRUE}, y solo si la inscripción sigue en el grado y la fecha de grado leídos, aún
+	 * no era apta y nadie le quitó el apto a mano (V32_11). Así un cambio de grado o de fecha, un apto puesto a mano o
+	 * una retirada hecha entre la lectura y la escritura no se pisa: 0 filas. Las medias rallas y el indicador no se
+	 * tocan. Nativa y con {@code organizacion_id} explícito, como las de rallas.
 	 */
 	@Modifying
 	@Query(value = """
 			UPDATE alumno_deporte SET apto_para_examen = TRUE
 			WHERE id = :id AND organizacion_id = :organizacion AND grado_id = :grado AND fecha_grado = :fechaGrado
-			  AND activo = TRUE AND apto_para_examen = FALSE""",
+			  AND activo = TRUE AND apto_para_examen = FALSE AND apto_quitado_a_mano = FALSE""",
 			nativeQuery = true)
 	int marcarAptoPorTiempo(@Param("id") Long id, @Param("organizacion") Long organizacion, @Param("grado") Long grado,
 			@Param("fechaGrado") java.time.LocalDate fechaGrado);

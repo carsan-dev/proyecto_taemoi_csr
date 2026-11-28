@@ -17,7 +17,8 @@ import com.taemoi.project.repositories.AlumnoDeporteRepository.CandidataAptoPorT
 /**
  * «Apto por tiempo» (tarea nocturna, {@code AptoExamenPorTiempoJob}): pone apto para examen las inscripciones activas
  * de una escuela que ya cumplen los meses de su grado y aún no son aptas. Solo AÑADE apto: nunca lo quita, así que el
- * puesto a mano o por rallas se respeta; si alguien lo quitó a mano y ya cumple los meses, vuelve a ponerse (aceptado).
+ * puesto a mano o por rallas se respeta. Si una persona lo quitó (interruptor a no o bajar desde las 10 medias, V32_11
+ * {@code apto_quitado_a_mano}), no se vuelve a poner hasta el siguiente cambio de grado, aunque cumpla los meses.
  *
  * <p>Regla: la de {@code AlumnoDeporteServiceImpl#esAptoParaExamen}. Disciplina con progresión, grado y fecha de grado,
  * menor o adulto por {@link CatalogoDisciplinasService#esMenorPorAnioNatural} y meses de
@@ -27,7 +28,8 @@ import com.taemoi.project.repositories.AlumnoDeporteRepository.CandidataAptoPorT
  * catálogo se hace una vez por valor distinto (disciplina; disciplina y fecha de nacimiento; disciplina, grado y grupo
  * de edad), no una por inscripción. Escritura: un {@code UPDATE} condicional por inscripción, cada uno en su propia
  * transacción corta ({@link AlumnoDeporteRepository#marcarAptoPorTiempo}), que no hace nada si el grado, la fecha de
- * grado o el apto cambiaron entre medias. Sin auditoría ni avisos: el recuento lo registra la tarea.
+ * grado o el apto cambiaron, o si alguien quitó el apto a mano, entre medias. Sin auditoría ni avisos: el recuento lo
+ * registra la tarea.
  */
 @Service
 public class AptoExamenPorTiempoService {
