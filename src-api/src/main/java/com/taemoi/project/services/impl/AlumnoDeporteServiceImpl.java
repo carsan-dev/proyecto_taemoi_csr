@@ -776,6 +776,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	public java.util.function.Predicate<AlumnoDeporte> evaluadorCumpleTiempoEnGrado() {
 		java.util.Map<String, Boolean> conProgresion = new java.util.HashMap<>();
 		java.util.Map<String, Long> meses = new java.util.HashMap<>();
+		// edad_adulto una sola vez por disciplina en cada evaluador (uno por petición; sin caché compartida)
+		java.util.Map<String, Integer> edadesAdulto = new java.util.HashMap<>();
+		int anioActual = LocalDate.now().getYear();
 		return alumnoDeporte -> {
 			// Deportes sin grados no tienen exámenes
 			String disciplina = alumnoDeporte.getDeporte();
@@ -793,7 +796,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 			// Grupo de edad por disciplina.edad_adulto (año natural); meses del grado en su sistema
 			Date fechaNacimiento = alumnoDeporte.getAlumno().getFechaNacimiento();
-			boolean esMenor = catalogo.esMenorPorAnioNatural(fechaNacimiento, disciplina);
+			boolean esMenor = fechaNacimiento == null
+					|| com.taemoi.project.services.CatalogoDisciplinasService.esMenorPorAnioNatural(fechaNacimiento,
+							edadesAdulto.computeIfAbsent(disciplina, catalogo::obtenerEdadAdulto), anioActual);
 			String codigoGrado = alumnoDeporte.getGrado().getCodigo();
 			long mesesRequeridos = meses.computeIfAbsent(disciplina + "|" + codigoGrado + "|" + esMenor,
 					k -> progresion.obtenerMesesRequeridos(disciplina, codigoGrado, esMenor));
