@@ -1,10 +1,11 @@
 import { Component, ElementRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
 
 /**
- * Botón ocupado del panel nuevo (8b-D1, boceto `Carga.dc.html`, c): mientras la acción está en vuelo conserva su ancho,
- * lleva `aria-disabled` y `aria-busy`, no atiende clics y cambia su texto por el de la acción en curso («Cobrando…») con
- * un indicador de 16 px. Ocupado no usa `disabled`: un botón deshabilitado pierde el foco, que cae al body, y desde ahí
- * Esc ya no pasa por la capa que lo contiene. Se pone sobre el `<button>` de siempre:
+ * Botón ocupado del panel nuevo (8b-D1, boceto `Carga.dc.html`, c): mientras la acción está en vuelo no encoge (conserva
+ * como mínimo su ancho y crece si «Generando…» es más largo que «Ver PDF», para que nada se salga ni se corte), lleva
+ * `aria-disabled` y `aria-busy`, no atiende clics y cambia su texto por el de la acción en curso («Cobrando…») con
+ * un indicador de 16 px a la izquierda, a 8 px del texto. Ocupado no usa `disabled`: un botón deshabilitado pierde el
+ * foco, que cae al body, y desde ahí Esc ya no pasa por la capa que lo contiene. Se pone sobre el `<button>` de siempre:
  * `<button pnOcupado [ocupado]="…" textoOcupado="Cobrando…">`.
  */
 @Component({
@@ -12,6 +13,16 @@ import { Component, ElementRef, Input, OnChanges, SimpleChanges, inject } from '
   standalone: true,
   template: `@if (ocupado) {<svg class="pn-ocupado__giro" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".35" stroke-width="2.5"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path></svg><span>{{ textoOcupado }}</span>} @else {<ng-content />}`,
   styles: `
+    /* En una capa: la disposición del propio botón (mixins de _capas.scss) manda; esto solo cubre al que no la trae. */
+    @layer pn-ocupado {
+      :host([aria-busy='true']) {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+    }
+
     .pn-ocupado__giro {
       width: 16px;
       height: 16px;
@@ -35,7 +46,7 @@ import { Component, ElementRef, Input, OnChanges, SimpleChanges, inject } from '
     '[disabled]': 'deshabilitado && !ocupado',
     '[attr.aria-disabled]': "ocupado ? 'true' : null",
     '[attr.aria-busy]': "ocupado ? 'true' : null",
-    '[style.width.px]': 'ancho',
+    '[style.min-width.px]': 'ancho',
   },
 })
 export class BotonOcupadoComponent implements OnChanges {
@@ -45,7 +56,7 @@ export class BotonOcupadoComponent implements OnChanges {
   @Input() textoOcupado = '';
   @Input() deshabilitado = false;
 
-  /** El ancho del botón antes de ocuparse: el texto nuevo no lo mueve. */
+  /** El ancho del botón antes de ocuparse: ocupado no baja de él (si el texto nuevo es más largo, crece). */
   ancho: number | null = null;
 
   constructor() {
