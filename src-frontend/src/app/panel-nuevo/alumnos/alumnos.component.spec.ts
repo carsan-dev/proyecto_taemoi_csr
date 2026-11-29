@@ -1244,6 +1244,105 @@ describe('AlumnosComponent (8b-3a, listado de alumnos C)', () => {
     });
   });
 
+  describe('requisitos del grado en la card (D1, boceto-cumple-tiempo-tarjetas.html)', () => {
+    /** Un alumno con taekwondo y los requisitos que se pidan en esa disciplina. */
+    function conRequisitos(deporte: Record<string, unknown>, parcial: Record<string, unknown> = {}): void {
+      crear();
+      const base = (alumno(1)['deportes'] as Record<string, unknown>[])[0];
+      const uno = alumno(1, { deportes: [{ ...base, ...deporte }], ...parcial });
+      responder(1, [], { content: [uno], totalElements: 1, totalPages: 1, number: 0, size: 25 } as never);
+    }
+
+    function requisitos(): HTMLElement | null {
+      return el().querySelector<HTMLElement>('.alumnos__requisitos');
+    }
+
+    function req(cual: 'tiempo' | 'examen'): HTMLElement {
+      return requisitos()!.querySelector<HTMLElement>(`[data-req="${cual}"]`)!;
+    }
+
+    function oculto(): string {
+      return (requisitos()!.querySelector('.alumnos__oculto')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    it('sin tiempo, sin apto y sin «Listo» no hay línea; el grado sigue en peso normal', () => {
+      conRequisitos({ cumpleTiempo: false, aptoParaExamen: false, aplicaRallas: true, mediasRallas: 4 });
+      expect(requisitos()).toBeNull();
+      expect(el().querySelector('.alumnos__grado--listo')).toBeNull();
+      expect(el().querySelector('pn-distintivo-examen')).toBeNull();
+    });
+
+    it('sin el campo cumpleTiempo (otro API) y sin apto, tampoco hay línea', () => {
+      conRequisitos({ aptoParaExamen: false });
+      expect(requisitos()).toBeNull();
+    });
+
+    it('tiempo cumplido y apto pendiente: «Tiempo» marcado y «Apto» hueco', () => {
+      conRequisitos({ cumpleTiempo: true, aptoParaExamen: false });
+      expect(req('tiempo').classList).toContain('alumnos__req--si');
+      expect(req('tiempo').textContent!.trim()).toBe('Tiempo');
+      expect(req('examen').classList).toContain('alumnos__req--no');
+      expect(req('examen').textContent!.trim()).toBe('Apto');
+      expect(req('tiempo').getAttribute('aria-hidden')).toBe('true');
+      expect(req('examen').getAttribute('aria-hidden')).toBe('true');
+      expect(oculto()).toBe('Para pasar de grado: tiempo cumplido; sin apto.');
+      expect(el().querySelector('.alumnos__grado--listo')).toBeNull();
+    });
+
+    it('apto sin las 10 medias también se ve (antes solo con 10); tiempo pendiente', () => {
+      conRequisitos({ cumpleTiempo: false, aptoParaExamen: true, aplicaRallas: true, mediasRallas: 4 });
+      expect(req('tiempo').classList).toContain('alumnos__req--no');
+      expect(req('examen').classList).toContain('alumnos__req--si');
+      expect(req('examen').textContent!.trim()).toBe('Apto');
+      expect(oculto()).toBe('Para pasar de grado: tiempo sin cumplir; apto para examen.');
+    });
+
+    it('tiempo y apto cumplidos: las dos marcas y el grado en peso 600', () => {
+      conRequisitos({ cumpleTiempo: true, aptoParaExamen: true, aplicaRallas: true, mediasRallas: 10 });
+      expect(req('tiempo').classList).toContain('alumnos__req--si');
+      expect(req('examen').classList).toContain('alumnos__req--si');
+      const grado = el().querySelector<HTMLElement>('.alumnos__grado--listo')!;
+      expect(grado).not.toBeNull();
+      expect(getComputedStyle(grado).fontWeight).toBe('600');
+      expect(el().querySelector('pn-distintivo-examen')).toBeNull();
+    });
+
+    it('10 medias sin apto: «Listo» con el aro de acento en el hueco del apto', () => {
+      conRequisitos({ cumpleTiempo: false, aptoParaExamen: false, aplicaRallas: true, mediasRallas: 10 });
+      expect(req('examen').classList).toContain('alumnos__req--lista');
+      expect(req('examen').textContent!.trim()).toBe('Listo');
+      expect(req('tiempo').classList).toContain('alumnos__req--no');
+      expect(oculto()).toBe('Para pasar de grado: tiempo sin cumplir; listo para examen, sin apto.');
+      expect(el().querySelector('.alumnos__grado--listo')).toBeNull();
+    });
+
+    it('en femenino: «Apta» y «Lista»', () => {
+      conRequisitos({ cumpleTiempo: true, aptoParaExamen: true }, { genero: 'FEMENINO' });
+      expect(req('examen').textContent!.trim()).toBe('Apta');
+      expect(oculto()).toBe('Para pasar de grado: tiempo cumplido; apta para examen.');
+    });
+
+    it('en femenino con 10 medias sin apto: «Lista»', () => {
+      conRequisitos({ aptoParaExamen: false, aplicaRallas: true, mediasRallas: 10 }, { genero: 'FEMENINO' });
+      expect(req('examen').textContent!.trim()).toBe('Lista');
+      expect(oculto()).toBe('Para pasar de grado: tiempo sin cumplir; lista para examen, sin apto.');
+    });
+
+    it('los iconos van ocultos al lector y la línea cuelga del cinturón', () => {
+      conRequisitos({ cumpleTiempo: true, aptoParaExamen: false });
+      const iconos = Array.from(requisitos()!.querySelectorAll('svg'));
+      expect(iconos.length).toBe(2);
+      iconos.forEach((s) => expect(s.getAttribute('aria-hidden')).toBe('true'));
+      const cinto = el().querySelector<HTMLElement>('.alumnos__cinto')!;
+      expect(Math.round(requisitos()!.getBoundingClientRect().left)).toBe(Math.round(cinto.getBoundingClientRect().left));
+    });
+
+    it('una disciplina sin grados (pilates) no lleva línea aunque venga apta', () => {
+      conRequisitos({ deporte: 'PILATES', grado: null, cumpleTiempo: true, aptoParaExamen: true });
+      expect(requisitos()).toBeNull();
+    });
+  });
+
   describe('filtro por sede (9-6, decisión 376)', () => {
     function conPermisos(permisos: PermisosSesion): void {
       spyOn(TestBed.inject(PermisosSesionService), 'obtener').and.returnValue(of(permisos));

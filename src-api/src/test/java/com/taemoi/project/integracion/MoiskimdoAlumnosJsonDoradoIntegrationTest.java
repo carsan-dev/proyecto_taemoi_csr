@@ -247,9 +247,9 @@ class MoiskimdoAlumnosJsonDoradoIntegrationTest extends MySqlIntegrationTest {
 				// límite se queda donde estaba, con margen 1.
 				total("alumnos_count", "/api/alumnos/count", 2), // Δ0 (Δ0, Δ0)
 				caso("alumnos_pagina", "/api/alumnos?page=1&size=9&nombre=" + PREFIJO + "&incluirInactivos=false",
-						10, "$.content"), // 8 (17, 21)
+						15, "$.content"), // 13 con cumpleTiempo por disciplina (antes 8; 17, 21)
 				caso("alumnos_pagina_inactivos",
-						"/api/alumnos?page=2&size=9&nombre=" + PREFIJO + "&incluirInactivos=true", 9, "$.content"), // 7 (16, 23)
+						"/api/alumnos?page=2&size=9&nombre=" + PREFIJO + "&incluirInactivos=true", 15, "$.content"), // 13 con cumpleTiempo (antes 7; 16, 23)
 				deLaOrganizacion("alumnos_sin_paginar", "/api/alumnos?incluirInactivos=false", Filtro.ALUMNOS,
 						5), // Δ3 (Δ31, Δ35)
 				deLaOrganizacion("alumnos_ids", "/api/alumnos/ids?incluirInactivos=false", Filtro.IDS_ALUMNOS,

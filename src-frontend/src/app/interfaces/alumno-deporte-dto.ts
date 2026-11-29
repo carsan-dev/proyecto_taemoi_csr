@@ -14,6 +14,8 @@ export interface AlumnoDeporteDTO {
   /** Rallas hacia el examen (0-10 medias); null si no se usan. Opcionales: un API anterior no las manda. */
   mediasRallas?: number | null;
   aplicaRallas?: boolean | null;
+  /** Cumple el tiempo mínimo en su grado. Solo lo manda el listado de alumnos (`GET /api/alumnos`). */
+  cumpleTiempo?: boolean;
 
   // Status and dates
   activo: boolean;

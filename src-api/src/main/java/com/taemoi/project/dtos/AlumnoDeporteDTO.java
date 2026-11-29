@@ -26,6 +26,14 @@ public class AlumnoDeporteDTO {
 	private String grado; // TipoGrado como String
 	private Date fechaGrado;
 	private Boolean aptoParaExamen;
+	/**
+	 * «Cumple tiempo»: la inscripción activa lleva en su grado los meses requeridos (sea apta o no), con la misma regla
+	 * que el filtro {@code cumpleTiempo} del listado y los PDF. Aditivo y solo de salida: solo lo rellena el listado
+	 * paginado {@code GET /api/alumnos} (true o false); en las demás respuestas va nulo y no sale ({@code NON_NULL}).
+	 */
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+	private Boolean cumpleTiempo;
 	// Rallas hacia el examen (V32_8): medias de 0 a 10 si se usan; null si no (disciplina apagada, sin grado, PUM o DAN)
 	private Integer mediasRallas;
 	private Boolean aplicaRallas;
@@ -237,6 +245,14 @@ public class AlumnoDeporteDTO {
 
 	public void setAptoParaExamen(Boolean aptoParaExamen) {
 		this.aptoParaExamen = aptoParaExamen;
+	}
+
+	public Boolean getCumpleTiempo() {
+		return cumpleTiempo;
+	}
+
+	public void setCumpleTiempo(Boolean cumpleTiempo) {
+		this.cumpleTiempo = cumpleTiempo;
 	}
 
 	public Boolean getActivo() {

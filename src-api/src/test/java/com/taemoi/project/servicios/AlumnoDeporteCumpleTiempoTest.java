@@ -1,6 +1,9 @@
 package com.taemoi.project.servicios;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -14,6 +17,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria;
 import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.entities.AlumnoDeporte;
+import com.taemoi.project.services.CatalogoDisciplinasService;
 import com.taemoi.project.services.impl.AlumnoDeporteServiceImpl;
 
 /**
@@ -82,6 +86,26 @@ class AlumnoDeporteCumpleTiempoTest {
 			assertEquals(true, evaluador.test(uno));
 			assertEquals(false, evaluador.test(otro));
 		}
+	}
+
+	@Test
+	void elEvaluadorConsultaEdadAdultoUnaVezPorDisciplinaYSuResultadoNoCambia() {
+		CatalogoDisciplinasService espia = spy(catalogo.catalogo());
+		ReflectionTestUtils.setField(servicio, "catalogo", espia);
+		int menor = LocalDate.now().getYear() - 10;
+		AlumnoDeporte adulto = inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(6));
+		AlumnoDeporte adultoAun = inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(2));
+		AlumnoDeporte joven = inscripcion("TAEKWONDO", "NARANJA", menor, hoy().minusMonths(4));
+		AlumnoDeporte kick = inscripcion("KICKBOXING", "NARANJA", 1990, hoy().minusYears(5));
+		Predicate<AlumnoDeporte> evaluador = servicio.evaluadorCumpleTiempoEnGrado();
+		for (int i = 0; i < 3; i++) {
+			assertEquals(true, evaluador.test(adulto));
+			assertEquals(false, evaluador.test(adultoAun));
+			assertEquals(true, evaluador.test(joven));
+			evaluador.test(kick);
+		}
+		verify(espia, times(1)).obtenerEdadAdulto("TAEKWONDO");
+		verify(espia, times(1)).obtenerEdadAdulto("KICKBOXING");
 	}
 
 	private void comprobar(boolean esperado, AlumnoDeporte ad) {

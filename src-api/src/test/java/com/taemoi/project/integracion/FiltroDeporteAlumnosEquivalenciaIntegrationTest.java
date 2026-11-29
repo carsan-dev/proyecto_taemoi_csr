@@ -74,8 +74,11 @@ class FiltroDeporteAlumnosEquivalenciaIntegrationTest extends MySqlIntegrationTe
 	private static final List<String> BUSQUEDAS = List.of("", "   ", "lu", " LUCÍA ", "lucia", "pérez", "perez", "50%",
 			"_", "%", "o_n", "hugo pérez", "gómez", "z");
 	private static final int TAMANO = 5;
-	/** Sentencias SQL de una página con deporte (medido 7 + margen 2, como los límites de los dorados de R2). */
-	private static final int LIMITE_SQL_PAGINA_DEPORTE = 9;
+	/**
+	 * Sentencias SQL de una página con deporte (medido 7 + margen 2, como los límites de los dorados de R2; 11 desde
+	 * {@code cumpleTiempo} por disciplina: la disciplina y los meses del grado, una vez por petición y no por fila).
+	 */
+	private static final int LIMITE_SQL_PAGINA_DEPORTE = 13;
 
 	@Autowired MockMvc mvc;
 	@Autowired ObjectMapper json;

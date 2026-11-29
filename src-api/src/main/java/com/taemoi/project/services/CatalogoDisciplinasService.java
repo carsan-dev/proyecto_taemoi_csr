@@ -131,6 +131,17 @@ public interface CatalogoDisciplinasService {
 		return esMenorPorAnioNaturalFechaNulaComoAdulto(aLocalDate(fechaNacimiento), codigoDisciplina);
 	}
 
+	/**
+	 * Misma regla que {@link #esMenorPorAnioNatural(Date, String)} cuando quien llama ya conoce el
+	 * {@code edad_adulto} de la disciplina (para no consultarlo en cada fila). Sin fecha, menor.
+	 */
+	static boolean esMenorPorAnioNatural(Date fechaNacimiento, int edadAdulto, int anioReferencia) {
+		if (fechaNacimiento == null) {
+			return true;
+		}
+		return aLocalDate(fechaNacimiento).getYear() + edadAdulto > anioReferencia;
+	}
+
 	/** Igual que la conversión de {@code FechaUtils}: {@code java.sql.Date} sin zona horaria. */
 	private static LocalDate aLocalDate(Date fecha) {
 		if (fecha == null) {

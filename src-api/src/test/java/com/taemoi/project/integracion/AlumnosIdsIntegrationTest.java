@@ -177,7 +177,13 @@ class AlumnosIdsIntegrationTest extends MySqlIntegrationTest {
 		int conDeportes = 0;
 		for (JsonNode alumno : pagina) {
 			JsonNode individual = leer("/api/alumnos/" + alumno.get("id").asLong() + "/deportes", tokenAdministrador);
-			assertEquals(individual, alumno.get("deportes"), "alumno " + alumno.get("id"));
+			// cumpleTiempo solo lo trae el listado paginado: fuera de él, el resto debe coincidir.
+			JsonNode deportes = alumno.get("deportes").deepCopy();
+			deportes.forEach(d -> {
+				assertTrue(d.get("cumpleTiempo").isBoolean(), "cumpleTiempo en el listado: " + d);
+				((com.fasterxml.jackson.databind.node.ObjectNode) d).remove("cumpleTiempo");
+			});
+			assertEquals(individual, deportes, "alumno " + alumno.get("id"));
 			conDeportes += individual.size() > 0 ? 1 : 0;
 		}
 		assertEquals(3, conDeportes);
