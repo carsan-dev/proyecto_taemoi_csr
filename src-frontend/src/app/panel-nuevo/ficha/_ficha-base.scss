@@ -150,11 +150,15 @@
 }
 
 // Interruptor: una casilla nativa con role="switch" (teclado y lector de pantalla de serie) dibujada como interruptor.
+// El control y la primera línea de la etiqueta comparten centro dentro del alto del interruptor (40 px; 44 px en móvil);
+// si la etiqueta ocupa dos líneas, el control sigue a la primera y no al bloque.
 @mixin interruptor {
+  --pn-interruptor-alto: 40px;
+
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  min-height: 40px;
+  min-height: var(--pn-interruptor-alto);
 
   input {
     appearance: none;
@@ -162,7 +166,7 @@
     flex: none;
     width: 40px;
     height: 24px;
-    margin: 0;
+    margin: calc((var(--pn-interruptor-alto) - 24px) / 2) 0;
     border: 1px solid var(--pn-borde-control);
     border-radius: var(--pn-radio-pastilla);
     background: var(--pn-serie-pista);
@@ -192,14 +196,17 @@
     }
   }
 
+  // margin: 0 pisa el `label { margin-bottom: .5rem }` de las hojas de gestión (body:has(.admin-ui)), que subía el texto.
   label {
+    margin: 0;
+    padding-block: calc((var(--pn-interruptor-alto) - 1.359375rem) / 2); // 1.359375rem = línea de --pn-cuerpo (15 px × 1,45)
     font: var(--pn-cuerpo);
     color: var(--pn-tinta);
     cursor: pointer;
   }
 
   @media (max-width: 767.98px) {
-    min-height: 44px;
+    --pn-interruptor-alto: 44px;
   }
 }
 
