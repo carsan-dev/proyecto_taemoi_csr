@@ -234,12 +234,16 @@
   border-top: 1px solid var(--pn-linea);
 }
 
+// La primera línea de la etiqueta comparte centro con la zona de 44 px (si ocupa dos líneas, la zona sigue a la primera).
 .producto-form__interruptor {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 
+  // margin: 0 pisa el `label { margin-bottom: .5rem }` de las hojas de gestión (body:has(.admin-ui)), que subía el texto.
   label {
+    margin: 0;
+    padding-block: calc((44px - 1.125rem) / 2); // 1.125rem = línea de la etiqueta (15 px × 1,2)
     font: var(--pn-etiqueta);
     font-size: 0.9375rem;
     color: var(--pn-tinta);
