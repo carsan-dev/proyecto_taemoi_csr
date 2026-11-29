@@ -40,8 +40,7 @@ import { HerramientaPanelComponent } from './herramientas/herramienta-panel.comp
 import { InformePdfPanelService } from './herramientas/informe-pdf-panel.service';
 import { CargoPendiente, PendienteAlumno, PendientesAlumnoService } from './pendientes-alumno.service';
 import { CinturonComponent } from '../cinturon/cinturon.component';
-import { DistintivoExamenComponent } from '../cinturon/distintivo-examen.component';
-import { mediasVisibles, textoOcultoRallas } from '../cinturon/rallas-textos';
+import { MEDIAS_COMPLETAS, mediasVisibles, textoApto, textoListo, textoOcultoRallas } from '../cinturon/rallas-textos';
 
 /** Clave de localStorage de «Filas | Tarjetas». */
 export const CLAVE_VISTA = 'panelAlumnosVista';
@@ -70,6 +69,10 @@ interface DeporteFila {
   medias: number | null;
   /** Apto para examen en la disciplina. */
   apto: boolean;
+  /** Cumple el tiempo mínimo en su grado (solo lo manda el listado). */
+  cumpleTiempo: boolean;
+  /** Requisitos para pasar de grado bajo el grado (D1); null sin ninguno cumplido o sin grado. */
+  requisitos: RequisitosGrado | null;
   /** Disciplina con grados y sin grado asignado: hoy se ve «Sin grado». */
   sinGrado: boolean;
   tiempoConGrado: string;
@@ -78,6 +81,21 @@ interface DeporteFila {
   antiguedad: string;
   /** Solo en las disciplinas con grados, como hoy; «N/A» si no hay. */
   categoria: string | null;
+}
+
+/**
+ * «Tiempo» y «Apto/Apta» (o «Listo/Lista» con las 10 medias sin apto) bajo el grado, en la card del listado (D1 de
+ * `boceto-cumple-tiempo-tarjetas.html`). La línea solo sale con al menos uno cumplido.
+ */
+interface RequisitosGrado {
+  tiempo: boolean;
+  /** `si`: apto; `lista`: 10 medias sin apto; `no`: pendiente. */
+  examen: 'si' | 'lista' | 'no';
+  textoExamen: string;
+  /** Tiempo y apto: el grado pasa a peso 600. */
+  completos: boolean;
+  /** Para el lector: «Para pasar de grado: tiempo cumplido; apta para examen.». */
+  textoOculto: string;
 }
 
 interface FilaAlumno {
@@ -127,7 +145,6 @@ const OPCIONES_HERRAMIENTAS: ReadonlyArray<{ seccion: SeccionHerramientas; etiqu
   standalone: true,
   imports: [
     CinturonComponent,
-    DistintivoExamenComponent,
     RouterLink,
     GenerarInformePanelComponent,
     VisorPdfComponent,
@@ -688,6 +705,7 @@ export class AlumnosComponent implements OnInit, OnDestroy {
     const principal = principalDe(activos);
     const detalle = a?.activo === false ? ordenarDeportes(todos) : activos;
     const edad = a?.fechaNacimiento ? calcularEdad(a.fechaNacimiento) : NaN;
+    const genero: string | null = typeof a?.genero === 'string' ? a.genero : null;
     return {
       id: a.id,
       nombre: `${a?.nombre ?? ''} ${a?.apellidos ?? ''}`.trim(),
@@ -697,17 +715,20 @@ export class AlumnosComponent implements OnInit, OnDestroy {
       edad: Number.isFinite(edad) ? plural(edad, 'año', 'años') : '',
       fechaBaja: a?.fechaBaja ? fecha(a.fechaBaja) : '',
       activo: activos.length > 0,
-      deportes: activos.map((d, i) => this.deporteFila(d, i === 0, hoy)),
-      detalle: detalle.map((d, i) => this.deporteFila(d, i === 0 && d.activo !== false, hoy)),
+      deportes: activos.map((d, i) => this.deporteFila(d, i === 0, hoy, genero)),
+      detalle: detalle.map((d, i) => this.deporteFila(d, i === 0 && d.activo !== false, hoy, genero)),
       tarifa: principal ? this.nombreTarifa(principal.tipoTarifa) : '',
       antiguedad: principal ? antiguedad(principal.fechaAltaInicial || principal.fechaAlta, hoy) : '',
       licencia: estadoLicencia(principal, principal ? this.catalogo.requiereLicencia(principal.deporte) : false, hoy),
-      genero: typeof a?.genero === 'string' ? a.genero : null,
+      genero,
     };
   }
 
-  private deporteFila(d: AlumnoDeporteDTO, principal: boolean, hoy: Date): DeporteFila {
+  private deporteFila(d: AlumnoDeporteDTO, principal: boolean, hoy: Date, genero: string | null): DeporteFila {
     const conGrados = !this.catalogo.sinGrados(d.deporte);
+    const medias = conGrados && d.grado ? mediasVisibles(d) : null;
+    const apto = d.aptoParaExamen === true;
+    const cumpleTiempo = d.cumpleTiempo === true;
     return {
       codigo: d.deporte,
       nombre: this.catalogo.etiquetaDisciplina(d.deporte),
@@ -715,8 +736,10 @@ export class AlumnosComponent implements OnInit, OnDestroy {
       principal,
       activo: d.activo !== false,
       grado: conGrados && d.grado ? gradoFila(d.grado, d.deporte) : null,
-      medias: conGrados && d.grado ? mediasVisibles(d) : null,
-      apto: d.aptoParaExamen === true,
+      medias,
+      apto,
+      cumpleTiempo,
+      requisitos: conGrados && d.grado ? requisitosGrado(cumpleTiempo, apto, medias, genero) : null,
       sinGrado: conGrados && !d.grado,
       tiempoConGrado: conGrados ? tiempoConGrado(d.fechaGrado, hoy) : '',
       tarifa: this.nombreTarifa(d.tipoTarifa),
@@ -738,6 +761,30 @@ export class AlumnosComponent implements OnInit, OnDestroy {
     const i = this.catalogo.disciplinasActivas().findIndex((d) => d.codigo === codigo);
     return i >= 0 && i < 4 ? `alumnos__disc--${i + 1}` : 'alumnos__disc--otra';
   }
+}
+
+/** D1: null sin ningún requisito cumplido (ni «Listo»); sin línea se lee «aún nada». */
+function requisitosGrado(tiempo: boolean, apto: boolean, medias: number | null, genero: string | null): RequisitosGrado | null {
+  const lista = !apto && medias === MEDIAS_COMPLETAS;
+  if (!tiempo && !apto && !lista) {
+    return null;
+  }
+  const examen = apto ? 'si' : lista ? 'lista' : 'no';
+  const listo = textoListo(genero);
+  const textoExamen = examen === 'lista' ? listo.split(' ')[0] : mayuscula(textoApto(genero));
+  const sentidoExamen =
+    examen === 'si' ? `${textoApto(genero)} para examen` : examen === 'lista' ? `${listo.toLowerCase()}, sin apto` : 'sin apto';
+  return {
+    tiempo,
+    examen,
+    textoExamen,
+    completos: tiempo && apto,
+    textoOculto: `Para pasar de grado: ${tiempo ? 'tiempo cumplido' : 'tiempo sin cumplir'}; ${sentidoExamen}.`,
+  };
+}
+
+function mayuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function leerVista(): Vista {

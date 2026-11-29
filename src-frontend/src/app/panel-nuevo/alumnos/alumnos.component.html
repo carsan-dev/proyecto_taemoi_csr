@@ -136,23 +136,45 @@
             <p class="alumnos__linea2">
               <span class="alumnos__num-deportes" role="img" data-cifras
                 [attr.aria-label]="plural(f.deportes.length, 'disciplina', 'disciplinas')">{{ numero(f.deportes.length) }}</span>
+              <span class="alumnos__discs">
               @for (d of f.deportes; track d.codigo) {
               <span class="alumnos__disciplina">
-                <span class="alumnos__punto" [class]="d.claseDisciplina" aria-hidden="true"></span>
-                <span>{{ d.nombre }}</span>
+                <span class="alumnos__disc-nombre">
+                  <span class="alumnos__punto" [class]="d.claseDisciplina" aria-hidden="true"></span>
+                  <span>{{ d.nombre }}</span>
+                </span>
                 @if (d.grado) {
                 <pn-cinturon class="alumnos__cinto" [color1]="d.grado.color1" [color2]="d.grado.color2" [medias]="d.medias" [codigoGrado]="d.grado.codigo" />
-                <span class="alumnos__grado">{{ d.grado.nombre }}@if (d.medias !== null) {<span class="alumnos__oculto">, {{ textoOcultoRallas(d.medias) }}</span>}</span>
-                @if (d.medias === 10) { <pn-distintivo-examen data-listo [genero]="f.genero" [apto]="d.apto" /> }
-                } @else if (d.sinGrado) {
-                <span class="alumnos__grado">sin grado</span>
                 }
-                @if (d.principal && f.deportes.length > 1) {
-                <i class="bi bi-star-fill alumnos__estrella" aria-hidden="true"></i><span class="alumnos__oculto">(principal)</span>
+                @if (d.grado || d.sinGrado || (d.principal && f.deportes.length > 1)) {
+                <span class="alumnos__disc-grado">
+                  @if (d.grado) {
+                  <span class="alumnos__grado" [class.alumnos__grado--listo]="d.requisitos?.completos">{{ d.grado.nombre }}@if (d.medias !== null) {<span class="alumnos__oculto">, {{ textoOcultoRallas(d.medias) }}</span>}</span>
+                  } @else if (d.sinGrado) {
+                  <span class="alumnos__grado">sin grado</span>
+                  }
+                  @if (d.principal && f.deportes.length > 1) {
+                  <i class="bi bi-star-fill alumnos__estrella" aria-hidden="true"></i><span class="alumnos__oculto">(principal)</span>
+                  }
+                </span>
+                }
+                @if (d.requisitos; as r) {
+                <span class="alumnos__requisitos">
+                  <span class="alumnos__oculto">{{ r.textoOculto }}</span>
+                  <span class="alumnos__req" data-req="tiempo" [class.alumnos__req--si]="r.tiempo" [class.alumnos__req--no]="!r.tiempo" aria-hidden="true">
+                    @if (r.tiempo) {<svg class="alumnos__marca alumnos__marca--si" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="8" /><path d="m4.6 8.3 2.3 2.3 4.6-5" /></svg>} @else {<svg class="alumnos__marca alumnos__marca--no" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="6.6" /></svg>}Tiempo
+                  </span>
+                  <span class="alumnos__req" data-req="examen" [class]="'alumnos__req--' + r.examen" aria-hidden="true">
+                    @if (r.examen === 'si') {<svg class="alumnos__marca alumnos__marca--si" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="8" /><path d="m4.6 8.3 2.3 2.3 4.6-5" /></svg>} @else if (r.examen === 'lista') {<svg class="alumnos__marca alumnos__marca--lista" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="7.1" /><path d="m4.9 8.3 2.1 2.1 4.1-4.6" /></svg>} @else {<svg class="alumnos__marca alumnos__marca--no" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="6.6" /></svg>}{{ r.textoExamen }}
+                  </span>
+                </span>
                 }
               </span>
               }
+              </span>
               @if (f.deportes.length === 0) {<span class="alumnos__dato">Sin disciplinas activas</span>}
+              @if (f.tarifa || f.antiguedad || f.licencia) {
+              <span class="alumnos__meta">
               @if (f.tarifa) {<span class="alumnos__dato"><span class="alumnos__etiqueta">Tarifa</span> {{ f.tarifa }}</span>}
               @if (f.antiguedad) {
               <span class="alumnos__dato" data-cifras><span class="alumnos__etiqueta">Antigüedad</span> {{ f.antiguedad }}</span>
@@ -161,6 +183,8 @@
               <span class="alumnos__licencia" [class]="'alumnos__licencia--' + f.licencia.clave">
                 @if (f.licencia.clave === 'con') {<i class="bi bi-check2" aria-hidden="true"></i>}
                 {{ f.licencia.texto }}
+              </span>
+              }
               </span>
               }
             </p>

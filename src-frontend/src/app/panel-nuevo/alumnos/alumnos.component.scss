@@ -506,6 +506,198 @@
   color: var(--pn-bien);
 }
 
+// ------------------------------------------------------------------ zona del grado (D1, boceto-cumple-tiempo-tarjetas.html)
+
+// Cada disciplina es una rejilla: nombre | cinturón (56 px) | grado, y debajo los requisitos, que arrancan en el borde
+// izquierdo del cinturón. Tarifa, antigüedad y licencia van en su propio grupo (`alumnos__meta`): nunca comparten
+// renglón con un grado si no caben enteras a su lado. El contador de disciplinas cuelga a la izquierda, a la altura de la
+// primera.
+.alumnos__linea2 {
+  align-items: flex-start;
+  column-gap: 24px;
+  row-gap: 8px;
+
+  .alumnos__num-deportes {
+    flex: none;
+    margin-right: -10px;
+  }
+
+  .alumnos__disciplina {
+    display: grid;
+    grid-template-columns: max-content 56px max-content;
+    align-items: center;
+    gap: 0;
+  }
+
+  .alumnos__cinto {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: 0;
+  }
+}
+
+.alumnos__discs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 28px;
+  row-gap: 8px;
+  min-width: 0;
+}
+
+.alumnos__disc-nombre {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+  white-space: nowrap;
+}
+
+.alumnos__disc-grado {
+  grid-column: 3;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+
+.alumnos__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  min-height: 20px;
+}
+
+// Con tiempo y apto, el grado en tinta y 600: «lo puedo pasar» se ve desde la columna sin leer la línea.
+.alumnos__grado--listo {
+  color: var(--pn-tinta);
+  font-weight: 600;
+}
+
+// Requisitos de 12 px: cumplido, check en círculo de acento y texto en tinta; pendiente, aro hueco y texto en tinta-2
+// (tinta-3 no llega a AA en 12 px; el aro sí, como gráfico); «Listo/Lista», aro de acento con su marca.
+.alumnos__requisitos {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 2px;
+  margin-top: 4px;
+  font: 400 0.75rem / 1rem var(--pn-fuente-cuerpo);
+}
+
+.alumnos__req {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pn-tinta-2);
+  white-space: nowrap;
+}
+
+.alumnos__req--si,
+.alumnos__req--lista {
+  color: var(--pn-tinta);
+}
+
+.alumnos__marca {
+  flex: none;
+
+  path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.alumnos__marca--si {
+  circle {
+    fill: var(--pn-acento);
+  }
+
+  path {
+    stroke: var(--pn-superficie);
+    stroke-width: 1.9;
+  }
+}
+
+.alumnos__marca--no circle {
+  fill: none;
+  stroke: var(--pn-tinta-3);
+  stroke-width: 1.5;
+}
+
+.alumnos__marca--lista {
+  circle {
+    fill: var(--pn-superficie);
+    stroke: var(--pn-acento);
+    stroke-width: 1.6;
+  }
+
+  path {
+    stroke: var(--pn-acento);
+    stroke-width: 1.8;
+  }
+}
+
+// Estrecho (tarjetas y móvil): una rejilla común a todas las disciplinas del alumno. La disciplina en su renglón; debajo,
+// el cinturón alineado con su punto y el grado; debajo, los requisitos. Así ningún grado largo («Naranja-verde») se parte
+// ni empuja la estrella fuera de la card.
+@mixin zona-grado-estrecha {
+  .alumnos__discs {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 12px;
+  }
+
+  .alumnos__linea2 .alumnos__disciplina {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .alumnos__meta {
+    flex-basis: 100%;
+  }
+
+  .alumnos__disc-nombre {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 0 0 5px;
+  }
+
+  .alumnos__linea2 .alumnos__cinto {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .alumnos__disc-grado {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .alumnos__requisitos {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+.alumnos__lista--tarjetas {
+  @include zona-grado-estrecha;
+}
+
+@media (max-width: 767.98px) {
+  @include zona-grado-estrecha;
+}
+
 // ------------------------------------------------------------------ pendiente
 
 .alumnos__pendiente {
