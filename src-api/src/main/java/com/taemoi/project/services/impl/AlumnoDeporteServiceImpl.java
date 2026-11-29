@@ -405,11 +405,13 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		rallas.ponerACeroPorCambioDeGrado(alumnoDeporte, gradoAnterior, grado == null ? null : grado.getId());
 
 		// «Apto quitado a mano» (V32_11): solo un grado distinto lo limpia (con el mismo, como un cambio de fecha).
+		// Con otro grado tampoco se arrastra el apto del anterior: se decide de nuevo por la regla automática.
 		if (!java.util.Objects.equals(gradoAnterior, grado == null ? null : grado.getId())) {
 			alumnoDeporte.setAptoQuitadoAMano(false);
+			alumnoDeporte.setAptoParaExamen(false);
 		}
 		// Recalcular aptitud para examen
-		alumnoDeporte.recalcularApto(esAptoParaExamen(alumnoDeporte));
+		recalcularAptoAutomatico(alumnoDeporte);
 
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
@@ -452,7 +454,7 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		alumnoDeporte.setFechaGrado(fechaGrado);
 
 		// Recalcular aptitud para examen basado en la nueva fecha; si una persona lo quitó (V32_11), sigue sin apto
-		alumnoDeporte.recalcularApto(esAptoParaExamen(alumnoDeporte));
+		recalcularAptoAutomatico(alumnoDeporte);
 
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
@@ -764,7 +766,16 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 	@Override
 	public boolean esAptoParaExamen(AlumnoDeporte alumnoDeporte) {
-		return cumpleTiempoEnGrado(alumnoDeporte);
+		return cumpleTiempoEnGrado(alumnoDeporte) && alumnoDeporte.permiteAptoAutomatico();
+	}
+
+	/**
+	 * Recálculo del apto sin una persona (cambio de grado o de fecha): la misma regla que {@link #esAptoParaExamen},
+	 * sin quitar el apto que puso una persona cuando lo único que falta es lo de las rallas o el grado es PUM o DAN
+	 * ({@link AlumnoDeporte#recalcularApto(boolean, boolean)}).
+	 */
+	private void recalcularAptoAutomatico(AlumnoDeporte alumnoDeporte) {
+		alumnoDeporte.recalcularApto(cumpleTiempoEnGrado(alumnoDeporte), alumnoDeporte.permiteAptoAutomatico());
 	}
 
 	@Override
@@ -816,7 +827,7 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		for (AlumnoDeporte alumnoDeporte : deportes) {
 			if (alumnoDeporte.getActivo()) {
 				// Mismo recálculo que el cambio de fecha: si una persona lo quitó (V32_11), sigue sin apto
-				alumnoDeporte.recalcularApto(esAptoParaExamen(alumnoDeporte));
+				recalcularAptoAutomatico(alumnoDeporte);
 				alumnoDeporteRepository.save(alumnoDeporte);
 			}
 		}

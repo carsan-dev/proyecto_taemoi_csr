@@ -359,17 +359,22 @@ public interface AlumnoDeporteService {
 	String calcularSiguienteGrado(AlumnoDeporte alumnoDeporte);
 
 	/**
-	 * Verifica si un alumno es apto para examen en un deporte específico
+	 * Si el apto AUTOMÁTICO (sin una persona: alta, cambio de grado o de fecha) lo pondría: cumple el tiempo del grado
+	 * ({@link #cumpleTiempoEnGrado}) y la regla del 29/11 lo permite
+	 * ({@link com.taemoi.project.entities.ReglaRallas#permiteAptoAutomatico}: nunca en PUM ni DAN; con rallas activas,
+	 * solo con las 10 medias). La tarea nocturna aplica la misma regla. No mira el apto guardado ni el «apto quitado a
+	 * mano».
 	 *
 	 * @param alumnoDeporte AlumnoDeporte a verificar
-	 * @return true si es apto para examen
+	 * @return true si el apto automático lo pondría
 	 */
 	boolean esAptoParaExamen(AlumnoDeporte alumnoDeporte);
 
 	/**
-	 * Si la inscripción ya lleva en su grado los meses mínimos para examinarse, sin mirar el apto guardado: es la regla
-	 * de {@link #esAptoParaExamen} sin nada más (disciplina con grados, grado y fecha de grado, meses del grado según
-	 * el grupo de edad y el plazo cumplido hoy). Un alumno al que el profesor le quitó el apto sigue cumpliendo.
+	 * Si la inscripción ya lleva en su grado los meses mínimos para examinarse, sin mirar el apto guardado: es la parte
+	 * de tiempo de {@link #esAptoParaExamen}, sin la de rallas, PUM y DAN (disciplina con grados, grado y fecha de grado,
+	 * meses del grado según el grupo de edad y el plazo cumplido hoy). Un alumno al que el profesor le quitó el apto
+	 * sigue cumpliendo.
 	 */
 	boolean cumpleTiempoEnGrado(AlumnoDeporte alumnoDeporte);
 

@@ -44,5 +44,34 @@ class ReglaRallasTest {
 	@ValueSource(strings = { "DANZA", "PUMA", "AMARILLO_DANES" })
 	void soloElSufijo_cuenta(String codigo) {
 		assertTrue(ReglaRallas.gradoLlevaRallas(codigo));
+		assertFalse(ReglaRallas.esPumODan(codigo));
+	}
+
+	// ------------------------------------------------------------------ apto automático (decisión del 29/11)
+
+	@ParameterizedTest
+	@ValueSource(strings = { "ROJO_NEGRO_1_PUM", "NEGRO_1_DAN", "negro_2_dan", " NEGRO_1_DAN ", "PUM", "DAN" })
+	void pumYDan_nuncaAptoAutomatico_conRallasONo_yConLasDiezMedias(String codigo) {
+		assertTrue(ReglaRallas.esPumODan(codigo));
+		assertFalse(ReglaRallas.permiteAptoAutomatico(Boolean.TRUE, codigo, 10));
+		assertFalse(ReglaRallas.permiteAptoAutomatico(Boolean.FALSE, codigo, 10));
+		assertFalse(ReglaRallas.permiteAptoAutomatico(null, codigo, 0));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "BLANCO", "NARANJA_VERDE", "ROJO" })
+	void conRallas_soloConLasDiezMedias(String codigo) {
+		assertTrue(ReglaRallas.permiteAptoAutomatico(Boolean.TRUE, codigo, ReglaRallas.MAXIMO));
+		assertFalse(ReglaRallas.permiteAptoAutomatico(Boolean.TRUE, codigo, 9));
+		assertFalse(ReglaRallas.permiteAptoAutomatico(Boolean.TRUE, codigo, 0));
+		assertFalse(ReglaRallas.permiteAptoAutomatico(Boolean.TRUE, codigo, null));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "BLANCO", "NARANJA_VERDE", "ROJO" })
+	void sinRallas_noMiraLasMedias(String codigo) {
+		assertTrue(ReglaRallas.permiteAptoAutomatico(Boolean.FALSE, codigo, 0));
+		assertTrue(ReglaRallas.permiteAptoAutomatico(null, codigo, null));
+		assertTrue(ReglaRallas.permiteAptoAutomatico(Boolean.FALSE, codigo, 10));
 	}
 }

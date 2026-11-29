@@ -1115,8 +1115,12 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 		return alumnoDeporteService.calcularSiguienteGrado(ad);
 	}
 
+	/**
+	 * La tabla de meses por grado y grupo de edad: «cumple el tiempo». Desde la decisión del 29/11 el apto automático
+	 * ({@code esAptoParaExamen}) además nunca se pone en PUM ni DAN, así que la tabla se mide con el tiempo solo.
+	 */
 	private boolean apto(String disciplina, String codigo, int anioNacimiento, LocalDate fechaGrado) {
-		return alumnoDeporteService.esAptoParaExamen(inscripcionEnMemoria(disciplina, codigo, anioNacimiento, fechaGrado));
+		return alumnoDeporteService.cumpleTiempoEnGrado(inscripcionEnMemoria(disciplina, codigo, anioNacimiento, fechaGrado));
 	}
 
 	/** Inscripción sin guardar, con el grado real del catálogo de la disciplina. */
