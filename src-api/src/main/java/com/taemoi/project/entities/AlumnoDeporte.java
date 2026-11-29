@@ -253,11 +253,17 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 	}
 
 	/**
-	 * Apto recalculado por la regla de meses (cambio de fecha de grado): si una persona lo quitó, se queda sin apto; si
-	 * no, el resultado de la regla. No toca el indicador.
+	 * Apto recalculado sin una persona (cambio de grado o de fecha de grado): si una persona lo quitó o no cumple los
+	 * meses, sin apto, como siempre. Si cumple los meses, apto solo si la regla automática lo permite
+	 * ({@link #permiteAptoAutomatico()}: nunca en PUM ni DAN; con rallas, solo con las 10 medias); si no lo permite, se
+	 * queda como estaba: ni lo pone ni quita el que puso una persona. No toca el indicador.
 	 */
-	public void recalcularApto(boolean cumpleLosMeses) {
-		this.aptoParaExamen = cumpleLosMeses && !Boolean.TRUE.equals(aptoQuitadoAMano);
+	public void recalcularApto(boolean cumpleLosMeses, boolean reglaAutomaticaLoPermite) {
+		if (!cumpleLosMeses || Boolean.TRUE.equals(aptoQuitadoAMano)) {
+			this.aptoParaExamen = false;
+		} else if (reglaAutomaticaLoPermite) {
+			this.aptoParaExamen = true;
+		}
 	}
 
 	public Boolean getActivo() {
@@ -326,6 +332,16 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 	public boolean aplicaRallas() {
 		return ReglaRallas.aplica(disciplina == null ? null : disciplina.getRallasActivas(),
 				grado == null ? null : grado.getCodigo());
+	}
+
+	/**
+	 * La regla del apto automático lo permite (además del tiempo, que no mira): {@link ReglaRallas#permiteAptoAutomatico}
+	 * con la disciplina, el grado y las medias rallas guardadas de esta inscripción.
+	 */
+	@JsonIgnore
+	public boolean permiteAptoAutomatico() {
+		return ReglaRallas.permiteAptoAutomatico(disciplina == null ? null : disciplina.getRallasActivas(),
+				grado == null ? null : grado.getCodigo(), mediasRallas);
 	}
 
 	/** Medias rallas si se usan ({@link #aplicaRallas()}); si no, {@code null} (se conservan, ocultas). */

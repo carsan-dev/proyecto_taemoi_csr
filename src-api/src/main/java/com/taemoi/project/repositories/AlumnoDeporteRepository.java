@@ -132,16 +132,21 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 		java.util.Date getFechaNacimiento();
 
 		String getDisciplina();
+
+		Boolean getRallasActivas();
+
+		Integer getMediasRallas();
 	}
 
 	/**
 	 * Inscripciones de la escuela activa que podrían pasar a apto por tiempo: activas, aún no aptas, sin el apto quitado a
-	 * mano (V32_11), con grado y fecha de grado. Una sola consulta (sin entidades, sin N+1); los meses de cada grado los
-	 * decide el servicio.
+	 * mano (V32_11), con grado y fecha de grado. Una sola consulta (sin entidades, sin N+1); los meses de cada grado y la
+	 * regla de rallas, PUM y DAN los decide el servicio.
 	 */
 	@Query("""
 			SELECT ad.id AS id, g.id AS gradoId, g.codigo AS codigoGrado, ad.fechaGrado AS fechaGrado,
-			       a.fechaNacimiento AS fechaNacimiento, d.codigo AS disciplina
+			       a.fechaNacimiento AS fechaNacimiento, d.codigo AS disciplina, d.rallasActivas AS rallasActivas,
+			       ad.mediasRallas AS mediasRallas
 			FROM AlumnoDeporte ad JOIN ad.alumno a JOIN ad.disciplina d JOIN ad.grado g
 			WHERE ad.activo = TRUE AND ad.aptoParaExamen = FALSE AND ad.aptoQuitadoAMano = FALSE
 			  AND ad.fechaGrado IS NOT NULL
@@ -150,15 +155,26 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 
 	/**
 	 * Apto por tiempo: solo pone {@code TRUE}, y solo si la inscripción sigue en el grado y la fecha de grado leídos, aún
-	 * no era apta y nadie le quitó el apto a mano (V32_11). Así un cambio de grado o de fecha, un apto puesto a mano o
-	 * una retirada hecha entre la lectura y la escritura no se pisa: 0 filas. Las medias rallas y el indicador no se
-	 * tocan. Nativa y con {@code organizacion_id} explícito, como las de rallas.
+	 * no era apta y nadie le quitó el apto a mano (V32_11). Además, con lo que hay en la base al escribir, la regla del
+	 * apto automático ({@code ReglaRallas#permiteAptoAutomatico}, decisión del 29/11): el grado no es PUM ni DAN (por su
+	 * código, como {@code ReglaRallas}: {@code PUM}, {@code DAN} o acabado en {@code _PUM} / {@code _DAN}, sin distinguir
+	 * mayúsculas ni espacios de los extremos) y, si la disciplina tiene las rallas activas y el grado las lleva, las 10
+	 * medias. Así un cambio de grado o de fecha, un apto puesto a mano, una retirada, una bajada de medias o un cambio de
+	 * las rallas de la disciplina hecho entre la lectura y la escritura no se pisa: 0 filas. Las medias rallas y el
+	 * indicador no se tocan. Nativa y con {@code organizacion_id} explícito, como las de rallas.
 	 */
 	@Modifying
 	@Query(value = """
 			UPDATE alumno_deporte SET apto_para_examen = TRUE
 			WHERE id = :id AND organizacion_id = :organizacion AND grado_id = :grado AND fecha_grado = :fechaGrado
-			  AND activo = TRUE AND apto_para_examen = FALSE AND apto_quitado_a_mano = FALSE""",
+			  AND activo = TRUE AND apto_para_examen = FALSE AND apto_quitado_a_mano = FALSE
+			  AND EXISTS (
+			    SELECT 1 FROM grado g JOIN disciplina d ON d.id = alumno_deporte.disciplina_id
+			    WHERE g.id = alumno_deporte.grado_id
+			      AND UPPER(TRIM(g.codigo)) NOT IN ('PUM', 'DAN')
+			      AND UPPER(TRIM(g.codigo)) NOT LIKE '%!_PUM' ESCAPE '!'
+			      AND UPPER(TRIM(g.codigo)) NOT LIKE '%!_DAN' ESCAPE '!'
+			      AND (d.rallas_activas = FALSE OR TRIM(g.codigo) = '' OR alumno_deporte.medias_rallas = 10))""",
 			nativeQuery = true)
 	int marcarAptoPorTiempo(@Param("id") Long id, @Param("organizacion") Long organizacion, @Param("grado") Long grado,
 			@Param("fechaGrado") java.time.LocalDate fechaGrado);

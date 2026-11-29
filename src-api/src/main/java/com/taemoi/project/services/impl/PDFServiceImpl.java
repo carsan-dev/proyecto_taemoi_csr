@@ -100,7 +100,7 @@ public class PDFServiceImpl implements PDFService {
 	@Autowired
 	private com.taemoi.project.services.ProgresionGradosService progresionGrados;
 
-	/** La regla de «cumple el tiempo en su grado» (la de {@code esAptoParaExamen} sin el apto), para marcar los PDF. */
+	/** La regla de «cumple el tiempo en su grado» ({@code cumpleTiempoEnGrado}: sin el apto ni las rallas), para marcar los PDF. */
 	@Autowired
 	private com.taemoi.project.services.AlumnoDeporteService alumnoDeporteService;
 

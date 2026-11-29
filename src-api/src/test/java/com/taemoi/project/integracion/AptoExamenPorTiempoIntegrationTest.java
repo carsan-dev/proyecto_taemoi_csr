@@ -34,8 +34,9 @@ import com.taemoi.project.services.AptoExamenPorTiempoService;
 
 /**
  * Tarea nocturna «apto por tiempo» contra MySQL: solo añade apto a las inscripciones activas que ya cumplen los meses de
- * su grado (misma regla que {@code AlumnoDeporteServiceImpl#esAptoParaExamen}), nunca lo quita, no toca las medias
- * rallas, cada organización con la suya y sin pisar un cambio de grado o de fecha hecho entre la lectura y la escritura.
+ * su grado (misma regla que {@code AlumnoDeporteServiceImpl#esAptoParaExamen}), nunca en PUM ni DAN y, con rallas
+ * activas, solo con las 10 medias (decisión del 29/11). Nunca lo quita, no toca las medias rallas, cada organización con
+ * la suya y sin pisar un cambio de grado, de fecha, de medias o de rallas hecho entre la lectura y la escritura.
  *
  * <p>Dos escuelas sintéticas (A y B) con el mismo sistema de grados que la organización 1 en lo que importa aquí
  * (NARANJA 4/6, NARANJA_VERDE 4/—, ROJO 12/12) y un grado sin meses. «Hoy» es el día real: la tarea usa
@@ -410,7 +411,178 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 		assertTrue(apto(ad));
 	}
 
+	// ------------------------------------------------------------------ rallas, PUM y DAN (decisión del 29/11)
+	// Sin persona, el apto solo se pone si además de cumplir el tiempo: nunca en PUM ni DAN; con rallas activas (y grado
+	// que las lleva), solo con las 10 medias; sin rallas, basta el tiempo.
+
+	@Test
+	void conRallasActivas_tiempoCumplido_conNueveMediasNo_yConDiezSi() {
+		Escuela r = escuela("it-apto-rallas");
+		rallas(r, true);
+		long nueve = inscripcion(r, nacidoMenor, r.naranjaVerde, hoy.minusMonths(5));
+		long diez = inscripcion(r, nacidoMenor, r.naranjaVerde, hoy.minusMonths(5));
+		long diezSinTiempo = inscripcion(r, nacidoMenor, r.naranjaVerde, hoy.minusMonths(1));
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 9 WHERE id = ?", nueve);
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 10 WHERE id IN (?, ?)", diez, diezSinTiempo);
+
+		AptoExamenPorTiempoService.Resultado res = servicio.marcarAptosPorTiempo(r.org);
+		assertEquals(3, res.candidatas());
+		assertEquals(1, res.marcadas());
+		assertFalse(apto(nueve), "9 medias: el tiempo no basta");
+		assertEquals(9, medias(nueve));
+		assertFalse(quitado(nueve));
+		assertTrue(apto(diez));
+		assertEquals(10, medias(diez), "las medias no se tocan");
+		assertFalse(apto(diezSinTiempo), "10 medias sin el tiempo: no");
+	}
+
+	@Test
+	void conRallasInactivas_bastaElTiempo_aunqueNoTengaMedias() {
+		Escuela r = escuela("it-apto-sin-rallas");
+		rallas(r, false);
+		long ad = inscripcion(r, nacidoMenor, r.naranjaVerde, hoy.minusMonths(5));
+		assertEquals(1, servicio.marcarAptosPorTiempo(r.org).marcadas());
+		assertTrue(apto(ad));
+		assertEquals(0, medias(ad));
+	}
+
+	@Test
+	void pumYDan_conElTiempoCumplido_nuncaAutomatico_conRallasActivasOInactivas() {
+		Escuela p = escuela("it-apto-pum-dan");
+		long pum = inscripcion(p, nacidoMenor, p.pum, hoy.minusMonths(30));
+		long dan = inscripcion(p, nacidoAdulto, p.dan, hoy.minusMonths(30));
+		long danConDiez = inscripcion(p, nacidoAdulto, p.dan, hoy.minusMonths(30));
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 10 WHERE id = ?", danConDiez);
+		long control = inscripcion(p, nacidoMenor, p.naranjaVerde, hoy.minusMonths(5));
+
+		AptoExamenPorTiempoService.Resultado sinRallas = servicio.marcarAptosPorTiempo(p.org);
+		assertEquals(4, sinRallas.candidatas());
+		assertEquals(1, sinRallas.marcadas());
+		assertTrue(apto(control), "control: grado de color sin rallas, basta el tiempo");
+		assertFalse(apto(pum), "1º PUM sin rallas");
+		assertFalse(apto(dan), "1º DAN sin rallas");
+		assertFalse(apto(danConDiez), "1º DAN sin rallas, con 10 medias guardadas");
+
+		rallas(p, true);
+		AptoExamenPorTiempoService.Resultado conRallas = servicio.marcarAptosPorTiempo(p.org);
+		assertEquals(3, conRallas.candidatas());
+		assertEquals(0, conRallas.marcadas());
+		assertFalse(apto(pum), "1º PUM con rallas");
+		assertFalse(apto(dan), "1º DAN con rallas");
+		assertFalse(apto(danConDiez), "1º DAN con rallas y 10 medias");
+		assertFalse(quitado(pum));
+	}
+
+	@Test
+	void laEscritura_noPisaUnaBajadaDeMediasNiUnCambioDeRallasHechoEntreMedias() {
+		Escuela g = escuela("it-apto-guarda-rallas");
+		rallas(g, true);
+		LocalDate leida = hoy.minusMonths(5);
+
+		// Leída con 10 medias; baja a 9 antes de escribir: 0 filas. Vuelve a 10: 1 fila.
+		long ad = inscripcion(g, nacidoMenor, g.naranjaVerde, leida);
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 9 WHERE id = ?", ad);
+		assertEquals(0, marcar(g.org, ad, g.naranjaVerde, leida));
+		assertFalse(apto(ad));
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 10 WHERE id = ?", ad);
+		assertEquals(1, marcar(g.org, ad, g.naranjaVerde, leida));
+		assertTrue(apto(ad));
+
+		// Leída con las rallas apagadas (bastaba el tiempo) y encendidas antes de escribir, con 9 medias: 0 filas.
+		long otra = inscripcion(g, nacidoMenor, g.naranjaVerde, leida);
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 9 WHERE id = ?", otra);
+		assertEquals(0, marcar(g.org, otra, g.naranjaVerde, leida));
+		assertFalse(apto(otra));
+		rallas(g, false);
+		assertEquals(1, marcar(g.org, otra, g.naranjaVerde, leida));
+		assertTrue(apto(otra));
+	}
+
+	@Test
+	void laEscritura_nuncaPoneAptoEnPumODan_niSiElGradoPasaASerloEntreMedias() {
+		Escuela g = escuela("it-apto-guarda-pum");
+		LocalDate leida = hoy.minusMonths(30);
+		long pum = inscripcion(g, nacidoMenor, g.pum, leida);
+		long dan = inscripcion(g, nacidoAdulto, g.dan, leida);
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 10 WHERE id IN (?, ?)", pum, dan);
+		assertEquals(0, marcar(g.org, pum, g.pum, leida), "PUM sin rallas");
+		assertEquals(0, marcar(g.org, dan, g.dan, leida), "DAN sin rallas");
+		rallas(g, true);
+		assertEquals(0, marcar(g.org, pum, g.pum, leida), "PUM con rallas y 10 medias");
+		assertEquals(0, marcar(g.org, dan, g.dan, leida), "DAN con rallas y 10 medias");
+		assertFalse(apto(pum));
+		assertFalse(apto(dan));
+		rallas(g, false);
+
+		// El código del grado cambia en el catálogo entre la lectura y la escritura (en minúsculas o no): 0 filas.
+		LocalDate leidaRojo = hoy.minusMonths(13);
+		long rojo = inscripcion(g, nacidoAdulto, g.rojo, leidaRojo);
+		jdbc.update("UPDATE grado SET codigo = 'rojo_negro_9_pum' WHERE id = ?", g.rojo);
+		assertEquals(0, marcar(g.org, rojo, g.rojo, leidaRojo));
+		jdbc.update("UPDATE grado SET codigo = 'NEGRO_9_DAN' WHERE id = ?", g.rojo);
+		assertEquals(0, marcar(g.org, rojo, g.rojo, leidaRojo));
+		assertFalse(apto(rojo));
+		jdbc.update("UPDATE grado SET codigo = 'ROJO' WHERE id = ?", g.rojo);
+		assertEquals(1, marcar(g.org, rojo, g.rojo, leidaRojo));
+		assertTrue(apto(rojo));
+	}
+
+	@Test
+	void cambioDeFechaDeGrado_aplicaLaMismaRegla_sinQuitarElAptoPuestoAMano() {
+		Escuela f = escuela("it-apto-fecha");
+		// 1º PUM sin rallas: la fecha nueva cumple el tiempo, pero el apto no se pone solo.
+		long pum = inscripcion(f, nacidoMenor, f.pum, hoy.minusMonths(1));
+		long alumnoPum = alumnoDe(pum);
+		fechaGrado(f, alumnoPum, hoy.minusMonths(30));
+		assertFalse(apto(pum));
+		// Puesto a mano: otra fecha que cumple el tiempo no lo quita.
+		transacciones.escribir(f.org, () -> alumnoDeportes.actualizarAptoParaExamen(alumnoPum, "TAEKWONDO", true));
+		fechaGrado(f, alumnoPum, hoy.minusMonths(31));
+		assertTrue(apto(pum), "no quita el apto puesto por una persona");
+		// Una fecha sin el tiempo lo quita, como siempre.
+		fechaGrado(f, alumnoPum, hoy);
+		assertFalse(apto(pum));
+		assertFalse(quitado(pum), "recalcular no es una persona quitándolo");
+
+		// Rallas activas: el tiempo con 9 medias no lo pone; con 10, sí.
+		rallas(f, true);
+		long nv = inscripcion(f, nacidoMenor, f.naranjaVerde, hoy.minusMonths(1));
+		long alumnoNv = alumnoDe(nv);
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 9 WHERE id = ?", nv);
+		fechaGrado(f, alumnoNv, hoy.minusMonths(5));
+		assertFalse(apto(nv), "9 medias");
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 10 WHERE id = ?", nv);
+		fechaGrado(f, alumnoNv, hoy.minusMonths(6));
+		assertTrue(apto(nv), "10 medias y el tiempo");
+		assertEquals(10, medias(nv));
+	}
+
+	@Test
+	void cambioDeGrado_aDanConElTiempoCumplido_noArrastraElApto_niLoPoneSolo() {
+		Escuela c = escuela("it-apto-grado");
+		long ad = inscripcion(c, nacidoMenor, c.naranjaVerde, hoy.minusMonths(5));
+		long alumno = alumnoDe(ad);
+		jdbc.update("UPDATE alumno_deporte SET apto_para_examen = TRUE WHERE id = ?", ad);
+		// DAN de prueba con 0 meses: el tiempo se cumple el mismo día del cambio.
+		transacciones.escribir(c.org,
+				() -> alumnoDeportes.actualizarGradoPorCodigo(alumno, "TAEKWONDO", "PRUEBA_CERO_DAN"));
+		assertFalse(apto(ad), "en DAN el apto lo pone una persona");
+
+		// Control: grado de color con 0 meses, sin rallas: sí, como antes.
+		transacciones.escribir(c.org, () -> alumnoDeportes.actualizarGradoPorCodigo(alumno, "TAEKWONDO", "CERO_MESES"));
+		assertTrue(apto(ad));
+	}
+
 	// ------------------------------------------------------------------ datos
+
+	private void rallas(Escuela x, boolean activas) {
+		jdbc.update("UPDATE disciplina SET rallas_activas = ? WHERE id = ?", activas, x.taekwondo);
+	}
+
+	private void fechaGrado(Escuela x, long alumno, LocalDate fecha) {
+		transacciones.escribir(x.org,
+				() -> alumnoDeportes.actualizarFechaGrado(alumno, "TAEKWONDO", Date.valueOf(fecha)));
+	}
 
 	private boolean quitado(long id) {
 		return Boolean.TRUE.equals(
@@ -474,8 +646,13 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 				VALUES (?, ?, 'NARANJA', 'Naranja IT', 1, 'TODOS', 4, 6),
 				       (?, ?, 'NARANJA_VERDE', 'Naranja-verde IT', 2, 'MENORES', 4, NULL),
 				       (?, ?, 'ROJO', 'Rojo IT', 3, 'TODOS', 12, 12),
-				       (?, ?, 'SIN_MESES', 'Sin meses IT', 4, 'TODOS', NULL, NULL)""",
-				x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema);
+				       (?, ?, 'SIN_MESES', 'Sin meses IT', 4, 'TODOS', NULL, NULL),
+				       (?, ?, 'ROJO_NEGRO_1_PUM', '1º PUM IT', 5, 'TODOS', 24, 24),
+				       (?, ?, 'NEGRO_1_DAN', '1º DAN IT', 6, 'TODOS', 24, 24),
+				       (?, ?, 'CERO_MESES', 'Cero meses IT', 7, 'TODOS', 0, 0),
+				       (?, ?, 'PRUEBA_CERO_DAN', 'DAN cero meses IT', 8, 'TODOS', 0, 0)""",
+				x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema, x.org,
+				sistema, x.org, sistema);
 		jdbc.update("""
 				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
 				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', ?, 14, 1), (?, 'PILATES', 'Pilates IT', NULL, 14, 2)""",
@@ -488,6 +665,8 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 		x.naranjaVerde = grado(sistema, "NARANJA_VERDE");
 		x.rojo = grado(sistema, "ROJO");
 		x.sinMeses = grado(sistema, "SIN_MESES");
+		x.pum = grado(sistema, "ROJO_NEGRO_1_PUM");
+		x.dan = grado(sistema, "NEGRO_1_DAN");
 		return x;
 	}
 
@@ -497,6 +676,6 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	static final class Escuela {
-		long org, taekwondo, pilates, naranja, naranjaVerde, rojo, sinMeses;
+		long org, taekwondo, pilates, naranja, naranjaVerde, rojo, sinMeses, pum, dan;
 	}
 }

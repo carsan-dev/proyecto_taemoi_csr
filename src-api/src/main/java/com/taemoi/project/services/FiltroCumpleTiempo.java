@@ -21,7 +21,7 @@ import jakarta.persistence.criteria.Subquery;
 /**
  * Filtro «Cumple tiempo» del listado de alumnos: alumnos con alguna inscripción ACTIVA que ya lleva en su grado los
  * meses mínimos para examinarse, sean aptos o no (el apto no cuenta). Es la regla de
- * {@code AlumnoDeporteServiceImpl#esAptoParaExamen} escrita en SQL para que el listado pagine en la base:
+ * {@code AlumnoDeporteServiceImpl#cumpleTiempoEnGrado} escrita en SQL para que el listado pagine en la base:
  * <ul>
  * <li>la disciplina tiene sistema de grados ({@code Disciplina#tieneGrados});</li>
  * <li>grado y fecha de grado no nulos;</li>
