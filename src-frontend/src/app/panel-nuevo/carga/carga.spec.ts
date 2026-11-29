@@ -109,10 +109,9 @@ describe('Carga del panel nuevo (8b-D1): esqueleto, botón ocupado, error y vac�
     expect(el().querySelector('pn-esqueleto')).toBeNull();
   }));
 
-  it('botón ocupado: mismo ancho, indicador de 16 px, aria-disabled sin perder el foco, aria-busy y «Cobrando…»', () => {
+  it('botón ocupado: no encoge y crece si el texto es más largo, indicador de 16 px dentro, aria-busy y «Cobrando…»', () => {
     crear();
     const boton = el().querySelector<HTMLButtonElement>('button[pnOcupado]')!;
-    boton.style.width = '';
     const ancho = boton.getBoundingClientRect().width;
     expect(boton.disabled).toBeFalse();
     expect(boton.getAttribute('aria-busy')).toBeNull();
@@ -132,7 +131,20 @@ describe('Carga del panel nuevo (8b-D1): esqueleto, botón ocupado, error y vac�
     const indicador = boton.querySelector('svg')!;
     expect(indicador.getAttribute('aria-hidden')).toBe('true');
     expect(indicador.getBoundingClientRect().width).toBe(16);
-    expect(boton.getBoundingClientRect().width).toBeCloseTo(ancho, 0);
+    // «Cobrando…» con su indicador no cabe en el ancho de «Cobrar»: el botón crece (nunca encoge) y nada se sale de él.
+    const caja = boton.getBoundingClientRect();
+    const giro = indicador.getBoundingClientRect();
+    const texto = boton.querySelector('span')!;
+    const rTexto = texto.getBoundingClientRect();
+    expect(boton.style.width).toBe('');
+    expect(parseFloat(boton.style.minWidth)).toBeCloseTo(ancho, 1);
+    expect(caja.width).toBeGreaterThan(ancho);
+    expect(giro.left).toBeGreaterThanOrEqual(caja.left);
+    expect(rTexto.right).toBeLessThanOrEqual(caja.right);
+    expect(rTexto.left - giro.right).toBeCloseTo(8, 0);
+    expect(Math.abs(giro.top + giro.height / 2 - (rTexto.top + rTexto.height / 2))).toBeLessThan(1);
+    expect(boton.scrollWidth).toBeLessThanOrEqual(boton.clientWidth);
+    expect(texto.scrollWidth).toBeLessThanOrEqual(texto.clientWidth);
     fixture.componentInstance.ocupado = false;
     fixture.detectChanges();
     expect(boton.textContent!.trim()).toBe('Cobrar');
