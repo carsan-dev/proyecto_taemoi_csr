@@ -334,6 +334,28 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
+	void cambioAlMismoGradoTrasQuitarlo_noEsUnCambio_conservaElIndicador_yLaTareaNoLoPone() {
+		long ad = inscripcion(a, nacidoMenor, a.naranjaVerde, hoy.minusMonths(5));
+		long alumno = alumnoDe(ad);
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 6 WHERE id = ?", ad);
+		transacciones.escribir(a.org, () -> alumnoDeportes.actualizarAptoParaExamen(alumno, "TAEKWONDO", false));
+		assertTrue(quitado(ad));
+
+		// Mismo grado (NARANJA_VERDE): la fecha se reinicia, pero no cambia el grado, así que el indicador se queda.
+		transacciones.escribir(a.org,
+				() -> alumnoDeportes.actualizarGradoPorCodigo(alumno, "TAEKWONDO", "NARANJA_VERDE"));
+		assertTrue(quitado(ad), "mismo grado: no limpia el indicador");
+		assertFalse(apto(ad));
+		assertEquals(6, medias(ad), "mismo grado: las rallas tampoco se tocan");
+
+		// Aunque pasen los meses, la tarea sigue sin ponerlo hasta un cambio real de grado.
+		jdbc.update("UPDATE alumno_deporte SET fecha_grado = ? WHERE id = ?", Date.valueOf(hoy.minusMonths(5)), ad);
+		job.recalcularOrganizacion(a.org);
+		assertFalse(apto(ad));
+		assertTrue(quitado(ad));
+	}
+
+	@Test
 	void aptoPuestoAManoOPorRallasTrasQuitarlo_limpiaElIndicador() {
 		long aMano = inscripcion(a, nacidoMenor, a.naranjaVerde, hoy.minusMonths(1));
 		transacciones.escribir(a.org, () -> alumnoDeportes.actualizarAptoParaExamen(alumnoDe(aMano), "TAEKWONDO", false));

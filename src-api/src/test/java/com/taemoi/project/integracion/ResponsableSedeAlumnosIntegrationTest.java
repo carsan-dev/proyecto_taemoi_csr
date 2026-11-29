@@ -108,6 +108,48 @@ class ResponsableSedeAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertTrue(gestion.containsAll(Set.of(e.aA, e.aGrupoA, e.aSinSede, e.aB, e.aNada, e.aInactivoA)));
 	}
 
+	/**
+	 * «Cumple tiempo» (filtro del listado) por D9: el responsable solo ve los alumnos de sus sedes que cumplen; los de otra
+	 * sede que también cumplen no salen. La gestión ve los dos. Disciplina propia con sistema de grados (la del escenario
+	 * no tiene), y alumnos nuevos al final del orden para no alterar los listados de los demás tests.
+	 */
+	@Test
+	@Order(Integer.MAX_VALUE)
+	void listado_cumpleTiempo_soloAlumnosDeSusSedes() throws Exception {
+		jdbc.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, 'Sistema IT', NULL)",
+				e.org);
+		long sistema = jdbc.queryForObject("SELECT MAX(id) FROM sistema_grados WHERE organizacion_id = ?", Long.class,
+				e.org);
+		jdbc.update("""
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, aplica_a,
+				  meses_minimos_menor, meses_minimos_adulto)
+				VALUES (?, ?, 'NARANJA', 'Naranja IT', 1, 'TODOS', 4, 6)""", e.org, sistema);
+		long grado = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'NARANJA'",
+				Long.class, sistema);
+		jdbc.update("""
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2)""", e.org, sistema);
+		long disciplina = jdbc.queryForObject(
+				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
+
+		long cumpleA = e.alumno("E6CUMPLEA" + e.marca, e.sA, true);
+		long cumpleB = e.alumno("E6CUMPLEB" + e.marca, e.sB, true);
+		long noCumpleA = e.alumno("E6NOCUMPLEA" + e.marca, e.sA, true);
+		java.sql.Date hace2Anios = java.sql.Date.valueOf(java.time.LocalDate.now().minusYears(2));
+		java.sql.Date hoy = java.sql.Date.valueOf(java.time.LocalDate.now());
+		for (Object[] fila : new Object[][] { { cumpleA, hace2Anios }, { cumpleB, hace2Anios }, { noCumpleA, hoy } }) {
+			jdbc.update("""
+					INSERT INTO alumno_deporte (activo, apto_para_examen, alumno_id, competidor, principal, tiene_licencia,
+					  organizacion_id, fecha_alta, fecha_alta_inicial, disciplina_id, grado_id, fecha_grado)
+					VALUES (TRUE, FALSE, ?, 0, 0, 0, ?, '2023-09-01', '2023-09-01', ?, ?, ?)""", fila[0], e.org,
+					disciplina, grado, fila[1]);
+		}
+
+		assertEquals(Set.of(cumpleA), conjunto(ids(leer("/api/alumnos?cumpleTiempo=true", tokenA))),
+				"D9: de otra sede que cumple (cumpleB) y de la suya que no (noCumpleA), ninguno");
+		assertEquals(Set.of(cumpleA, cumpleB), conjunto(ids(leer("/api/alumnos?cumpleTiempo=true", tokenGestor))));
+	}
+
 	@Test
 	void ids_losDelListadoEnElMismoOrden() throws Exception {
 		for (String incluir : List.of("false", "true")) {
