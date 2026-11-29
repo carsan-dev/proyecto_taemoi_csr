@@ -57,8 +57,12 @@ import com.taemoi.project.services.FiltroCumpleTiempo;
  * organización 1 en lo que importa (NARANJA 4/6, NARANJA_VERDE 4/—, ROJO 12/12, un grado sin meses) y TAEKWONDO y
  * KICKBOXING con grados (edad adulta 14) y PILATES sin grados. El endpoint, con el día real sobre la organización 1.
  * Datos inventados.
+ *
+ * <p>Contador de sentencias con las mismas propiedades que {@link FiltroDeporteAlumnosEquivalenciaIntegrationTest}:
+ * comparten contexto.
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+		"spring.jpa.properties.hibernate.session_factory.statement_inspector=com.taemoi.project.integracion.ContadorSentencias" })
 @AutoConfigureMockMvc
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class FiltroCumpleTiempoIntegrationTest extends MySqlIntegrationTest {
@@ -310,7 +314,77 @@ class FiltroCumpleTiempoIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(3, cuerpo.get("totalPages").asInt());
 	}
 
+	// ------------------------------------------------------------------ cumpleTiempo por disciplina en el listado
+
+	@Test
+	void listado_cadaDisciplinaDiceSiCumpleTiempo() throws Exception {
+		Map<Long, Map<String, JsonNode>> pagina = disciplinasPorAlumno("&estado=todos");
+		assertTrue(pagina.get(cumpleNoApto).get("TAEKWONDO").asBoolean());
+		assertTrue(pagina.get(cumpleApto).get("TAEKWONDO").asBoolean());
+		assertFalse(pagina.get(noCumpleApto).get("TAEKWONDO").asBoolean(), "El apto no cuenta, solo el tiempo");
+		assertFalse(pagina.get(noCumpleNoApto).get("TAEKWONDO").asBoolean());
+		assertFalse(pagina.get(cumpleSoloEnKickboxing).get("TAEKWONDO").asBoolean());
+		assertTrue(pagina.get(cumpleSoloEnKickboxing).get("KICKBOXING").asBoolean());
+		// Siempre booleano (nunca nulo) en cada disciplina de la página.
+		pagina.values().forEach(porDisciplina -> porDisciplina.values()
+				.forEach(valor -> assertTrue(valor.isBoolean(), "cumpleTiempo: " + valor)));
+	}
+
+	@Test
+	void listado_mismoResultadoQueElFiltro() throws Exception {
+		Map<Long, Map<String, JsonNode>> todos = disciplinasPorAlumno("&estado=todos");
+		Set<Long> filtro = ids("&cumpleTiempo=true&estado=todos");
+		for (Map.Entry<Long, Map<String, JsonNode>> alumno : todos.entrySet()) {
+			boolean alguna = alumno.getValue().values().stream().anyMatch(JsonNode::asBoolean);
+			assertEquals(filtro.contains(alumno.getKey()), alguna, "alumno " + alumno.getKey());
+		}
+		// Con disciplina (otra rama del listado), la de esa disciplina.
+		Map<Long, Map<String, JsonNode>> kb = disciplinasPorAlumno("&deporte=KICKBOXING");
+		assertTrue(kb.get(cumpleSoloEnKickboxing).get("KICKBOXING").asBoolean());
+		Map<Long, Map<String, JsonNode>> soloCumplen = disciplinasPorAlumno("&cumpleTiempo=true&deporte=TAEKWONDO");
+		assertEquals(Set.of(cumpleNoApto, cumpleApto), soloCumplen.keySet());
+		soloCumplen.values().forEach(d -> assertTrue(d.get("TAEKWONDO").asBoolean()));
+	}
+
+	@Test
+	void listado_losMesesDelGradoSeConsultanUnaVezPorCombinacion_noPorFila() throws Exception {
+		// Seis fichas y siete inscripciones, todas de menores en el mismo grado de TAEKWONDO o de KICKBOXING: dos
+		// combinaciones (disciplina, grado, grupo de edad), luego como mucho dos lecturas del grado en su sistema.
+		ContadorSentencias.Conteo<Map<Long, Map<String, JsonNode>>> conteo = ContadorSentencias
+				.contar(() -> disciplinasPorAlumno("&estado=todos"));
+		assertEquals(6, conteo.resultado().size());
+		List<String> grados = conteo.sentencias().stream()
+				.filter(sql -> sql.toLowerCase().matches("(?s).*\\bfrom grado \\w+ .*\\bwhere .*\\.codigo\\s*=\\s*\\?.*"))
+				.toList();
+		assertFalse(grados.isEmpty(), "el filtro de sentencias ya no reconoce la lectura del grado");
+		assertTrue(grados.size() <= 2, "una lectura del grado por fila (N+1): " + grados.size());
+	}
+
+	@Test
+	void ficha_noLlevaCumpleTiempo() throws Exception {
+		MvcResult r = mvc.perform(get("/api/alumnos/" + cumpleNoApto)
+				.cookie(new jakarta.servlet.http.Cookie("jwt", tokenAdministrador))).andExpect(status().isOk())
+				.andReturn();
+		JsonNode deportes = json.readTree(r.getResponse().getContentAsString()).get("deportes");
+		assertTrue(deportes.size() > 0);
+		deportes.forEach(d -> assertFalse(d.has("cumpleTiempo"), "la ficha no cambia de contrato: " + d));
+	}
+
 	// ------------------------------------------------------------------ utilidades
+
+	/** Por alumno de la página, el {@code cumpleTiempo} de cada disciplina (null si no viene). */
+	private Map<Long, Map<String, JsonNode>> disciplinasPorAlumno(String filtros) throws Exception {
+		MvcResult r = mvc.perform(get("/api/alumnos?page=1&size=20&nombre=" + sufijo + filtros)
+				.cookie(new jakarta.servlet.http.Cookie("jwt", tokenAdministrador))).andExpect(status().isOk())
+				.andReturn();
+		Map<Long, Map<String, JsonNode>> resultado = new java.util.HashMap<>();
+		json.readTree(r.getResponse().getContentAsString()).get("content").forEach(n -> {
+			Map<String, JsonNode> porDisciplina = new java.util.HashMap<>();
+			n.get("deportes").forEach(d -> porDisciplina.put(d.get("deporte").asText(), d.get("cumpleTiempo")));
+			resultado.put(n.get("id").asLong(), porDisciplina);
+		});
+		return resultado;
+	}
 
 	private Set<Long> cumplen(Escuela x, LocalDate hoy, String deporte) {
 		return TenantContext.calcularCon(x.org, () -> alumnos.findAll(FiltroCumpleTiempo.de(hoy, deporte)).stream()

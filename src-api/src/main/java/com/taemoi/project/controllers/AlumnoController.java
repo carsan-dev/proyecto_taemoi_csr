@@ -43,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taemoi.project.exceptions.DocumentoReferenciadoException;
+import com.taemoi.project.dtos.AlumnoDeporteDTO;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.TurnoDTO;
 import com.taemoi.project.dtos.request.AlumnoObservacionesDTO;
@@ -215,7 +216,7 @@ public class AlumnoController {
 
 		if ((porDeporte || sedeId != null) && isPaged) {
 			// Con deporte o con sede: página vacía con su total (una página fuera de rango conserva totalPages, como la paginación del navegador).
-			return ResponseEntity.ok(alumnos.map(AlumnoDTO::deAlumno).map(this::aplicarUrlImagenPublica));
+			return ResponseEntity.ok(alumnos.map(conCumpleTiempo()).map(this::aplicarUrlImagenPublica));
 		}
 
 		if (alumnos.isEmpty()) {
@@ -226,7 +227,7 @@ public class AlumnoController {
 		logger.info("## AlumnoController :: obtenerAlumnosDTO :: Se encontraron alumnos, retornando respuesta.");
 		if (isPaged) {
 			Page<AlumnoDTO> alumnosDTO = alumnos
-					.map(AlumnoDTO::deAlumno)
+					.map(conCumpleTiempo())
 					.map(this::aplicarUrlImagenPublica);
 			return ResponseEntity.ok(alumnosDTO);
 		}
@@ -236,6 +237,28 @@ public class AlumnoController {
 				.map(this::aplicarUrlImagenPublica)
 				.collect(Collectors.toList());
 		return ResponseEntity.ok(alumnosDTO);
+	}
+
+	/**
+	 * {@link AlumnoDTO#deAlumno} con {@code cumpleTiempo} en cada disciplina, solo para las filas de la página del
+	 * listado: activa y con los meses del grado cumplidos, con el mismo evaluador que el filtro y los PDF. Un evaluador
+	 * por petición para toda la página (recuerda progresión, meses y edad adulta por disciplina); el grado y la ficha
+	 * del alumno ya vienen cargados con la inscripción.
+	 */
+	private java.util.function.Function<Alumno, AlumnoDTO> conCumpleTiempo() {
+		java.util.function.Predicate<com.taemoi.project.entities.AlumnoDeporte> evaluador =
+				alumnoDeporteService.evaluadorCumpleTiempoEnGrado();
+		return alumno -> {
+			AlumnoDTO dto = AlumnoDTO.deAlumno(alumno);
+			// deAlumno convierte alumno.getDeportes() en el mismo orden.
+			List<com.taemoi.project.entities.AlumnoDeporte> inscripciones = alumno.getDeportes();
+			List<AlumnoDeporteDTO> deportes = dto.getDeportes();
+			for (int i = 0; i < deportes.size(); i++) {
+				com.taemoi.project.entities.AlumnoDeporte inscripcion = inscripciones.get(i);
+				deportes.get(i).setCumpleTiempo(Boolean.TRUE.equals(inscripcion.getActivo()) && evaluador.test(inscripcion));
+			}
+			return dto;
+		};
 	}
 
 	/**
