@@ -234,14 +234,14 @@ export class GrupoPanelComponent implements OnInit {
 
   /** Su asistencia en solo lectura: la pantalla de la ficha en modo «ya no está en el grupo» (`?ex=1`). */
   enlaceExAlumno(r: ResumenAsistenciaAlumno): string {
-    return this.router.serializeUrl(this.router.createUrlTree(['/mis-grupos/alumnos', r.alumnoId], { queryParams: { grupo: this.grupoId, ex: 1 } }));
+    return this.router.serializeUrl(this.router.createUrlTree(['/mis-grupos/alumnos', r.alumnoId], { queryParams: { grupo: this.grupoId, ex: 1, mes: this.mes } }));
   }
 
   abrirExAlumno(evento: MouseEvent, r: ResumenAsistenciaAlumno): void {
     if (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey || evento.button !== 0) return;
     evento.preventDefault();
     void this.router.navigate(['/mis-grupos/alumnos', r.alumnoId], {
-      queryParams: { grupo: this.grupoId, ex: 1 },
+      queryParams: { grupo: this.grupoId, ex: 1, mes: this.mes },
       state: { nombre: nombreCompleto(r.nombre, r.apellidos), grupoNombre: this.grupo?.nombre ?? null },
     });
   }

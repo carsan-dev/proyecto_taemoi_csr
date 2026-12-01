@@ -94,7 +94,7 @@ public class GrupoAsistenciaController {
 		return ResponseEntity.ok(asistencia.resumen(Via.GESTION, grupoId, year, month));
 	}
 
-	/** Detalle del mes de un alumno del grupo. Alumno de fuera del grupo: 404. */
+	/** Detalle del mes de un alumno del grupo. Alumno de fuera del grupo: 404 solo si no tiene filas en listas del grupo; con ellas, 200 con solo esas filas. */
 	@GetMapping("/alumnos/{alumnoId}/asistencia")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.grupoEnSede(#grupoId,'LEER')")
 	public ResponseEntity<AsistenciaDTOs.AsistenciaDeAlumno> asistenciaDeAlumno(@PathVariable @NonNull Long grupoId,

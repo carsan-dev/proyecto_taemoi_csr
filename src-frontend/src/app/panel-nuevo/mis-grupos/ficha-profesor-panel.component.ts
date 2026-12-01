@@ -224,20 +224,34 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
       { nombre?: unknown; grupoNombre?: unknown } | null;
     this.nombreEx = typeof estado?.nombre === 'string' ? estado.nombre : '';
     this.grupoNombreEx = typeof estado?.grupoNombre === 'string' ? estado.grupoNombre : '';
+    // Arranca en el mes de `?mes=` (el que se veía en el grupo); si no es uno de los doce de la lista, el actual.
+    const mesPedido = this.ruta.snapshot.queryParamMap.get('mes');
+    this.mesAsistencia = this.meses.find((m) => m.valor === mesPedido)?.valor ?? this.meses[0].valor;
     this.cargarAsistencia();
-    if (!this.nombreEx && this.grupoOrigen) {
-      const mes = this.meses[0];
-      this.asistencia
-        .resumen('profesor', this.grupoOrigen, mes.year, mes.month)
-        .pipe(takeUntilDestroyed(this.destruir))
-        .subscribe({
-          next: (lista) => {
-            const fila = lista.find((r) => r.alumnoId === this.alumnoId);
-            this.nombreEx = fila ? nombreCompleto(fila.nombre, fila.apellidos) : '';
-          },
-          error: () => undefined,
-        });
-    }
+    // El resumen de ese mes dice si sigue en el grupo (`delGrupo`) y trae su nombre. Sin dato, se queda la vista ex.
+    const mes = this.meses.find((m) => m.valor === this.mesAsistencia) ?? this.meses[0];
+    this.asistencia
+      .resumen('profesor', this.grupoOrigen!, mes.year, mes.month)
+      .pipe(takeUntilDestroyed(this.destruir))
+      .subscribe({
+        next: (lista) => {
+          const fila = lista.find((r) => r.alumnoId === this.alumnoId);
+          if (fila?.delGrupo === true) {
+            this.volverAFichaNormal();
+          } else if (!this.nombreEx && fila) {
+            this.nombreEx = nombreCompleto(fila.nombre, fila.apellidos);
+          }
+        },
+        error: () => undefined,
+      });
+  }
+
+  /** `?ex=1` de alguien que sigue en el grupo: su ficha de siempre, sin `ex` ni `mes` y sin dejar la URL falsa en el historial. */
+  private volverAFichaNormal(): void {
+    this.exAlumno = false;
+    this.nombreEx = '';
+    void this.router.navigate(['/mis-grupos/alumnos', this.alumnoId], { queryParams: { grupo: this.grupoOrigen }, replaceUrl: true });
+    this.cargar();
   }
 
   get volver(): (string | number)[] {

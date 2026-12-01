@@ -44,7 +44,7 @@ Bajo `/api/profesor/grupos/{grupoId}` y `/api/grupos/{grupoId}`, con las mismas 
 4. `GET /asistencia/resumen?year&month`: alumnos con alguna fila ese mes en clases del grupo; también quien ya salió del grupo. `clases`: sus filas; `presentes`: las que tienen presente. `nombre` y `apellidos` (añadidos el 01/12/2026) permiten pintar a quien ya no está en el grupo; `delGrupo` (boolean, 01/12/2026): sigue en `alumno_grupo` (aunque esté de baja o sin inscripción activa), calculado en la misma consulta.
 
 ```json
-[{"alumnoId": 12, "nombre": "Ana", "apellidos": "López", "presentes": 3, "clases": 4}]
+[{"alumnoId": 12, "nombre": "Ana", "apellidos": "López", "presentes": 3, "clases": 4, "delGrupo": true}]
 ```
 
 5. `GET /alumnos/{alumnoId}/asistencia?year&month`: el alumno debe ser del grupo o tener alguna fila (cualquier fecha) en clases del grupo, sin anonimizados; si no, 404. `dias` por fecha y hora: las fechas de SUS turnos hasta hoy, más sus filas de turnos borrados o que ya no son suyos. Quien ya salió del grupo solo ve sus filas de ese grupo (sin `SIN_LISTA` ni `FESTIVO` de turnos que ya no son suyos). `presentes` y `clases` coinciden con el resumen; `SIN_LISTA` no cuenta.

@@ -716,14 +716,40 @@ describe('GrupoPanelComponent', () => {
       resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2, delGrupo: false }]);
       fixture.detectChanges();
       const enlace = bloque()!.querySelector<HTMLAnchorElement>('a')!;
-      expect(enlace.getAttribute('href')).toBe('/mis-grupos/alumnos/91?grupo=7&ex=1');
+      expect(enlace.getAttribute('href')).toBe(`/mis-grupos/alumnos/91?grupo=7&ex=1&mes=${fixture.componentInstance.meses[0].valor}`);
       expect(enlace.getAttribute('aria-label')).toBe('Ver la asistencia de Óscar Pérez, que ya no está en el grupo');
       const navegar = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       enlace.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
       expect(navegar).toHaveBeenCalledWith(['/mis-grupos/alumnos', 91], jasmine.objectContaining({
-        queryParams: { grupo: 7, ex: 1 },
+        queryParams: { grupo: 7, ex: 1, mes: fixture.componentInstance.meses[0].valor },
         state: { nombre: 'Óscar Pérez', grupoNombre: 'Infantil' },
       }));
+    });
+
+    it('el enlace lleva el mes elegido, también si es de un mes pasado', () => {
+      cargar();
+      resumenMes().flush([]);
+      const select = elemento().querySelector<HTMLSelectElement>('select')!;
+      const pasado = fixture.componentInstance.meses[3];
+      select.value = pasado.valor;
+      select.dispatchEvent(new Event('change'));
+      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2, delGrupo: false }]);
+      fixture.detectChanges();
+      expect(bloque()!.querySelector('a')!.getAttribute('href')).toBe(`/mis-grupos/alumnos/91?grupo=7&ex=1&mes=${pasado.valor}`);
+    });
+
+    it('con un filtro activo («Aptos») el bloque se oculta; al volver a «Todos» reaparece', () => {
+      cargar();
+      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2, delGrupo: false }]);
+      fixture.detectChanges();
+      expect(bloque()).not.toBeNull();
+      elemento().querySelector<HTMLButtonElement>('[data-filtro="aptos"]')!.click();
+      fixture.detectChanges();
+      expect(bloque()).toBeNull();
+      expect(elemento().textContent).not.toContain('Ya no están en el grupo');
+      elemento().querySelector<HTMLButtonElement>('[data-filtro="todos"]')!.click();
+      fixture.detectChanges();
+      expect(bloque()).not.toBeNull();
     });
 
     it('si el resumen llega antes que la lista del grupo no hay bloque hasta que carga; al cambiar de mes se recalcula', () => {

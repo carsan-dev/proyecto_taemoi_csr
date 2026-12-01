@@ -90,7 +90,7 @@
           }
         </ul>
       }
-      @if (exAlumnos.length) {
+      @if (exAlumnos.length && filtro === 'todos') {
         <h2 class="grupo-profesor__cabecera-lista grupo-profesor__cabecera-lista--aparte">Ya no están en el grupo</h2>
         <ul class="grupo-profesor__lista" aria-label="Alumnos que ya no están en el grupo">
           @for (ex of exAlumnos; track ex.alumnoId) {
