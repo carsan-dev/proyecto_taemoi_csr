@@ -132,8 +132,13 @@ export type PasoRallas = -2 | -1 | 1 | 2;
 
 export interface ResumenAsistenciaAlumno {
   alumnoId: number;
+  /** Nombre y apellidos: la API los manda en todas las filas; opcionales por si responde una versión anterior. */
+  nombre?: string | null;
+  apellidos?: string | null;
   presentes: number;
   clases: number;
+  /** Sigue hoy en el grupo (aunque esté de baja o sin inscripción activa); `false`: ya no es de él. Opcional por si responde una versión anterior. */
+  delGrupo?: boolean;
 }
 
 export type EstadoDia = 'PRESENTE' | 'FALTA' | 'SIN_LISTA' | 'FESTIVO';

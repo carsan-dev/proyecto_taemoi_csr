@@ -619,11 +619,11 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	/**
-	 * Fuera del grupo (quitarlo de su único turno también lo saca del grupo): su fila sigue en la lista guardada y en el
-	 * resumen, y el detalle da 404 porque el alumno debe ser del grupo.
+	 * Fuera del grupo (quitarlo de su único turno también lo saca del grupo): su fila sigue en la lista guardada, en el
+	 * resumen (con nombre y apellidos) y en el detalle, que solo trae sus filas.
 	 */
 	@Test
-	void quitarAlAlumnoDelGrupo_sigueEnLaListaYElResumen_yElDetalleDa404() throws Exception {
+	void quitarAlAlumnoDelGrupo_sigueEnLaListaElResumenYElDetalle() throws Exception {
 		Fijo f = grupoConDosAlumnos(e.sA, profA);
 		String base = "/api/profesor/grupos/" + f.grupo;
 		leer(guardar(base, f.turno, LUNES, f.a), tProfA, 200);
@@ -634,7 +634,149 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(1, lista.get("clase").get("alumnos").asInt());
 		JsonNode resumen = leer(get(base + "/asistencia/resumen?year=2026&month=10"), tProfA, 200);
 		assertEquals(1, delAlumno(resumen, f.a).get("clases").asInt());
-		assertEquals(404, estado(get(base + "/alumnos/" + f.a + "/asistencia?year=2026&month=10"), tProfA));
+		assertEquals("LISTAA" + e.marca, delAlumno(resumen, f.a).get("nombre").asText());
+		assertEquals("PRUEBA", delAlumno(resumen, f.a).get("apellidos").asText());
+		assertFalse(delAlumno(resumen, f.a).get("delGrupo").asBoolean(), "ya no es del grupo");
+		assertEquals(resumen, leer(get("/api/grupos/" + f.grupo + "/asistencia/resumen?year=2026&month=10"), tGestor, 200));
+		JsonNode detalle = leer(get(base + "/alumnos/" + f.a + "/asistencia?year=2026&month=10"), tProfA, 200);
+		assertEquals(List.of(LUNES + " 18:00 PRESENTE"), dias(detalle), "sin los lunes sin lista de un turno que ya no es suyo");
+		assertEquals(1, detalle.get("presentes").asInt());
+		assertEquals(1, detalle.get("clases").asInt());
+	}
+
+	/** Quien sigue en {@code alumno_grupo} con listas, aunque esté de baja o sin inscripción activa, sigue siendo del grupo. */
+	@Test
+	void resumen_delGrupoVerdaderoParaBajasYSinInscripcionActivaQueSiguenEnElGrupo() throws Exception {
+		long grupo = grupoNuevo(e.sA, profA);
+		long turno = turno(grupo, "Lunes", "18:00", "19:00");
+		long baja = alumnoEnTurno("BAJA", grupo, turno);
+		long sinInscripcion = alumnoEnTurno("SININSC", grupo, turno);
+		long activo = alumnoEnTurno("ACTIVO", grupo, turno);
+		String base = "/api/profesor/grupos/" + grupo;
+		guardarOk(base, turno, LUNES, tProfA, baja, sinInscripcion, activo);
+		jdbc.update("UPDATE alumno SET activo = FALSE WHERE id = ?", baja);
+		jdbc.update("UPDATE alumno_deporte SET activo = FALSE WHERE alumno_id = ?", sinInscripcion);
+
+		for (String ruta : List.of(base, "/api/grupos/" + grupo)) {
+			JsonNode resumen = leer(get(ruta + "/asistencia/resumen?year=2026&month=10"), ruta.contains("profesor") ? tProfA : tGestor, 200);
+			assertEquals(3, resumen.size(), ruta);
+			for (long id : new long[] { baja, sinInscripcion, activo }) {
+				assertTrue(delAlumno(resumen, id).get("delGrupo").asBoolean(), ruta + " " + id);
+			}
+		}
+	}
+
+	/**
+	 * Cambio de grupo a mitad de mes: el detalle del grupo antiguo trae solo sus filas de ese grupo (ni los días sin lista
+	 * ni los festivos de sus turnos de antes, ni las filas del grupo nuevo), con las cifras del resumen, por los dos
+	 * prefijos y en cualquier mes (un mes sin filas sale vacío, no 404).
+	 */
+	@Test
+	void exAlumnoConFilas_200_soloSusFilasDeEseGrupo_porLosDosPrefijos() throws Exception {
+		long grupo = grupoNuevo(e.sA, profA);
+		long lunes = turno(grupo, "Lunes", "18:00", "19:00");
+		long miercoles = turno(grupo, "Miércoles", "18:00", "19:00");
+		long sale = alumnoEnTurno("SALE", grupo, lunes);
+		e.enTurno(miercoles, sale);
+		long queda = alumnoEnTurno("QUEDA", grupo, lunes);
+		String base = "/api/profesor/grupos/" + grupo;
+		guardarOk(base, lunes, "2026-10-12", tProfA, sale, queda);
+		guardarOk(base, miercoles, "2026-10-14", tProfA);
+
+		// Pasa a otro grupo: sale de este y de sus turnos; en el nuevo tiene su propia lista.
+		jdbc.update("DELETE FROM alumno_turno WHERE alumno_id = ? AND turno_id IN (?, ?)", sale, lunes, miercoles);
+		jdbc.update("DELETE FROM alumno_grupo WHERE alumno_id = ? AND grupo_id = ?", sale, grupo);
+		long nuevo = grupoNuevo(e.sA, profA);
+		long turnoNuevo = turno(nuevo, "Lunes", "20:00", "21:00");
+		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", nuevo, sale);
+		e.enTurno(turnoNuevo, sale);
+		guardarOk("/api/profesor/grupos/" + nuevo, turnoNuevo, LUNES, tProfA, sale);
+		guardarOk(base, lunes, "2026-10-19", tProfA, queda);
+		guardarOk(base, lunes, LUNES, tProfA, queda);
+
+		List<String> esperado = List.of("2026-10-12 18:00 PRESENTE", "2026-10-14 18:00 FALTA");
+		JsonNode resumen = leer(get(base + "/asistencia/resumen?year=2026&month=10"), tProfA, 200);
+		JsonNode suyo = delAlumno(resumen, sale);
+		assertEquals(Set.of("alumnoId", "nombre", "apellidos", "presentes", "clases", "delGrupo"), campos(suyo));
+		assertFalse(suyo.get("delGrupo").asBoolean(), "ya no está en el grupo");
+		assertTrue(delAlumno(resumen, queda).get("delGrupo").asBoolean(), "sigue en el grupo");
+		assertEquals("SALE" + e.marca, suyo.get("nombre").asText());
+		assertEquals(1, suyo.get("presentes").asInt());
+		assertEquals(2, suyo.get("clases").asInt());
+
+		for (String prefijo : List.of(base, "/api/grupos/" + grupo)) {
+			String token = prefijo.contains("profesor") ? tProfA : tGestor;
+			JsonNode detalle = leer(get(prefijo + "/alumnos/" + sale + "/asistencia?year=2026&month=10"), token, 200);
+			assertEquals(Set.of("presentes", "clases", "dias"), campos(detalle));
+			assertEquals(esperado, dias(detalle), prefijo);
+			assertEquals(suyo.get("presentes").asInt(), detalle.get("presentes").asInt(), "las cifras del resumen");
+			assertEquals(suyo.get("clases").asInt(), detalle.get("clases").asInt(), "las cifras del resumen");
+			assertEquals("FALTA", diaDe(detalle, "2026-10-14").get("estado").asText());
+
+			JsonNode otroMes = leer(get(prefijo + "/alumnos/" + sale + "/asistencia?year=2026&month=9"), token, 200);
+			assertEquals(0, otroMes.get("clases").asInt());
+			assertEquals(List.of(), dias(otroMes));
+		}
+
+		// Aunque siguiera colgado de un turno del grupo (dato a medias), no le salen días sin lista de ese turno.
+		e.enTurno(lunes, sale);
+		JsonNode colgado = leer(get(base + "/alumnos/" + sale + "/asistencia?year=2026&month=10"), tProfA, 200);
+		assertEquals(esperado, dias(colgado));
+	}
+
+	/** Sin filas en clases de ESE grupo, quien no es del grupo sigue dando 404, aunque las tenga en otro grupo. */
+	@Test
+	void exAlumnoSinFilasEnEseGrupo_404_yAlumnoDeOtroGrupoConFilasAlli_404() throws Exception {
+		Fijo f = grupoConDosAlumnos(e.sA, profA);
+		Fijo otro = grupoConDosAlumnos(e.sA, profA);
+		guardarOk("/api/profesor/grupos/" + otro.grupo, otro.turno, LUNES, tProfA, otro.a);
+		// f.a sale del grupo antes de que se pase lista con él: la lista del 26 no lo lleva.
+		assertEquals(200, estado(delete("/api/alumnos/" + f.a + "/turnos/" + f.turno), tGestor));
+		guardarOk("/api/profesor/grupos/" + f.grupo, f.turno, LUNES, tProfA, f.b);
+		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM asistencia_alumno WHERE alumno_id = ?", Long.class, f.a));
+
+		for (String base : List.of("/api/profesor/grupos/" + f.grupo, "/api/grupos/" + f.grupo)) {
+			String token = base.contains("profesor") ? tProfA : tGestor;
+			MvcResult sinFilas = peticion(get(base + "/alumnos/" + f.a + "/asistencia?year=2026&month=10"), token);
+			assertEquals(404, sinFilas.getResponse().getStatus(), base);
+			assertEquals("El alumno no está en este grupo.", mensaje(sinFilas));
+			assertEquals(404, estado(get(base + "/alumnos/" + otro.a + "/asistencia?year=2026&month=10"), token),
+					"sus filas son de otro grupo");
+		}
+	}
+
+	/** El detalle de un ex-alumno no abre el grupo a quien no lo ve: profesor ajeno, responsable de otra sede, otra escuela. */
+	@Test
+	void exAlumnoConFilas_accesoComoHoy() throws Exception {
+		Fijo f = grupoConDosAlumnos(e.sB, profB);
+		guardarOk("/api/profesor/grupos/" + f.grupo, f.turno, LUNES, tProfB, f.a);
+		assertEquals(200, estado(delete("/api/alumnos/" + f.a + "/turnos/" + f.turno), tGestor));
+		String ruta = "/alumnos/" + f.a + "/asistencia?year=2026&month=10";
+
+		assertEquals(200, estado(get("/api/profesor/grupos/" + f.grupo + ruta), tProfB), "su profesor, sí");
+		assertEquals(403, estado(get("/api/profesor/grupos/" + f.grupo + ruta), tProfA), "profesor de otro grupo");
+		assertEquals(403, estado(get("/api/profesor/grupos/" + f.grupo + ruta), tPropietarioProfesor),
+				"por la ruta del profesor solo sus grupos");
+		assertEquals(403, estado(get("/api/grupos/" + f.grupo + ruta), tResp), "responsable de otra sede");
+		assertEquals(403, estado(get("/api/grupos/" + f.grupo + ruta), tProfB), "sesión solo-profesor por gestión");
+		assertEquals(404, estado(get("/api/grupos/" + f.grupo + ruta), tGestorOtra), "otra escuela");
+		assertEquals(403, estado(get("/api/profesor/grupos/" + f.grupo + ruta), tProfOtra), "profesor de otra escuela");
+		assertEquals(200, estado(get("/api/grupos/" + f.grupo + ruta), tGestor), "gestión de la escuela, sí");
+	}
+
+	/** Un ex-alumno anonimizado no sale, aunque una carrera le haya dejado una fila en el grupo. */
+	@Test
+	void exAlumnoAnonimizado_404_aunqueQuedeUnaFila() throws Exception {
+		Fijo f = grupoConDosAlumnos(e.sA, profA);
+		guardarOk("/api/profesor/grupos/" + f.grupo, f.turno, LUNES, tProfA, f.a, f.b);
+		assertEquals(200, estado(post("/api/alumnos/" + f.a + "/anonimizar"), tPropietario));
+		insertarFilaPresente(f.grupo, f.a);
+		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM alumno_grupo WHERE alumno_id = ?", Long.class, f.a));
+
+		for (String base : List.of("/api/profesor/grupos/" + f.grupo, "/api/grupos/" + f.grupo)) {
+			String token = base.contains("profesor") ? tProfA : tGestor;
+			assertEquals(404, estado(get(base + "/alumnos/" + f.a + "/asistencia?year=2026&month=10"), token), base);
+		}
 	}
 
 	/** Una lista guardada con otro grupo (turno movido) no se mezcla: 409, no 500. */
@@ -736,7 +878,8 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 
 		JsonNode resumen = leer(get(base + "/asistencia/resumen?year=2026&month=10"), tProfA, 200);
 		assertEquals(2, resumen.size());
-		assertEquals(Set.of("alumnoId", "presentes", "clases"), campos(resumen.get(0)));
+		assertEquals(Set.of("alumnoId", "nombre", "apellidos", "presentes", "clases", "delGrupo"), campos(resumen.get(0)));
+		assertEquals("PRUEBA", delAlumno(resumen, f.a).get("apellidos").asText());
 		assertEquals(1, delAlumno(resumen, f.a).get("presentes").asInt());
 		assertEquals(2, delAlumno(resumen, f.a).get("clases").asInt(), "dos con lista; 5 y 12 de octubre, sin lista");
 

@@ -159,7 +159,7 @@ public class ProfesorController {
 		return ResponseEntity.ok(asistencia.resumen(Via.PROFESOR, grupoId, year, month));
 	}
 
-	/** Detalle del mes de un alumno del grupo. Alumno de fuera del grupo: 404. */
+	/** Detalle del mes de un alumno del grupo. Alumno de fuera del grupo: 404 solo si no tiene filas en listas del grupo; con ellas, 200 con solo esas filas. */
 	@GetMapping("/grupos/{grupoId}/alumnos/{alumnoId}/asistencia")
 	@PreAuthorize("@acceso.grupoDeMisGrupos(#grupoId)")
 	public ResponseEntity<AsistenciaDTOs.AsistenciaDeAlumno> asistenciaDeAlumno(@PathVariable Long grupoId,

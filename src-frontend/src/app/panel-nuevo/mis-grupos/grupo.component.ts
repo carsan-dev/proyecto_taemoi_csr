@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, finalize, forkJoin, from } from 'rxjs';
 
-import { ClaseAsistencia, ClasesDelGrupo } from '../../interfaces/asistencia';
+import { ClaseAsistencia, ClasesDelGrupo, ResumenAsistenciaAlumno } from '../../interfaces/asistencia';
 import { AlumnoDeGrupo, DeporteEnLista, GrupoProfesor } from '../../interfaces/profesor';
 import { etiquetaRol, mensajeDelServidor, mesesAsistencia, nombreCompleto } from './profesor-textos';
 import { AsistenciaService } from '../../servicios/endpoints/asistencia.service';
@@ -35,6 +35,8 @@ type Filtro = typeof FILTROS[keyof typeof FILTROS];
 export const ANCHO_ESCRITORIO = 1024;
 /** Ancho del panel lateral de la ficha (boceto R6: 420 px). */
 export const ANCHO_PANEL_FICHA = 420;
+
+const COLACION = new Intl.Collator('es', { sensitivity: 'base' });
 
 function esApto(alumno: AlumnoDeGrupo): boolean { return alumno.deportes.some(d => d.apto); }
 
@@ -89,6 +91,9 @@ export class GrupoPanelComponent implements OnInit {
   errorClases = false;
   /** Asistencia del mes elegido por alumno; `null` sin datos o si el resumen falla (las filas quedan sin cifra). */
   resumen: Map<number, { presentes: number; clases: number }> | null = null;
+  /** Filas del resumen del mes (con nombre) y el cálculo de `exAlumnos` guardado mientras no cambien ni ellas ni `alumnos`. */
+  private filasResumen: ResumenAsistenciaAlumno[] = [];
+  private cacheEx: { alumnos: AlumnoDeGrupo[]; filas: ResumenAsistenciaAlumno[]; lista: ResumenAsistenciaAlumno[] } | null = null;
   /** Alumno de `?alumno=` (la ficha abierta en el panel lateral); 0 si no hay. */
   alumnoEnUrl = 0;
 
@@ -191,12 +196,53 @@ export class GrupoPanelComponent implements OnInit {
   cargarResumen(): void {
     this.cargaResumen?.unsubscribe();
     this.resumen = null;
+    this.filasResumen = [];
     const mes = this.meses.find(m => m.valor === this.mes) ?? this.meses[0];
     this.cargaResumen = this.asistencia.resumen('profesor', this.grupoId, mes.year, mes.month).pipe(
       takeUntilDestroyed(this.destruir),
     ).subscribe({
-      next: (lista) => (this.resumen = new Map(lista.map(r => [r.alumnoId, { presentes: r.presentes, clases: r.clases }]))),
-      error: () => (this.resumen = null),
+      next: (lista) => {
+        this.filasResumen = lista;
+        this.resumen = new Map(lista.map(r => [r.alumnoId, { presentes: r.presentes, clases: r.clases }]));
+      },
+      error: () => {
+        this.resumen = null;
+        this.filasResumen = [];
+      },
+    });
+  }
+
+  /**
+   * Quienes tienen listas guardadas en el grupo el mes elegido pero no salen entre los alumnos del grupo (cambiaron de
+   * grupo); no cuentan en el total del grupo. Son las filas del resumen con `delGrupo === false` (la API dice si sigue en el grupo, aunque
+   * esté de baja y no salga en la lista), por nombre y apellidos. Mientras carga el grupo `alumnos` está vacío y no se pinta nada (el bloque va dentro del `@else`).
+   */
+  get exAlumnos(): ResumenAsistenciaAlumno[] {
+    if (this.cacheEx?.alumnos !== this.alumnos || this.cacheEx.filas !== this.filasResumen) {
+      const lista = this.filasResumen
+        .filter(r => r.delGrupo === false && r.clases > 0 && !!nombreCompleto(r.nombre, r.apellidos))
+        .sort((a, b) => COLACION.compare(nombreCompleto(a.nombre, a.apellidos), nombreCompleto(b.nombre, b.apellidos)) || a.alumnoId - b.alumnoId);
+      this.cacheEx = { alumnos: this.alumnos, filas: this.filasResumen, lista };
+    }
+    return this.cacheEx.lista;
+  }
+
+  /** «3 de 4» de un ex alumno (siempre tiene clases ese mes: el resumen solo trae a quien tiene filas). */
+  asistenciaDeExAlumno(r: ResumenAsistenciaAlumno): string {
+    return `${r.presentes} de ${r.clases}`;
+  }
+
+  /** Su asistencia en solo lectura: la pantalla de la ficha en modo «ya no está en el grupo» (`?ex=1`). */
+  enlaceExAlumno(r: ResumenAsistenciaAlumno): string {
+    return this.router.serializeUrl(this.router.createUrlTree(['/mis-grupos/alumnos', r.alumnoId], { queryParams: { grupo: this.grupoId, ex: 1, mes: this.mes } }));
+  }
+
+  abrirExAlumno(evento: MouseEvent, r: ResumenAsistenciaAlumno): void {
+    if (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey || evento.button !== 0) return;
+    evento.preventDefault();
+    void this.router.navigate(['/mis-grupos/alumnos', r.alumnoId], {
+      queryParams: { grupo: this.grupoId, ex: 1, mes: this.mes },
+      state: { nombre: nombreCompleto(r.nombre, r.apellidos), grupoNombre: this.grupo?.nombre ?? null },
     });
   }
 

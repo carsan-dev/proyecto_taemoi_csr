@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 
-import { AsistenciaDeAlumno } from '../../interfaces/asistencia';
+import { AsistenciaDeAlumno, ResumenAsistenciaAlumno } from '../../interfaces/asistencia';
 import { DeporteDelAlumno, FichaAlumnoProfesor, PaseCreado, SaludAlumno } from '../../interfaces/profesor';
 import { AuthenticationService } from '../../servicios/authentication/authentication.service';
 import { AsistenciaService } from '../../servicios/endpoints/asistencia.service';
@@ -50,6 +50,7 @@ describe('FichaProfesorPanelComponent', () => {
   let profesor: jasmine.SpyObj<ProfesorService>;
   let avisos: jasmine.SpyObj<AvisosService>;
   let asistencia: jasmine.SpyObj<AsistenciaService>;
+  let navegar: jasmine.Spy;
   let opcionesDialogo: OpcionesConfirmacion | null;
   let valoresDialogo: ValoresDialogo;
   let resultadoDialogo: ResultadoConfirmacion | null;
@@ -61,14 +62,15 @@ describe('FichaProfesorPanelComponent', () => {
   const bloques = () => Array.from(el().querySelectorAll('.ficha__bloque'));
   const bloqueDe = (nombre: string) => bloques().find((b) => b.querySelector('h2')?.textContent?.trim() === nombre) as HTMLElement;
 
-  function crear(datos = ficha(), query: Record<string, string> = { grupo: '4' }, roles: string[] = ['ROLE_PROFESOR']): void {
+  function crear(datos = ficha(), query: Record<string, string> = { grupo: '4' }, roles: string[] = ['ROLE_PROFESOR'], resumen: ResumenAsistenciaAlumno[] = []): void {
     profesor = jasmine.createSpyObj<ProfesorService>('ProfesorService', [
       'ficha', 'salud', 'actualizarApto', 'actualizarFechaGrado', 'pasarGrado',
     ]);
     profesor.ficha.and.returnValue(of(datos));
     avisos = jasmine.createSpyObj<AvisosService>('AvisosService', ['exito', 'error']);
-    asistencia = jasmine.createSpyObj<AsistenciaService>('AsistenciaService', ['deAlumno']);
+    asistencia = jasmine.createSpyObj<AsistenciaService>('AsistenciaService', ['deAlumno', 'resumen']);
     asistencia.deAlumno.and.returnValue(of(MES_VACIO));
+    asistencia.resumen.and.returnValue(of(resumen));
     opcionesDialogo = null;
     valoresDialogo = {};
     resultadoDialogo = null;
@@ -96,6 +98,7 @@ describe('FichaProfesorPanelComponent', () => {
         },
       ],
     });
+    if (query['ex']) navegar = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture = TestBed.createComponent(FichaProfesorPanelComponent);
     componente = fixture.componentInstance;
     fixture.detectChanges();
@@ -571,6 +574,109 @@ describe('FichaProfesorPanelComponent', () => {
       componente.cargarAsistencia();
       fixture.detectChanges();
       expect(el().querySelector('[aria-labelledby="ficha-asistencia"] pn-bloque-error')).not.toBeNull();
+    });
+  });
+
+  describe('alumno que ya no está en el grupo (?ex=1)', () => {
+    const exQuery = { grupo: '4', ex: '1' };
+    afterEach(() => history.replaceState(null, ''));
+
+    it('solo pide su asistencia: ni ficha ni salud; nombre como título y «Ya no está en este grupo»', () => {
+      history.replaceState({ nombre: 'Ana Gil', grupoNombre: 'Infantil' }, '');
+      crear(ficha(), exQuery);
+      expect(profesor.ficha).not.toHaveBeenCalled();
+      expect(profesor.salud).not.toHaveBeenCalled();
+      expect(asistencia.deAlumno).toHaveBeenCalledWith('profesor', 4, 3, componente.meses[0].year, componente.meses[0].month);
+      expect(texto('h1')).toBe('Ana Gil');
+      expect(texto('.ficha__cabecera')).toContain('Ya no está en este grupo');
+      expect(el().querySelector('.ficha__avatar')?.textContent?.trim()).toBe('AG');
+      expect(texto('nav.ficha__migas a')).toBe('Infantil');
+      expect(el().querySelector('nav.ficha__migas a')?.getAttribute('href')).toBe('/mis-grupos/4');
+      expect(bloques().length).toBe(1);
+      expect(el().querySelector('[aria-labelledby="ficha-asistencia"] select')).not.toBeNull();
+      for (const sinVer of ['Contacto', 'Salud', 'Taekwondo']) {
+        expect(bloqueDe(sinVer)).toBeUndefined();
+      }
+      expect(boton('Ver salud')).toBeUndefined();
+      expect(el().textContent).not.toContain('Proponer pase');
+    });
+
+    it('muestra sus días y el selector de mes vuelve a pedir su asistencia', () => {
+      history.replaceState({ nombre: 'Ana Gil' }, '');
+      crear(ficha(), exQuery);
+      asistencia.deAlumno.and.returnValue(of({ presentes: 1, clases: 2, dias: [
+        { fecha: '2026-11-03', horaInicio: '17:00', estado: 'PRESENTE', motivo: null },
+        { fecha: '2026-11-10', horaInicio: '17:00', estado: 'FALTA', motivo: 'INJUSTIFICADA' },
+      ] } as AsistenciaDeAlumno));
+      componente.cargarAsistencia();
+      fixture.detectChanges();
+      expect(texto('.ficha__cuenta')).toBe('1 de 2 clases');
+      expect(el().querySelectorAll('.ficha__dia').length).toBe(2);
+      componente.cambiarMesAsistencia(componente.meses[1].valor);
+      expect(asistencia.deAlumno).toHaveBeenCalledWith('profesor', 4, 3, componente.meses[1].year, componente.meses[1].month);
+    });
+
+    it('sin nombre en el estado (enlace abierto aparte) lo busca en el resumen del grupo', () => {
+      history.replaceState(null, '');
+      crear(ficha(), exQuery);
+      expect(asistencia.resumen).toHaveBeenCalledWith('profesor', 4, componente.meses[0].year, componente.meses[0].month);
+      expect(texto('h1')).toBe('Alumno');
+      expect(texto('nav.ficha__migas a')).toBe('Grupo');
+    });
+
+    it('un 404 de su asistencia no rompe la vista: título y mensaje, sin ocultar el bloque', () => {
+      history.replaceState({ nombre: 'Ana Gil' }, '');
+      crear(ficha(), exQuery);
+      asistencia.deAlumno.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      componente.cargarAsistencia();
+      fixture.detectChanges();
+      expect(texto('h1')).toBe('Ana Gil');
+      expect(texto('[aria-labelledby="ficha-asistencia"]')).toContain('No hay listas guardadas de este alumno en el grupo.');
+      expect(el().querySelector('pn-bloque-error')).toBeNull();
+    });
+
+    it('arranca en el mes de ?mes= y busca el nombre en el resumen de ese mes', () => {
+      history.replaceState(null, '');
+      const pasado = new Date(new Date().getFullYear(), new Date().getMonth() - 2, 1);
+      const valor = `${pasado.getFullYear()}-${String(pasado.getMonth() + 1).padStart(2, '0')}`;
+      crear(ficha(), { ...exQuery, mes: valor }, ['ROLE_PROFESOR'],
+        [{ alumnoId: 3, nombre: 'Ana', apellidos: 'Gil', presentes: 1, clases: 1, delGrupo: false }]);
+      const mes = componente.meses[2];
+      expect(componente.mesAsistencia).toBe(valor);
+      expect(asistencia.deAlumno).toHaveBeenCalledWith('profesor', 4, 3, mes.year, mes.month);
+      expect(asistencia.resumen).toHaveBeenCalledWith('profesor', 4, mes.year, mes.month);
+      expect(texto('h1')).toBe('Ana Gil');
+    });
+
+    it('un ?mes= no válido o fuera de los doce meses cae en el mes actual', () => {
+      crear(ficha(), { ...exQuery, mes: '1999-01' });
+      expect(componente.mesAsistencia).toBe(componente.meses[0].valor);
+      expect(asistencia.resumen).toHaveBeenCalledWith('profesor', 4, componente.meses[0].year, componente.meses[0].month);
+    });
+
+    it('si el resumen dice que sigue en el grupo (delGrupo true), redirige a su ficha sin ex y no muestra «Ya no está»', () => {
+      history.replaceState(null, '');
+      crear(ficha(), exQuery, ['ROLE_PROFESOR'], [{ alumnoId: 3, nombre: 'Ana', apellidos: 'Gil', presentes: 1, clases: 1, delGrupo: true }]);
+      expect(navegar).toHaveBeenCalledWith(['/mis-grupos/alumnos', 3], { queryParams: { grupo: 4 }, replaceUrl: true });
+      expect(componente.exAlumno).toBeFalse();
+      expect(profesor.ficha).toHaveBeenCalledWith(3);
+      fixture.detectChanges();
+      expect(el().textContent).not.toContain('Ya no está en este grupo');
+    });
+
+    it('si el resumen no trae al alumno o falla, se queda la vista ex', () => {
+      history.replaceState({ nombre: 'Ana Gil' }, '');
+      crear(ficha(), exQuery);
+      expect(componente.exAlumno).toBeTrue();
+      expect(navegar).not.toHaveBeenCalled();
+      expect(el().textContent).toContain('Ya no está en este grupo');
+      expect(profesor.ficha).not.toHaveBeenCalled();
+    });
+
+    it('sin grupo de origen no es modo ex: pide la ficha como siempre', () => {
+      crear(ficha(), { ex: '1' });
+      expect(componente.exAlumno).toBeFalse();
+      expect(profesor.ficha).toHaveBeenCalled();
     });
   });
 });
