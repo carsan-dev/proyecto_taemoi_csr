@@ -37,4 +37,18 @@ public interface ClaseAsistenciaRepository extends JpaRepository<ClaseAsistencia
 			            AND ad.disciplina.codigo = g.disciplina.codigo)
 			ORDER BY a.nombre, a.apellidos, a.id""")
 	List<Object[]> listaActualDeLosTurnos(@Param("grupo") Long grupoId);
+
+	/**
+	 * Pares distintos {@code [turnoId, alumnoId]} de los alumnos con alguna fila en clases de esos turnos en esas
+	 * fechas, ambas incluidas. Solo cuentan las clases guardadas con el grupo actual del turno (como las marcas del PDF
+	 * por turnos) y no salen los alumnos anonimizados. Una consulta para todos los turnos, sin N+1.
+	 */
+	@Query("""
+			SELECT DISTINCT c.turnoId, f.alumnoId
+			FROM AsistenciaAlumno f JOIN ClaseAsistencia c ON c.id = f.claseId JOIN Turno t ON t.id = c.turnoId
+			JOIN Alumno a ON a.id = f.alumnoId
+			WHERE c.turnoId IN :turnos AND c.fecha BETWEEN :desde AND :hasta AND c.grupoId = t.grupo.id
+			AND a.anonimizadoEn IS NULL""")
+	List<Object[]> alumnosConFilaPorTurno(@Param("turnos") Collection<Long> turnoIds, @Param("desde") LocalDate desde,
+			@Param("hasta") LocalDate hasta);
 }

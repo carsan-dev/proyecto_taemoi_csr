@@ -1278,6 +1278,109 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		assertTrue(texto.contains("Gris:festivo"), "leyenda");
 	}
 
+	// ------------------------------------------------------------------ PDF marcado y cambio de turno
+
+	/**
+	 * Un alumno con marcas en el turno A que pasa al B a mitad de mes: en el PDF marcado sale en las dos páginas, cada
+	 * una con sus marcas (en A, la casilla posterior al cambio vacía). El PDF sin marcar es la hoja de los alumnos
+	 * actuales: en A ya no sale.
+	 */
+	@Test
+	void pdfMarcado_alumnoQueCambiaDeTurno_saleEnElAntiguoConSusMarcasYEnElNuevo() throws Exception {
+		long grupo = grupoNuevo(nuevaSede(), profA);
+		long tA = turno(grupo, "Lunes", "17:00", "18:00");
+		long tB = turno(grupo, "Lunes", "18:00", "19:00");
+		long y = alumnoEnTurno("CAMBIOA", grupo, tB);
+		long x = alumnoEnTurno("CAMBIOB", grupo, tA);
+		long z = alumnoEnTurno("CAMBIOC", grupo, tA);
+		String gestion = "/api/grupos/" + grupo;
+		guardarOk(gestion, tA, "2026-10-05", tGestor, x);
+		guardarOk(gestion, tA, "2026-10-12", tGestor, x, z);
+		guardarOk(gestion, tA, "2026-10-19", tGestor, x);
+		jdbc.update("DELETE FROM alumno_turno WHERE turno_id = ? AND alumno_id = ?", tA, x);
+		e.enTurno(tB, x);
+		guardarOk(gestion, tA, LUNES, tGestor, z);
+		guardarOk(gestion, tB, LUNES, tGestor, x);
+		String nx = "CAMBIOB" + e.marca;
+		String ny = "CAMBIOA" + e.marca;
+		String nz = "CAMBIOC" + e.marca;
+
+		List<String> marcado = paginas(pdfDelProfesor(grupo, true));
+		assertEquals(2, marcado.size(), marcado.toString());
+		String a = marcado.get(0);
+		assertTrue(a.contains("Turnode17:00a18:00") && a.contains("Total:2alumnos"), a);
+		assertTrue(a.contains(nx) && a.contains(nz), a);
+		assertTrue(a.indexOf(nx) < a.indexOf(nz), "mismo orden que el resto: por nombre");
+		assertTrue(a.contains("5121926XXX–XX5121926"), "x: X X X y el 26 vacío; z: – X vacía X: " + a);
+		String b = marcado.get(1);
+		assertTrue(b.contains("Turnode18:00a19:00") && b.contains("Total:2alumnos"), b);
+		assertTrue(b.contains(ny) && b.contains(nx), b);
+		assertTrue(b.contains("5121926–X5121926"), "y: – el 26; x: X el 26: " + b);
+
+		List<String> sinMarcar = paginas(pdfDelProfesor(grupo, false));
+		assertEquals(2, sinMarcar.size(), sinMarcar.toString());
+		assertTrue(sinMarcar.get(0).contains("Total:1alumnos") && sinMarcar.get(0).contains(nz), sinMarcar.get(0));
+		assertFalse(sinMarcar.get(0).contains(nx), "la hoja en blanco, solo con los alumnos actuales del turno");
+		assertTrue(sinMarcar.get(1).contains(nx) && sinMarcar.get(1).contains(ny), sinMarcar.get(1));
+	}
+
+	/**
+	 * Un turno sin alumnos actuales sale en el PDF marcado si tiene filas guardadas ese mes, solo con quien las tiene;
+	 * las filas de otro mes no hacen aparecer a nadie. Sin marcar, ese turno no sale.
+	 */
+	@Test
+	void pdfMarcado_turnoSinAlumnosActualesConFilasDelMes_sale_yLasDeOtroMesNo() throws Exception {
+		long grupo = grupoNuevo(nuevaSede(), profA);
+		long tA = turno(grupo, "Lunes", "17:00", "18:00");
+		long tB = turno(grupo, "Lunes", "18:00", "19:00");
+		String gestion = "/api/grupos/" + grupo;
+		long v = alumnoEnTurno("SEPTIEMBRE", grupo, tA);
+		guardarOk(gestion, tA, "2026-09-28", tGestor, v);
+		jdbc.update("DELETE FROM alumno_turno WHERE turno_id = ? AND alumno_id = ?", tA, v);
+		e.enTurno(tB, v);
+		long w = alumnoEnTurno("OCTUBRE", grupo, tA);
+		guardarOk(gestion, tA, "2026-10-05", tGestor, w);
+		jdbc.update("DELETE FROM alumno_turno WHERE turno_id = ? AND alumno_id = ?", tA, w);
+		e.enTurno(tB, w);
+		String nv = "SEPTIEMBRE" + e.marca;
+		String nw = "OCTUBRE" + e.marca;
+
+		List<String> marcado = paginas(pdfDelProfesor(grupo, true));
+		assertEquals(2, marcado.size(), marcado.toString());
+		String a = marcado.get(0);
+		assertTrue(a.contains("Turnode17:00a18:00") && a.contains("Total:1alumnos"), a);
+		assertTrue(a.contains(nw), a);
+		assertFalse(a.contains(nv), "sus filas de septiembre no lo traen a octubre");
+		assertTrue(a.contains("5121926X5121926"), a);
+		assertTrue(marcado.get(1).contains("Turnode18:00a19:00") && marcado.get(1).contains("Total:2alumnos"));
+
+		List<String> sinMarcar = paginas(pdfDelProfesor(grupo, false));
+		assertEquals(1, sinMarcar.size(), "sin marcar, el turno vacío no sale");
+		assertTrue(sinMarcar.get(0).contains("Turnode18:00a19:00"), sinMarcar.get(0));
+	}
+
+	private byte[] pdfDelProfesor(long grupo, boolean marcada) throws Exception {
+		MvcResult r = peticion(get(base(grupo) + "/asistencia?year=2026&month=10&marcada=" + marcada), tProfA);
+		assertEquals(200, r.getResponse().getStatus());
+		return r.getResponse().getContentAsByteArray();
+	}
+
+	/** El texto de cada página, sin espacios. */
+	private static List<String> paginas(byte[] pdf) {
+		try (PDDocument documento = PDDocument.load(pdf)) {
+			List<String> paginas = new ArrayList<>();
+			PDFTextStripper lector = new PDFTextStripper();
+			for (int i = 1; i <= documento.getNumberOfPages(); i++) {
+				lector.setStartPage(i);
+				lector.setEndPage(i);
+				paginas.add(lector.getText(documento).replaceAll("\\s+", ""));
+			}
+			return paginas;
+		} catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
 	/** ANUAL: en la clase, fechaDesde y fechaHasta son la fecha de esa clase. */
 	@Test
 	void festivoAnual_enLaClaseLlevaLaFechaDeEsaClase() throws Exception {

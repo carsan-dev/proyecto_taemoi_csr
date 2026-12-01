@@ -338,6 +338,17 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	List<AlumnoDeporte> findActivosByDeporteIn(@Param("deportes") List<String> deportes);
 
 	/**
+	 * Inscripciones de esos alumnos en esas disciplinas, activas o no y con el alumno activo o no, con el grado y el
+	 * alumno cargados. Para el listado de asistencia marcado: los alumnos con lista guardada que ya no están en el turno.
+	 */
+	@Query("SELECT ad FROM AlumnoDeporte ad " +
+		   "LEFT JOIN FETCH ad.grado " +
+		   "JOIN FETCH ad.alumno a " +
+		   "WHERE a.id IN :alumnos AND ad.disciplina.codigo IN :deportes")
+	List<AlumnoDeporte> inscripcionesDeAlumnosEnDisciplinas(@Param("alumnos") java.util.Collection<Long> alumnoIds,
+			@Param("deportes") java.util.Collection<String> deportes);
+
+	/**
 	 * Encuentra todos los competidores activos en deportes específicos con relaciones cargadas
 	 */
 	@Query("SELECT ad FROM AlumnoDeporte ad " +
