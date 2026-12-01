@@ -1161,6 +1161,11 @@ public class PDFServiceImpl implements PDFService {
 		abrirHtmlAsistencia(html, marca);
 
 		List<PaginaAsistencia> paginas = new ArrayList<>();
+		// Sede del grupo del turno: la del responsable y la pedida, como hasta ahora.
+		java.util.function.Predicate<com.taemoi.project.entities.Turno> enSede = turno -> (sedesDelResponsable == null
+				|| (turno.getGrupo().getSedeId() != null && sedesDelResponsable.contains(turno.getGrupo().getSedeId())))
+				&& (sedeId == null || sedeId.equals(turno.getGrupo().getSedeId()));
+		Map<String, Map<String, List<TurnoWithAlumnos>>> turnosPorDia = new java.util.LinkedHashMap<>();
 
 		for (String grupo : gruposFiltrados) {
 			List<AlumnoDeporte> allAlumnosDeporte = alumnoDeporteRepository.findActivosByDeporteIn(deportesFiltrar)
@@ -1189,11 +1194,7 @@ public class PDFServiceImpl implements PDFService {
 					if (turno.getGrupo() == null || turno.getGrupo().getDeporte() == null) {
 						continue;
 					}
-					if (sedesDelResponsable != null && (turno.getGrupo().getSedeId() == null
-							|| !sedesDelResponsable.contains(turno.getGrupo().getSedeId()))) {
-						continue;
-					}
-					if (sedeId != null && !sedeId.equals(turno.getGrupo().getSedeId())) {
+					if (!enSede.test(turno)) {
 						continue;
 					}
 					if (!java.util.Objects.equals(turno.getGrupo().getDeporte(), alumnoDeporteEnum)) {
@@ -1215,9 +1216,42 @@ public class PDFServiceImpl implements PDFService {
 				}
 			}
 
+			turnosPorDia.put(grupo, turnosByDeporte);
+		}
+
+		if (marcada) {
+			// Como en la hoja del profesor: quien tiene lista guardada en un turno ese mes sale en él aunque ya no esté.
+			// Turnos candidatos: los de las disciplinas, días y sedes pedidos, también sin alumnos actuales.
+			for (String deporteActual : deportesReporte) {
+				for (com.taemoi.project.entities.Turno turno : turnoRepository.findConGrupoPorDisciplina(deporteActual)) {
+					String dia = turno.getDiaSemana() == null || !java.util.Objects.equals(turno.getGrupo().getDeporte(),
+							deporteActual) || !enSede.test(turno) ? null
+									: gruposFiltrados.stream().filter(g -> g.equalsIgnoreCase(turno.getDiaSemana()))
+											.findFirst().orElse(null);
+					if (dia == null) {
+						continue;
+					}
+					List<TurnoWithAlumnos> delDeporte = turnosPorDia.get(dia).computeIfAbsent(deporteActual,
+							k -> new ArrayList<>());
+					if (delDeporte.stream().noneMatch(twa -> twa.turno.getId().equals(turno.getId()))) {
+						delDeporte.add(new TurnoWithAlumnos(turno, new ArrayList<>()));
+					}
+				}
+			}
+			List<com.taemoi.project.entities.Turno> turnosMarcados = new ArrayList<>();
+			Map<Long, List<AlumnoDeporte>> filasPorTurno = new java.util.HashMap<>();
+			turnosPorDia.values().forEach(porDeporte -> porDeporte.values().forEach(lista -> lista.forEach(twa -> {
+				turnosMarcados.add(twa.turno);
+				filasPorTurno.put(twa.turno.getId(), twa.alumnos);
+			})));
+			anadirAlumnosConListaDelMes(year, month, turnosMarcados, filasPorTurno);
+		}
+
+		for (String grupo : gruposFiltrados) {
+			Map<String, List<TurnoWithAlumnos>> turnosByDeporte = turnosPorDia.get(grupo);
 			// Sort turnos within each deporte by time
 			for (List<TurnoWithAlumnos> turnos : turnosByDeporte.values()) {
-				turnos.sort(Comparator.comparing(twa -> twa.turno.getHoraInicio()));
+				turnos.sort(Comparator.comparing(twa -> twa.turno.getHoraInicio(), Comparator.nullsLast(Comparator.naturalOrder())));
 			}
 
 			// Calculate dates for the month
@@ -1230,6 +1264,9 @@ public class PDFServiceImpl implements PDFService {
 				}
 
 				for (TurnoWithAlumnos twa : turnosDeporte) {
+					if (twa.alumnos.isEmpty()) {
+						continue;
+					}
 					paginas.add(new PaginaAsistencia(deporteActual, grupo, twa.turno, twa.alumnos, fechas));
 				}
 			}
@@ -1246,7 +1283,8 @@ public class PDFServiceImpl implements PDFService {
 	 * que mezclarían grupos homónimos de otras sedes). Por cada turno (por día de la semana y hora), una página como la de
 	 * gestión con los alumnos ACTIVOS del turno que además están en el grupo del turno ({@code alumno_grupo}) y tienen la
 	 * inscripción activa en la disciplina del grupo. Turnos de la escuela activa ({@code @TenantId}); sin grupo o con un
-	 * día desconocido, no salen. No lee datos de salud.
+	 * día desconocido, no salen. No lee datos de salud. El listado marcado añade a quien tiene lista guardada en el turno
+	 * ese mes aunque ya no esté en él ({@link #anadirAlumnosConListaDelMes}); el que va en blanco, no.
 	 */
 	@Override
 	@org.springframework.transaction.annotation.Transactional(readOnly = true)
@@ -1280,26 +1318,125 @@ public class PDFServiceImpl implements PDFService {
 		StringBuilder html = new StringBuilder();
 		abrirHtmlAsistencia(html, marca);
 		List<PaginaAsistencia> paginas = new ArrayList<>();
+		Map<Long, List<AlumnoDeporte>> filasPorTurno = new java.util.HashMap<>();
 		for (com.taemoi.project.entities.Turno turno : turnos) {
 			String deporte = turno.getGrupo().getDeporte();
 			java.util.Set<Long> delGrupo = turno.getGrupo().getAlumnos().stream().map(Alumno::getId)
 					.collect(Collectors.toSet());
 			java.util.Set<Long> delTurno = turno.getAlumnos().stream().map(Alumno::getId).collect(Collectors.toSet());
 			// Misma consulta que gestión (alumno e inscripción activos), acotada al turno y a su grupo.
-			List<AlumnoDeporte> alumnos = activosPorDeporte
+			filasPorTurno.put(turno.getId(), activosPorDeporte
 					.computeIfAbsent(deporte, d -> alumnoDeporteRepository.findActivosByDeporteIn(List.of(d))).stream()
 					.filter(ad -> ad.getAlumno() != null && ad.getAlumno().getFechaNacimiento() != null)
 					.filter(ad -> delTurno.contains(ad.getAlumno().getId()) && delGrupo.contains(ad.getAlumno().getId()))
-					.collect(Collectors.toCollection(ArrayList::new));
+					.collect(Collectors.toCollection(ArrayList::new)));
+		}
+		if (marcada) {
+			anadirAlumnosConListaDelMes(year, month, turnos, filasPorTurno);
+		}
+		for (com.taemoi.project.entities.Turno turno : turnos) {
+			List<AlumnoDeporte> alumnos = filasPorTurno.get(turno.getId());
 			if (alumnos.isEmpty()) {
 				continue;
 			}
-			paginas.add(new PaginaAsistencia(deporte, turno.getDiaSemana(), turno, alumnos,
+			paginas.add(new PaginaAsistencia(turno.getGrupo().getDeporte(), turno.getDiaSemana(), turno, alumnos,
 					fechasDelMes(year, month, diaDeLaSemana(turno))));
 		}
 		renderizarPaginasAsistencia(html, marca, year, month, paginas, marcada);
 		html.append("</body></html>");
 		return renderizarAsistencia(html.toString());
+	}
+
+	/**
+	 * Listado marcado: añade a la lista actual de cada turno los alumnos con alguna fila guardada en ese turno ese mes
+	 * (como la lista de una clase, {@code AsistenciaService#lista}: lista actual ∪ alumnos con fila), aunque ya no estén en
+	 * el turno, ni en el grupo, ni activos. Así, quien cambia de turno a mitad de mes conserva sus marcas en el antiguo.
+	 * Cada añadido va con su inscripción en la disciplina del grupo del turno, activa o no (si tiene varias, la activa y,
+	 * si no, la más reciente); sin ninguna, con una inscripción vacía sin guardar (sin grado, licencia ni apto) para no
+	 * perder sus marcas. Entra en el orden de la página sin mover a los demás. Tres consultas como mucho para todos los
+	 * turnos: las filas del mes, las inscripciones de los añadidos y los alumnos sin inscripción. Todo de la escuela activa
+	 * ({@code @TenantId}).
+	 */
+	private void anadirAlumnosConListaDelMes(int year, int month, List<com.taemoi.project.entities.Turno> turnos,
+			Map<Long, List<AlumnoDeporte>> filasPorTurno) {
+		if (turnos.isEmpty()) {
+			return;
+		}
+		LocalDate inicio = LocalDate.of(year, month, 1);
+		LocalDate fin = inicio.with(TemporalAdjusters.lastDayOfMonth());
+		Map<Long, java.util.Set<Long>> faltan = new java.util.LinkedHashMap<>();
+		for (Object[] fila : claseAsistenciaRepository.alumnosConFilaPorTurno(filasPorTurno.keySet(), inicio, fin)) {
+			Long turnoId = (Long) fila[0];
+			Long alumnoId = (Long) fila[1];
+			List<AlumnoDeporte> actuales = filasPorTurno.get(turnoId);
+			if (actuales != null && actuales.stream().noneMatch(ad -> alumnoId.equals(ad.getAlumno().getId()))) {
+				faltan.computeIfAbsent(turnoId, t -> new java.util.TreeSet<>()).add(alumnoId);
+			}
+		}
+		if (faltan.isEmpty()) {
+			return;
+		}
+		Map<Long, String> deporteDelTurno = new java.util.HashMap<>();
+		for (com.taemoi.project.entities.Turno turno : turnos) {
+			deporteDelTurno.put(turno.getId(), turno.getGrupo().getDeporte());
+		}
+		java.util.Set<Long> alumnos = faltan.values().stream().flatMap(java.util.Set::stream)
+				.collect(Collectors.toSet());
+		Map<String, AlumnoDeporte> inscripcion = new java.util.HashMap<>();
+		for (AlumnoDeporte ad : alumnoDeporteRepository.inscripcionesDeAlumnosEnDisciplinas(alumnos,
+				new java.util.HashSet<>(deporteDelTurno.values()))) {
+			if (ad.getAlumno() != null && ad.getDeporte() != null) {
+				inscripcion.merge(ad.getAlumno().getId() + "|" + ad.getDeporte(), ad, PDFServiceImpl::inscripcionPreferida);
+			}
+		}
+		java.util.Set<Long> sinInscripcion = new java.util.TreeSet<>();
+		faltan.forEach((turnoId, ids) -> ids.stream()
+				.filter(id -> !inscripcion.containsKey(id + "|" + deporteDelTurno.get(turnoId)))
+				.forEach(sinInscripcion::add));
+		Map<Long, Alumno> alumnosSinInscripcion = sinInscripcion.isEmpty() ? Map.of()
+				: alumnoRepository.findAllById(sinInscripcion).stream()
+						.collect(Collectors.toMap(Alumno::getId, a -> a, (a, b) -> a));
+		faltan.forEach((turnoId, ids) -> {
+			List<AlumnoDeporte> lista = filasPorTurno.get(turnoId);
+			for (Long id : ids) {
+				AlumnoDeporte ad = inscripcion.get(id + "|" + deporteDelTurno.get(turnoId));
+				if (ad == null && alumnosSinInscripcion.containsKey(id)) {
+					ad = new AlumnoDeporte();
+					ad.setAlumno(alumnosSinInscripcion.get(id));
+				}
+				if (ad != null) {
+					insertarEnOrden(lista, ad);
+				}
+			}
+		});
+	}
+
+	/** De dos inscripciones del mismo alumno en la misma disciplina: la activa y, si no, la más reciente (id mayor). */
+	private static AlumnoDeporte inscripcionPreferida(AlumnoDeporte una, AlumnoDeporte otra) {
+		boolean unaActiva = Boolean.TRUE.equals(una.getActivo());
+		if (unaActiva != Boolean.TRUE.equals(otra.getActivo())) {
+			return unaActiva ? una : otra;
+		}
+		return Comparator.nullsFirst(Comparator.<Long>naturalOrder()).compare(una.getId(), otra.getId()) >= 0 ? una
+				: otra;
+	}
+
+	/**
+	 * Mete un añadido en el orden de la lista actual (por nombre, apellidos e id, como la consulta) sin mover a los demás:
+	 * delante del primero que va después de él. La página la reordena luego por nombre, de forma estable.
+	 */
+	private static void insertarEnOrden(List<AlumnoDeporte> lista, AlumnoDeporte nuevo) {
+		java.text.Collator collator = java.text.Collator.getInstance(Locale.of("es"));
+		collator.setStrength(java.text.Collator.PRIMARY);
+		Comparator<AlumnoDeporte> orden = Comparator
+				.comparing((AlumnoDeporte ad) -> ad.getAlumno().getNombre(), Comparator.nullsLast(Comparator.naturalOrder()))
+				.thenComparing(ad -> ad.getAlumno().getApellidos(), Comparator.nullsLast(collator::compare))
+				.thenComparing(ad -> ad.getAlumno().getId(), Comparator.nullsLast(Comparator.naturalOrder()));
+		int i = 0;
+		while (i < lista.size() && orden.compare(lista.get(i), nuevo) <= 0) {
+			i++;
+		}
+		lista.add(i, nuevo);
 	}
 
 	/** Una página del listado de asistencia, pendiente de pintar: un turno, su disciplina, sus alumnos y sus fechas. */
@@ -1565,9 +1702,10 @@ public class PDFServiceImpl implements PDFService {
 		java.util.function.Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeporteService.evaluadorCumpleTiempoEnGrado();
 		for (AlumnoDeporte ad : alumnos) {
 			Alumno a = ad.getAlumno();
-			LocalDate nac = Instant.ofEpochMilli(a.getFechaNacimiento().getTime())
-					.atZone(ZoneId.systemDefault()).toLocalDate();
-			int edad = Period.between(nac, LocalDate.now()).getYears();
+			// Sin fecha de nacimiento (solo un añadido del listado marcado: la lista actual la exige), la edad en blanco.
+			String edad = a.getFechaNacimiento() == null ? ""
+					: String.valueOf(Period.between(Instant.ofEpochMilli(a.getFechaNacimiento().getTime())
+							.atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()).getYears());
 
 			// Determinar estado de licencia
 			boolean tieneLicencia = Boolean.TRUE.equals(ad.getTieneLicencia())

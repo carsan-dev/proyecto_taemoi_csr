@@ -293,6 +293,58 @@ class PdfServiceContenidoTest {
 		verify(asistenciaAlumnoRepository, times(1)).findByClaseIdIn(any());
 	}
 
+	/**
+	 * Alumnos con lista guardada en el turno ese mes que ya no están en él: salen en el marcado, en orden por nombre y con
+	 * sus marcas. Bruno con su inscripción de la disciplina; Diana sin ella (inscripción vacía: sin grado ni licencia);
+	 * Zoe sin inscripción ni fecha de nacimiento (edad en blanco). Una consulta de filas y una de inscripciones para
+	 * todos los turnos.
+	 */
+	@Test
+	void asistenciaMarcadaAnadeQuienTieneListaEnElTurnoAunqueYaNoEsteEnEl() throws Exception {
+		com.taemoi.project.entities.Alumno zoe = new com.taemoi.project.entities.Alumno();
+		zoe.setId(6L);
+		zoe.setNombre("Zoe");
+		zoe.setApellidos("Sin Fecha");
+		zoe.setNumeroExpediente(106);
+		ClaseAsistencia infantil5 = clase(100L, 3L, 9L, LocalDate.of(2026, 10, 5));
+		when(claseAsistenciaRepository.findByTurnoIdInAndFechaBetween(any(), any(), any()))
+				.thenReturn(List.of(infantil5));
+		when(asistenciaAlumnoRepository.findByClaseIdIn(any())).thenReturn(List.of(new AsistenciaAlumno(100L, 1L, true),
+				new AsistenciaAlumno(100L, 2L, true), new AsistenciaAlumno(100L, 4L, false),
+				new AsistenciaAlumno(100L, 6L, true)));
+		when(claseAsistenciaRepository.alumnosConFilaPorTurno(any(), eq(LocalDate.of(2026, 10, 1)),
+				eq(LocalDate.of(2026, 10, 31)))).thenReturn(List.of(new Object[] { 9L, 1L }, new Object[] { 9L, 2L },
+						new Object[] { 9L, 4L }, new Object[] { 9L, 6L }));
+		when(alumnoDeporteRepository.inscripcionesDeAlumnosEnDisciplinas(any(), any()))
+				.thenReturn(List.of(datos.brunoTkd));
+		when(alumnoRepository.findAllById(any())).thenReturn(List.of(datos.diana, zoe));
+
+		List<String> lineas = ContenidoPdf.lineas(
+				conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(9L), true)));
+		String texto = String.join("\n", lineas);
+
+		assertTrue(texto.contains("Total: 5 alumnos"), texto);
+		assertTrue(lineas.contains("Cumple el tiempo 5001 11 Ana Prueba Uno 101 X"), texto);
+		assertTrue(lineas.stream().anyMatch(l -> l.contains("5002 36 Bruno Prueba Dos 102 X")), texto);
+		assertTrue(lineas.stream().anyMatch(l -> l.contains("NO 40 Diana Prueba Cuatro 104 –")), texto);
+		assertTrue(lineas.stream().anyMatch(l -> l.contains("NO Zoe Sin Fecha 106 X")), texto);
+		assertTrue(texto.indexOf("Ana Prueba") < texto.indexOf("Bruno Prueba")
+				&& texto.indexOf("Bruno Prueba") < texto.indexOf("Carla Prueba")
+				&& texto.indexOf("Carla Prueba") < texto.indexOf("Diana Prueba")
+				&& texto.indexOf("Diana Prueba") < texto.indexOf("Zoe Sin"), texto);
+		verify(claseAsistenciaRepository, times(1)).alumnosConFilaPorTurno(any(), any(), any());
+		verify(alumnoDeporteRepository, times(1)).inscripcionesDeAlumnosEnDisciplinas(any(), any());
+		verify(alumnoRepository, times(1)).findAllById(any());
+	}
+
+	/** Sin marcar, la hoja en blanco de los alumnos actuales: ni consulta quién tiene lista guardada. */
+	@Test
+	void asistenciaSinMarcarNoAnadeANadie() throws Exception {
+		conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(9L)));
+		verify(alumnoDeporteRepository, times(0)).inscripcionesDeAlumnosEnDisciplinas(any(), any());
+		verifyNoInteractions(claseAsistenciaRepository);
+	}
+
 	@Test
 	void asistenciaMarcadaDeGestionUsaLasMismasMarcas() throws Exception {
 		ClaseAsistencia infantil5 = clase(100L, 3L, 9L, LocalDate.of(2026, 10, 5));
@@ -401,6 +453,108 @@ class PdfServiceContenidoTest {
 				texto);
 		assertEquals(1, texto.split("Festivo", -1).length - 1, texto);
 		assertTrue(lineas.stream().anyMatch(l -> l.contains(LEYENDA)), texto);
+	}
+
+	/**
+	 * Gestión, como el profesor: los alumnos con lista guardada en un turno ese mes que ya no están en él salen en su
+	 * página del marcado, cada uno solo en el turno donde tiene filas. Bruno (con inscripción), Diana (sin inscripción)
+	 * y Zoe (sin inscripción ni fecha de nacimiento) en el infantil; Carla, que está en el infantil, también en el de
+	 * adultos (con Bruno y Eva, sus actuales). Una consulta de filas y una de inscripciones para todos los turnos.
+	 */
+	@Test
+	void asistenciaMarcadaDeGestionAnadeQuienTieneListaEnElTurnoAunqueYaNoEsteEnEl() throws Exception {
+		com.taemoi.project.entities.Alumno zoe = new com.taemoi.project.entities.Alumno();
+		zoe.setId(6L);
+		zoe.setNombre("Zoe");
+		zoe.setApellidos("Sin Fecha");
+		zoe.setNumeroExpediente(106);
+		ClaseAsistencia infantil5 = clase(100L, 3L, 9L, LocalDate.of(2026, 10, 5));
+		when(claseAsistenciaRepository.findByTurnoIdInAndFechaBetween(any(), any(), any()))
+				.thenReturn(List.of(infantil5));
+		when(asistenciaAlumnoRepository.findByClaseIdIn(any())).thenReturn(List.of(new AsistenciaAlumno(100L, 1L, true),
+				new AsistenciaAlumno(100L, 2L, true), new AsistenciaAlumno(100L, 4L, false),
+				new AsistenciaAlumno(100L, 6L, true)));
+		when(turnoRepository.findConGrupoPorDisciplina("TAEKWONDO"))
+				.thenReturn(List.of(datos.lunesInfantil, datos.lunesAdultos));
+		when(claseAsistenciaRepository.alumnosConFilaPorTurno(any(), eq(LocalDate.of(2026, 10, 1)),
+				eq(LocalDate.of(2026, 10, 31)))).thenReturn(List.of(new Object[] { 9L, 1L }, new Object[] { 9L, 2L },
+						new Object[] { 9L, 4L }, new Object[] { 9L, 6L }, new Object[] { 11L, 3L }));
+		when(alumnoDeporteRepository.inscripcionesDeAlumnosEnDisciplinas(any(), any()))
+				.thenReturn(List.of(datos.brunoTkd, datos.carlaTkd));
+		when(alumnoRepository.findAllById(any())).thenReturn(List.of(datos.diana, zoe));
+
+		List<String> lineas = ContenidoPdf.lineas(
+				conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Lunes"), "TAEKWONDO", null, true)));
+		String texto = String.join("\n", lineas);
+
+		int adultos = texto.indexOf("Página 1 de 2");
+		assertTrue(adultos > 0, texto);
+		String infantil = texto.substring(0, adultos);
+		String deAdultos = texto.substring(adultos);
+		assertTrue(infantil.contains("Total: 5 alumnos"), texto);
+		assertTrue(lineas.contains("Cumple el tiempo 5001 11 Ana Prueba Uno 101 X"), texto);
+		assertTrue(infantil.contains("5002 36 Bruno Prueba Dos 102 X"), texto);
+		assertTrue(infantil.contains("NO 40 Diana Prueba Cuatro 104 –"), texto);
+		assertTrue(infantil.contains("NO Zoe Sin Fecha 106 X"), texto);
+		assertTrue(infantil.indexOf("Ana Prueba") < infantil.indexOf("Bruno Prueba")
+				&& infantil.indexOf("Bruno Prueba") < infantil.indexOf("Carla Prueba")
+				&& infantil.indexOf("Carla Prueba") < infantil.indexOf("Diana Prueba")
+				&& infantil.indexOf("Diana Prueba") < infantil.indexOf("Zoe Sin"), texto);
+		assertTrue(infantil.contains("Turno de 17:00 a 18:00") && deAdultos.contains("Turno de 20:00 a 21:00"), texto);
+		assertTrue(deAdultos.contains("Total: 3 alumnos") && deAdultos.contains("Bruno Prueba")
+				&& deAdultos.contains("Carla Prueba") && deAdultos.contains("Eva Prueba"), texto);
+		assertFalse(deAdultos.contains("Diana Prueba") || deAdultos.contains("Zoe Sin"), "solo en su turno: " + texto);
+		verify(claseAsistenciaRepository, times(1)).alumnosConFilaPorTurno(any(), any(), any());
+		verify(alumnoDeporteRepository, times(1)).inscripcionesDeAlumnosEnDisciplinas(any(), any());
+		verify(alumnoRepository, times(1)).findAllById(any());
+	}
+
+	/**
+	 * Gestión con filtros: los añadidos respetan el día, la disciplina y la sede pedidos. Turno de otro día (miércoles)
+	 * y turno de otra sede (adultos) no se consultan ni salen; un turno del lunes de la sede sin alumnos actuales sale
+	 * solo con quien tiene filas ese mes.
+	 */
+	@Test
+	void asistenciaMarcadaDeGestionRespetaDiaYSedeParaLosAnadidos() throws Exception {
+		datos.lunesInfantil.getGrupo().setSedeId(7L);
+		datos.lunesAdultos.getGrupo().setSedeId(8L);
+		datos.miercolesKb.getGrupo().setSedeId(7L);
+		com.taemoi.project.entities.Turno vacio = new com.taemoi.project.entities.Turno();
+		ReflectionTestUtils.setField(vacio, "id", 13L);
+		vacio.setDiaSemana("Lunes");
+		vacio.setHoraInicio("18:00");
+		vacio.setHoraFin("19:00");
+		vacio.setGrupo(datos.lunesInfantil.getGrupo());
+		vacio.setAlumnos(new ArrayList<>());
+		when(turnoRepository.findConGrupoPorDisciplina("TAEKWONDO"))
+				.thenReturn(List.of(datos.lunesInfantil, datos.lunesAdultos, vacio));
+		when(turnoRepository.findConGrupoPorDisciplina("KICKBOXING")).thenReturn(List.of(datos.miercolesKb));
+		when(claseAsistenciaRepository.alumnosConFilaPorTurno(any(), any(), any()))
+				.thenReturn(List.<Object[]>of(new Object[] { 13L, 4L }));
+		when(alumnoRepository.findAllById(any())).thenReturn(List.of(datos.diana));
+
+		List<String> lineas = ContenidoPdf.lineas(
+				conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Lunes"), null, 7L, true)));
+		String texto = String.join("\n", lineas);
+
+		@SuppressWarnings("unchecked")
+		org.mockito.ArgumentCaptor<java.util.Collection<Long>> turnos = org.mockito.ArgumentCaptor
+				.forClass(java.util.Collection.class);
+		verify(claseAsistenciaRepository, times(1)).alumnosConFilaPorTurno(turnos.capture(), any(), any());
+		assertEquals(java.util.Set.of(9L, 13L), new java.util.HashSet<>(turnos.getValue()));
+		assertTrue(texto.contains("Turno de 18:00 a 19:00"), texto);
+		assertTrue(texto.contains("Total: 1 alumnos") && texto.contains("NO 40 Diana Prueba Cuatro 104"), texto);
+		assertFalse(texto.contains("Turno de 20:00 a 21:00") || texto.contains("Bruno Prueba"), texto);
+		assertTrue(texto.indexOf("Turno de 17:00 a 18:00") < texto.indexOf("Turno de 18:00 a 19:00"), "por hora");
+	}
+
+	/** Gestión sin marcar: la hoja en blanco de siempre, sin buscar quién tiene lista guardada. */
+	@Test
+	void asistenciaDeGestionSinMarcarNoAnadeANadie() throws Exception {
+		conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Lunes"), null, null, false));
+		verify(turnoRepository, times(0)).findConGrupoPorDisciplina(any());
+		verify(alumnoDeporteRepository, times(0)).inscripcionesDeAlumnosEnDisciplinas(any(), any());
+		verifyNoInteractions(claseAsistenciaRepository);
 	}
 
 	private static ClaseAsistencia clase(long id, long grupoId, long turnoId, LocalDate fecha) {
