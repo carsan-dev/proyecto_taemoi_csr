@@ -41,7 +41,7 @@ Bajo `/api/profesor/grupos/{grupoId}` y `/api/grupos/{grupoId}`, con las mismas 
 
 3. `PUT /clases/{turnoId}/{fecha}`: cuerpo `{"presentes": [12, 15]}`; devuelve `Clase`.
 
-4. `GET /asistencia/resumen?year&month`: alumnos con alguna fila ese mes en clases del grupo; también quien ya salió del grupo. `clases`: sus filas; `presentes`: las que tienen presente. `nombre` y `apellidos` (añadidos el 01/12/2026) permiten pintar a quien ya no está en el grupo.
+4. `GET /asistencia/resumen?year&month`: alumnos con alguna fila ese mes en clases del grupo; también quien ya salió del grupo. `clases`: sus filas; `presentes`: las que tienen presente. `nombre` y `apellidos` (añadidos el 01/12/2026) permiten pintar a quien ya no está en el grupo; `delGrupo` (boolean, 01/12/2026): sigue en `alumno_grupo` (aunque esté de baja o sin inscripción activa), calculado en la misma consulta.
 
 ```json
 [{"alumnoId": 12, "nombre": "Ana", "apellidos": "López", "presentes": 3, "clases": 4}]

@@ -32,11 +32,14 @@ public interface AsistenciaAlumnoRepository extends JpaRepository<AsistenciaAlum
 	List<Object[]> contarPorClase(@Param("clases") Collection<Long> clases);
 
 	/**
-	 * Filas {@code [alumnoId, presentes, clases, nombre, apellidos]} del grupo en esas fechas, ambas incluidas, sin alumnos
-	 * anonimizados (como {@link #contarPorClase}). Nombre y apellidos van al final para no mover las posiciones anteriores.
+	 * Filas {@code [alumnoId, presentes, clases, nombre, apellidos, delGrupo]} del grupo en esas fechas, ambas incluidas, sin alumnos
+	 * anonimizados (como {@link #contarPorClase}). Nombre, apellidos y {@code delGrupo} (sigue en {@code alumno_grupo}, sin mirar si está activo) van al final para no mover
+	 * las posiciones anteriores.
 	 */
 	@Query("""
-			SELECT f.alumnoId, SUM(CASE WHEN f.presente = TRUE THEN 1 ELSE 0 END), COUNT(f.id), a.nombre, a.apellidos
+			SELECT f.alumnoId, SUM(CASE WHEN f.presente = TRUE THEN 1 ELSE 0 END), COUNT(f.id), a.nombre, a.apellidos,
+			CASE WHEN EXISTS (SELECT 1 FROM Grupo g JOIN g.alumnos m WHERE g.id = :grupo AND m.id = f.alumnoId)
+			THEN TRUE ELSE FALSE END
 			FROM AsistenciaAlumno f JOIN ClaseAsistencia c ON c.id = f.claseId JOIN Alumno a ON a.id = f.alumnoId
 			WHERE c.grupoId = :grupo AND c.fecha BETWEEN :desde AND :hasta AND a.anonimizadoEn IS NULL
 			GROUP BY f.alumnoId, a.nombre, a.apellidos ORDER BY f.alumnoId""")

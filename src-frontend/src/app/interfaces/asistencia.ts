@@ -137,6 +137,8 @@ export interface ResumenAsistenciaAlumno {
   apellidos?: string | null;
   presentes: number;
   clases: number;
+  /** Sigue hoy en el grupo (aunque esté de baja o sin inscripción activa); `false`: ya no es de él. Opcional por si responde una versión anterior. */
+  delGrupo?: boolean;
 }
 
 export type EstadoDia = 'PRESENTE' | 'FALTA' | 'SIN_LISTA' | 'FESTIVO';

@@ -214,14 +214,13 @@ export class GrupoPanelComponent implements OnInit {
 
   /**
    * Quienes tienen listas guardadas en el grupo el mes elegido pero no salen entre los alumnos del grupo (cambiaron de
-   * grupo, o ya no cuentan en la lista); no cuentan en el total del grupo. Son las filas del resumen cuyo alumno (la lista completa, no la filtrada por «Aptos»), por nombre y
-   * apellidos. Mientras carga el grupo `alumnos` está vacío y no se pinta nada (el bloque va dentro del `@else`).
+   * grupo); no cuentan en el total del grupo. Son las filas del resumen con `delGrupo === false` (la API dice si sigue en el grupo, aunque
+   * esté de baja y no salga en la lista), por nombre y apellidos. Mientras carga el grupo `alumnos` está vacío y no se pinta nada (el bloque va dentro del `@else`).
    */
   get exAlumnos(): ResumenAsistenciaAlumno[] {
     if (this.cacheEx?.alumnos !== this.alumnos || this.cacheEx.filas !== this.filasResumen) {
-      const actuales = new Set(this.alumnos.map(a => a.id));
       const lista = this.filasResumen
-        .filter(r => !actuales.has(r.alumnoId) && r.clases > 0 && !!nombreCompleto(r.nombre, r.apellidos))
+        .filter(r => r.delGrupo === false && r.clases > 0 && !!nombreCompleto(r.nombre, r.apellidos))
         .sort((a, b) => COLACION.compare(nombreCompleto(a.nombre, a.apellidos), nombreCompleto(b.nombre, b.apellidos)) || a.alumnoId - b.alumnoId);
       this.cacheEx = { alumnos: this.alumnos, filas: this.filasResumen, lista };
     }

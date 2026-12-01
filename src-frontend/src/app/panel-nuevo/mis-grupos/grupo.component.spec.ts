@@ -662,7 +662,7 @@ describe('GrupoPanelComponent', () => {
 
     it('sin ex alumnos no hay bloque', () => {
       cargar();
-      resumenMes().flush([{ alumnoId: 21, nombre: 'Lucía', apellidos: 'Romero', presentes: 3, clases: 4 }]);
+      resumenMes().flush([{ alumnoId: 21, nombre: 'Lucía', apellidos: 'Romero', presentes: 3, clases: 4, delGrupo: true }]);
       fixture.detectChanges();
       expect(bloque()).toBeNull();
       expect(elemento().textContent).not.toContain('Ya no están en el grupo');
@@ -671,10 +671,10 @@ describe('GrupoPanelComponent', () => {
     it('con ex alumnos: encabezado y filas por nombre (colación española), sin contar en el total ni en los filtros', () => {
       cargar();
       resumenMes().flush([
-        { alumnoId: 21, nombre: 'Lucía', apellidos: 'Romero', presentes: 3, clases: 4 },
-        { alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2 },
-        { alumnoId: 92, nombre: 'Álvaro', apellidos: 'Díaz', presentes: 2, clases: 2 },
-        { alumnoId: 93, nombre: 'Zoe', apellidos: 'Ruiz', presentes: 0, clases: 3 },
+        { alumnoId: 21, nombre: 'Lucía', apellidos: 'Romero', presentes: 3, clases: 4, delGrupo: true },
+        { alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2, delGrupo: false },
+        { alumnoId: 92, nombre: 'Álvaro', apellidos: 'Díaz', presentes: 2, clases: 2, delGrupo: false },
+        { alumnoId: 93, nombre: 'Zoe', apellidos: 'Ruiz', presentes: 0, clases: 3, delGrupo: false },
       ]);
       fixture.detectChanges();
       const titulo = elemento().querySelector('h2.grupo-profesor__cabecera-lista');
@@ -693,15 +693,27 @@ describe('GrupoPanelComponent', () => {
 
     it('no sale como ex alumno quien sigue en la lista aunque el filtro «Aptos» lo oculte', () => {
       cargar();
-      resumenMes().flush([{ alumnoId: 22, nombre: 'Hugo', apellidos: 'Martín', presentes: 1, clases: 1 }]);
+      resumenMes().flush([{ alumnoId: 22, nombre: 'Hugo', apellidos: 'Martín', presentes: 1, clases: 1, delGrupo: true }]);
       elemento().querySelector<HTMLButtonElement>('[data-filtro="aptos"]')!.click();
       fixture.detectChanges();
       expect(bloque()).toBeNull();
     });
 
+    it('quien sigue en el grupo pero no sale en la lista (de baja o sin inscripción activa) no es ex alumno; el resumen sin delGrupo tampoco', () => {
+      cargar();
+      resumenMes().flush([
+        { alumnoId: 94, nombre: 'Baja', apellidos: 'Del Grupo', presentes: 1, clases: 2, delGrupo: true },
+        { alumnoId: 95, nombre: 'Sin', apellidos: 'Campo', presentes: 1, clases: 2 },
+        { alumnoId: 96, nombre: 'Ya', apellidos: 'Salió', presentes: 1, clases: 2, delGrupo: false },
+      ]);
+      fixture.detectChanges();
+      const filas = Array.from(bloque()!.querySelectorAll('.grupo-profesor__fila'));
+      expect(filas.map(f => f.querySelector('a')?.textContent?.trim())).toEqual(['Ya Salió']);
+    });
+
     it('el enlace lleva a su asistencia (?grupo y ?ex) con nombre accesible claro', () => {
       cargar();
-      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2 }]);
+      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2, delGrupo: false }]);
       fixture.detectChanges();
       const enlace = bloque()!.querySelector<HTMLAnchorElement>('a')!;
       expect(enlace.getAttribute('href')).toBe('/mis-grupos/alumnos/91?grupo=7&ex=1');
@@ -715,7 +727,7 @@ describe('GrupoPanelComponent', () => {
     });
 
     it('si el resumen llega antes que la lista del grupo no hay bloque hasta que carga; al cambiar de mes se recalcula', () => {
-      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2 }]);
+      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2, delGrupo: false }]);
       fixture.detectChanges();
       expect(bloque()).toBeNull();
       cargar();

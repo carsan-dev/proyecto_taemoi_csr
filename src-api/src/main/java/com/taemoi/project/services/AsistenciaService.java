@@ -240,7 +240,7 @@ public class AsistenciaService {
 		YearMonth mes = mes(year, month);
 		return filas.resumenDelGrupo(grupoId, mes.atDay(1), mes.atEndOfMonth()).stream()
 				.map(f -> new AsistenciaDTOs.ResumenAlumno((Long) f[0], (String) f[3], (String) f[4],
-						((Number) f[1]).longValue(), ((Number) f[2]).longValue()))
+						((Number) f[1]).longValue(), ((Number) f[2]).longValue(), Boolean.TRUE.equals(f[5])))
 				.toList();
 	}
 

@@ -85,8 +85,10 @@ public final class AsistenciaDTOs {
 	/**
 	 * {@code GET /asistencia/resumen}: un alumno con alguna fila ese mes. {@code nombre} y {@code apellidos} (los mismos que
 	 * da la lista de la clase) sirven para pintar a quien ya no está en el grupo.
+	 * {@code delGrupo}: sigue hoy en el grupo ({@code alumno_grupo}, la misma pertenencia que la ficha), esté o no activo.
 	 */
-	public record ResumenAlumno(Long alumnoId, String nombre, String apellidos, long presentes, long clases) {
+	public record ResumenAlumno(Long alumnoId, String nombre, String apellidos, long presentes, long clases,
+			boolean delGrupo) {
 	}
 
 	/** {@code motivo}: el de la falta guardada, como en {@link AlumnoDeLista}; {@code null} en los demás estados. */

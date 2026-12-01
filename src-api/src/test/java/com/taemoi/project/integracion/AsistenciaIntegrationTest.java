@@ -636,10 +636,34 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(1, delAlumno(resumen, f.a).get("clases").asInt());
 		assertEquals("LISTAA" + e.marca, delAlumno(resumen, f.a).get("nombre").asText());
 		assertEquals("PRUEBA", delAlumno(resumen, f.a).get("apellidos").asText());
+		assertFalse(delAlumno(resumen, f.a).get("delGrupo").asBoolean(), "ya no es del grupo");
+		assertEquals(resumen, leer(get("/api/grupos/" + f.grupo + "/asistencia/resumen?year=2026&month=10"), tGestor, 200));
 		JsonNode detalle = leer(get(base + "/alumnos/" + f.a + "/asistencia?year=2026&month=10"), tProfA, 200);
 		assertEquals(List.of(LUNES + " 18:00 PRESENTE"), dias(detalle), "sin los lunes sin lista de un turno que ya no es suyo");
 		assertEquals(1, detalle.get("presentes").asInt());
 		assertEquals(1, detalle.get("clases").asInt());
+	}
+
+	/** Quien sigue en {@code alumno_grupo} con listas, aunque esté de baja o sin inscripción activa, sigue siendo del grupo. */
+	@Test
+	void resumen_delGrupoVerdaderoParaBajasYSinInscripcionActivaQueSiguenEnElGrupo() throws Exception {
+		long grupo = grupoNuevo(e.sA, profA);
+		long turno = turno(grupo, "Lunes", "18:00", "19:00");
+		long baja = alumnoEnTurno("BAJA", grupo, turno);
+		long sinInscripcion = alumnoEnTurno("SININSC", grupo, turno);
+		long activo = alumnoEnTurno("ACTIVO", grupo, turno);
+		String base = "/api/profesor/grupos/" + grupo;
+		guardarOk(base, turno, LUNES, tProfA, baja, sinInscripcion, activo);
+		jdbc.update("UPDATE alumno SET activo = FALSE WHERE id = ?", baja);
+		jdbc.update("UPDATE alumno_deporte SET activo = FALSE WHERE alumno_id = ?", sinInscripcion);
+
+		for (String ruta : List.of(base, "/api/grupos/" + grupo)) {
+			JsonNode resumen = leer(get(ruta + "/asistencia/resumen?year=2026&month=10"), ruta.contains("profesor") ? tProfA : tGestor, 200);
+			assertEquals(3, resumen.size(), ruta);
+			for (long id : new long[] { baja, sinInscripcion, activo }) {
+				assertTrue(delAlumno(resumen, id).get("delGrupo").asBoolean(), ruta + " " + id);
+			}
+		}
 	}
 
 	/**
@@ -673,7 +697,9 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		List<String> esperado = List.of("2026-10-12 18:00 PRESENTE", "2026-10-14 18:00 FALTA");
 		JsonNode resumen = leer(get(base + "/asistencia/resumen?year=2026&month=10"), tProfA, 200);
 		JsonNode suyo = delAlumno(resumen, sale);
-		assertEquals(Set.of("alumnoId", "nombre", "apellidos", "presentes", "clases"), campos(suyo));
+		assertEquals(Set.of("alumnoId", "nombre", "apellidos", "presentes", "clases", "delGrupo"), campos(suyo));
+		assertFalse(suyo.get("delGrupo").asBoolean(), "ya no está en el grupo");
+		assertTrue(delAlumno(resumen, queda).get("delGrupo").asBoolean(), "sigue en el grupo");
 		assertEquals("SALE" + e.marca, suyo.get("nombre").asText());
 		assertEquals(1, suyo.get("presentes").asInt());
 		assertEquals(2, suyo.get("clases").asInt());
@@ -852,7 +878,7 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 
 		JsonNode resumen = leer(get(base + "/asistencia/resumen?year=2026&month=10"), tProfA, 200);
 		assertEquals(2, resumen.size());
-		assertEquals(Set.of("alumnoId", "nombre", "apellidos", "presentes", "clases"), campos(resumen.get(0)));
+		assertEquals(Set.of("alumnoId", "nombre", "apellidos", "presentes", "clases", "delGrupo"), campos(resumen.get(0)));
 		assertEquals("PRUEBA", delAlumno(resumen, f.a).get("apellidos").asText());
 		assertEquals(1, delAlumno(resumen, f.a).get("presentes").asInt());
 		assertEquals(2, delAlumno(resumen, f.a).get("clases").asInt(), "dos con lista; 5 y 12 de octubre, sin lista");
