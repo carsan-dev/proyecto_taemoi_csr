@@ -655,4 +655,77 @@ describe('GrupoPanelComponent', () => {
       expect(elemento().querySelector('pn-bloque-error')).toBeNull();
     });
   });
+
+  describe('ya no están en el grupo', () => {
+    const resumenMes = () => http.expectOne(r => r.url === `${api}/grupos/7/asistencia/resumen`);
+    const bloque = () => elemento().querySelector('ul[aria-label="Alumnos que ya no están en el grupo"]');
+
+    it('sin ex alumnos no hay bloque', () => {
+      cargar();
+      resumenMes().flush([{ alumnoId: 21, nombre: 'Lucía', apellidos: 'Romero', presentes: 3, clases: 4 }]);
+      fixture.detectChanges();
+      expect(bloque()).toBeNull();
+      expect(elemento().textContent).not.toContain('Ya no están en el grupo');
+    });
+
+    it('con ex alumnos: encabezado y filas por nombre (colación española), sin contar en el total ni en los filtros', () => {
+      cargar();
+      resumenMes().flush([
+        { alumnoId: 21, nombre: 'Lucía', apellidos: 'Romero', presentes: 3, clases: 4 },
+        { alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2 },
+        { alumnoId: 92, nombre: 'Álvaro', apellidos: 'Díaz', presentes: 2, clases: 2 },
+        { alumnoId: 93, nombre: 'Zoe', apellidos: 'Ruiz', presentes: 0, clases: 3 },
+      ]);
+      fixture.detectChanges();
+      const titulo = elemento().querySelector('h2.grupo-profesor__cabecera-lista');
+      expect(titulo?.textContent?.trim()).toBe('Ya no están en el grupo');
+      const filas = Array.from(bloque()!.querySelectorAll('.grupo-profesor__fila'));
+      expect(filas.map(f => f.querySelector('a')?.textContent?.trim())).toEqual(['Álvaro Díaz', 'Óscar Pérez', 'Zoe Ruiz']);
+      expect(filas.map(f => f.querySelector('.grupo-profesor__constancia')?.textContent?.trim())).toEqual(['2 de 2', '1 de 2', '0 de 3']);
+      expect(filas[0].querySelector('.grupo-profesor__avatar')?.textContent?.trim()).toBe('ÁD');
+      // Sin acciones ni datos de la ficha: ni «Apto», ni deportes, ni botones.
+      expect(filas[0].querySelector('.grupo-profesor__apto, .grupo-profesor__deporte, button')).toBeNull();
+      // El grupo sigue con sus 2 alumnos.
+      expect(elemento().querySelector('.grupo-profesor__secundario')?.textContent).toContain('2 alumnos');
+      expect(elemento().querySelector('[data-filtro="todos"] [data-cifras]')?.textContent?.trim()).toBe('2');
+      expect(elemento().querySelectorAll('ul[aria-label="Alumnos activos"] .grupo-profesor__fila').length).toBe(2);
+    });
+
+    it('no sale como ex alumno quien sigue en la lista aunque el filtro «Aptos» lo oculte', () => {
+      cargar();
+      resumenMes().flush([{ alumnoId: 22, nombre: 'Hugo', apellidos: 'Martín', presentes: 1, clases: 1 }]);
+      elemento().querySelector<HTMLButtonElement>('[data-filtro="aptos"]')!.click();
+      fixture.detectChanges();
+      expect(bloque()).toBeNull();
+    });
+
+    it('el enlace lleva a su asistencia (?grupo y ?ex) con nombre accesible claro', () => {
+      cargar();
+      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2 }]);
+      fixture.detectChanges();
+      const enlace = bloque()!.querySelector<HTMLAnchorElement>('a')!;
+      expect(enlace.getAttribute('href')).toBe('/mis-grupos/alumnos/91?grupo=7&ex=1');
+      expect(enlace.getAttribute('aria-label')).toBe('Ver la asistencia de Óscar Pérez, que ya no está en el grupo');
+      const navegar = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      enlace.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+      expect(navegar).toHaveBeenCalledWith(['/mis-grupos/alumnos', 91], jasmine.objectContaining({
+        queryParams: { grupo: 7, ex: 1 },
+        state: { nombre: 'Óscar Pérez', grupoNombre: 'Infantil' },
+      }));
+    });
+
+    it('si el resumen llega antes que la lista del grupo no hay bloque hasta que carga; al cambiar de mes se recalcula', () => {
+      resumenMes().flush([{ alumnoId: 91, nombre: 'Óscar', apellidos: 'Pérez', presentes: 1, clases: 2 }]);
+      fixture.detectChanges();
+      expect(bloque()).toBeNull();
+      cargar();
+      expect(bloque()!.querySelectorAll('.grupo-profesor__fila').length).toBe(1);
+      const select = elemento().querySelector<HTMLSelectElement>('select')!;
+      select.value = fixture.componentInstance.meses[1].valor;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(bloque()).toBeNull();
+      resumenMes().flush([]);
+    });
+  });
 });

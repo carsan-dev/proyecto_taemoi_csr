@@ -71,6 +71,8 @@
   .grupo-profesor__hoy-fila .grupo-profesor__boton { flex: none; width: auto; min-height: 44px; padding: 0 14px; }
   .grupo-profesor__esqueleto-tarjeta { height: 92px; margin-bottom: 20px; background: var(--pn-serie-pista); border-radius: var(--pn-radio-m); }
   .grupo-profesor__cabecera-lista { display: flex; justify-content: space-between; padding: 0 16px 4px; font: var(--pn-etiqueta); color: var(--pn-tinta-2); }
+  // El mismo encabezado, como título de la segunda lista (un h2 trae márgenes propios).
+  .grupo-profesor__cabecera-lista--aparte { margin: 24px 0 0; }
   .grupo-profesor__constancia { position: relative; flex: none; min-width: 3ch; text-align: right; font: var(--pn-secundario); font-weight: 600; color: var(--pn-tinta); font-variant-numeric: tabular-nums; }
   .grupo-profesor__esqueleto-acciones { width: min(100%, 380px); height: 44px; margin-bottom: 24px; background: var(--pn-serie-pista); border-radius: var(--pn-radio-m); }
   .grupo-profesor__esqueleto-fila { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid var(--pn-linea); }

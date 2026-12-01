@@ -90,6 +90,22 @@
           }
         </ul>
       }
+      @if (exAlumnos.length) {
+        <h2 class="grupo-profesor__cabecera-lista grupo-profesor__cabecera-lista--aparte">Ya no están en el grupo</h2>
+        <ul class="grupo-profesor__lista" aria-label="Alumnos que ya no están en el grupo">
+          @for (ex of exAlumnos; track ex.alumnoId) {
+            <li class="grupo-profesor__fila">
+              <span class="grupo-profesor__avatar" aria-hidden="true">{{ iniciales(ex.nombre, ex.apellidos) }}</span>
+              <span class="grupo-profesor__identidad">
+                <a class="grupo-profesor__alumno" [href]="enlaceExAlumno(ex)" [attr.data-ex-alumno]="ex.alumnoId"
+                  [attr.aria-label]="'Ver la asistencia de ' + nombreCompleto(ex.nombre, ex.apellidos) + ', que ya no está en el grupo'"
+                  (click)="abrirExAlumno($event, ex)">{{ nombreCompleto(ex.nombre, ex.apellidos) }}</a>
+              </span>
+              <span class="grupo-profesor__constancia" data-cifras>{{ asistenciaDeExAlumno(ex) }}</span>
+            </li>
+          }
+        </ul>
+      }
     }
   </div>
   @if (alumnoAbierto; as abierto) {

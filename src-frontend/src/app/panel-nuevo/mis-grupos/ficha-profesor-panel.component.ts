@@ -136,6 +136,14 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
   readonly letraMotivo = letraMotivo;
 
   ficha: FichaAlumnoProfesor | null = null;
+  /**
+   * `?ex=1` (y `?grupo=`): alumno que ya no está en el grupo y solo tiene sus listas guardadas. Solo se ve su asistencia
+   * (nombre y línea «Ya no está en este grupo»): la ficha, la salud y los pases darían 403 o 404, así que no se piden.
+   */
+  exAlumno = false;
+  /** Nombre del ex alumno: llega por el estado de la navegación; sin él se busca en el resumen del grupo. */
+  nombreEx = '';
+  private grupoNombreEx = '';
   cargando = false;
   error: string | null = null;
 
@@ -190,6 +198,10 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
       this.alumnoId = Number(this.ruta.snapshot.paramMap.get('alumnoId'));
       const grupo = Number(this.ruta.snapshot.queryParamMap.get('grupo'));
       this.grupoOrigen = Number.isInteger(grupo) && grupo > 0 ? grupo : null;
+      if (this.grupoOrigen && this.ruta.snapshot.queryParamMap.get('ex') === '1') {
+        this.iniciarExAlumno();
+        return;
+      }
       this.cargar();
     }
   }
@@ -202,6 +214,29 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
       this.saludAbierta = false;
       this.descartarSalud();
       this.cargar();
+    }
+  }
+
+  /** Modo ex alumno: solo la asistencia. El nombre sale del estado de la navegación o, sin él (enlace abierto aparte), del resumen. */
+  private iniciarExAlumno(): void {
+    this.exAlumno = true;
+    const estado = (this.router.getCurrentNavigation()?.extras.state ?? (typeof history !== 'undefined' ? history.state : null)) as
+      { nombre?: unknown; grupoNombre?: unknown } | null;
+    this.nombreEx = typeof estado?.nombre === 'string' ? estado.nombre : '';
+    this.grupoNombreEx = typeof estado?.grupoNombre === 'string' ? estado.grupoNombre : '';
+    this.cargarAsistencia();
+    if (!this.nombreEx && this.grupoOrigen) {
+      const mes = this.meses[0];
+      this.asistencia
+        .resumen('profesor', this.grupoOrigen, mes.year, mes.month)
+        .pipe(takeUntilDestroyed(this.destruir))
+        .subscribe({
+          next: (lista) => {
+            const fila = lista.find((r) => r.alumnoId === this.alumnoId);
+            this.nombreEx = fila ? nombreCompleto(fila.nombre, fila.apellidos) : '';
+          },
+          error: () => undefined,
+        });
     }
   }
 
@@ -237,6 +272,9 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
 
   /** Miga al grupo de origen: su nombre si la ficha ya lo trae; si no, «Mis grupos». */
   get miga(): { texto: string; ruta: (string | number)[] } {
+    if (this.exAlumno) {
+      return { texto: this.grupoNombreEx || 'Grupo', ruta: this.volver };
+    }
     const grupo = this.grupoOrigen ? (this.ficha?.grupos ?? []).find((g) => g.id === this.grupoOrigen) : undefined;
     return grupo ? { texto: grupo.nombre, ruta: this.volver } : { texto: 'Mis grupos', ruta: ['/mis-grupos'] };
   }
@@ -248,6 +286,11 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
 
   get iniciales(): string {
     return `${this.ficha?.nombre?.charAt(0) ?? ''}${this.ficha?.apellidos?.charAt(0) ?? ''}`;
+  }
+
+  get inicialesEx(): string {
+    const [nombre = '', ...resto] = this.nombreEx.split(' ').filter(Boolean);
+    return `${nombre.charAt(0)}${resto.length ? resto[0].charAt(0) : ''}`;
   }
 
   nombreContacto(c: ContactoAlumno): string {
@@ -275,7 +318,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
   // ------------------------------------------------------------------ asistencia
 
   /** Sin grupo de origen no hay a qué grupo preguntar: el bloque no se muestra. */
-  get verAsistencia(): boolean { return !!this.grupoOrigen && !this.sinAsistencia; }
+  get verAsistencia(): boolean { return !!this.grupoOrigen && (this.exAlumno || !this.sinAsistencia); }
 
   cargarAsistencia(): void {
     this.peticionAsistencia?.unsubscribe();

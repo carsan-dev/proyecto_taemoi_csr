@@ -132,6 +132,9 @@ export type PasoRallas = -2 | -1 | 1 | 2;
 
 export interface ResumenAsistenciaAlumno {
   alumnoId: number;
+  /** Nombre y apellidos: la API los manda en todas las filas; opcionales por si responde una versión anterior. */
+  nombre?: string | null;
+  apellidos?: string | null;
   presentes: number;
   clases: number;
 }
