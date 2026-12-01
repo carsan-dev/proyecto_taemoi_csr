@@ -1161,6 +1161,11 @@ public class PDFServiceImpl implements PDFService {
 		abrirHtmlAsistencia(html, marca);
 
 		List<PaginaAsistencia> paginas = new ArrayList<>();
+		// Sede del grupo del turno: la del responsable y la pedida, como hasta ahora.
+		java.util.function.Predicate<com.taemoi.project.entities.Turno> enSede = turno -> (sedesDelResponsable == null
+				|| (turno.getGrupo().getSedeId() != null && sedesDelResponsable.contains(turno.getGrupo().getSedeId())))
+				&& (sedeId == null || sedeId.equals(turno.getGrupo().getSedeId()));
+		Map<String, Map<String, List<TurnoWithAlumnos>>> turnosPorDia = new java.util.LinkedHashMap<>();
 
 		for (String grupo : gruposFiltrados) {
 			List<AlumnoDeporte> allAlumnosDeporte = alumnoDeporteRepository.findActivosByDeporteIn(deportesFiltrar)
@@ -1189,11 +1194,7 @@ public class PDFServiceImpl implements PDFService {
 					if (turno.getGrupo() == null || turno.getGrupo().getDeporte() == null) {
 						continue;
 					}
-					if (sedesDelResponsable != null && (turno.getGrupo().getSedeId() == null
-							|| !sedesDelResponsable.contains(turno.getGrupo().getSedeId()))) {
-						continue;
-					}
-					if (sedeId != null && !sedeId.equals(turno.getGrupo().getSedeId())) {
+					if (!enSede.test(turno)) {
 						continue;
 					}
 					if (!java.util.Objects.equals(turno.getGrupo().getDeporte(), alumnoDeporteEnum)) {
@@ -1215,9 +1216,42 @@ public class PDFServiceImpl implements PDFService {
 				}
 			}
 
+			turnosPorDia.put(grupo, turnosByDeporte);
+		}
+
+		if (marcada) {
+			// Como en la hoja del profesor: quien tiene lista guardada en un turno ese mes sale en él aunque ya no esté.
+			// Turnos candidatos: los de las disciplinas, días y sedes pedidos, también sin alumnos actuales.
+			for (String deporteActual : deportesReporte) {
+				for (com.taemoi.project.entities.Turno turno : turnoRepository.findConGrupoPorDisciplina(deporteActual)) {
+					String dia = turno.getDiaSemana() == null || !java.util.Objects.equals(turno.getGrupo().getDeporte(),
+							deporteActual) || !enSede.test(turno) ? null
+									: gruposFiltrados.stream().filter(g -> g.equalsIgnoreCase(turno.getDiaSemana()))
+											.findFirst().orElse(null);
+					if (dia == null) {
+						continue;
+					}
+					List<TurnoWithAlumnos> delDeporte = turnosPorDia.get(dia).computeIfAbsent(deporteActual,
+							k -> new ArrayList<>());
+					if (delDeporte.stream().noneMatch(twa -> twa.turno.getId().equals(turno.getId()))) {
+						delDeporte.add(new TurnoWithAlumnos(turno, new ArrayList<>()));
+					}
+				}
+			}
+			List<com.taemoi.project.entities.Turno> turnosMarcados = new ArrayList<>();
+			Map<Long, List<AlumnoDeporte>> filasPorTurno = new java.util.HashMap<>();
+			turnosPorDia.values().forEach(porDeporte -> porDeporte.values().forEach(lista -> lista.forEach(twa -> {
+				turnosMarcados.add(twa.turno);
+				filasPorTurno.put(twa.turno.getId(), twa.alumnos);
+			})));
+			anadirAlumnosConListaDelMes(year, month, turnosMarcados, filasPorTurno);
+		}
+
+		for (String grupo : gruposFiltrados) {
+			Map<String, List<TurnoWithAlumnos>> turnosByDeporte = turnosPorDia.get(grupo);
 			// Sort turnos within each deporte by time
 			for (List<TurnoWithAlumnos> turnos : turnosByDeporte.values()) {
-				turnos.sort(Comparator.comparing(twa -> twa.turno.getHoraInicio()));
+				turnos.sort(Comparator.comparing(twa -> twa.turno.getHoraInicio(), Comparator.nullsLast(Comparator.naturalOrder())));
 			}
 
 			// Calculate dates for the month
@@ -1230,6 +1264,9 @@ public class PDFServiceImpl implements PDFService {
 				}
 
 				for (TurnoWithAlumnos twa : turnosDeporte) {
+					if (twa.alumnos.isEmpty()) {
+						continue;
+					}
 					paginas.add(new PaginaAsistencia(deporteActual, grupo, twa.turno, twa.alumnos, fechas));
 				}
 			}
