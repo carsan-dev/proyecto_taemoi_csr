@@ -32,14 +32,14 @@ public interface AsistenciaAlumnoRepository extends JpaRepository<AsistenciaAlum
 	List<Object[]> contarPorClase(@Param("clases") Collection<Long> clases);
 
 	/**
-	 * Filas {@code [alumnoId, presentes, clases]} del grupo en esas fechas, ambas incluidas, sin alumnos anonimizados
-	 * (como {@link #contarPorClase}).
+	 * Filas {@code [alumnoId, presentes, clases, nombre, apellidos]} del grupo en esas fechas, ambas incluidas, sin alumnos
+	 * anonimizados (como {@link #contarPorClase}). Nombre y apellidos van al final para no mover las posiciones anteriores.
 	 */
 	@Query("""
-			SELECT f.alumnoId, SUM(CASE WHEN f.presente = TRUE THEN 1 ELSE 0 END), COUNT(f.id)
+			SELECT f.alumnoId, SUM(CASE WHEN f.presente = TRUE THEN 1 ELSE 0 END), COUNT(f.id), a.nombre, a.apellidos
 			FROM AsistenciaAlumno f JOIN ClaseAsistencia c ON c.id = f.claseId JOIN Alumno a ON a.id = f.alumnoId
 			WHERE c.grupoId = :grupo AND c.fecha BETWEEN :desde AND :hasta AND a.anonimizadoEn IS NULL
-			GROUP BY f.alumnoId ORDER BY f.alumnoId""")
+			GROUP BY f.alumnoId, a.nombre, a.apellidos ORDER BY f.alumnoId""")
 	List<Object[]> resumenDelGrupo(@Param("grupo") Long grupoId, @Param("desde") LocalDate desde,
 			@Param("hasta") LocalDate hasta);
 
@@ -53,6 +53,16 @@ public interface AsistenciaAlumnoRepository extends JpaRepository<AsistenciaAlum
 			WHERE f.alumnoId = :alumno AND c.grupoId = :grupo AND c.fecha BETWEEN :desde AND :hasta""")
 	List<Object[]> filasDelAlumno(@Param("alumno") Long alumnoId, @Param("grupo") Long grupoId,
 			@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
+	/**
+	 * Filas del alumno en clases del grupo, en cualquier fecha, sin contar al alumno anonimizado: quien ya salió del grupo
+	 * pero tiene listas guardadas en él.
+	 */
+	@Query("""
+			SELECT COUNT(f.id)
+			FROM AsistenciaAlumno f JOIN ClaseAsistencia c ON c.id = f.claseId JOIN Alumno a ON a.id = f.alumnoId
+			WHERE f.alumnoId = :alumno AND c.grupoId = :grupo AND a.anonimizadoEn IS NULL""")
+	long contarFilasEnElGrupo(@Param("alumno") Long alumnoId, @Param("grupo") Long grupoId);
 
 	/** Decisiones 495-496: las filas de una clase cuya lista se borra. Devuelve cuántas. */
 	@Modifying(flushAutomatically = true)

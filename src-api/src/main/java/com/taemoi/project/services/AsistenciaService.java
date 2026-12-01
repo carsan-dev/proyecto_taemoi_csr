@@ -239,8 +239,8 @@ public class AsistenciaService {
 		exigirGrupo(via, grupoId);
 		YearMonth mes = mes(year, month);
 		return filas.resumenDelGrupo(grupoId, mes.atDay(1), mes.atEndOfMonth()).stream()
-				.map(f -> new AsistenciaDTOs.ResumenAlumno((Long) f[0], ((Number) f[1]).longValue(),
-						((Number) f[2]).longValue()))
+				.map(f -> new AsistenciaDTOs.ResumenAlumno((Long) f[0], (String) f[3], (String) f[4],
+						((Number) f[1]).longValue(), ((Number) f[2]).longValue()))
 				.toList();
 	}
 
@@ -250,6 +250,9 @@ public class AsistenciaService {
 	 * {@code presentes} y {@code clases} son sus filas: las mismas cifras que el resumen. Si el mismo día y hora tiene fila
 	 * en un turno borrado, no sale además como sin lista el turno que lo sustituyó. Un día de sus turnos sin fila suya que
 	 * es festivo en la sede del grupo y cuya clase no tiene lista guardada sale como {@code FESTIVO} (no cuenta).
+	 *
+	 * <p>Quien ya no es del grupo pero tiene filas en clases suyas (en cualquier fecha, para poder cambiar de mes) también
+	 * se lee, sin anonimizados: {@code dias} son solo esas filas, sin días de turnos que ya no son suyos. Sin filas, 404.
 	 */
 	@Transactional(readOnly = true)
 	public AsistenciaDTOs.AsistenciaDeAlumno asistenciaDeAlumno(Via via, Long grupoId, Long alumnoId, int year,
@@ -259,7 +262,8 @@ public class AsistenciaService {
 		Long enGrupo = em.createQuery(
 				"SELECT COUNT(a.id) FROM Grupo g JOIN g.alumnos a WHERE g.id = :grupo AND a.id = :alumno", Long.class)
 				.setParameter("grupo", grupoId).setParameter("alumno", alumnoId).getSingleResult();
-		if (enGrupo == null || enGrupo == 0) {
+		boolean delGrupo = enGrupo != null && enGrupo > 0;
+		if (!delGrupo && filas.contarFilasEnElGrupo(alumnoId, grupoId) == 0) {
 			throw new NoSuchElementException(ALUMNO_NO_ES_DEL_GRUPO);
 		}
 		LocalDate hoy = LocalDate.now(reloj);
@@ -280,6 +284,9 @@ public class AsistenciaService {
 					presente ? null : nombre((MotivoFalta) f[4])));
 			conFila.add(new ClaveClase((Long) f[0], fecha));
 			horasConFila.add(new ClaveHora(fecha, hora));
+		}
+		if (!delGrupo) {
+			return new AsistenciaDTOs.AsistenciaDeAlumno(presentes, total, List.copyOf(ordenados(dias)));
 		}
 		Map<SedeYFecha, DiaFestivo> festivosDelMes = ultimo.isBefore(mes.atDay(1)) ? Map.of()
 				: festivosDeLaSede(grupo.sedeId(), mes.atDay(1), ultimo);
@@ -309,9 +316,14 @@ public class AsistenciaService {
 				}
 			}
 		}
+		return new AsistenciaDTOs.AsistenciaDeAlumno(presentes, total, List.copyOf(ordenados(dias)));
+	}
+
+	/** Por fecha y hora de inicio. */
+	private static List<AsistenciaDTOs.Dia> ordenados(List<AsistenciaDTOs.Dia> dias) {
 		dias.sort(Comparator.comparing(AsistenciaDTOs.Dia::fecha).thenComparing(AsistenciaDTOs.Dia::horaInicio,
 				Comparator.nullsLast(Comparator.naturalOrder())));
-		return new AsistenciaDTOs.AsistenciaDeAlumno(presentes, total, List.copyOf(dias));
+		return dias;
 	}
 
 	// ------------------------------------------------------------------ escritura

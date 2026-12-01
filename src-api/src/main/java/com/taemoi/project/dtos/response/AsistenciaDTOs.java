@@ -82,8 +82,11 @@ public final class AsistenciaDTOs {
 	public record ListaDeClase(Clase clase, SedeDeLista sede, List<AlumnoDeLista> alumnos, boolean puedeCambiarRallas) {
 	}
 
-	/** {@code GET /asistencia/resumen}: un alumno con alguna fila ese mes. */
-	public record ResumenAlumno(Long alumnoId, long presentes, long clases) {
+	/**
+	 * {@code GET /asistencia/resumen}: un alumno con alguna fila ese mes. {@code nombre} y {@code apellidos} (los mismos que
+	 * da la lista de la clase) sirven para pintar a quien ya no está en el grupo.
+	 */
+	public record ResumenAlumno(Long alumnoId, String nombre, String apellidos, long presentes, long clases) {
 	}
 
 	/** {@code motivo}: el de la falta guardada, como en {@link AlumnoDeLista}; {@code null} en los demás estados. */

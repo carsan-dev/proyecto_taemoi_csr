@@ -41,13 +41,13 @@ Bajo `/api/profesor/grupos/{grupoId}` y `/api/grupos/{grupoId}`, con las mismas 
 
 3. `PUT /clases/{turnoId}/{fecha}`: cuerpo `{"presentes": [12, 15]}`; devuelve `Clase`.
 
-4. `GET /asistencia/resumen?year&month`: alumnos con alguna fila ese mes en clases del grupo; también quien ya salió del grupo. `clases`: sus filas; `presentes`: las que tienen presente.
+4. `GET /asistencia/resumen?year&month`: alumnos con alguna fila ese mes en clases del grupo; también quien ya salió del grupo. `clases`: sus filas; `presentes`: las que tienen presente. `nombre` y `apellidos` (añadidos el 01/12/2026) permiten pintar a quien ya no está en el grupo.
 
 ```json
-[{"alumnoId": 12, "presentes": 3, "clases": 4}]
+[{"alumnoId": 12, "nombre": "Ana", "apellidos": "López", "presentes": 3, "clases": 4}]
 ```
 
-5. `GET /alumnos/{alumnoId}/asistencia?year&month`: el alumno debe ser del grupo (404). `dias` por fecha y hora: las fechas de SUS turnos hasta hoy, más sus filas de turnos borrados o que ya no son suyos. `presentes` y `clases` coinciden con el resumen; `SIN_LISTA` no cuenta.
+5. `GET /alumnos/{alumnoId}/asistencia?year&month`: el alumno debe ser del grupo o tener alguna fila (cualquier fecha) en clases del grupo, sin anonimizados; si no, 404. `dias` por fecha y hora: las fechas de SUS turnos hasta hoy, más sus filas de turnos borrados o que ya no son suyos. Quien ya salió del grupo solo ve sus filas de ese grupo (sin `SIN_LISTA` ni `FESTIVO` de turnos que ya no son suyos). `presentes` y `clases` coinciden con el resumen; `SIN_LISTA` no cuenta.
 
 ```json
 {"presentes": 1, "clases": 2, "dias": [{"fecha": "2026-10-19", "horaInicio": "18:00", "estado": "PRESENTE | FALTA | SIN_LISTA"}]}
