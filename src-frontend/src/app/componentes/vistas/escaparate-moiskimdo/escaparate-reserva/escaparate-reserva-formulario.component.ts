@@ -70,6 +70,8 @@ export class EscaparateReservaFormularioComponent {
     nombre: new FormControl('', { nonNullable: true }),
     contacto: new FormControl('', { nonNullable: true }),
     edad: new FormControl<number | null>(null),
+    // Campo trampa: las personas no lo ven ni lo alcanzan; un bot lo rellena.
+    web: new FormControl('', { nonNullable: true }),
   });
 
   protected readonly estado = signal<Estado>('editando');
@@ -97,7 +99,8 @@ export class EscaparateReservaFormularioComponent {
       return;
     }
     this.intentado.set(true);
-    const datos = { ...this.formulario.getRawValue(), quien: this.reserva.quien() };
+    const { web, ...campos } = this.formulario.getRawValue();
+    const datos = { ...campos, quien: this.reserva.quien() };
     const errores = validarSolicitud(datos);
     if (errores.nombre || errores.contacto || errores.edad) {
       // El foco va al primer campo con error, en el orden en que se ven.
@@ -111,7 +114,7 @@ export class EscaparateReservaFormularioComponent {
     // El éxito es la respuesta (`next`), no el cierre del flujo: al destruirse el componente a mitad de envío,
     // `takeUntilDestroyed` completa sin respuesta y no debe contarse como enviado.
     this.envio
-      .enviar(solicitud)
+      .enviar(solicitud, web)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         error: () => this.estado.set('fallo'),

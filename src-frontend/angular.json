@@ -343,6 +343,7 @@
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-moiskimdo.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-reserva.service.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-reserva/solicitud-clase-prueba.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-reserva/solicitud-clase-prueba.service.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-reserva/escaparate-reserva-formulario.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-quien/escaparate-quien.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-grupos/horarios-grupos.spec.ts",

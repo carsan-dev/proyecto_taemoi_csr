@@ -1,11 +1,15 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, firstValueFrom } from 'rxjs';
+import { Subject } from 'rxjs';
+
+import { environment } from '../../../../../environments/environment';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
 import { SolicitudClasePrueba } from './solicitud-clase-prueba';
-import { EnvioSolicitudPendienteError, SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
+import { SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
 
 describe('EscaparateReservaFormularioComponent', () => {
   let reserva: EscaparateReservaService;
@@ -282,17 +286,95 @@ describe('EscaparateReservaFormularioComponent', () => {
     });
   });
 
-  it('con el envío pendiente de la API real, se queda en fallo sin perder datos', async () => {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      imports: [EscaparateReservaFormularioComponent],
-      providers: [provideRouter([]), EscaparateReservaService],
+  describe('con el servicio real', () => {
+    let http: HttpTestingController;
+    const url = `${environment.apiUrl}/mail/clase-prueba`;
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [EscaparateReservaFormularioComponent],
+        providers: [provideRouter([]), EscaparateReservaService, provideHttpClient(), provideHttpClientTesting()],
+      });
+      reserva = TestBed.inject(EscaparateReservaService);
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(EscaparateReservaFormularioComponent);
+      fixture.autoDetectChanges();
+      raiz = fixture.nativeElement;
+      document.body.appendChild(raiz);
     });
-    const real = TestBed.inject(SolicitudClasePruebaService);
-    await expectAsync(
-      firstValueFrom(
-        real.enviar({ nombre: 'Ana', contacto: '625752354', tipoContacto: 'telefono', quien: 'yo', edad: null, clase: 'nose' }),
-      ),
-    ).toBeRejectedWithError(EnvioSolicitudPendienteError);
+
+    afterEach(() => http.verify());
+
+    it('el campo trampa está fuera de la vista, sin foco ni etiqueta, y no se pinta con display:none', () => {
+      const trampa = campo('web')!;
+      expect(trampa.type).toBe('text');
+      expect(trampa.tabIndex).toBe(-1);
+      expect(trampa.getAttribute('autocomplete')).toBe('off');
+      expect(trampa.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(raiz.querySelector('label[for="' + trampa.id + '"]')).toBeNull();
+      expect(trampa.id).toBe('');
+      const caja = trampa.closest<HTMLElement>('.trampa')!;
+      expect(getComputedStyle(caja).display).not.toBe('none');
+      expect(caja.getBoundingClientRect().right).toBeLessThan(0);
+    });
+
+    it('envía el POST con el cuerpo exacto y, al responder 200, muestra la nota de recibido', async () => {
+      rellenar();
+      reserva.elegirClase('tkd-inf');
+      fixture.detectChanges();
+      escribir('edad', '8');
+      enviar();
+      expect(botonEnviar().disabled).toBeTrue();
+      enviar();
+      const req = http.expectOne(url);
+      expect(req.request.body).toEqual({
+        nombre: 'Ana Pérez',
+        contacto: '625752354',
+        quien: 'peque',
+        edad: 8,
+        clase: 'tkd-inf',
+        web: '',
+      });
+      req.flush('');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(raiz.querySelector('[role="status"]')).not.toBeNull();
+      expect(form()).toBeNull();
+    });
+
+    it('el valor del campo trampa viaja tal cual', () => {
+      rellenar();
+      escribir('web', 'x');
+      enviar();
+      const req = http.expectOne(url);
+      expect(req.request.body.web).toBe('x');
+      req.flush('');
+    });
+
+    it('«Para mí» no envía edad', () => {
+      rellenar();
+      enviar();
+      const req = http.expectOne(url);
+      expect('edad' in req.request.body).toBeFalse();
+      req.flush('');
+    });
+
+    for (const [nombre, responder] of [
+      ['400', (r: TestRequest) => r.flush({ mensaje: 'Datos no válidos' }, { status: 400, statusText: 'Bad Request' })],
+      ['409', (r: TestRequest) => r.flush('', { status: 409, statusText: 'Conflict' })],
+      ['error de red', (r: TestRequest) => r.error(new ProgressEvent('error'))],
+    ] as Array<[string, (r: TestRequest) => void]>) {
+      it(`${nombre}: panel de fallo, datos conservados y botón activo`, () => {
+        rellenar();
+        enviar();
+        responder(http.expectOne(url));
+        fixture.detectChanges();
+        expect(raiz.querySelector('[role="alert"]')?.textContent).toContain('No se ha podido enviar. Tus datos siguen aquí.');
+        expect(campo('nombre')!.value).toBe('  Ana Pérez ');
+        expect(botonEnviar().disabled).toBeFalse();
+        expect(raiz.querySelector('[role="status"]')).toBeNull();
+      });
+    }
   });
 });

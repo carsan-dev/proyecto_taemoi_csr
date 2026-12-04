@@ -217,3 +217,12 @@ fieldset {
     line-height: 1.15;
   }
 }
+
+// Campo trampa: fuera de la vista pero presente (un bot lo rellena); ni `display: none` ni `type="hidden"`.
+.trampa {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

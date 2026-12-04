@@ -117,6 +117,10 @@
       </div>
     </fieldset>
 
+    <div class="trampa" aria-hidden="true">
+      <input type="text" name="web" formControlName="web" tabindex="-1" autocomplete="off" />
+    </div>
+
     @if (estado() === 'fallo') {
       <div class="fallo" role="alert">
         <p>No se ha podido enviar. Tus datos siguen aquí.</p>
