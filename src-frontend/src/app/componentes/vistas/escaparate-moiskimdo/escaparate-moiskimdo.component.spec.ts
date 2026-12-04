@@ -15,7 +15,7 @@ describe('EscaparateMoiskimdoComponent', () => {
   let navegar: jasmine.Spy;
   let roles$: Subject<string[]>;
 
-  async function montar(logueado = false) {
+  async function montar(logueado = false, url = '/') {
     roles$ = new Subject<string[]>();
     await TestBed.configureTestingModule({
       imports: [EscaparateMoiskimdoComponent],
@@ -36,7 +36,7 @@ describe('EscaparateMoiskimdoComponent', () => {
       ],
     }).compileComponents();
     router = TestBed.inject(Router);
-    await router.navigateByUrl('/');
+    await router.navigateByUrl(url);
     navegar = spyOn(router, 'navigate').and.resolveTo(true);
     const fixture = TestBed.createComponent(EscaparateMoiskimdoComponent);
     fixture.detectChanges();
@@ -126,6 +126,33 @@ describe('EscaparateMoiskimdoComponent', () => {
     raiz.querySelectorAll<HTMLButtonElement>('button.probar')[0].click();
     expect(reserva.clase()).toBe('tkd-inf');
     expect(reserva.quien()).toBe('peque');
+  });
+
+  describe('clase elegida desde una página de disciplina (?clase=)', () => {
+    async function claseAlLlegar(url: string) {
+      const fixture = await montar(false, url);
+      return fixture.debugElement.injector.get(EscaparateReservaService);
+    }
+
+    it('una clase de la reserva queda elegida', async () => {
+      const reserva = await claseAlLlegar('/?clase=pilates#reserva');
+      expect(reserva.clase()).toBe('pilates');
+      expect(reserva.quien()).toBe('yo');
+    });
+
+    it('Taekwondo infantil deja también «Para mi hijo o hija»', async () => {
+      const reserva = await claseAlLlegar('/?clase=tkd-inf#reserva');
+      expect(reserva.clase()).toBe('tkd-inf');
+      expect(reserva.quien()).toBe('peque');
+    });
+
+    it('un valor desconocido se ignora', async () => {
+      expect((await claseAlLlegar('/?clase=karate#reserva')).clase()).toBe('nose');
+    });
+
+    it('sin parámetro sigue en «Aún no lo sé»', async () => {
+      expect((await claseAlLlegar('/#reserva')).clase()).toBe('nose');
+    });
   });
 
   describe('llegada a /#reserva desde una página interior', () => {

@@ -1,4 +1,4 @@
-import { EscaparateReservaService } from './escaparate-reserva.service';
+import { EscaparateReservaService, claseDeParametro } from './escaparate-reserva.service';
 
 describe('EscaparateReservaService', () => {
   let servicio: EscaparateReservaService;
@@ -45,5 +45,20 @@ describe('EscaparateReservaService', () => {
 
   it('sin panel registrado no falla', () => {
     expect(() => servicio.irAReserva()).not.toThrow();
+  });
+
+  describe('claseDeParametro', () => {
+    it('acepta las clases de la reserva', () => {
+      for (const clase of ['nose', 'tkd-inf', 'tkd', 'kick', 'pilates', 'dpf']) {
+        expect(claseDeParametro(clase)).toBe(clase as never);
+      }
+    });
+
+    it('ignora valores desconocidos o vacíos', () => {
+      expect(claseDeParametro('karate')).toBeNull();
+      expect(claseDeParametro('taekwondo')).toBeNull();
+      expect(claseDeParametro('')).toBeNull();
+      expect(claseDeParametro(null)).toBeNull();
+    });
   });
 });

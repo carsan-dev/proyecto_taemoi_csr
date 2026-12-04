@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, Scroll } from '@angular/router';
+import { ActivatedRoute, Router, Scroll } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
@@ -25,7 +25,7 @@ import { EscaparatePrimeraClaseComponent } from './escaparate-primera-clase/esca
 import { EscaparatePuertaComponent } from './escaparate-puerta/escaparate-puerta.component';
 import { EscaparateQuienComponent } from './escaparate-quien/escaparate-quien.component';
 import { EscaparateReservaComponent } from './escaparate-reserva/escaparate-reserva.component';
-import { EscaparateReservaService } from './escaparate-reserva.service';
+import { EscaparateReservaService, PARAMETRO_CLASE, claseDeParametro } from './escaparate-reserva.service';
 import { FRAGMENTO_RESERVA } from './interior/escaparate-reserva-interior.service';
 import { EscaparateResenasComponent } from './escaparate-resenas/escaparate-resenas.component';
 
@@ -93,7 +93,19 @@ export class EscaparateMoiskimdoComponent {
     this.authService.rolesCambio.pipe(takeUntilDestroyed()).subscribe((roles) => this.redirigir(roles));
 
     afterNextRender(() => this.escucharScroll());
+    this.elegirClaseDeLaUrl();
     this.llegarALaReserva();
+  }
+
+  /**
+   * «Pide tu clase gratis» de una página de disciplina llega con su clase (`/?clase=pilates#reserva`): queda elegida en
+   * el formulario. Un valor que no es una clase de la reserva se ignora.
+   */
+  private elegirClaseDeLaUrl(): void {
+    const clase = claseDeParametro(inject(ActivatedRoute).snapshot.queryParamMap.get(PARAMETRO_CLASE));
+    if (clase) {
+      this.reserva.elegirClase(clase);
+    }
   }
 
   /**

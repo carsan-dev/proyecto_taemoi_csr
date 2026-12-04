@@ -3,6 +3,16 @@ import { Injectable, signal } from '@angular/core';
 /** Clase del desplegable «¿Qué clase te interesa?» de la reserva. `nose` es «Aún no lo sé». */
 export type ClaseEscaparate = 'nose' | 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf';
 
+const CLASES: readonly ClaseEscaparate[] = ['nose', 'tkd-inf', 'tkd', 'kick', 'pilates', 'dpf'];
+
+/** Parámetro con el que una página de disciplina deja su clase elegida en la reserva de la home (`/?clase=kick#reserva`). */
+export const PARAMETRO_CLASE = 'clase';
+
+/** La clase del parámetro `clase`, si es una de la reserva; si no, `null` (se ignora). */
+export function claseDeParametro(valor: string | null | undefined): ClaseEscaparate | null {
+  return CLASES.find((c) => c === valor) ?? null;
+}
+
 /** «¿Para quién es?»: para quien reserva o para su hijo o hija. */
 export type QuienEscaparate = 'yo' | 'peque';
 
