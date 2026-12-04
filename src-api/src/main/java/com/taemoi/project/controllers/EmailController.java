@@ -3,6 +3,8 @@ package com.taemoi.project.controllers;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -10,9 +12,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.Email;
 
 import com.taemoi.project.dtos.request.EmailRequest;
+import com.taemoi.project.dtos.request.SolicitudClasePruebaRequest;
 import com.taemoi.project.services.EmailService;
 import com.taemoi.project.services.InvitacionCorreo;
 import com.taemoi.project.services.MarcaEscuela;
@@ -22,8 +31,34 @@ import com.taemoi.project.services.MarcaEscuelaService;
 @RequestMapping("/api/mail")
 public class EmailController {
 
+	private static final Logger logger = LoggerFactory.getLogger(EmailController.class);
+
 	private static final Pattern SALTOS_DE_LINEA = Pattern.compile("[\\r\\n]+");
 	private static final Pattern SALTO_DE_LINEA = Pattern.compile("\\r\\n|\\r|\\n");
+
+	static final int NOMBRE_MAXIMO = 50;
+	static final int CONTACTO_MAXIMO = 160;
+	static final int EDAD_MINIMA = 3;
+	static final int EDAD_MAXIMA = 17;
+	/** Separadores que se toleran al escribir un teléfono: espacios, puntos, guiones y paréntesis. */
+	private static final Pattern SEPARADORES_TELEFONO = Pattern.compile("[\\s.()\\-]");
+	/** Móvil o fijo español, con o sin prefijo internacional. */
+	private static final Pattern TELEFONO_ESPANOL = Pattern.compile("^(?:\\+34|0034)?[6-9]\\d{8}$");
+
+	// Mensajes fijos: nunca llevan el valor recibido (ni en la respuesta ni en un log).
+	static final String SOLICITUD_NO_VALIDA = "La solicitud no es válida.";
+	static final String NOMBRE_OBLIGATORIO = "El nombre es obligatorio.";
+	static final String NOMBRE_LARGO = "El nombre no puede tener más de " + NOMBRE_MAXIMO + " caracteres.";
+	static final String CONTACTO_OBLIGATORIO = "El teléfono o correo es obligatorio.";
+	static final String CONTACTO_LARGO = "El teléfono o correo no puede tener más de " + CONTACTO_MAXIMO
+			+ " caracteres.";
+	static final String CORREO_NO_VALIDO = "El correo electrónico debe ser válido.";
+	static final String TELEFONO_NO_VALIDO = "El teléfono debe ser un número español válido.";
+	static final String QUIEN_OBLIGATORIO = "Indica para quién es la clase.";
+	static final String EDAD_SOLO_PEQUE = "La edad solo se indica si la clase es para un hijo o hija.";
+	static final String EDAD_FUERA_DE_RANGO = "La edad debe estar entre " + EDAD_MINIMA + " y " + EDAD_MAXIMA
+			+ " años.";
+	static final String CLASE_OBLIGATORIA = "Indica la clase.";
 
 	@Autowired
 	private EmailService emailService;
@@ -31,14 +66,17 @@ public class EmailController {
 	@Autowired
 	private MarcaEscuelaService marcaEscuela;
 
+	@Autowired
+	private ObjectMapper objectMapper;
+
+	@Autowired
+	private Validator validador;
+
 	@PostMapping("/enviar")
 	public void sendEmail(@Valid @RequestBody EmailRequest emailRequest) {
 		// Decisión 391: al buzón (email_contacto) de la escuela de la petición, la misma que resuelve el alta pública
 		// de preinscripción (OrganizacionRequestFilter). Sin buzón no sale nada: 409 (IllegalStateException).
-		String buzon = marcaEscuela.buzonDeActiva();
-		if (buzon == null) {
-			throw new IllegalStateException("La escuela no tiene un correo de contacto configurado.");
-		}
+		String buzon = buzonDeLaEscuela();
 		// Texto del visitante: los campos de una línea, sin CR/LF (nombre y apellidos van en la cabecera
 		// Subject), y todo escapado antes de entrar en el HTML; los saltos del mensaje pasan a <br> tras escapar.
 		String nombre = unaLinea(emailRequest.getNombre());
@@ -52,13 +90,166 @@ public class EmailController {
 		// Pieza 4 (fase 4, dominio): logo y nombre de la escuela de la petición. Moiskimdo (legado), EXACTAMENTE lo de
 		// siempre: su imagen externa, su pie y el remitente por defecto.
 		MarcaEscuela marca = marcaEscuela.deActiva();
-		boolean conLogoEnLinea = !marca.legado() && marca.logoCertificado() != null && marca.logoCertificado().length > 0;
+
+		String htmlMsg = documento(marca,
+				"<div class='header'>Nuevo mensaje de " + nombreHtml + " " + apellidosHtml
+				+ "</div>" + "<div class='content'><label>Nombre:</label> <div>" + nombreHtml
+				+ "</div></div>" + "<div class='content'><label>Apellidos:</label> <div>" + apellidosHtml
+				+ "</div></div>" + "<div class='content'><label>Correo electrónico:</label> <div>"
+				+ emailHtml + "</div></div>" + "<div class='content'><label>Asunto:</label> <div>"
+				+ asuntoHtml + "</div></div>" + "<div class='content'><label>Mensaje:</label> <div>"
+				+ mensajeHtml + "</div></div>");
+
+		String asunto = "Nuevo mensaje de " + nombre + " " + apellidos;
+		enviarConMarca(buzon, asunto, htmlMsg, marca);
+	}
+
+	/**
+	 * Solicitud de clase de prueba gratis de la web pública: al mismo buzón que el contacto, con su misma plantilla y
+	 * marca. No guarda nada. El cuerpo se lee a mano y se valida con mensajes fijos (400 con {@code {"mensaje": …}}): así
+	 * ningún valor recibido (nombre, teléfono, correo, edad) acaba en un log, tampoco si el JSON llega mal formado. Con
+	 * el campo trampa {@code web} lleno responde 200 sin enviar nada ni validar.
+	 */
+	@PostMapping("/clase-prueba")
+	public void solicitarClasePrueba(@RequestBody(required = false) String cuerpo) {
+		JsonNode arbol = leerArbol(cuerpo);
+		// El campo trampa manda antes que cualquier validación: un bot no aprende nada de un 400.
+		JsonNode web = arbol.get("web");
+		if (web != null && !web.isNull() && !web.asText("").isBlank()) {
+			logger.info("Solicitud de clase de prueba descartada por honeypot");
+			return;
+		}
+		SolicitudClasePruebaRequest solicitud = leerSolicitud(arbol);
+		String nombre = nombreValido(solicitud.nombre());
+		String contacto = recortado(solicitud.contacto());
+		boolean esCorreo = contactoEsCorreo(contacto);
+		String para = paraQuien(solicitud.quien(), solicitud.edad());
+		if (solicitud.clase() == null) {
+			throw new IllegalArgumentException(CLASE_OBLIGATORIA);
+		}
+
+		String buzon = buzonDeLaEscuela();
+		MarcaEscuela marca = marcaEscuela.deActiva();
+		String nombreUnaLinea = unaLinea(nombre);
+		String htmlMsg = documento(marca,
+				"<div class='header'>Solicitud de clase de prueba gratis</div>"
+						+ "<div class='content'><label>Nombre:</label> <div>" + html(nombreUnaLinea) + "</div></div>"
+						+ "<div class='content'><label>Contacto:</label> <div>" + html(unaLinea(contacto))
+						+ (esCorreo ? " (correo)" : " (teléfono)") + "</div></div>"
+						+ "<div class='content'><label>Para:</label> <div>" + para + "</div></div>"
+						+ "<div class='content'><label>Clase:</label> <div>" + solicitud.clase().texto()
+						+ "</div></div>");
+
+		enviarConMarca(buzon, "Solicitud de clase de prueba: " + nombreUnaLinea, htmlMsg, marca);
+		logger.info("Solicitud de clase de prueba enviada");
+	}
+
+	// En los dos pasos, sin registrar la excepción: su mensaje puede citar lo que escribió el visitante.
+	private JsonNode leerArbol(String cuerpo) {
+		if (cuerpo == null || cuerpo.isBlank()) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+		JsonNode arbol;
+		try {
+			arbol = objectMapper.readTree(cuerpo);
+		} catch (JsonProcessingException e) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+		if (arbol == null || !arbol.isObject()) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+		return arbol;
+	}
+
+	private SolicitudClasePruebaRequest leerSolicitud(JsonNode arbol) {
+		try {
+			return objectMapper.treeToValue(arbol, SolicitudClasePruebaRequest.class);
+		} catch (JsonProcessingException | IllegalArgumentException e) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+	}
+
+	private static String nombreValido(String valor) {
+		String nombre = recortado(valor);
+		if (nombre.isEmpty()) {
+			throw new IllegalArgumentException(NOMBRE_OBLIGATORIO);
+		}
+		if (nombre.length() > NOMBRE_MAXIMO) {
+			throw new IllegalArgumentException(NOMBRE_LARGO);
+		}
+		return nombre;
+	}
+
+	/**
+	 * Decide el tipo del contacto (no se fía del cliente): con arroba, un correo válido con punto en el dominio; sin
+	 * ella, un teléfono español una vez quitados espacios, puntos, guiones y paréntesis.
+	 *
+	 * @return {@code true} si es un correo, {@code false} si es un teléfono
+	 */
+	private boolean contactoEsCorreo(String contacto) {
+		if (contacto.isEmpty()) {
+			throw new IllegalArgumentException(CONTACTO_OBLIGATORIO);
+		}
+		if (contacto.length() > CONTACTO_MAXIMO) {
+			throw new IllegalArgumentException(CONTACTO_LARGO);
+		}
+		if (contacto.indexOf('@') >= 0) {
+			String dominio = contacto.substring(contacto.lastIndexOf('@') + 1);
+			if (!dominio.contains(".") || !validador.validate(new Correo(contacto)).isEmpty()) {
+				throw new IllegalArgumentException(CORREO_NO_VALIDO);
+			}
+			return true;
+		}
+		if (!TELEFONO_ESPANOL.matcher(SEPARADORES_TELEFONO.matcher(contacto).replaceAll("")).matches()) {
+			throw new IllegalArgumentException(TELEFONO_NO_VALIDO);
+		}
+		return false;
+	}
+
+	private static String paraQuien(SolicitudClasePruebaRequest.Quien quien, Integer edad) {
+		if (quien == null) {
+			throw new IllegalArgumentException(QUIEN_OBLIGATORIO);
+		}
+		if (quien == SolicitudClasePruebaRequest.Quien.YO) {
+			if (edad != null) {
+				throw new IllegalArgumentException(EDAD_SOLO_PEQUE);
+			}
+			return "quien escribe";
+		}
+		if (edad == null) {
+			return "su hijo o hija (edad sin indicar)";
+		}
+		if (edad < EDAD_MINIMA || edad > EDAD_MAXIMA) {
+			throw new IllegalArgumentException(EDAD_FUERA_DE_RANGO);
+		}
+		return "su hijo o hija (" + edad + " años)";
+	}
+
+	/** Mismo criterio de correo que el formulario de contacto ({@code @Email}). */
+	private record Correo(@Email String valor) {
+	}
+
+	/** Buzón de la escuela de la petición (decisión 391); sin buzón, 409 y no sale nada. */
+	private String buzonDeLaEscuela() {
+		String buzon = marcaEscuela.buzonDeActiva();
+		if (buzon == null) {
+			throw new IllegalStateException("La escuela no tiene un correo de contacto configurado.");
+		}
+		return buzon;
+	}
+
+	private static boolean conLogoEnLinea(MarcaEscuela marca) {
+		return !marca.legado() && marca.logoCertificado() != null && marca.logoCertificado().length > 0;
+	}
+
+	/** Plantilla común del correo: estilos, logo de la marca, el contenido dado y el pie con el nombre de la escuela. */
+	private static String documento(MarcaEscuela marca, String contenido) {
 		String logoHtml = marca.legado()
 				? "<div class='logo'><img src='https://promociones.globalum.es/wp-content/uploads/2020/06/Mois-Kim-Do-Escuela-de-Taekwondo-Umbrete.jpg' alt='Logo'></div>"
-				: conLogoEnLinea ? "<div class='logo'><img src='cid:" + InvitacionCorreo.CID_LOGO + "' alt='Logo'></div>"
+				: conLogoEnLinea(marca) ? "<div class='logo'><img src='cid:" + InvitacionCorreo.CID_LOGO + "' alt='Logo'></div>"
 						: "";
 
-		String htmlMsg = "<!DOCTYPE html>" + "<html>" + "<head>" + "<style>"
+		return "<!DOCTYPE html>" + "<html>" + "<head>" + "<style>"
 				+ "body {font-family: Arial, sans-serif; background-color: #f9f9f9; margin: 0; padding: 20px;}"
 				+ ".container {max-width: 600px; margin: auto; background-color: #ffffff; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); padding: 20px;}"
 				+ ".header {font-size: 24px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;}"
@@ -68,23 +259,23 @@ public class EmailController {
 				+ ".logo {text-align: center; margin-bottom: 20px;}" + ".logo img {max-width: 150px;}" + "</style>"
 				+ "</head>" + "<body>" + "<div class='container'>"
 				+ logoHtml
-				+ "<div class='header'>Nuevo mensaje de " + nombreHtml + " " + apellidosHtml
-				+ "</div>" + "<div class='content'><label>Nombre:</label> <div>" + nombreHtml
-				+ "</div></div>" + "<div class='content'><label>Apellidos:</label> <div>" + apellidosHtml
-				+ "</div></div>" + "<div class='content'><label>Correo electrónico:</label> <div>"
-				+ emailHtml + "</div></div>" + "<div class='content'><label>Asunto:</label> <div>"
-				+ asuntoHtml + "</div></div>" + "<div class='content'><label>Mensaje:</label> <div>"
-				+ mensajeHtml + "</div></div>"
+				+ contenido
 				+ "<div class='footer'>Atentamente,<br>La aplicación de mensajería del " + marca.clubCorreoCuentaHtml() + "</div>"
 				+ "</div>" + "</body>" + "</html>";
+	}
 
-		String asunto = "Nuevo mensaje de " + nombre + " " + apellidos;
-		if (conLogoEnLinea) {
+	/** Con logo propio, en línea; si no, el envío de siempre. El remitente es el de la marca (null en Moiskimdo). */
+	private void enviarConMarca(String buzon, String asunto, String htmlMsg, MarcaEscuela marca) {
+		if (conLogoEnLinea(marca)) {
 			emailService.sendEmailConImagen(buzon, asunto, htmlMsg, InvitacionCorreo.CID_LOGO, marca.logoCertificado(),
 					"image/png", marca.remitente());
 		} else {
 			EmailService.enviar(emailService, buzon, asunto, htmlMsg, marca.remitente());
 		}
+	}
+
+	private static String recortado(String valor) {
+		return valor == null ? "" : valor.strip();
 	}
 
 	/** Sustituye cada secuencia de CR/LF por un espacio: impide inyectar cabeceras de correo. */
