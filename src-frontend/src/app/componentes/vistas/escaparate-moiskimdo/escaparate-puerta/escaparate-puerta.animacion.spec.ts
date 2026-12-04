@@ -196,6 +196,53 @@ describe('escaparate-puerta.animacion', () => {
       }
     });
 
+    it('desde que solo queda el tatami hasta el final, su foto cubre la pantalla entera (sin penumbra ni reflejos)', () => {
+      // Los tamaños de pantalla, con el encuadre que les da CONSULTA_MOVIL (estrecha o en vertical: fotos verticales).
+      const tamanos: [number, number][] = [
+        [390, 844],
+        [360, 800],
+        [414, 896],
+        [360, 640],
+        [768, 1024],
+        [1024, 768],
+        [1440, 900],
+        [1920, 1080],
+        [2560, 1300],
+      ];
+      for (const [ancho, alto] of tamanos) {
+        const encuadre: Encuadre = ancho <= 767 || alto >= ancho ? 'movil' : 'escritorio';
+        const e = montarEscena(encuadre, ancho, alto);
+        const ta = ESCENAS[encuadre].tatami;
+        const [mx, my] = margenes(ta);
+        // Las cuatro esquinas de la pantalla, en píxeles de la foto del tatami: dentro de la foto (no en su margen).
+        const esquinasDentro = (f: ReturnType<typeof fotograma>, contexto: string) => {
+          for (const [x, y] of [
+            [0, 0],
+            [ancho, 0],
+            [0, alto],
+            [ancho, alto],
+          ]) {
+            const u = (x - f.tatami.x) / f.tatami.escala - mx;
+            const v = (y - f.tatami.y) / f.tatami.escala - my;
+            const donde = `${encuadre} ${ancho}×${alto} ${contexto} esquina (${x}, ${y}) → (${u.toFixed(0)}, ${v.toFixed(0)})`;
+            expect(u).withContext(donde).toBeGreaterThanOrEqual(0);
+            expect(u).withContext(donde).toBeLessThanOrEqual(ta.ancho);
+            expect(v).withContext(donde).toBeGreaterThanOrEqual(0);
+            expect(v).withContext(donde).toBeLessThanOrEqual(ta.alto);
+          }
+        };
+        esquinasDentro(fotograma(e, 1), 'p 1');
+        for (const p of FINOS) {
+          for (const conBalanceo of [true, false]) {
+            const f = fotograma(e, p, undefined, conBalanceo);
+            if (!f.fachada.visible && !f.umbral.visible) {
+              esquinasDentro(f, `p ${p}${conBalanceo ? ' con balanceo' : ''}`);
+            }
+          }
+        }
+      }
+    });
+
     it('en móvil (390×844): mismos tramos, con las fotos verticales', () => {
       const e = montarEscena('movil', 390, 844);
       const enCero = fotograma(e, 0);

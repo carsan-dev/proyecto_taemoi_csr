@@ -107,6 +107,11 @@ export const SEPARACION_REAL = 0.23;
  * referencia: sus medidas se pasan a la vertical con la similitud que casa las dos fotos en el plano de la puerta (0,5167
  * px de la vertical por px de la apaisada, sin el interior, que está a otra profundidad), así que el tamaño real, lo que
  * se ve por el hueco, el giro hacia el paso y el tatami quedan donde estaban.
+ *
+ * El `ancla` del tatami está corrida respecto a la del clip (escritorio 90 px hacia arriba; móvil 220 px a la izquierda
+ * y 545 px hacia abajo) para que, desde que el tatami es lo único que se ve hasta el final, su foto cubra la pantalla
+ * entera en cualquier tamaño: la penumbra de sus bordes y el suelo reflejado de abajo quedan solo en el margen, que
+ * únicamente asoma por el paso antes de cruzar.
  */
 export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
   escritorio: {
@@ -123,7 +128,7 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
       ancla: [621, 1956],
       tamanoReal: 0.3522,
     },
-    tatami: { ancho: 4000, alto: 1848, margen: 400, margenAlto: 700, ancla: [1623, 852], proporcion: 0.4774, aumentoFinal: 1.25 },
+    tatami: { ancho: 4000, alto: 1848, margen: 400, margenAlto: 700, ancla: [1623, 762], proporcion: 0.4774, aumentoFinal: 1.25 },
     separacion: 230,
     enHueco: 870,
     final: 1250,
@@ -142,7 +147,7 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
       ancla: [821, 2130],
       tamanoReal: 0.277,
     },
-    tatami: { ancho: 1848, alto: 4000, margen: 500, ancla: [1088, 1664], proporcion: 0.805, aumentoFinal: 1.25 },
+    tatami: { ancho: 1848, alto: 4000, margen: 500, margenAlto: 760, ancla: [868, 2209], proporcion: 0.805, aumentoFinal: 1.25 },
     separacion: 230,
     enHueco: 870,
     final: 1250,
