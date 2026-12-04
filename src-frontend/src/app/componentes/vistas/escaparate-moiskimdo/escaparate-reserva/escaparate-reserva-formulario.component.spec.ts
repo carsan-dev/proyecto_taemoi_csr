@@ -84,7 +84,7 @@ describe('EscaparateReservaFormularioComponent', () => {
     it('pinta los campos, la ayuda, los chips y el texto legal', () => {
       expect(raiz.querySelector('label[for="reserva-nombre"]')?.textContent?.trim()).toBe('Tu nombre');
       expect(raiz.querySelector('label[for="reserva-contacto"]')?.textContent?.trim()).toBe('Teléfono o correo');
-      expect(raiz.textContent).toContain('Para confirmarte el grupo y el horario.');
+      expect(raiz.textContent).toContain('Por si hay que avisarte de algún cambio.');
       const leyendas = Array.from(raiz.querySelectorAll('legend')).map((l) => l.textContent?.trim());
       expect(leyendas).toEqual(['¿Para quién es?', '¿Qué clase te interesa?']);
       const chips = Array.from(raiz.querySelectorAll('.chip span')).map((s) => s.textContent?.trim());
@@ -100,7 +100,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       ]);
       expect(botonEnviar().textContent?.trim()).toBe('Pedir mi clase gratis');
       expect(raiz.querySelector('.legal')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Al enviar aceptas la política de privacidad. Solo usamos tus datos para avisarte de la clase.',
+        'Al enviar aceptas la política de privacidad. Solo usamos tus datos para tu clase de prueba.',
       );
       expect(raiz.querySelector('.legal a')?.getAttribute('href')).toBe('/politica-privacidad');
       expect(raiz.textContent).not.toContain('Maqueta');
@@ -167,7 +167,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(campo('nombre')!.getAttribute('aria-invalid')).toBe('true');
       expect(campo('contacto')!.getAttribute('aria-invalid')).toBe('true');
       expect(error(campo('nombre')!)).toBe('Escribe tu nombre.');
-      expect(error(campo('contacto')!)).toBe('Escribe un teléfono o un correo para poder avisarte.');
+      expect(error(campo('contacto')!)).toBe('Escribe un teléfono o un correo.');
       expect(document.activeElement).toBe(campo('nombre'));
     });
 

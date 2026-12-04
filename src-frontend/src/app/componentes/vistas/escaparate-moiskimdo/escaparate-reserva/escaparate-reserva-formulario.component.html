@@ -29,7 +29,7 @@
 
     <div class="campo">
       <label class="etiqueta" for="reserva-contacto">Teléfono o correo</label>
-      <small class="ayuda" id="reserva-contacto-ayuda">Para confirmarte el grupo y el horario.</small>
+      <small class="ayuda" id="reserva-contacto-ayuda">Por si hay que avisarte de algún cambio.</small>
       <input
         #campoContacto
         id="reserva-contacto"
@@ -48,7 +48,7 @@
         "
       />
       @if (errores().contacto) {
-        <p class="error" id="reserva-contacto-error">Escribe un teléfono o un correo para poder avisarte.</p>
+        <p class="error" id="reserva-contacto-error">Escribe un teléfono o un correo.</p>
       }
     </div>
 
@@ -133,7 +133,7 @@
     <button type="submit" class="boton enviar" [disabled]="estado() === 'enviando'">Pedir mi clase gratis</button>
     <p class="legal">
       Al enviar aceptas la <a routerLink="/politica-privacidad">política de privacidad</a>. Solo usamos tus datos para
-      avisarte de la clase.
+      tu clase de prueba.
     </p>
   </form>
 } @else {
