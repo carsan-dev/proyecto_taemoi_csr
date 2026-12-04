@@ -243,6 +243,75 @@ describe('escaparate-puerta.animacion', () => {
       }
     });
 
+    it('nunca se ve un margen que no sea penumbra (sin reflejos ni cortes) en ningún plano, progreso ni pantalla', () => {
+      // Lo visible de cada plano está dentro de su foto o, pasado un borde, en un margen de penumbra en el que la foto
+      // se funde (`fundido` > 0 en ese lado). Un margen reflejado o un corte recto nunca deben verse.
+      const tamanos: [number, number][] = [
+        [390, 844],
+        [360, 800],
+        [414, 896],
+        [360, 640],
+        [768, 1024],
+        [1024, 768],
+        [1280, 1024],
+        [1440, 900],
+        [1830, 1075],
+        [1920, 1080],
+        [2560, 1300],
+      ];
+      // Cada fallo, con el primer progreso en que se ve.
+      const fallos = new Map<string, number>();
+      for (const [ancho, alto] of tamanos) {
+        const encuadre: Encuadre = ancho <= 767 || alto >= ancho ? 'movil' : 'escritorio';
+        const e = montarEscena(encuadre, ancho, alto);
+        const puntos = rejilla(ancho, alto, 32);
+        for (const p of PROGRESOS) {
+          for (const conBalanceo of [true, false]) {
+            const f = fotograma(e, p, undefined, conBalanceo);
+            for (const [x, y] of puntos) {
+              const plano = capaEn(e, f, x, y);
+              if (plano === null) {
+                continue;
+              }
+              const pl = ESCENAS[encuadre][plano];
+              const [mx, my] = margenes(pl);
+              const u = (x - f[plano].x) / f[plano].escala - mx;
+              const v = (y - f[plano].y) / f[plano].escala - my;
+              const [izq, der, arriba, abajo] = pl.fundido ?? [0, 0, 0, 0];
+              const lados: [boolean, number, string][] = [
+                [u < 0, izq, 'izquierda'],
+                [u > pl.ancho, der, 'derecha'],
+                [v < 0, arriba, 'arriba'],
+                [v > pl.alto, abajo, 'abajo'],
+              ];
+              for (const [pasado, fundido, lado] of lados) {
+                const clave = `${encuadre} ${ancho}×${alto} ${plano} ${lado}`;
+                if (pasado && !(fundido > 0) && !fallos.has(clave)) {
+                  fallos.set(clave, p);
+                }
+              }
+            }
+          }
+        }
+        // Al final, la foto del tatami limpia hasta los cuatro bordes: ni el margen ni el fundido a la penumbra.
+        const ta = ESCENAS[encuadre].tatami;
+        const [mx, my] = margenes(ta);
+        const [izq, der, arriba, abajo] = ta.fundido ?? [0, 0, 0, 0];
+        const fin = fotograma(e, 1);
+        for (const [x, y] of [
+          [0, 0],
+          [ancho, alto],
+        ]) {
+          const u = (x - fin.tatami.x) / fin.tatami.escala - mx;
+          const v = (y - fin.tatami.y) / fin.tatami.escala - my;
+          if (u < izq || u > ta.ancho - der || v < arriba || v > ta.alto - abajo) {
+            fallos.set(`${encuadre} ${ancho}×${alto} tatami al final con penumbra en (${x}, ${y})`, 1);
+          }
+        }
+      }
+      expect([...fallos].map(([clave, p]) => `${clave} (p ${p})`)).toEqual([]);
+    });
+
     it('en móvil (390×844): mismos tramos, con las fotos verticales', () => {
       const e = montarEscena('movil', 390, 844);
       const enCero = fotograma(e, 0);

@@ -19,15 +19,20 @@ export type Rect = readonly [number, number, number, number];
 
 /**
  * Una foto colocada como plano. `ancho` y `alto` son los de la foto original; `margen`, lo que el fichero añade por
- * cada lado para que ningún encuadre deje ver su borde, y `margenAlto`, el de arriba y abajo si es distinto. En el
- * umbral ese margen es una penumbra lisa casi negra en la que la foto se funde (la recepción con poca luz), nunca la
- * foto reflejada. El elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS y el componente lo escala.
+ * cada lado para que ningún encuadre deje ver su borde, y `margenAlto`, el de arriba y abajo si es distinto. El
+ * elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS y el componente lo escala.
+ *
+ * `fundido` dice qué hay en el margen de cada lado [izquierda, derecha, arriba, abajo]: con un valor mayor que 0, una
+ * penumbra lisa casi negra (rgb 20, 16, 13) en la que la foto se funde a lo largo de esos píxeles por dentro de la
+ * foto, así que el margen se puede ver; con 0 (o sin `fundido`), un margen que nunca debe verse (un corte recto a la
+ * penumbra o la foto reflejada). Ningún encuadre puede dejar ver contenido reflejado.
  */
 export interface Plano {
   ancho: number;
   alto: number;
   margen: number;
   margenAlto?: number;
+  fundido?: readonly [number, number, number, number];
 }
 
 /** Margen del fichero de un plano: [a cada lado, arriba y abajo]. */
@@ -110,8 +115,12 @@ export const SEPARACION_REAL = 0.23;
  *
  * El `ancla` del tatami está corrida respecto a la del clip (escritorio 90 px hacia arriba; móvil 220 px a la izquierda
  * y 545 px hacia abajo) para que, desde que el tatami es lo único que se ve hasta el final, su foto cubra la pantalla
- * entera en cualquier tamaño: la penumbra de sus bordes y el suelo reflejado de abajo quedan solo en el margen, que
- * únicamente asoma por el paso antes de cruzar.
+ * entera en cualquier tamaño.
+ *
+ * Ningún margen es la foto reflejada en un lado que pueda verse: ahí el fichero es penumbra lisa y la foto se funde en
+ * ella por dentro (`fundido`), en el tatami el techo con el cuadro de arriba y el suelo de abajo (en móvil, también la
+ * columna de la derecha); esos márgenes solo asoman por el paso antes de cruzar, y los fundidos quedan fuera del
+ * fotograma final. En móvil, la fachada se funde igual por arriba (los primeros fotogramas ven algo por encima).
  */
 export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
   escritorio: {
@@ -121,6 +130,7 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
       alto: 4000,
       margen: 1000,
       margenAlto: 120,
+      fundido: [540, 420, 300, 0],
       paso: [506, 1046, 1480, 4120],
       miradaHueco: [700, 2048],
       centroPaso: [754, 2028],
@@ -128,18 +138,28 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
       ancla: [621, 1956],
       tamanoReal: 0.3522,
     },
-    tatami: { ancho: 4000, alto: 1848, margen: 400, margenAlto: 700, ancla: [1623, 762], proporcion: 0.4774, aumentoFinal: 1.25 },
+    tatami: {
+      ancho: 4000,
+      alto: 1848,
+      margen: 400,
+      margenAlto: 700,
+      fundido: [0, 0, 160, 180],
+      ancla: [1623, 762],
+      proporcion: 0.4774,
+      aumentoFinal: 1.25,
+    },
     separacion: 230,
     enHueco: 870,
     final: 1250,
   },
   movil: {
-    fachada: { ancho: 1848, alto: 4000, margen: 180, hueco: [938, 1708, 1190, 2379], mirada: [950, 1820], aumento: 1.04 },
+    fachada: { ancho: 1848, alto: 4000, margen: 180, fundido: [0, 0, 260, 0], hueco: [938, 1708, 1190, 2379], mirada: [950, 1820], aumento: 1.04 },
     umbral: {
       ancho: 1848,
       alto: 4000,
       margen: 320,
       margenAlto: 800,
+      fundido: [300, 300, 340, 300],
       paso: [506, 1046, 1480, 4800],
       miradaHueco: [880, 2000],
       centroPaso: [836, 1900],
@@ -147,7 +167,16 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
       ancla: [821, 2130],
       tamanoReal: 0.277,
     },
-    tatami: { ancho: 1848, alto: 4000, margen: 500, margenAlto: 760, ancla: [868, 2209], proporcion: 0.805, aumentoFinal: 1.25 },
+    tatami: {
+      ancho: 1848,
+      alto: 4000,
+      margen: 500,
+      margenAlto: 760,
+      fundido: [0, 150, 0, 300],
+      ancla: [868, 2209],
+      proporcion: 0.805,
+      aumentoFinal: 1.25,
+    },
     separacion: 230,
     enHueco: 870,
     final: 1250,
