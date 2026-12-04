@@ -40,25 +40,27 @@ public class EmailController {
 	static final int CONTACTO_MAXIMO = 160;
 	static final int EDAD_MINIMA = 3;
 	static final int EDAD_MAXIMA = 17;
+	/** Tope del cuerpo de la solicitud de clase de prueba, en caracteres; una solicitud real ocupa unos cientos. */
+	static final int CUERPO_MAXIMO = 4096;
 	/** Separadores que se toleran al escribir un teléfono: espacios, puntos, guiones y paréntesis. */
 	private static final Pattern SEPARADORES_TELEFONO = Pattern.compile("[\\s.()\\-]");
 	/** Móvil o fijo español, con o sin prefijo internacional. */
 	private static final Pattern TELEFONO_ESPANOL = Pattern.compile("^(?:\\+34|0034)?[6-9]\\d{8}$");
 
 	// Mensajes fijos: nunca llevan el valor recibido (ni en la respuesta ni en un log).
-	static final String SOLICITUD_NO_VALIDA = "La solicitud no es válida.";
-	static final String NOMBRE_OBLIGATORIO = "El nombre es obligatorio.";
-	static final String NOMBRE_LARGO = "El nombre no puede tener más de " + NOMBRE_MAXIMO + " caracteres.";
-	static final String CONTACTO_OBLIGATORIO = "El teléfono o correo es obligatorio.";
-	static final String CONTACTO_LARGO = "El teléfono o correo no puede tener más de " + CONTACTO_MAXIMO
+	public static final String SOLICITUD_NO_VALIDA = "La solicitud no es válida.";
+	public static final String NOMBRE_OBLIGATORIO = "El nombre es obligatorio.";
+	public static final String NOMBRE_LARGO = "El nombre no puede tener más de " + NOMBRE_MAXIMO + " caracteres.";
+	public static final String CONTACTO_OBLIGATORIO = "El teléfono o correo es obligatorio.";
+	public static final String CONTACTO_LARGO = "El teléfono o correo no puede tener más de " + CONTACTO_MAXIMO
 			+ " caracteres.";
-	static final String CORREO_NO_VALIDO = "El correo electrónico debe ser válido.";
-	static final String TELEFONO_NO_VALIDO = "El teléfono debe ser un número español válido.";
-	static final String QUIEN_OBLIGATORIO = "Indica para quién es la clase.";
-	static final String EDAD_SOLO_PEQUE = "La edad solo se indica si la clase es para un hijo o hija.";
-	static final String EDAD_FUERA_DE_RANGO = "La edad debe estar entre " + EDAD_MINIMA + " y " + EDAD_MAXIMA
+	public static final String CORREO_NO_VALIDO = "El correo electrónico debe ser válido.";
+	public static final String TELEFONO_NO_VALIDO = "El teléfono debe ser un número español válido.";
+	public static final String QUIEN_OBLIGATORIO = "Indica para quién es la clase.";
+	public static final String EDAD_SOLO_PEQUE = "La edad solo se indica si la clase es para un hijo o hija.";
+	public static final String EDAD_FUERA_DE_RANGO = "La edad debe estar entre " + EDAD_MINIMA + " y " + EDAD_MAXIMA
 			+ " años.";
-	static final String CLASE_OBLIGATORIA = "Indica la clase.";
+	public static final String CLASE_OBLIGATORIA = "Indica la clase.";
 
 	@Autowired
 	private EmailService emailService;
@@ -146,7 +148,7 @@ public class EmailController {
 
 	// En los dos pasos, sin registrar la excepción: su mensaje puede citar lo que escribió el visitante.
 	private JsonNode leerArbol(String cuerpo) {
-		if (cuerpo == null || cuerpo.isBlank()) {
+		if (cuerpo == null || cuerpo.isBlank() || cuerpo.length() > CUERPO_MAXIMO) {
 			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
 		}
 		JsonNode arbol;
@@ -161,17 +163,51 @@ public class EmailController {
 		return arbol;
 	}
 
-	private SolicitudClasePruebaRequest leerSolicitud(JsonNode arbol) {
-		try {
-			return objectMapper.treeToValue(arbol, SolicitudClasePruebaRequest.class);
-		} catch (JsonProcessingException | IllegalArgumentException e) {
+	/**
+	 * Lee los campos del árbol sin las conversiones de Jackson: los textos deben llegar como texto JSON, la edad como
+	 * entero JSON que quepa en un int, y {@code quien}/{@code clase} solo casan con su valor JSON exacto. Un campo
+	 * ausente o null sigue su propia validación de obligatorio; cualquier otro tipo o valor, {@link #SOLICITUD_NO_VALIDA}.
+	 */
+	private static SolicitudClasePruebaRequest leerSolicitud(JsonNode arbol) {
+		String quien = texto(arbol, "quien");
+		String clase = texto(arbol, "clase");
+		return new SolicitudClasePruebaRequest(texto(arbol, "nombre"), texto(arbol, "contacto"),
+				quien == null ? null : conocido(SolicitudClasePruebaRequest.Quien.desdeValor(quien)), entero(arbol, "edad"),
+				clase == null ? null : conocido(SolicitudClasePruebaRequest.Clase.desdeValor(clase)), null);
+	}
+
+	private static String texto(JsonNode arbol, String campo) {
+		JsonNode nodo = arbol.get(campo);
+		if (nodo == null || nodo.isNull()) {
+			return null;
+		}
+		if (!nodo.isTextual()) {
 			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
 		}
+		return nodo.textValue();
+	}
+
+	private static Integer entero(JsonNode arbol, String campo) {
+		JsonNode nodo = arbol.get(campo);
+		if (nodo == null || nodo.isNull()) {
+			return null;
+		}
+		if (!nodo.isIntegralNumber() || !nodo.canConvertToInt()) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+		return nodo.intValue();
+	}
+
+	private static <T> T conocido(T valor) {
+		if (valor == null) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+		return valor;
 	}
 
 	private static String nombreValido(String valor) {
 		String nombre = recortado(valor);
-		if (nombre.isEmpty()) {
+		if (!tieneLetraODigito(nombre)) {
 			throw new IllegalArgumentException(NOMBRE_OBLIGATORIO);
 		}
 		if (nombre.length() > NOMBRE_MAXIMO) {
@@ -274,8 +310,32 @@ public class EmailController {
 		}
 	}
 
+	/**
+	 * Quita de los extremos los espacios (también los que {@link String#strip()} no ve, como U+00A0 o U+3000) y los
+	 * caracteres de formato invisibles (U+200B, U+FEFF, marcas de dirección…).
+	 */
 	private static String recortado(String valor) {
-		return valor == null ? "" : valor.strip();
+		if (valor == null) {
+			return "";
+		}
+		int inicio = 0;
+		int fin = valor.length();
+		while (inicio < fin && invisible(valor.codePointAt(inicio))) {
+			inicio += Character.charCount(valor.codePointAt(inicio));
+		}
+		while (fin > inicio && invisible(valor.codePointBefore(fin))) {
+			fin -= Character.charCount(valor.codePointBefore(fin));
+		}
+		return valor.substring(inicio, fin);
+	}
+
+	private static boolean invisible(int puntoDeCodigo) {
+		return Character.isWhitespace(puntoDeCodigo) || Character.isSpaceChar(puntoDeCodigo)
+				|| Character.getType(puntoDeCodigo) == Character.FORMAT;
+	}
+
+	private static boolean tieneLetraODigito(String texto) {
+		return texto.codePoints().anyMatch(Character::isLetterOrDigit);
 	}
 
 	/** Sustituye cada secuencia de CR/LF por un espacio: impide inyectar cabeceras de correo. */

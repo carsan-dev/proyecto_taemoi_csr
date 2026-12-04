@@ -1,9 +1,21 @@
 package com.taemoi.project.controladores;
 
+import static com.taemoi.project.controllers.EmailController.CLASE_OBLIGATORIA;
+import static com.taemoi.project.controllers.EmailController.CONTACTO_LARGO;
+import static com.taemoi.project.controllers.EmailController.CONTACTO_OBLIGATORIO;
+import static com.taemoi.project.controllers.EmailController.CORREO_NO_VALIDO;
+import static com.taemoi.project.controllers.EmailController.EDAD_FUERA_DE_RANGO;
+import static com.taemoi.project.controllers.EmailController.EDAD_SOLO_PEQUE;
+import static com.taemoi.project.controllers.EmailController.NOMBRE_LARGO;
+import static com.taemoi.project.controllers.EmailController.NOMBRE_OBLIGATORIO;
+import static com.taemoi.project.controllers.EmailController.QUIEN_OBLIGATORIO;
+import static com.taemoi.project.controllers.EmailController.SOLICITUD_NO_VALIDA;
+import static com.taemoi.project.controllers.EmailController.TELEFONO_NO_VALIDO;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -262,11 +274,10 @@ class ClasePruebaWebMvcTest {
 
 	@Test
 	void nombreVacioOLargo_400() throws Exception {
-		rechazada(solicitud(null, "612345678", "yo", null, "tkd"));
-		rechazada(solicitud("", "612345678", "yo", null, "tkd"));
-		rechazada(solicitud("   ", "612345678", "yo", null, "tkd"));
-		rechazada(solicitud("A".repeat(51), "612345678", "yo", null, "tkd"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud(null, "612345678", "yo", null, "tkd"), NOMBRE_OBLIGATORIO);
+		rechazada(solicitud("", "612345678", "yo", null, "tkd"), NOMBRE_OBLIGATORIO);
+		rechazada(solicitud("   ", "612345678", "yo", null, "tkd"), NOMBRE_OBLIGATORIO);
+		rechazada(solicitud("A".repeat(51), "612345678", "yo", null, "tkd"), NOMBRE_LARGO);
 	}
 
 	@Test
@@ -275,74 +286,134 @@ class ClasePruebaWebMvcTest {
 		verify(emailService).sendEmail(eq(DESTINO), anyString(), anyString());
 	}
 
+	/** Un nombre hecho solo de espacios raros, caracteres de formato o signos no dice quién escribe. */
 	@ParameterizedTest
-	@ValueSource(strings = { "", "   ", "512345678", "61234567", "6123456789", "+44 7911 123456", "0044612345678",
+	@ValueSource(strings = { " ", "   ", "​", "﻿", "  ", "‎‏",
+			"　", " ​﻿ \t", "...", "​- " })
+	void nombreSinLetrasNiDigitos_400(String nombre) throws Exception {
+		rechazada(solicitud(nombre, "612345678", "yo", null, "tkd"), NOMBRE_OBLIGATORIO);
+	}
+
+	@Test
+	void caracteresInvisiblesEnLosExtremos_seRecortanDelNombreYDelContacto() throws Exception {
+		enviar(solicitud("​ Ana﻿", "﻿ 612 345 678​", "yo", null, "tkd"))
+				.andExpect(status().isOk());
+
+		ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+		verify(emailService).sendEmail(eq(DESTINO), eq("Solicitud de clase de prueba: Ana"), html.capture());
+		assertThat(html.getValue()).contains("<label>Nombre:</label> <div>Ana</div>")
+				.contains("<label>Contacto:</label> <div>612 345 678 (teléfono)</div>");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "512345678", "61234567", "6123456789", "+44 7911 123456", "0044612345678",
 			"+346123456789", "612345678a", "llámame", "34612345678" })
-	void contactoNoValido_400(String contacto) throws Exception {
-		rechazada(solicitud("Ana", contacto, "yo", null, "tkd"));
-		verifyNoInteractions(emailService);
+	void telefonoNoValido_400(String contacto) throws Exception {
+		rechazada(solicitud("Ana", contacto, "yo", null, "tkd"), TELEFONO_NO_VALIDO);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "   ", " ", "​﻿" })
+	void contactoVacioOInvisible_400(String contacto) throws Exception {
+		rechazada(solicitud("Ana", contacto, "yo", null, "tkd"), CONTACTO_OBLIGATORIO);
 	}
 
 	@Test
 	void contactoAusente_400() throws Exception {
-		rechazada(solicitud("Ana", null, "yo", null, "tkd"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", null, "yo", null, "tkd"), CONTACTO_OBLIGATORIO);
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "ana@", "@example.com", "ana@example", "ana@@example.com", "ana @example.com",
 			"ana@exa mple.com", "<script>@example.com", "ana@example.com\r\nBcc: x@example.com" })
 	void correoMalFormado_400(String correo) throws Exception {
-		rechazada(solicitud("Ana", correo, "yo", null, "tkd"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", correo, "yo", null, "tkd"), CORREO_NO_VALIDO);
 	}
 
 	@Test
 	void contactoDeMasDe160_400() throws Exception {
 		String correo = "a".repeat(60) + "@" + "b".repeat(50) + "." + "c".repeat(50) + ".com";
 		assertThat(correo.length()).isGreaterThan(160);
-		rechazada(solicitud("Ana", correo, "yo", null, "tkd"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", correo, "yo", null, "tkd"), CONTACTO_LARGO);
 	}
 
 	@Test
 	void quienAusenteODesconocido_400() throws Exception {
-		rechazada(solicitud("Ana", "612345678", null, null, "tkd"));
-		rechazada(solicitud("Ana", "612345678", "otro", null, "tkd"));
-		rechazada(solicitud("Ana", "612345678", "YO", null, "tkd"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", "612345678", null, null, "tkd"), QUIEN_OBLIGATORIO);
+		rechazada(solicitud("Ana", "612345678", "otro", null, "tkd"), SOLICITUD_NO_VALIDA);
+		rechazada(solicitud("Ana", "612345678", "YO", null, "tkd"), SOLICITUD_NO_VALIDA);
 	}
 
 	@Test
 	void edadFueraDeRango_400() throws Exception {
-		rechazada(solicitud("Ana", "612345678", "peque", 2, "tkd-inf"));
-		rechazada(solicitud("Ana", "612345678", "peque", 18, "tkd-inf"));
-		rechazada(solicitud("Ana", "612345678", "peque", -1, "tkd-inf"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", "612345678", "peque", 2, "tkd-inf"), EDAD_FUERA_DE_RANGO);
+		rechazada(solicitud("Ana", "612345678", "peque", 18, "tkd-inf"), EDAD_FUERA_DE_RANGO);
+		rechazada(solicitud("Ana", "612345678", "peque", -1, "tkd-inf"), EDAD_FUERA_DE_RANGO);
 	}
 
 	@Test
 	void edadConQuienYo_400() throws Exception {
-		rechazada(solicitud("Ana", "612345678", "yo", 30, "tkd"));
-		rechazada(solicitud("Ana", "612345678", "yo", 10, "tkd"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", "612345678", "yo", 30, "tkd"), EDAD_SOLO_PEQUE);
+		rechazada(solicitud("Ana", "612345678", "yo", 10, "tkd"), EDAD_SOLO_PEQUE);
+	}
+
+	@Test
+	void edadNulaExplicita_esSinIndicar() throws Exception {
+		enviarCruda(conCampo("edad", "null")).andExpect(status().isOk());
+		assertThat(htmlEnviado()).contains("<label>Para:</label> <div>su hijo o hija (edad sin indicar)</div>");
 	}
 
 	@Test
 	void claseAusenteODesconocida_400() throws Exception {
-		rechazada(solicitud("Ana", "612345678", "yo", null, null));
-		rechazada(solicitud("Ana", "612345678", "yo", null, "boxeo"));
-		rechazada(solicitud("Ana", "612345678", "yo", null, "TKD"));
-		verifyNoInteractions(emailService);
+		rechazada(solicitud("Ana", "612345678", "yo", null, null), CLASE_OBLIGATORIA);
+		rechazada(solicitud("Ana", "612345678", "yo", null, "boxeo"), SOLICITUD_NO_VALIDA);
+		rechazada(solicitud("Ana", "612345678", "yo", null, "TKD"), SOLICITUD_NO_VALIDA);
+	}
+
+	/**
+	 * Sin conversiones de Jackson: los textos tienen que llegar como texto, la edad como entero JSON que quepa en un
+	 * int, y {@code quien}/{@code clase} solo casan con su valor JSON exacto (ni índices, ni nombres de constante, ni
+	 * mayúsculas). La base es válida ({@code peque}, edad ausente); solo cambia el campo indicado.
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"clase|2", "clase|\"2\"", "clase|0", "clase|\"0\"", "clase|true", "clase|{}", "clase|[\"tkd\"]",
+			"clase|\"TKD\"", "clase|\"TAEKWONDO\"", "clase|\"TAEKWONDO_INFANTIL\"", "clase|\"Tkd\"", "clase|\" tkd\"",
+			"quien|0", "quien|1", "quien|\"0\"", "quien|\"1\"", "quien|\"YO\"", "quien|\"PEQUE\"", "quien|true",
+			"edad|5.7", "edad|5.0", "edad|\"5\"", "edad|1e20", "edad|99999999999", "edad|-99999999999",
+			"edad|123456789012345678901234567890", "edad|true", "edad|\"siete\"", "edad|{}", "edad|[5]",
+			"nombre|123", "nombre|true", "nombre|{}", "nombre|[\"Ana\"]",
+			"contacto|612345678", "contacto|true", "contacto|{}" })
+	void tipoOValorNoAdmitido_400(String campo, String literal) throws Exception {
+		rechazadaCruda(conCampo(campo, literal), SOLICITUD_NO_VALIDA);
 	}
 
 	@Test
 	void cuerpoMalFormadoOVacio_400() throws Exception {
-		rechazadaCruda("{\"nombre\": \"Ana\", ");
-		rechazadaCruda("");
-		rechazadaCruda("[]");
-		rechazadaCruda("{\"nombre\":\"Ana\",\"contacto\":\"612345678\",\"quien\":\"peque\",\"edad\":\"siete\",\"clase\":\"tkd\"}");
-		verifyNoInteractions(emailService);
+		rechazadaCruda("{\"nombre\": \"Ana\", ", SOLICITUD_NO_VALIDA);
+		rechazadaCruda("", SOLICITUD_NO_VALIDA);
+		rechazadaCruda("[]", SOLICITUD_NO_VALIDA);
+		rechazadaCruda("{\"nombre\":\"Ana\",\"contacto\":\"612345678\",\"quien\":\"peque\",\"edad\":\"siete\",\"clase\":\"tkd\"}",
+				SOLICITUD_NO_VALIDA);
+	}
+
+	@Test
+	void cuerpoDe4096Caracteres_seEnvia() throws Exception {
+		String json = objectMapper.writeValueAsString(solicitud("Ana", "612345678", "yo", null, "tkd"));
+		String cuerpo = json + " ".repeat(4096 - json.length());
+		assertThat(cuerpo).hasSize(4096);
+		enviarCruda(cuerpo).andExpect(status().isOk());
+		verify(emailService).sendEmail(eq(DESTINO), anyString(), anyString());
+	}
+
+	@Test
+	void cuerpoDeMasDe4096Caracteres_400() throws Exception {
+		String json = objectMapper.writeValueAsString(solicitud("Ana", "612345678", "yo", null, "tkd"));
+		rechazadaCruda(json + " ".repeat(4097 - json.length()), SOLICITUD_NO_VALIDA);
+
+		Map<String, Object> conRelleno = solicitud("Ana", "612345678", "yo", null, "tkd");
+		conRelleno.put("relleno", "x".repeat(5000));
+		rechazada(conRelleno, SOLICITUD_NO_VALIDA);
 	}
 
 	// --- Campo trampa ---
@@ -410,11 +481,13 @@ class ClasePruebaWebMvcTest {
 		String correo = "correozqx@example.com";
 		enviar(solicitud(nombre, telefono, "peque", 9, "tkd-inf")).andExpect(status().isOk());
 		enviar(solicitud(nombre, correo, "yo", null, "tkd")).andExpect(status().isOk());
-		rechazada(solicitud(nombre + "A".repeat(50), telefono, "yo", null, "tkd"));
-		rechazada(solicitud(nombre, "699887766x", "yo", null, "tkd"));
-		rechazada(solicitud(nombre, telefono, "yo", 9, "tkd"));
-		rechazada(solicitud(nombre, telefono, "Nombrezqx", null, "Nombrezqx"));
-		rechazadaCruda("{\"nombre\": Nombrezqx, \"contacto\": 699887766}");
+		rechazada(solicitud(nombre + "A".repeat(50), telefono, "yo", null, "tkd"), NOMBRE_LARGO);
+		rechazada(solicitud(nombre, "699887766x", "yo", null, "tkd"), TELEFONO_NO_VALIDO);
+		rechazada(solicitud(nombre, telefono, "yo", 9, "tkd"), EDAD_SOLO_PEQUE);
+		rechazada(solicitud(nombre, telefono, "Nombrezqx", null, "Nombrezqx"), SOLICITUD_NO_VALIDA);
+		rechazadaCruda("{\"nombre\": Nombrezqx, \"contacto\": 699887766}", SOLICITUD_NO_VALIDA);
+		rechazadaCruda("{\"nombre\": \"Nombrezqx\", \"contacto\": 699887766, \"quien\": \"yo\", \"clase\": \"tkd\"}",
+				SOLICITUD_NO_VALIDA);
 		Map<String, Object> trampa = solicitud(nombre, telefono, "yo", null, "tkd");
 		trampa.put("web", "x");
 		enviar(trampa).andExpect(status().isOk());
@@ -431,19 +504,38 @@ class ClasePruebaWebMvcTest {
 		return html.getValue();
 	}
 
-	private void rechazada(Map<String, Object> cuerpo) throws Exception {
-		enviar(cuerpo).andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").isString());
+	/** 400 con el mensaje fijo esperado y sin ningún envío de correo en esa petición. */
+	private void rechazada(Map<String, Object> cuerpo, String mensaje) throws Exception {
+		rechazadaCruda(objectMapper.writeValueAsString(cuerpo), mensaje);
 	}
 
-	private void rechazadaCruda(String json) throws Exception {
+	private void rechazadaCruda(String json, String mensaje) throws Exception {
+		clearInvocations(emailService);
 		mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content(json))
-				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").isString());
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").value(mensaje));
+		verifyNoInteractions(emailService);
 	}
 
 	private ResultActions enviar(Map<String, Object> cuerpo) throws Exception {
-		return mockMvc.perform(post(RUTA)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(objectMapper.writeValueAsString(cuerpo)));
+		return enviarCruda(objectMapper.writeValueAsString(cuerpo));
+	}
+
+	private ResultActions enviarCruda(String json) throws Exception {
+		return mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	/** Solicitud válida para un hijo o hija (sin edad) con un campo sustituido por un literal JSON tal cual. */
+	private static String conCampo(String campo, String literal) {
+		Map<String, String> campos = new LinkedHashMap<>();
+		campos.put("nombre", "\"Ana\"");
+		campos.put("contacto", "\"612345678\"");
+		campos.put("quien", "\"peque\"");
+		campos.put("clase", "\"tkd-inf\"");
+		campos.put(campo, literal);
+		StringBuilder json = new StringBuilder("{");
+		campos.forEach((clave, valor) -> json.append(json.length() > 1 ? "," : "").append('"').append(clave)
+				.append("\":").append(valor));
+		return json.append('}').toString();
 	}
 
 	private static Map<String, Object> solicitud(String nombre, String contacto, String quien, Integer edad,
