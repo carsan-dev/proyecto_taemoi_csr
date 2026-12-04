@@ -247,6 +247,7 @@ describe('SkeletonComponent · web por plantilla', () => {
       expect(rutaSinMarcoGlobal('/login')).toBeFalse();
       expect(rutaSinMarcoGlobal('/horarios')).toBeTrue();
       expect(rutaSinMarcoGlobal('/tarifas')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/contacto')).toBeTrue();
       expect(rutaSinMarcoGlobal('/eventos')).toBeFalse();
       expect(rutaSinMarcoGlobal('/adminpage')).toBeFalse();
       // Con la config que se le pase (la del router): sin la marca, o con canMatch (la plantilla), no.

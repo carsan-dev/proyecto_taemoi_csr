@@ -170,8 +170,12 @@ export const routes: Routes = [
   },
   {
     path: 'contacto',
-    data: { seo: SEO_ROUTES.contacto },
-    loadComponent: () => import('./componentes/vistas/contacto/contacto.component').then(m => m.ContactoComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.contacto, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/contacto/escaparate-contacto.component').then(
+        (m) => m.EscaparateContactoComponent
+      ),
   },
   {
     path: 'politica-privacidad',
