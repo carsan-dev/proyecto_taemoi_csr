@@ -58,6 +58,23 @@ describe('EscaparateIntroComponent', () => {
     fixture.destroy();
   }));
 
+  it('la capa es fija y cubre toda la pantalla, por encima de la página (sus estilos llegan al componente)', fakeAsync(() => {
+    const { fixture, raiz } = montar();
+    const intro = capa(raiz)!;
+    const estilo = getComputedStyle(intro);
+    expect(estilo.position).withContext('capa fija, no empuja la portada').toBe('fixed');
+    expect(Number(estilo.zIndex)).withContext('encima de cabecera y barra de reserva').toBeGreaterThanOrEqual(50);
+    const caja = intro.getBoundingClientRect();
+    expect(caja.top).toBe(0);
+    expect(caja.left).toBe(0);
+    // Viewport sin barras de desplazamiento: es lo que cubre una capa fija con inset 0.
+    expect(caja.width).withContext('ancho del viewport').toBe(document.documentElement.clientWidth);
+    expect(caja.height).withContext('alto del viewport').toBe(document.documentElement.clientHeight);
+    const telon = intro.querySelector<HTMLElement>('.telon.izquierda')!;
+    expect(getComputedStyle(telon).position).withContext('el telón azul también tiene sus estilos').toBe('absolute');
+    fixture.destroy();
+  }));
+
   it('no se muestra en la segunda visita de la sesión', fakeAsync(() => {
     sessionStorage.setItem(CLAVE_INTRO_VISTA, '1');
     const { raiz } = montar();
