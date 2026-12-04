@@ -8,23 +8,26 @@
 @include boton;
 @include sin-movimiento;
 
-// Con secuencia, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
-// es el progreso del paseo. 90 fotogramas en escritorio y 80 en móvil piden más recorrido que el zoom de antes (190/160)
-// para que no salten. Sin secuencia (menos movimiento o ahorro de datos), la altura del escenario.
+// Llegadas seguras: desaceleración exponencial, sin rebotes de muelle.
+$salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
+
+// Con recorrido, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
+// es el progreso del paso por la puerta (corto: la fachada se acerca, se entra en lo oscuro y aparece el tatami). Sin
+// recorrido (menos movimiento o ahorro de datos), la altura del escenario.
 .puerta {
   position: relative;
   background: $negro;
 }
 @media (prefers-reduced-motion: no-preference) {
   .puerta {
-    height: 280vh;
+    height: 170vh;
   }
 }
-// La misma consulta que elige el juego vertical de fotogramas (CONSULTA_MOVIL).
+// La misma consulta que elige las fotos verticales (CONSULTA_MOVIL).
 @media (prefers-reduced-motion: no-preference) and (max-width: 767px),
   (prefers-reduced-motion: no-preference) and (orientation: portrait) {
   .puerta {
-    height: 240vh;
+    height: 150vh;
   }
 }
 
@@ -34,7 +37,12 @@
   height: 100vh;
   height: 100svh;
   overflow: hidden;
-  background: $negro;
+  background: #000;
+}
+
+.capa {
+  position: absolute;
+  inset: 0;
 }
 
 .imagen {
@@ -45,19 +53,48 @@
   max-width: none;
   object-fit: cover;
 }
-// El lienzo tapa el primer fotograma en cuanto tiene uno dibujado (el componente le pone opacity 1).
-.lienzo {
+
+// El componente escribe aquí translate + scale con el origen arriba a la izquierda (acercamientoFachada).
+.fachada {
+  transform-origin: 0 0;
+}
+// Al cargar, la foto se acerca muy despacio hacia el hueco (--origen lo pone el componente) y se queda ahí.
+.acercar {
+  transform-origin: var(--origen, 58% 59%);
+  animation: acercar 12s cubic-bezier(0.25, 0.6, 0.35, 1) both;
+}
+@keyframes acercar {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+.interior {
+  opacity: 0;
+  transform: scale(1.15);
+}
+
+// Lo oscuro del otro lado de la puerta: tapa la fachada ampliada y se abre al tatami.
+.negro {
+  background: #000;
   opacity: 0;
 }
 
-// Oscurece el fotograma al principio para leer el titular sobre la fachada soleada; se va con el titular.
-.velo-titular {
+// Degradado superior fijo: la cabecera transparente (texto blanco) se lee también sobre la pared encalada.
+.velo-arriba {
   position: absolute;
-  inset: 0;
-  background: rgba(10, 12, 20, 0.3);
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 160px;
+  background: linear-gradient(180deg, rgba(10, 12, 20, 0.6) 0%, rgba(10, 12, 20, 0.3) 55%, rgba(10, 12, 20, 0) 100%);
   pointer-events: none;
 }
 
+// Degradado inferior fijo: contraste del titular, del nombre y del botón sobre las fotos.
 .velo {
   position: absolute;
   left: 0;
@@ -87,6 +124,7 @@
   text-wrap: balance;
   max-width: 14ch;
   margin: 0 auto;
+  animation: entrar 500ms $salida-suave 150ms both;
 }
 .texto-b {
   opacity: 0;
@@ -104,6 +142,46 @@
   font-size: 1.125rem;
 }
 
+// Entrada del titular y del botón: aparecen subiendo 16 px, escalonados.
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+// Maki asoma por la esquina inferior derecha con un rebote corto y se queda quieto; con el scroll baja y se va.
+.maki {
+  position: absolute;
+  right: clamp(8px, 3vw, 48px);
+  bottom: -6px;
+  width: clamp(96px, 10vw, 156px);
+  pointer-events: none;
+  img {
+    width: 100%;
+    animation: asomar 700ms 650ms both;
+  }
+}
+@keyframes asomar {
+  0% {
+    transform: translateY(105%);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  65% {
+    transform: translateY(-5%);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 767px) {
+  .maki {
+    right: 4px;
+    width: 64px;
+  }
+}
+
 .cta {
   position: absolute;
   left: 0;
@@ -116,31 +194,56 @@
     margin-top: 0;
   }
 }
+.entrada-cta {
+  animation: entrar 500ms $salida-suave 300ms both;
+}
 .aviso {
   margin-top: 10px;
   font-family: $f-mano;
   font-size: 1.25rem;
   color: #e6eeff;
 }
+// El único bucle: un vaivén suave que invita a bajar; se para con el primer scroll (clase que pone el componente).
+.vaiven {
+  display: inline-block;
+  animation: vaiven 2s ease-in-out infinite;
+}
+.quieto .vaiven {
+  animation: none;
+}
+@keyframes vaiven {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
 
-// Sin secuencia: el primer fotograma fijo, con el titular y el botón; sin recorrido ni «Baja para entrar». El nombre
-// sigue en el árbol accesible (opacity 0, como al principio de la secuencia). Menos movimiento se resuelve ya en el
-// primer render con la media query; el ahorro de datos, con la clase que pone el componente.
-@mixin sin-secuencia {
+// Sin recorrido: la fachada fija, con el titular y el botón, sin entrada animada; sin «Baja para entrar» (no hay nada que
+// bajar). Maki se queda quieto. El nombre sigue en el árbol accesible (opacity 0, como al principio del recorrido).
+// Menos movimiento se resuelve ya en el primer render con la media query; el ahorro de datos, con la clase que pone el
+// componente.
+@mixin sin-recorrido {
   .puerta {
     height: auto;
   }
   .escenario {
     position: relative;
   }
-  .lienzo,
   .aviso {
     display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  @include sin-secuencia;
+  @include sin-recorrido;
 }
-:host(.sin-secuencia) {
-  @include sin-secuencia;
+:host(.sin-recorrido) {
+  @include sin-recorrido;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
 }
