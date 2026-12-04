@@ -1,120 +1,258 @@
 /**
- * Cálculo de «La puerta»: del progreso del scroll p (0–1) a lo que hace cada capa. Se cruza la puerta con tres fotos y
- * sin fundidos de foto entera: la fachada (que ya trae la hoja pequeña abierta) se acerca al hueco; el umbral aparece
- * dentro del hueco y se abre desde él hasta llenar la pantalla; el tatami aparece del mismo modo en el paso que se ve
- * en el umbral. Dentro de cada abertura, la foto nueva entera; fuera, la anterior entera. Funciones puras, sin DOM: el
+ * Cálculo de «La puerta»: un solo travelling hacia delante que entra en la escuela, conducido por el scroll. Es el clip
+ * aprobado (HyperFrames, 5,5 s) llevado al navegador: una cámara en perspectiva y tres planos paralelos a la pantalla,
+ * la fachada (con el hueco de la hoja pequeña recortado), el umbral (con el paso al tatami recortado hasta el suelo) y
+ * el tatami al fondo. El progreso del scroll ocupa el lugar del tiempo del clip. Funciones puras, sin DOM: el
  * componente mide, llama aquí y pinta solo `transform` y `opacity`.
  */
 
-/** Las fotos de cada paso: apaisadas (16:9) y verticales (9:16). */
+/** Las fotos de cada paso: apaisadas y verticales. */
 export type Encuadre = 'escritorio' | 'movil';
 
 /** Pantallas que usan las fotos verticales: la misma consulta que el `media` de los `<source>`. */
 export const CONSULTA_MOVIL = '(max-width: 767px), (orientation: portrait)';
 
-/** Proporción (ancho / alto) de todas las fotos de la puerta. */
-export const ASPECTO_FOTO: Readonly<Record<Encuadre, number>> = { escritorio: 16 / 9, movil: 9 / 16 };
+/** Un par (x, y). */
+export type Par = readonly [number, number];
+/** Un rectángulo [x0, y0, x1, y1] en píxeles de la foto original (sin margen). */
+export type Rect = readonly [number, number, number, number];
 
-/** Un rectángulo en fracciones (0–1) de la imagen: centro, ancho y alto. */
-export interface HuecoRelativo {
-  cx: number;
-  cy: number;
+/**
+ * Una foto colocada como plano. `ancho` y `alto` son los de la foto original; `margen`, lo que el fichero añade por
+ * cada lado (contenido reflejado) para que el balanceo nunca deje ver su borde. El elemento mide
+ * (ancho + 2·margen) × (alto + 2·margen) px CSS y el componente lo escala.
+ */
+export interface Plano {
   ancho: number;
   alto: number;
+  margen: number;
 }
 
-/** El mismo rectángulo en píxeles CSS del escenario. */
-export interface HuecoPantalla {
-  cx: number;
-  cy: number;
+export interface ConfigEncuadre {
+  /** `hueco`: la hoja pequeña abierta, transparente. `mirada`: el punto al centro de la pantalla al empezar. */
+  fachada: Plano & { hueco: Rect; mirada: Par; aumento: number };
+  /**
+   * `paso`: el vano al tatami, transparente hasta el borde inferior del fichero.
+   * `miradaHueco`: el punto del umbral que se ve en el centro del hueco de la fachada. `centroPaso`: hacia donde gira
+   * la cámara al cruzar. `ancla`: el punto del umbral que casa con el `ancla` del tatami.
+   */
+  umbral: Plano & { paso: Rect; miradaHueco: Par; centroPaso: Par; aumento: number; ancla: Par };
+  /** `proporcion`: escala del tatami respecto al umbral al cruzar la fachada; `aumentoFinal`: su encuadre al acabar. */
+  tatami: Plano & { ancla: Par; proporcion: number; aumentoFinal: number };
+  /** Distancia de la fachada al umbral, profundidad de la cámara en el hueco y al acabar. */
+  separacion: number;
+  enHueco: number;
+  final: number;
+}
+
+/** Distancia focal de la cámara: un plano a esta distancia se ve a su tamaño. */
+export const FOCAL = 1000;
+/** Profundidad de la fachada. */
+export const Z_FACHADA = 1000;
+/** Duración del clip aprobado (s): el progreso 0–1 recorre este tiempo. */
+export const DURACION = 5.5;
+/** Arranque y fin del movimiento, y tramos de arranque suave y de frenada (s). */
+const T_INICIO = 0.2;
+const T_MOVIMIENTO = 5;
+const T_ARRANQUE = 1.1;
+const T_FRENADA = 1.6;
+
+/** Balanceo del paso: altura (px) y frecuencia por segundo de clip; vaivén lateral (px) a la mitad. */
+export const BALANCEO_PX = 1.8;
+export const VAIVEN_PX = 1;
+const PASOS_POR_SEGUNDO = 1.85;
+/** Escala del conjunto, para que el balanceo no deje ver el borde de la pantalla. */
+export const HOLGURA = 1.006;
+
+/** Margen (px) con el que un hueco tiene que pasarse de la pantalla para ocultar su pared. */
+const MARGEN_OCULTAR = 4;
+
+/**
+ * Las medidas del clip aprobado (generador `gen.mjs`), en píxeles de las fotos originales, con dos correcciones del
+ * propietario en el paso del umbral: llega hasta el borde inferior del fichero (dentro del vano el suelo es siempre el
+ * tatami, sin el suelo de la recepción ni el felpudo) y a la derecha llega hasta el marco de la otra hoja de cristal
+ * (fuera la pancarta del club y los adornos que tiene delante). Los márgenes son los mínimos con los que ningún
+ * encuadre deja ver el fondo (también con la cámara al 97 % del acercamiento de entrada). Si cambian las fotos, hay
+ * que volver a medir.
+ */
+export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
+  escritorio: {
+    fachada: { ancho: 4000, alto: 1848, margen: 100, hueco: [1946, 682, 2254, 1510], mirada: [2060, 944], aumento: 1.04 },
+    umbral: {
+      ancho: 4000,
+      alto: 1848,
+      margen: 760,
+      paso: [1258, -760, 3060, 2608],
+      miradaHueco: [1660, 840],
+      centroPaso: [1764, 800],
+      aumento: 1.06,
+      ancla: [1505, 664],
+    },
+    tatami: { ancho: 4000, alto: 1848, margen: 400, ancla: [1623, 852], proporcion: 0.924, aumentoFinal: 1.25 },
+    separacion: 340,
+    enHueco: 870,
+    final: 1250,
+  },
+  movil: {
+    fachada: { ancho: 1848, alto: 4000, margen: 180, hueco: [938, 1708, 1190, 2379], mirada: [950, 1820], aumento: 1.04 },
+    umbral: {
+      ancho: 1848,
+      alto: 4000,
+      margen: 260,
+      paso: [506, 1046, 1480, 4260],
+      miradaHueco: [880, 2000],
+      centroPaso: [836, 1900],
+      aumento: 1.06,
+      ancla: [821, 2130],
+    },
+    tatami: { ancho: 1848, alto: 4000, margen: 500, ancla: [1088, 1664], proporcion: 0.805, aumentoFinal: 1.25 },
+    separacion: 340,
+    enHueco: 870,
+    final: 1250,
+  },
+};
+
+/** Un plano colocado en el mundo: profundidad, unidades de mundo por píxel de foto y esquina del fichero. */
+export interface PlanoEnMundo {
+  z: number;
+  s: number;
+  origen: Par;
+}
+
+/** La escena montada para una pantalla de ancho × alto: se recalcula solo si cambian el encuadre o las medidas. */
+export interface Escena {
+  encuadre: Encuadre;
   ancho: number;
   alto: number;
+  cfg: ConfigEncuadre;
+  fachada: PlanoEnMundo;
+  umbral: PlanoEnMundo;
+  tatami: PlanoEnMundo;
+  /** Nudos de la trayectoria lateral: [profundidad, x, y]. */
+  nudos: readonly (readonly [number, number, number])[];
+  tangentes: readonly Par[];
 }
 
-/** Un punto en fracciones (0–1) de la imagen o en píxeles del escenario. */
-export interface Punto {
-  x: number;
-  y: number;
+const recortar = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** Escala de `object-fit: cover` de una foto en la pantalla. */
+const cubrir = (p: Plano, ancho: number, alto: number) => Math.max(ancho / p.ancho, alto / p.alto);
+
+/**
+ * Coloca los tres planos como en el clip: la fachada llena la pantalla con `mirada` en el centro; el umbral, detrás a
+ * `separacion`, se ve por el hueco y llena la pantalla al llegar la cámara a él; el tatami, a la distancia en la que su
+ * escala casa con el paso del umbral al cruzar la fachada y con su encuadre final al acabar.
+ */
+export function montarEscena(encuadre: Encuadre, ancho: number, alto: number): Escena {
+  const cfg = ESCENAS[encuadre];
+  const fa = cfg.fachada;
+  const um = cfg.umbral;
+  const ta = cfg.tatami;
+
+  const sF = cubrir(fa, ancho, alto) * fa.aumento;
+  const oF: Par = [-(fa.mirada[0] + fa.margen) * sF, -(fa.mirada[1] + fa.margen) * sF];
+  const hueco: Par = [
+    ((fa.hueco[0] + fa.hueco[2]) / 2 - fa.mirada[0]) * sF,
+    ((fa.hueco[1] + fa.hueco[3]) / 2 - fa.mirada[1]) * sF,
+  ];
+
+  const zU = Z_FACHADA + cfg.separacion;
+  const ca = cfg.enHueco;
+  const sigU = cubrir(um, ancho, alto) * um.aumento;
+  const sU = (sigU * (zU - ca)) / FOCAL;
+  const oU: Par = [hueco[0] - (um.miradaHueco[0] + um.margen) * sU, hueco[1] - (um.miradaHueco[1] + um.margen) * sU];
+  const pasoW: Par = [
+    hueco[0] + (um.centroPaso[0] - um.miradaHueco[0]) * sU,
+    hueco[1] + (um.centroPaso[1] - um.miradaHueco[1]) * sU,
+  ];
+
+  const sigTa = ta.proporcion * sigU;
+  const sigTe = cubrir(ta, ancho, alto) * ta.aumentoFinal;
+  const r = sigTe / sigTa;
+  const zT = (r * cfg.final - ca) / (r - 1);
+  const sT = (sigTa * (zT - ca)) / FOCAL;
+  const desvio: Par = [(um.ancla[0] - um.miradaHueco[0]) * sigU, (um.ancla[1] - um.miradaHueco[1]) * sigU];
+  const anclaT: Par = [hueco[0] + (desvio[0] * (zT - ca)) / FOCAL, hueco[1] + (desvio[1] * (zT - ca)) / FOCAL];
+  const oT: Par = [anclaT[0] - (ta.ancla[0] + ta.margen) * sT, anclaT[1] - (ta.ancla[1] + ta.margen) * sT];
+
+  const nudos = [
+    [0, 0, 0],
+    [ca, hueco[0], hueco[1]],
+    [zU - 130, pasoW[0], pasoW[1]],
+    [cfg.final, pasoW[0], pasoW[1] - 6],
+  ] as const;
+  const tangentes = nudos.map((k, i): Par => {
+    if (i === 0 || i === nudos.length - 1) {
+      return [0, 0];
+    }
+    const a = nudos[i - 1];
+    const b = nudos[i + 1];
+    return [(b[1] - a[1]) / (b[0] - a[0]), (b[2] - a[2]) / (b[0] - a[0])];
+  });
+
+  return {
+    encuadre,
+    ancho,
+    alto,
+    cfg,
+    fachada: { z: Z_FACHADA, s: sF, origen: oF },
+    umbral: { z: zU, s: sU, origen: oU },
+    tatami: { z: zT, s: sT, origen: oT },
+    nudos,
+    tangentes,
+  };
 }
 
-/** `translate(x, y) scale(escala)` con el origen arriba a la izquierda: un punto p de la capa cae en x + p·escala. */
-export interface Transformacion {
-  x: number;
-  y: number;
-  escala: number;
+/** Posición lateral de la cámara a la profundidad c: Hermite con tangentes de Catmull-Rom entre los nudos. */
+export function lateral(escena: Escena, c: number): Par {
+  const { nudos, tangentes } = escena;
+  let i = 0;
+  while (i < nudos.length - 2 && c > nudos[i + 1][0]) {
+    i++;
+  }
+  const a = nudos[i];
+  const b = nudos[i + 1];
+  const h = b[0] - a[0];
+  const u = recortar((c - a[0]) / h);
+  const h00 = 2 * u ** 3 - 3 * u ** 2 + 1;
+  const h10 = u ** 3 - 2 * u ** 2 + u;
+  const h01 = -2 * u ** 3 + 3 * u ** 2;
+  const h11 = u ** 3 - u ** 2;
+  const eje = (j: 0 | 1) => h00 * a[j + 1] + h10 * h * tangentes[i][j] + h01 * b[j + 1] + h11 * h * tangentes[i + 1][j];
+  return [eje(0), eje(1)];
 }
 
-/** `translate(x, y) scale(sx, sy)`: la de las ventanas, que toman la forma de su abertura. */
-export interface TransformacionLibre {
-  x: number;
-  y: number;
-  sx: number;
-  sy: number;
+const V_MAXIMA = (final: number) => final / (T_MOVIMIENTO - T_ARRANQUE / 2 - T_FRENADA / 2);
+
+/** Profundidad de la cámara en el segundo t del clip: arranque suave, paso constante y frenada (como al andar). */
+export function profundidad(t: number, final = ESCENAS.escritorio.final): number {
+  const v = V_MAXIMA(final);
+  const s = Math.min(Math.max(t - T_INICIO, 0), T_MOVIMIENTO);
+  if (s < T_ARRANQUE) {
+    return (v / 2) * (s - (T_ARRANQUE / Math.PI) * Math.sin((Math.PI * s) / T_ARRANQUE));
+  }
+  const cA = (v * T_ARRANQUE) / 2;
+  if (s < T_MOVIMIENTO - T_FRENADA) {
+    return cA + v * (s - T_ARRANQUE);
+  }
+  const q = s - (T_MOVIMIENTO - T_FRENADA);
+  return (
+    cA + v * (T_MOVIMIENTO - T_FRENADA - T_ARRANQUE) + (v / 2) * (q + (T_FRENADA / Math.PI) * Math.sin((Math.PI * q) / T_FRENADA))
+  );
 }
 
-/**
- * El hueco de la hoja pequeña, abierta, en cada foto de la fachada (`fachada-escritorio-*.webp`, `fachada-movil-*.webp`):
- * el interior oscuro de la recepción, del marco al umbral. Medido en las fotos con la puerta abierta (lo único que
- * cambia respecto a la fachada cerrada). Si cambian las fotos, hay que volver a medirlo.
- */
-export const HUECO: Readonly<Record<Encuadre, HuecoRelativo>> = {
-  escritorio: { cx: 0.5853, cy: 0.5928, ancho: 0.0944, alto: 0.4497 },
-  movil: { cx: 0.6356, cy: 0.4852, ancho: 0.1517, alto: 0.2258 },
-};
+/** Velocidad relativa (0–1) en el segundo t: escala el balanceo, que no existe parado. */
+export function velocidad(t: number, final = ESCENAS.escritorio.final): number {
+  const e = 1e-3;
+  return recortar((profundidad(t + e, final) - profundidad(t - e, final)) / (2 * e) / V_MAXIMA(final));
+}
 
-/**
- * El paso al gimnasio en la foto del umbral (`umbral-*.webp`): el vano abierto entre el marco blanco de la puerta y el
- * cartel. En la foto apaisada el vano llega de arriba abajo; en la vertical empieza bajo el dintel.
- */
-export const ABERTURA: Readonly<Record<Encuadre, HuecoRelativo>> = {
-  escritorio: { cx: 0.4305, cy: 0.5, ancho: 0.307, alto: 1 },
-  movil: { cx: 0.4545, cy: 0.6035, ancho: 0.361, alto: 0.793 },
-};
+export function pasoSuave(a: number, b: number, x: number): number {
+  const u = recortar((x - a) / (b - a));
+  return u * u * (3 - 2 * u);
+}
 
-/** Centro del paso al gimnasio en la foto del umbral: hacia ahí avanza su escala. */
-export const ORIGEN_UMBRAL: Readonly<Record<Encuadre, Punto>> = {
-  escritorio: { x: 0.43, y: 0.55 },
-  movil: { x: 0.45, y: 0.6 },
-};
-
-/** Fondo de la franja roja del tatami: la mirada va hacia ahí. */
-export const ORIGEN_TATAMI: Readonly<Record<Encuadre, Punto>> = {
-  escritorio: { x: 0.54, y: 0.56 },
-  movil: { x: 0.5, y: 0.46 },
-};
-
-/** Escala final del acercamiento lento de la fachada al cargar (`@keyframes acercar`). */
-export const ESCALA_ENTRADA = 1.06;
-
-/**
- * Escala máxima a la que se ve la fachada (con el acercamiento de entrada): la foto mide 2560 px de ancho y más allá se
- * vería blanda. Cuando llega, el umbral ya ha llenado la pantalla.
- */
-export const ESCALA_FACHADA_MAXIMA = 2.2;
-
-/**
- * Margen (por lado, en fracción de la pantalla) con el que una ventana abierta se pasa de la pantalla: su borde
- * difuminado queda fuera y dentro solo se ve la foto nueva.
- */
-export const MARGEN_VENTANA = 0.04;
-
-/** Parte de la apertura con rendija en la que el paso se abre desde su centro hasta su ancho (luego, a la pantalla). */
-export const RENDIJA = 0.3;
-
-/** Tramos del recorrido (progreso p). Los mismos en los dos encuadres. */
-const CAMARA = [0.05, 0.6] as const;
-/** El umbral gana opacidad dentro del hueco, que es oscuro y pequeño: el interior se ilumina, no se funden dos fotos. */
-const UMBRAL_EN_HUECO = [0.14, 0.34] as const;
-const APERTURA_UMBRAL = [0.4, 0.62] as const;
-const AVANCE_UMBRAL = [0.4, 0.84] as const;
-const APERTURA_TATAMI = [0.66, 0.86] as const;
-const AVANCE_TATAMI = [0.66, 1] as const;
-
-/** Escalas a las que llegan el umbral y el tatami: la cámara sigue avanzando despacio dentro. */
-const UMBRAL_FINAL = 1.12;
-const TATAMI_FINAL = 1.06;
-
-/** Qué fotos del paso han llegado ya. Si una falta, se mantiene la anterior. */
+/** Qué fotos del interior han llegado ya. */
 export interface FotosListas {
   umbral: boolean;
   tatami: boolean;
@@ -122,33 +260,173 @@ export interface FotosListas {
 
 export const TODAS_LISTAS: Readonly<FotosListas> = { umbral: true, tatami: true };
 
-/** Valores de cada capa para un progreso dado. */
-export interface EstadoPuerta {
+/**
+ * Hasta dónde avanza la cámara si falta una foto del interior: sigue ante la fachada, con el hueco pequeño y oscuro
+ * (el fondo del escenario es negro), y no la cruza hasta que lleguen las dos.
+ */
+export const TOPE_SIN_INTERIOR = 400;
+
+/** Una capa: `translate(x, y) scale(escala)` con el origen arriba a la izquierda; oculta, opacity 0. */
+export interface Capa {
+  x: number;
+  y: number;
+  escala: number;
+  visible: boolean;
+}
+
+export interface Fotograma {
+  /** Profundidad de la cámara y su posición lateral. */
+  c: number;
+  camara: Par;
+  fachada: Capa;
+  umbral: Capa;
+  tatami: Capa;
+  /** Velo negro sobre el interior (entre el umbral y la fachada): de la calle soleada se ve oscuro. */
+  penumbra: number;
+  /** Destello cálido breve al cruzar el umbral. */
+  destello: number;
+  /** Balanceo del paso aplicado (px). */
+  balanceo: Par;
+}
+
+/** Un plano visto desde la cámara: su capa, o null si la cámara ya lo ha pasado. */
+function colocar(escena: Escena, plano: PlanoEnMundo, cam: Par, c: number, mueve: Par): Capa | null {
+  const d = plano.z - c;
+  if (d < 2) {
+    return null;
+  }
+  const k = (FOCAL / d) * HOLGURA;
+  return {
+    x: escena.ancho / 2 + (plano.origen[0] - cam[0]) * k + mueve[0] || 0,
+    y: escena.alto / 2 + (plano.origen[1] - cam[1]) * k + mueve[1] || 0,
+    escala: plano.s * k,
+    visible: true,
+  };
+}
+
+const OCULTA: Capa = { x: 0, y: 0, escala: 0, visible: false };
+
+/** Un rectángulo de la foto (sin margen) en la pantalla, con la capa `capa` y el acercamiento de entrada `zoom`. */
+export function rectEnPantalla(escena: Escena, capa: Capa, plano: Plano, r: Rect, zoom = 1): Rect {
+  const cx = escena.ancho / 2;
+  const cy = escena.alto / 2;
+  const px = (v: number) => cx + zoom * (capa.x + (v + plano.margen) * capa.escala - cx);
+  const py = (v: number) => cy + zoom * (capa.y + (v + plano.margen) * capa.escala - cy);
+  return [px(r[0]), py(r[1]), px(r[2]), py(r[3])];
+}
+
+/** El hueco cubre ya toda la pantalla: su pared se oculta (sin fundido; no se nota). */
+function huecoCubre(escena: Escena, capa: Capa, plano: Plano, r: Rect, zoom: number): boolean {
+  const [x0, y0, x1, y1] = rectEnPantalla(escena, capa, plano, r, zoom);
+  const m = MARGEN_OCULTAR;
+  return x0 < -m && x1 > escena.ancho + m && y0 < -m && y1 > escena.alto + m;
+}
+
+/**
+ * El fotograma del progreso p (0–1): el segundo p·DURACION del clip. `zoom` es la escala actual del acercamiento
+ * lento de la entrada (un contenedor de todas las capas, centrado en la pantalla); solo cuenta para decidir cuándo un
+ * hueco cubre ya la pantalla. Sin balanceo, la cámara va sobre raíles.
+ */
+export function fotograma(
+  escena: Escena,
+  progreso: number,
+  listas: Readonly<FotosListas> = TODAS_LISTAS,
+  zoom = 1,
+  conBalanceo = true
+): Fotograma {
+  const cfg = escena.cfg;
+  const t = recortar(progreso) * DURACION;
+  const interior = listas.umbral && listas.tatami;
+  const c = Math.min(profundidad(t, cfg.final), interior ? Infinity : TOPE_SIN_INTERIOR);
+  const cam = lateral(escena, c);
+
+  const v = interior || c < TOPE_SIN_INTERIOR ? velocidad(t, cfg.final) : 0;
+  const fase = PASOS_POR_SEGUNDO * (t - T_INICIO);
+  const balanceo: Par = conBalanceo
+    ? [VAIVEN_PX * v * Math.sin(Math.PI * fase) || 0, BALANCEO_PX * v * Math.sin(2 * Math.PI * fase) || 0]
+    : [0, 0];
+
+  const fachada = colocar(escena, escena.fachada, cam, c, balanceo);
+  const umbral = colocar(escena, escena.umbral, cam, c, balanceo);
+  const tatami = colocar(escena, escena.tatami, cam, c, balanceo);
+
+  return {
+    c,
+    camara: cam,
+    fachada: fachada && !huecoCubre(escena, fachada, cfg.fachada, cfg.fachada.hueco, zoom) ? fachada : OCULTA,
+    umbral: umbral && !huecoCubre(escena, umbral, cfg.umbral, cfg.umbral.paso, zoom) ? umbral : OCULTA,
+    tatami: tatami ?? OCULTA,
+    // La vista se acostumbra: el interior se ve oscuro desde la calle y se abre al cruzar.
+    penumbra: 0.8 * (1 - pasoSuave(380, 990, c)),
+    destello: 0.09 * pasoSuave(930, 1010, c) * (1 - pasoSuave(1010, 1180, c)),
+    balanceo,
+  };
+}
+
+/**
+ * Dónde pone la hoja de estilos la fachada antes de cualquier script (`fachada-inicial`): el fotograma 0, sin
+ * balanceo. El componente escribe la transformación de la fachada relativa a esta caja.
+ */
+export function baseFachada(escena: Escena): Capa {
+  return colocar(escena, escena.fachada, [0, 0], 0, [0, 0]) as Capa;
+}
+
+/** La capa como transformación de una caja que la hoja de estilos ya coloca en `base` (origen arriba a la izquierda). */
+export function relativaABase(capa: Capa, base: Capa): Capa {
+  return { x: capa.x - base.x || 0, y: capa.y - base.y || 0, escala: capa.escala / base.escala, visible: capa.visible };
+}
+
+/**
+ * Qué capa se ve en el punto (x, y) de la pantalla, de delante atrás; null si ahí se vería el borde de un fichero (el
+ * fondo o un corte recto). Un recorte que llega al borde del fichero sigue abierto más allá: por él se ve lo de detrás.
+ */
+export function capaEn(escena: Escena, f: Fotograma, x: number, y: number, zoom = 1): 'fachada' | 'umbral' | 'tatami' | null {
+  const cfg = escena.cfg;
+  const dentro = (r: Rect) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+  const entero = (p: Plano): Rect => [-p.margen, -p.margen, p.ancho + p.margen, p.alto + p.margen];
+  const abierto = (p: Plano, r: Rect): Rect => [
+    r[0] <= -p.margen ? -Infinity : r[0],
+    r[1] <= -p.margen ? -Infinity : r[1],
+    r[2] >= p.ancho + p.margen ? Infinity : r[2],
+    r[3] >= p.alto + p.margen ? Infinity : r[3],
+  ];
+  const pared = (capa: Capa, p: Plano, hueco: Rect): 'pared' | 'hueco' | null => {
+    if (dentro(rectEnPantalla(escena, capa, p, abierto(p, hueco), zoom))) {
+      return 'hueco';
+    }
+    return dentro(rectEnPantalla(escena, capa, p, entero(p), zoom)) ? 'pared' : null;
+  };
+  if (f.fachada.visible) {
+    const v = pared(f.fachada, cfg.fachada, cfg.fachada.hueco);
+    if (v !== 'hueco') {
+      return v && 'fachada';
+    }
+  }
+  if (f.umbral.visible) {
+    const v = pared(f.umbral, cfg.umbral, cfg.umbral.paso);
+    if (v !== 'hueco') {
+      return v && 'umbral';
+    }
+  }
+  if (f.tatami.visible && dentro(rectEnPantalla(escena, f.tatami, cfg.tatami, entero(cfg.tatami), zoom))) {
+    return 'tatami';
+  }
+  return null;
+}
+
+/** Valores del texto del héroe para un progreso dado. */
+export interface EstadoTexto {
   /** «Pasa al tatami.»: se desvanece subiendo (px). */
   titular: { opacidad: number; desplazamiento: number };
   /** «Baja para entrar ↓». */
   aviso: { opacidad: number };
-  /** Avance (0–1, lineal) de la cámara que acerca la fachada (`camaraFachada`). */
-  camara: number;
-  fachada: { opacidad: number };
-  /** apertura: 0 = ventana sobre el hueco de la fachada; 1 = toda la pantalla (`ventana`). */
-  umbral: { opacidad: number; escala: number; apertura: number };
-  /** apertura: 0 = paso cerrado (rendija); 1 = toda la pantalla. Opacidad 0 o 1: nunca se funde. */
-  tatami: { opacidad: number; escala: number; apertura: number };
   /** El nombre de la escuela y el lugar, al final. */
   nombre: { opacidad: number; escala: number };
 }
 
-const recortar = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-
 /** Cúbica de entrada y salida. */
 export function suavizar(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
-/** Entrada de una foto: cúbica de salida, gana opacidad deprisa al principio. */
-export function entrar(p: number, a: number, b: number): number {
-  return 1 - Math.pow(1 - recortar((p - a) / (b - a)), 3);
 }
 
 /** Avance suavizado (0–1) de p dentro del tramo [a, b]. */
@@ -156,14 +434,15 @@ export function tramo(p: number, a: number, b: number): number {
   return suavizar(recortar((p - a) / (b - a)));
 }
 
-/** Avance lineal (0–1) de p dentro del tramo [a, b]. */
-function lineal(p: number, [a, b]: readonly [number, number]): number {
-  return recortar((p - a) / (b - a));
-}
-
-/** De `desde` a `hasta` en escala geométrica: pasos iguales de t multiplican lo mismo (velocidad de cámara constante). */
-function geometrica(desde: number, hasta: number, t: number): number {
-  return desde * Math.pow(hasta / desde, t);
+export function estadoTexto(progreso: number): EstadoTexto {
+  const p = recortar(progreso);
+  const salida = tramo(p, 0, 0.15);
+  const nombre = tramo(p, 0.82, 1);
+  return {
+    titular: { opacidad: 1 - salida, desplazamiento: -24 * salida || 0 },
+    aviso: { opacidad: 1 - salida },
+    nombre: { opacidad: nombre, escala: 1 + 0.06 * (1 - nombre) },
+  };
 }
 
 /**
@@ -176,145 +455,6 @@ export function progresoPuerta(bordeSuperior: number, altoPuerta: number, altoEs
     return null;
   }
   return recortar(-bordeSuperior / recorrido);
-}
-
-/**
- * Los tramos de cada capa. Fachada, umbral y tatami se apilan; el umbral y el tatami van dentro de una ventana que
- * empieza en su abertura (el hueco de la fachada, el paso del umbral) y crece hasta pasarse de la pantalla. Dentro de
- * la ventana, la foto nueva entera; fuera, la anterior entera: no hay doble exposición. La única opacidad intermedia es
- * la del umbral mientras está aún dentro del hueco oscuro. Cuando una ventana cubre la pantalla, la capa de debajo se
- * apaga. Sin el umbral no hay paso al que anclar el tatami: se mantiene la fachada. `|| 0` evita los −0.
- */
-export function estadoPuerta(
-  progreso: number,
-  listas: Readonly<FotosListas> = TODAS_LISTAS,
-  // El encuadre no cambia los tramos; se mantiene en la firma para que el componente no dependa de ello.
-  _encuadre: Encuadre = 'escritorio'
-): EstadoPuerta {
-  const p = recortar(progreso);
-  const salida = tramo(p, 0, 0.15);
-  const nombre = tramo(p, 0.82, 1);
-
-  const conUmbral = listas.umbral;
-  const conTatami = listas.umbral && listas.tatami;
-  const aperturaUmbral = conUmbral ? tramo(p, ...APERTURA_UMBRAL) : 0;
-  const aperturaTatami = conTatami ? tramo(p, ...APERTURA_TATAMI) : 0;
-
-  return {
-    titular: { opacidad: 1 - salida, desplazamiento: -24 * salida || 0 },
-    aviso: { opacidad: 1 - salida },
-    camara: lineal(p, CAMARA),
-    fachada: { opacidad: aperturaUmbral === 1 ? 0 : 1 },
-    umbral: {
-      opacidad: !conUmbral || aperturaTatami === 1 ? 0 : entrar(p, ...UMBRAL_EN_HUECO),
-      escala: geometrica(1, UMBRAL_FINAL, lineal(p, AVANCE_UMBRAL)),
-      apertura: aperturaUmbral,
-    },
-    tatami: {
-      opacidad: aperturaTatami > 0 ? 1 : 0,
-      escala: geometrica(1, TATAMI_FINAL, lineal(p, AVANCE_TATAMI)),
-      apertura: aperturaTatami,
-    },
-    nombre: { opacidad: nombre, escala: 1 + 0.06 * (1 - nombre) },
-  };
-}
-
-/** Dónde cae un rectángulo de la foto en un escenario de ancho × alto con `object-fit: cover` centrado. */
-export function huecoEnPantalla(ancho: number, alto: number, aspecto: number, hueco: HuecoRelativo): HuecoPantalla {
-  const anchoImagen = ancho / alto > aspecto ? ancho : alto * aspecto;
-  const altoImagen = anchoImagen / aspecto;
-  const x = (ancho - anchoImagen) / 2;
-  const y = (alto - altoImagen) / 2;
-  return {
-    cx: x + hueco.cx * anchoImagen,
-    cy: y + hueco.cy * altoImagen,
-    ancho: hueco.ancho * anchoImagen,
-    alto: hueco.alto * altoImagen,
-  };
-}
-
-/** Dónde cae un punto de la foto en el escenario (mismo recorte que `huecoEnPantalla`). */
-export function puntoEnPantalla(ancho: number, alto: number, aspecto: number, punto: Punto): Punto {
-  const h = huecoEnPantalla(ancho, alto, aspecto, { cx: punto.x, cy: punto.y, ancho: 0, alto: 0 });
-  return { x: h.cx, y: h.cy };
-}
-
-/** Escalar `escala` veces dejando quieto el punto (px, py). */
-export function escalarEn(px: number, py: number, escala: number): Transformacion {
-  return { x: px * (1 - escala) || 0, y: py * (1 - escala) || 0, escala };
-}
-
-/** Un rectángulo de la capa, en pantalla tras la transformación. */
-export function aplicarAHueco(t: Transformacion, h: HuecoPantalla): HuecoPantalla {
-  return { cx: t.x + h.cx * t.escala, cy: t.y + h.cy * t.escala, ancho: h.ancho * t.escala, alto: h.alto * t.escala };
-}
-
-/**
- * La cámara de la fachada: amplía de forma geométrica (ritmo constante) desde la foto tal cual (u = 0) hasta
- * ESCALA_FACHADA_MAXIMA (u = 1, contando el acercamiento de entrada), mientras el hueco viaja en línea recta hasta el
- * centro de la pantalla. `hoja` es el hueco tal como se ve en reposo (con el acercamiento de entrada, que se centra en
- * él). Devuelve la transformación de la capa y dónde queda el hueco en pantalla.
- */
-export function camaraFachada(
-  u: number,
-  hoja: HuecoPantalla,
-  ancho: number,
-  alto: number
-): { fachada: Transformacion; hueco: HuecoPantalla } {
-  const t = recortar(u);
-  const escala = geometrica(1, ESCALA_FACHADA_MAXIMA / ESCALA_ENTRADA, t);
-  const cx = hoja.cx + (ancho / 2 - hoja.cx) * t;
-  const cy = hoja.cy + (alto / 2 - hoja.cy) * t;
-  return {
-    fachada: { x: cx - hoja.cx * escala || 0, y: cy - hoja.cy * escala || 0, escala },
-    hueco: { cx, cy, ancho: hoja.ancho * escala, alto: hoja.alto * escala },
-  };
-}
-
-const mezclar = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/**
- * La ventana de una foto que entra, en pantalla. Con apertura 0 es su abertura (`base`); con 1, la pantalla y un margen
- * de MARGEN_VENTANA por lado. Con rendija, primero se abre desde la línea central del paso hasta su ancho (hasta
- * RENDIJA) y después crece hasta la pantalla, como una segunda puerta. Siempre crece: cada paso contiene al anterior.
- */
-export function ventana(base: HuecoPantalla, apertura: number, ancho: number, alto: number, rendija = false): HuecoPantalla {
-  const a = recortar(apertura);
-  const entera = { cx: ancho / 2, cy: alto / 2, ancho: ancho * (1 + 2 * MARGEN_VENTANA), alto: alto * (1 + 2 * MARGEN_VENTANA) };
-  let t = a;
-  if (rendija) {
-    if (a < RENDIJA) {
-      return { ...base, ancho: base.ancho * (a / RENDIJA) };
-    }
-    t = (a - RENDIJA) / (1 - RENDIJA);
-  }
-  if (t === 0) {
-    return { ...base };
-  }
-  // Por bordes: si la abertura queda dentro de la pantalla, cada borde solo se aleja.
-  const izq = mezclar(base.cx - base.ancho / 2, entera.cx - entera.ancho / 2, t);
-  const der = mezclar(base.cx + base.ancho / 2, entera.cx + entera.ancho / 2, t);
-  const arriba = mezclar(base.cy - base.alto / 2, entera.cy - entera.alto / 2, t);
-  const abajo = mezclar(base.cy + base.alto / 2, entera.cy + entera.alto / 2, t);
-  return { cx: (izq + der) / 2, cy: (arriba + abajo) / 2, ancho: der - izq, alto: abajo - arriba };
-}
-
-/** La transformación que lleva una capa del tamaño del escenario (origen arriba a la izquierda) al rectángulo `v`. */
-export function ventanaEnPantalla(v: HuecoPantalla, ancho: number, alto: number): TransformacionLibre {
-  return { x: v.cx - v.ancho / 2, y: v.cy - v.alto / 2, sx: v.ancho / ancho, sy: v.alto / alto };
-}
-
-/**
- * La transformación de la foto dentro de la ventana para que en pantalla quede en `foto`: la inversa de la ventana
- * compuesta con `foto`. El resultado en pantalla no se deforma (misma escala en los dos ejes).
- */
-export function dentroDeVentana(v: TransformacionLibre, foto: Transformacion): TransformacionLibre {
-  return {
-    x: (foto.x - v.x) / v.sx,
-    y: (foto.y - v.y) / v.sy,
-    sx: foto.escala / v.sx,
-    sy: foto.escala / v.sy,
-  };
 }
 
 /**

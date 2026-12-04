@@ -14,30 +14,19 @@ import {
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import {
-  ABERTURA,
-  aplicarAHueco,
-  ASPECTO_FOTO,
-  camaraFachada,
+  baseFachada,
+  Capa,
   CONSULTA_MOVIL,
-  dentroDeVentana,
   Encuadre,
-  ESCALA_ENTRADA,
-  escalarEn,
-  EstadoPuerta,
-  estadoPuerta,
+  Escena,
+  estadoTexto,
+  fotograma,
   FotosListas,
-  HUECO,
-  huecoEnPantalla,
-  ORIGEN_TATAMI,
-  ORIGEN_UMBRAL,
+  montarEscena,
   pasoInercia,
   progresoPuerta,
-  puntoEnPantalla,
-  Transformacion,
-  TransformacionLibre,
+  relativaABase,
   UMBRAL_INERCIA,
-  ventana,
-  ventanaEnPantalla,
 } from './escaparate-puerta.animacion';
 
 /** Duración de un cuadro a 60 Hz (ms): el paso con el que arranca la inercia tras estar en reposo. */
@@ -56,35 +45,35 @@ const redondear = (v: number, decimales: number) => {
   return Math.round(v * f) / f || 0;
 };
 
-const transformar = (t: Transformacion) =>
-  `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 4)})`;
+const transformar = (t: Capa) =>
+  `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 5)})`;
 
-/** Ventanas y fotos dentro de ellas: escala distinta en cada eje (la ventana toma la forma de su abertura). */
-const transformarLibre = (t: TransformacionLibre) =>
-  `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.sx, 5)}, ${redondear(t.sy, 5)})`;
+/** Escala final del acercamiento de entrada (`@keyframes acercar` del contenedor de la cámara). */
+const ENTRADA_FINAL = 1;
 
-/** Por debajo de este ancho o alto (px) una ventana no se ve: se apaga en vez de escalar hacia cero. */
-const VENTANA_MINIMA = 0.5;
+/** Caja de partida del umbral y del tatami: su tamaño en px de foto, arriba a la izquierda (hoja de estilos). */
+const SIN_BASE: Capa = { x: 0, y: 0, escala: 1, visible: true };
 
 /** `navigator.connection` (Network Information API) aún no está en los tipos de TypeScript. */
 type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
 
 /**
- * «La puerta»: la fachada nítida a pantalla completa, con la hoja pequeña abierta, y, con el scroll, el paso por la
- * puerta con tres fotos encadenadas (fachada, umbral, tatami), sin pantalla negra ni fundidos de foto entera: cada foto
- * nueva aparece dentro de una ventana (el hueco de la fachada, el paso del umbral) que crece hasta la pantalla. El contenedor alto y el escenario pegajoso
- * van en la hoja de estilos, igual que la entrada animada al cargar (acercamiento lento de la foto, titular, botón y el
- * vaivén de la pista); aquí solo se mide y se pinta. El bucle (scroll pasivo fuera de la zona, un
- * requestAnimationFrame por fotograma) es el de la home, que en el mismo fotograma mide la puerta para la cabecera y la
- * llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se escribe (`pintar`).
+ * «La puerta»: la fachada nítida a pantalla completa, con la hoja pequeña abierta, y, con el scroll, un solo travelling
+ * hacia delante que entra en la escuela (el clip aprobado): una cámara en perspectiva atraviesa la fachada (su hueco es
+ * transparente), el umbral de cristal (su paso, recortado hasta el suelo) y se detiene en el tatami. La matemática es
+ * la de la animación (`fotograma`); aquí solo se mide y se pinta. El contenedor alto, el escenario pegajoso y la entrada
+ * animada al cargar (acercamiento lento de la cámara, titular, botón y el vaivén de la pista) van en la hoja de estilos.
+ * El bucle (scroll pasivo fuera de la zona, un requestAnimationFrame por fotograma) es el de la home, que en el mismo
+ * fotograma mide la puerta para la cabecera y la llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se
+ * escribe (`pintar`).
  *
  * Lo que se pinta no salta al progreso del scroll: lo persigue con inercia (`pasoInercia`), en un requestAnimationFrame
  * propio que solo vive mientras no se ha asentado. Solo se tocan `transform` y `opacity` (y `will-change` mientras dura
  * el recorrido).
  *
- * Las dos fotos del paso se piden en reposo tras la carga, una detrás de otra; mientras una no llega, en su tramo se
- * mantiene la anterior. Con menos movimiento o ahorro de datos no hay recorrido: la fachada fija con el titular y el
- * botón, sin entrada animada y sin pedir las fotos del paso.
+ * Las dos fotos del interior se piden en reposo tras la carga, una detrás de otra; mientras falta alguna, la cámara no
+ * pasa de la fachada (por el hueco solo se ve el fondo oscuro). Con menos movimiento o ahorro de datos no hay
+ * recorrido: la fachada fija con el titular y el botón, sin entrada animada y sin pedir las fotos del interior.
  */
 @Component({
   selector: 'app-escaparate-puerta',
@@ -100,22 +89,22 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   private readonly puerta = viewChild.required<ElementRef<HTMLElement>>('puerta');
   private readonly escenario = viewChild.required<ElementRef<HTMLElement>>('escenario');
+  private readonly camara = viewChild.required<ElementRef<HTMLElement>>('camara');
   private readonly fachada = viewChild.required<ElementRef<HTMLElement>>('fachada');
-  private readonly imagenFachada = viewChild.required<ElementRef<HTMLElement>>('imagenFachada');
-  private readonly ventanaUmbral = viewChild<ElementRef<HTMLElement>>('ventanaUmbral');
   private readonly umbral = viewChild<ElementRef<HTMLElement>>('umbral');
-  private readonly ventanaTatami = viewChild<ElementRef<HTMLElement>>('ventanaTatami');
   private readonly tatami = viewChild<ElementRef<HTMLElement>>('tatami');
+  private readonly penumbra = viewChild.required<ElementRef<HTMLElement>>('penumbra');
+  private readonly destello = viewChild.required<ElementRef<HTMLElement>>('destello');
   private readonly titular = viewChild.required<ElementRef<HTMLElement>>('titular');
   private readonly nombre = viewChild.required<ElementRef<HTMLElement>>('nombre');
   private readonly aviso = viewChild.required<ElementRef<HTMLElement>>('aviso');
   private readonly cta = viewChild.required<ElementRef<HTMLElement>>('cta');
 
-  /** Con menos movimiento o ahorro de datos: la fachada fija, sin recorrido ni fotos del paso. */
+  /** Con menos movimiento o ahorro de datos: la fachada fija, sin recorrido ni fotos del interior. */
   readonly sinRecorrido: boolean;
-  /** Cuántas fotos del paso se han pedido ya (0–2, en orden: umbral, tatami). */
+  /** Cuántas fotos del interior se han pedido ya (0–2, en orden: umbral, tatami). */
   readonly pedidas = signal(0);
-  /** Las fotos del paso que ya han llegado. */
+  /** Las fotos del interior que ya han llegado. */
   private readonly listas: FotosListas = { umbral: false, tatami: false };
 
   /** La consulta de las fotos verticales: se lee en cada pintado (girar la pantalla cambia de foto y de medidas). */
@@ -129,8 +118,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   private anchoEscenario = 0;
   private altoEscenario = 0;
-  /** Último origen escrito para el acercamiento de entrada (no se reescribe si no cambia). */
-  private origen = '';
+  /** La escena montada para el encuadre y las medidas actuales (se rehace solo si cambian). */
+  private escena: Escena | undefined;
   /** El acercamiento de entrada ya llegó a su escala final: no hace falta volver a leerla. */
   private entradaAsentada = false;
   private enRecorrido = false;
@@ -163,7 +152,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.reserva.irAReserva();
   }
 
-  /** Llegó (o falló) una foto del paso: se pide la siguiente y, si llegó, se repinta con ella. */
+  /** Llegó (o falló) una foto del interior: se pide la siguiente y, si llegó, se repinta con ella. */
   fotoTerminada(paso: PasoPuerta, llego: boolean): void {
     if (this.destruido) {
       return;
@@ -184,9 +173,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
   progreso(): number | null {
     const puerta = this.puerta().nativeElement;
     const escenario = this.escenario().nativeElement;
-    this.anchoEscenario = escenario.clientWidth;
-    this.altoEscenario = escenario.offsetHeight;
-    return progresoPuerta(puerta.getBoundingClientRect().top, puerta.offsetHeight, this.altoEscenario);
+    this.medir();
+    return progresoPuerta(puerta.getBoundingClientRect().top, puerta.offsetHeight, escenario.offsetHeight);
   }
 
   /** Borde superior del botón del héroe en la pantalla: la home vuelve sólida la cabecera antes de que llegue a ella. */
@@ -269,91 +257,75 @@ export class EscaparatePuertaComponent implements OnDestroy {
   }
 
   /**
-   * Escala actual del acercamiento lento de la entrada (1 → 1,06, centrado en el hueco): el hueco de la fachada se ve
-   * así de grande y la ventana del umbral tiene que casar con él. Se lee mientras dura (12 s); después es fija.
+   * Escala actual del acercamiento lento de la entrada (0,97 → 1, el contenedor de la cámara): decide cuándo un hueco
+   * cubre ya la pantalla. Se lee mientras dura (12 s); después es fija.
    */
   private escalaEntrada(): number {
     if (this.entradaAsentada) {
-      return ESCALA_ENTRADA;
+      return ENTRADA_FINAL;
     }
-    const matriz = /matrix\(\s*([-\d.e]+)/.exec(getComputedStyle(this.imagenFachada().nativeElement).transform);
+    const matriz = /matrix\(\s*([-\d.e]+)/.exec(getComputedStyle(this.camara().nativeElement).transform);
     const escala = matriz ? Number(matriz[1]) : 1;
-    if (escala >= ESCALA_ENTRADA - 1e-4) {
+    if (escala >= ENTRADA_FINAL - 1e-4) {
       this.entradaAsentada = true;
     }
     return escala > 0 ? escala : 1;
   }
 
-  /**
-   * Una ventana (la abertura en pantalla, con el borde difuminado en la hoja de estilos) y su foto dentro, colocada para
-   * que en pantalla quede en `foto` sin deformarse. Una ventana sin tamaño se apaga.
-   */
-  private pintarVentana(
-    estiloVentana: CSSStyleDeclaration | undefined,
-    estiloFoto: CSSStyleDeclaration | undefined,
-    rectangulo: ReturnType<typeof ventana>,
-    foto: Transformacion,
-    opacidad: number
-  ): void {
-    if (!estiloVentana || !estiloFoto) {
+  /** Mide el escenario (con decimales: la fachada de partida se encuadra con cqw y cqh) y rehace la escena si cambia. */
+  private medir(): void {
+    const caja = this.escenario().nativeElement.getBoundingClientRect();
+    this.anchoEscenario = caja.width;
+    this.altoEscenario = caja.height;
+  }
+
+  private escenaActual(): Escena {
+    const encuadre: Encuadre = this.consultaMovil?.matches ? 'movil' : 'escritorio';
+    const e = this.escena;
+    if (!e || e.encuadre !== encuadre || e.ancho !== this.anchoEscenario || e.alto !== this.altoEscenario) {
+      this.escena = montarEscena(encuadre, this.anchoEscenario, this.altoEscenario);
+    }
+    return this.escena as Escena;
+  }
+
+  private pintarPlano(estilo: CSSStyleDeclaration | undefined, capa: Capa, base: Capa, lista = true): void {
+    if (!estilo) {
       return;
     }
-    const ancho = this.anchoEscenario;
-    const alto = this.altoEscenario;
-    if (opacidad <= 0 || rectangulo.ancho < VENTANA_MINIMA || rectangulo.alto < VENTANA_MINIMA) {
-      estiloVentana.opacity = '0';
+    if (!capa.visible || !lista) {
+      estilo.opacity = '0';
       return;
     }
-    const v = ventanaEnPantalla(rectangulo, ancho, alto);
-    estiloVentana.transform = transformarLibre(v);
-    estiloVentana.opacity = `${redondear(opacidad, 3)}`;
-    estiloFoto.transform = transformarLibre(dentroDeVentana(v, foto));
+    estilo.transform = transformar(relativaABase(capa, base));
+    estilo.opacity = '1';
   }
 
   private pintarCapas(p: number): void {
     // Lecturas antes de cualquier escritura.
-    const k = this.escalaEntrada();
+    const zoom = this.escalaEntrada();
     if (!this.anchoEscenario || !this.altoEscenario) {
-      const escenario = this.escenario().nativeElement;
-      this.anchoEscenario = escenario.clientWidth;
-      this.altoEscenario = escenario.offsetHeight;
+      this.medir();
     }
-    const ancho = this.anchoEscenario;
-    const alto = this.altoEscenario;
-    const encuadre: Encuadre = this.consultaMovil?.matches ? 'movil' : 'escritorio';
-    const aspecto = ASPECTO_FOTO[encuadre];
-    const e: EstadoPuerta = estadoPuerta(p, this.listas, encuadre);
-    const hoja = huecoEnPantalla(ancho, alto, aspecto, HUECO[encuadre]);
-    const hojaVista = { ...hoja, ancho: hoja.ancho * k, alto: hoja.alto * k };
-
-    // El acercamiento lento de la entrada se centra en la hoja: así nunca la aparta del recorrido.
-    const origen = `${redondear(hoja.cx, 1)}px ${redondear(hoja.cy, 1)}px`;
-    if (origen !== this.origen) {
-      this.origen = origen;
-      this.escenario().nativeElement.style.setProperty('--origen', origen);
+    if (!this.anchoEscenario || !this.altoEscenario) {
+      return;
     }
+    const escena = this.escenaActual();
+    const f = fotograma(escena, p, this.listas, zoom);
+    const texto = estadoTexto(p);
 
     const capas = {
       fachada: this.fachada().nativeElement.style,
-      ventanaUmbral: this.ventanaUmbral()?.nativeElement.style,
       umbral: this.umbral()?.nativeElement.style,
-      ventanaTatami: this.ventanaTatami()?.nativeElement.style,
       tatami: this.tatami()?.nativeElement.style,
     };
 
     const enRecorrido = p > 0 && p < 1;
     if (enRecorrido !== this.enRecorrido) {
       this.enRecorrido = enRecorrido;
-      const cambio = enRecorrido ? 'transform' : '';
-      capas.fachada.willChange = cambio;
-      for (const estilo of [capas.umbral, capas.tatami]) {
+      const cambio = enRecorrido ? 'transform, opacity' : '';
+      for (const estilo of [capas.fachada, capas.umbral, capas.tatami]) {
         if (estilo) {
           estilo.willChange = cambio;
-        }
-      }
-      for (const estilo of [capas.ventanaUmbral, capas.ventanaTatami]) {
-        if (estilo) {
-          estilo.willChange = enRecorrido ? 'transform, opacity' : '';
         }
       }
     }
@@ -363,36 +335,18 @@ export class EscaparatePuertaComponent implements OnDestroy {
       this.aviso().nativeElement.classList.add('quieto');
     }
 
-    const camara = camaraFachada(e.camara, hojaVista, ancho, alto);
-    capas.fachada.transform = transformar(camara.fachada);
-    capas.fachada.opacity = `${e.fachada.opacidad}`;
-
-    // El umbral, dentro del hueco de la fachada; el tatami, dentro del paso del umbral.
-    const origenUmbral = puntoEnPantalla(ancho, alto, aspecto, ORIGEN_UMBRAL[encuadre]);
-    const fotoUmbral = escalarEn(origenUmbral.x, origenUmbral.y, e.umbral.escala);
-    this.pintarVentana(
-      capas.ventanaUmbral,
-      capas.umbral,
-      ventana(camara.hueco, e.umbral.apertura, ancho, alto),
-      fotoUmbral,
-      e.umbral.opacidad
-    );
-    const origenTatami = puntoEnPantalla(ancho, alto, aspecto, ORIGEN_TATAMI[encuadre]);
-    const paso = aplicarAHueco(fotoUmbral, huecoEnPantalla(ancho, alto, aspecto, ABERTURA[encuadre]));
-    this.pintarVentana(
-      capas.ventanaTatami,
-      capas.tatami,
-      ventana(paso, e.tatami.apertura, ancho, alto, true),
-      escalarEn(origenTatami.x, origenTatami.y, e.tatami.escala),
-      e.tatami.opacidad
-    );
+    this.pintarPlano(capas.fachada, f.fachada, baseFachada(escena));
+    this.pintarPlano(capas.umbral, f.umbral, SIN_BASE, this.listas.umbral);
+    this.pintarPlano(capas.tatami, f.tatami, SIN_BASE, this.listas.tatami);
+    this.penumbra().nativeElement.style.opacity = `${redondear(f.penumbra, 3)}`;
+    this.destello().nativeElement.style.opacity = `${redondear(f.destello, 3)}`;
 
     const titular = this.titular().nativeElement.style;
-    titular.opacity = `${redondear(e.titular.opacidad, 3)}`;
-    titular.transform = `translateY(${redondear(e.titular.desplazamiento, 2)}px)`;
+    titular.opacity = `${redondear(texto.titular.opacidad, 3)}`;
+    titular.transform = `translateY(${redondear(texto.titular.desplazamiento, 2)}px)`;
     const nombre = this.nombre().nativeElement.style;
-    nombre.opacity = `${redondear(e.nombre.opacidad, 3)}`;
-    nombre.transform = `scale(${redondear(e.nombre.escala, 4)})`;
-    this.aviso().nativeElement.style.opacity = `${redondear(e.aviso.opacidad, 3)}`;
+    nombre.opacity = `${redondear(texto.nombre.opacidad, 3)}`;
+    nombre.transform = `scale(${redondear(texto.nombre.escala, 4)})`;
+    this.aviso().nativeElement.style.opacity = `${redondear(texto.aviso.opacidad, 3)}`;
   }
 }

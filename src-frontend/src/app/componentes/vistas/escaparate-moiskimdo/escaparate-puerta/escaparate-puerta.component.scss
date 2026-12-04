@@ -38,57 +38,104 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   height: 100svh;
   overflow: hidden;
   background: #000;
+  // La fachada se encuadra al empezar con unidades del escenario (cqw, cqh): ya en el primer pintado y sin script.
+  container-type: size;
 }
 
-.capa {
+// La cámara del travelling: los planos van dentro. Al cargar se acerca muy despacio (3 %) y se queda en el encuadre
+// del clip aprobado. Solo escala desde el centro: así nunca deja ver el borde de un plano.
+.camara {
   position: absolute;
   inset: 0;
-}
-
-.imagen {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-}
-
-// El componente escribe en las capas de foto y en las ventanas translate + scale con el origen arriba a la izquierda
-// (camaraFachada, ventanaEnPantalla, dentroDeVentana).
-.fachada,
-.ventana,
-.umbral,
-.tatami {
-  transform-origin: 0 0;
-}
-// Al cargar, la foto se acerca muy despacio hacia el hueco (--origen lo pone el componente) y se queda ahí.
-.acercar {
-  transform-origin: var(--origen, 58% 59%);
+  transform-origin: 50% 50%;
   animation: acercar 12s cubic-bezier(0.25, 0.6, 0.35, 1) both;
 }
 @keyframes acercar {
   from {
-    transform: scale(1);
+    transform: scale(0.97);
   }
   to {
-    transform: scale(1.06);
+    transform: scale(1);
   }
 }
 
-// Cada foto del paso va dentro de una ventana: una capa del tamaño del escenario que el componente encoge hasta su
-// abertura (el hueco de la fachada, el paso del umbral) y agranda hasta pasarse de la pantalla. Recorta lo de fuera y
-// difumina su borde, que en la abertura son pocos píxeles y al final queda fuera de la pantalla (MARGEN_VENTANA).
-$difuminado: 2.5%;
-.ventana {
-  overflow: hidden;
+// Cada plano es una foto con su margen (contenido reflejado): el componente le escribe translate + scale con el origen
+// arriba a la izquierda (fotograma, relativaABase). Las medidas son las de ESCENAS en la animación.
+.plano {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.imagen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+// El umbral y el tatami no se ven hasta que llegan y el componente los coloca.
+.umbral,
+.tatami {
   opacity: 0;
-  $h: linear-gradient(90deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
-  $v: linear-gradient(180deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
-  -webkit-mask-image: $h, $v;
-  -webkit-mask-composite: source-in;
-  mask-image: $h, $v;
-  mask-composite: intersect;
+}
+.umbral {
+  width: 5520px;
+  height: 3368px;
+}
+.tatami {
+  width: 4800px;
+  height: 2648px;
+}
+// La fachada empieza ya en su encuadre (el fotograma 0 del clip): cubre el escenario con `mirada` en el centro y un
+// 4 % de aumento (por la holgura del balanceo, 1,04 × 1,006). --s: píxeles de pantalla por píxel de la foto.
+@mixin fachada-inicial($ancho, $alto, $margen, $mx, $my) {
+  --s: max(calc(100cqw / #{$ancho}), calc(100cqh / #{$alto}));
+  --a: 1.04624;
+  width: calc(var(--s) * var(--a) * #{$ancho + 2 * $margen});
+  height: calc(var(--s) * var(--a) * #{$alto + 2 * $margen});
+  left: calc(50cqw - var(--s) * var(--a) * #{$mx + $margen});
+  top: calc(50cqh - var(--s) * var(--a) * #{$my + $margen});
+}
+.fachada {
+  @include fachada-inicial(4000, 1848, 100, 2060, 944);
+}
+// La misma consulta que elige las fotos verticales (CONSULTA_MOVIL).
+@media (max-width: 767px), (orientation: portrait) {
+  .fachada {
+    @include fachada-inicial(1848, 4000, 180, 950, 1820);
+  }
+  .umbral {
+    width: 2368px;
+    height: 4520px;
+  }
+  .tatami {
+    width: 2848px;
+    height: 5000px;
+  }
+}
+
+// La luz: velo negro sobre el interior (se ve oscuro desde la calle) y un destello cálido al cruzar. Solo opacity.
+// Un poco más grandes que el escenario: la cámara empieza al 97 %.
+.luz {
+  position: absolute;
+  inset: -3%;
+  pointer-events: none;
+}
+.penumbra {
+  background: #000;
+  opacity: 0.8;
+}
+.destello {
+  background: #fff3e0;
+  opacity: 0;
+}
+
+// Viñeta fija, como en el clip: oscurece apenas los bordes y centra la mirada en la puerta.
+.vineta {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.32) 100%);
+  pointer-events: none;
 }
 
 // Degradado superior fijo: la cabecera transparente (texto blanco) se lee también sobre la pared encalada.

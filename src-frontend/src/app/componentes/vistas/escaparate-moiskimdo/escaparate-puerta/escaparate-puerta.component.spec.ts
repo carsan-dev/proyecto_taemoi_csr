@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
-import { CONSULTA_MOVIL } from './escaparate-puerta.animacion';
+import { baseFachada, CONSULTA_MOVIL, fotograma, montarEscena, relativaABase } from './escaparate-puerta.animacion';
 import { EscaparatePuertaComponent } from './escaparate-puerta.component';
 
 const esperar = (ms = 60) => new Promise<void>((r) => setTimeout(r, ms));
@@ -9,9 +9,17 @@ const esperar = (ms = 60) => new Promise<void>((r) => setTimeout(r, ms));
 const RUTA = 'assets/media/escaparate/puerta/';
 
 /** Capas que pinta el recorrido: solo pueden llevar transform, opacity y (mientras dura) will-change. */
-const CAPAS_PINTADAS = ['.fachada', '.ventana-umbral', '.umbral', '.ventana-tatami', '.tatami', '.texto-a', '.texto-b', '.aviso'];
+const CAPAS_PINTADAS = ['.fachada', '.umbral', '.tatami', '.penumbra', '.destello', '.texto-a', '.texto-b', '.aviso'];
 
-/** Las fotos del paso, en el orden en que se piden. */
+/** La transformación que escribe el componente: translate + una sola escala. */
+const TRANSFORMACION = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)$/;
+const leer = (t: string) => {
+  const m = TRANSFORMACION.exec(t);
+  expect(m).withContext(t).not.toBeNull();
+  return { x: Number(m![1]), y: Number(m![2]), escala: Number(m![3]) };
+};
+
+/** Las fotos del interior, en el orden en que se piden. */
 const PASOS = ['umbral', 'tatami'] as const;
 
 describe('EscaparatePuertaComponent', () => {
@@ -31,13 +39,26 @@ describe('EscaparatePuertaComponent', () => {
     return { fixture, componente: fixture.componentInstance, raiz };
   }
 
-  /** Monta con un escenario de 1440×900 medido (como tras el primer `progreso()` de la home). */
-  function montarMedido() {
+  /** Monta con un escenario medido (como tras el primer `progreso()` de la home); por defecto, 1440×900. */
+  function montarMedido(ancho = 1440, alto = 900) {
     const montado = montar();
-    const escenario = capa(montado.raiz, '.escenario');
-    spyOnProperty(escenario, 'clientWidth').and.returnValue(1440);
-    spyOnProperty(escenario, 'offsetHeight').and.returnValue(900);
+    medir(montado.raiz, ancho, alto);
     return montado;
+  }
+
+  function medir(raiz: HTMLElement, ancho: number, alto: number) {
+    spyOn(capa(raiz, '.escenario'), 'getBoundingClientRect').and.returnValue({ width: ancho, height: alto } as DOMRect);
+  }
+
+  /** Pide y deja llegar las dos fotos del interior. */
+  async function conInterior(fixture: { detectChanges(): void }, raiz: HTMLElement) {
+    await esperar();
+    enReposo[0]();
+    fixture.detectChanges();
+    for (const paso of PASOS) {
+      llega(raiz, paso);
+      fixture.detectChanges();
+    }
   }
 
   const capa = (raiz: HTMLElement, selector: string) => raiz.querySelector<HTMLElement>(selector)!;
@@ -117,7 +138,7 @@ describe('EscaparatePuertaComponent', () => {
       const imagen = capa(raiz, `.${paso} img`) as HTMLImageElement;
       const nombre = paso;
       expect(imagen.getAttribute('srcset')).toBe(
-        `${RUTA}${nombre}-escritorio-1280.webp 1280w, ${RUTA}${nombre}-escritorio-1920.webp 1920w`
+        `${RUTA}${nombre}-escritorio-1280.webp 1280w, ${RUTA}${nombre}-escritorio-1920.webp 1920w, ${RUTA}${nombre}-escritorio-2560.webp 2560w`
       );
       expect(capa(raiz, `.${paso} source`).getAttribute('srcset')).toBe(
         `${RUTA}${nombre}-movil-720.webp 720w, ${RUTA}${nombre}-movil-1080.webp 1080w`
@@ -125,7 +146,7 @@ describe('EscaparatePuertaComponent', () => {
       expect(imagen.getAttribute('fetchpriority')).toBe('low');
       expect(imagen.getAttribute('loading')).toBeNull();
       expect(imagen.getAttribute('alt')).toBe('');
-      expect(capa(raiz, `.ventana-${paso}`).getAttribute('aria-hidden')).toBe('true');
+      expect(capa(raiz, `.${paso}`).getAttribute('aria-hidden')).toBe('true');
       const siguiente = PASOS[i + 1];
       if (siguiente) {
         expect(raiz.querySelector(`.${siguiente} img`)).withContext(`${siguiente} espera a ${paso}`).toBeNull();
@@ -134,50 +155,51 @@ describe('EscaparatePuertaComponent', () => {
       fixture.detectChanges();
     }
     expect(raiz.querySelectorAll('img[fetchpriority="high"]').length).withContext('solo la fachada es prioritaria').toBe(1);
-    // La fachada ya trae la puerta abierta: no hay foto aparte de la puerta abierta.
-    expect(raiz.querySelector('[srcset*="puerta-abierta"], [src*="puerta-abierta"]')).toBeNull();
-    expect(raiz.querySelector('.abierta')).toBeNull();
+    // Tres planos y nada más: sin ventanas ni fotos de la puerta abierta aparte.
+    expect(raiz.querySelectorAll('.plano').length).toBe(3);
+    expect(raiz.querySelector('.ventana, [srcset*="puerta-abierta"]')).toBeNull();
     fixture.destroy();
   });
 
-  it('si una foto del paso aún no ha llegado se mantiene la anterior (nunca el fondo)', async () => {
+  it('mientras falta una foto del interior la cámara no pasa de la fachada; al llegar, repinta sin esperar al scroll', async () => {
     const { fixture, componente, raiz } = montarMedido();
     await esperar();
     enReposo[0]();
     fixture.detectChanges();
-    // El umbral está pedido pero no ha llegado: en su tramo sigue la fachada.
+    // Ninguna ha llegado: a mitad del recorrido la fachada sigue a la vista y el interior, apagado.
     componente.pintar(0.7);
-    expect(capa(raiz, '.ventana-umbral').style.opacity).toBe('0');
     expect(capa(raiz, '.fachada').style.opacity).toBe('1');
-    // Al llegar, se repinta sin esperar al scroll.
+    expect(capa(raiz, '.umbral').style.opacity).toBe('0');
+    const quieta = leer(capa(raiz, '.fachada').style.transform).escala;
     llega(raiz, 'umbral');
-    expect(capa(raiz, '.ventana-umbral').style.opacity).toBe('1');
+    fixture.detectChanges();
+    expect(capa(raiz, '.fachada').style.opacity).withContext('sin tatami tampoco cruza').toBe('1');
+    expect(leer(capa(raiz, '.fachada').style.transform).escala).toBeCloseTo(quieta, 4);
+    llega(raiz, 'tatami');
+    // Con las dos, el mismo progreso ya está dentro: la fachada y el umbral quedaron atrás.
     expect(capa(raiz, '.fachada').style.opacity).toBe('0');
+    expect(capa(raiz, '.tatami').style.opacity).toBe('1');
     fixture.destroy();
   });
 
-  it('pinta solo transform y opacity: al final, el tatami abierto a toda la pantalla, sin las demás fotos y con el nombre', async () => {
+  it('pinta solo transform y opacity, con los valores de la cámara: al final, el tatami solo, con luz plena y el nombre', async () => {
     const { fixture, componente, raiz } = montarMedido();
-    await esperar();
-    enReposo[0]();
-    fixture.detectChanges();
-    for (const paso of PASOS) {
-      llega(raiz, paso);
-      fixture.detectChanges();
-    }
+    await conInterior(fixture, raiz);
     componente.pintar(1);
     expect(capa(raiz, '.texto-a').style.opacity).toBe('0');
     expect(capa(raiz, '.texto-a').style.transform).toBe('translateY(-24px)');
     expect(capa(raiz, '.aviso').style.opacity).toBe('0');
     expect(capa(raiz, '.fachada').style.opacity).toBe('0');
-    expect(capa(raiz, '.ventana-umbral').style.opacity).toBe('0');
-    expect(capa(raiz, '.ventana-tatami').style.opacity).toBe('1');
-    // La ventana del tatami ocupa la pantalla con su margen (1440×900, 4 % por lado) y la foto no se deforma.
-    expect(capa(raiz, '.ventana-tatami').style.transform).toBe('translate(-57.6px, -36px) scale(1.08, 1.08)');
-    const dentro = /^translate\(-?[\d.]+px, -?[\d.]+px\) scale\(([\d.]+), ([\d.]+)\)$/.exec(capa(raiz, '.tatami').style.transform);
-    expect(dentro).not.toBeNull();
-    // Ventana 1,08 × foto dentro = la escala de la foto en pantalla, igual en los dos ejes.
-    expect(Number(dentro![1])).toBeCloseTo(Number(dentro![2]), 4);
+    expect(capa(raiz, '.umbral').style.opacity).toBe('0');
+    expect(capa(raiz, '.tatami').style.opacity).toBe('1');
+    expect(capa(raiz, '.penumbra').style.opacity).toBe('0');
+    expect(capa(raiz, '.destello').style.opacity).toBe('0');
+    // El tatami, donde lo pone la cámara (fotograma 1, sin balanceo al estar parada).
+    const esperado = fotograma(montarEscena('escritorio', 1440, 900), 1).tatami;
+    const pintado = leer(capa(raiz, '.tatami').style.transform);
+    expect(pintado.x).toBeCloseTo(esperado.x, 1);
+    expect(pintado.y).toBeCloseTo(esperado.y, 1);
+    expect(pintado.escala).toBeCloseTo(esperado.escala, 4);
     expect(capa(raiz, '.texto-b').style.opacity).toBe('1');
     expect(capa(raiz, '.texto-b').style.transform).toBe('scale(1)');
     for (const selector of CAPAS_PINTADAS) {
@@ -189,25 +211,39 @@ describe('EscaparatePuertaComponent', () => {
     fixture.destroy();
   });
 
-  it('a mitad del recorrido la fachada se acerca hacia el hueco con will-change, que se quita al llegar', async () => {
+  it('en 0 la fachada se queda en la caja de la hoja de estilos (la del primer pintado) y se ve el interior oscuro', async () => {
     const { fixture, componente, raiz } = montarMedido();
+    await conInterior(fixture, raiz);
+    componente.pintar(0);
+    expect(capa(raiz, '.fachada').style.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(capa(raiz, '.fachada').style.opacity).toBe('1');
+    expect(capa(raiz, '.umbral').style.opacity).toBe('1');
+    expect(capa(raiz, '.tatami').style.opacity).toBe('1');
+    expect(capa(raiz, '.penumbra').style.opacity).toBe('0.8');
+    fixture.destroy();
+  });
+
+  it('a mitad del recorrido la fachada se acerca relativa a su caja, con will-change, que se quita al llegar', async () => {
+    const { fixture, componente, raiz } = montarMedido();
+    await conInterior(fixture, raiz);
     componente.pintar(0.5);
+    const escena = montarEscena('escritorio', 1440, 900);
+    const esperado = relativaABase(fotograma(escena, 0.5).fachada, baseFachada(escena));
     const fachada = capa(raiz, '.fachada');
-    expect(fachada.style.transform).toMatch(/^translate\(-?[\d.]+px, -?[\d.]+px\) scale\([\d.]+\)$/);
-    const escala = Number(/scale\(([\d.]+)\)/.exec(fachada.style.transform)![1]);
-    expect(escala).toBeGreaterThan(1);
-    expect(fachada.style.willChange).toBe('transform');
-    expect(capa(raiz, '.ventana-umbral').style.willChange).toBe('transform, opacity');
-    expect(capa(raiz, '.umbral').style.willChange).toBe('transform');
-    // El origen del acercamiento de entrada sigue al hueco (en el escenario, no en las capas pintadas).
-    expect(capa(raiz, '.escenario').style.getPropertyValue('--origen')).toMatch(/px .*px/);
+    const pintado = leer(fachada.style.transform);
+    expect(pintado.escala).toBeCloseTo(esperado.escala, 4);
+    expect(pintado.x).toBeCloseTo(esperado.x, 1);
+    expect(pintado.escala).toBeGreaterThan(2);
+    for (const selector of ['.fachada', '.umbral', '.tatami']) {
+      expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('transform, opacity');
+    }
 
     // La inercia lleva lo pintado hasta el final; al asentarse en 1 ya no hace falta.
     componente.pintar(1);
     await esperar(900);
-    expect(fachada.style.willChange).toBe('');
-    expect(capa(raiz, '.ventana-umbral').style.willChange).toBe('');
-    expect(capa(raiz, '.umbral').style.willChange).toBe('');
+    for (const selector of ['.fachada', '.umbral', '.tatami']) {
+      expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('');
+    }
     fixture.destroy();
   });
 
@@ -246,17 +282,19 @@ describe('EscaparatePuertaComponent', () => {
     fixture.destroy();
   });
 
-  it('en móvil el acercamiento usa las medidas de las fotos verticales', () => {
+  it('en móvil la cámara usa la escena de las fotos verticales, y cambia al girar la pantalla', async () => {
     movil = true;
-    const { componente, raiz } = montar();
-    const escenario = capa(raiz, '.escenario');
-    spyOnProperty(escenario, 'clientWidth').and.returnValue(390);
-    spyOnProperty(escenario, 'offsetHeight').and.returnValue(844);
-    componente.pintar(0.4);
-    const enMovil = capa(raiz, '.fachada').style.transform;
+    const { fixture, componente, raiz } = montarMedido(390, 844);
+    await conInterior(fixture, raiz);
+    componente.pintar(0.5);
+    const esperado = fotograma(montarEscena('movil', 390, 844), 0.5).umbral;
+    const enMovil = leer(capa(raiz, '.umbral').style.transform);
+    expect(enMovil.escala).toBeCloseTo(esperado.escala, 4);
+    expect(enMovil.x).toBeCloseTo(esperado.x, 1);
     movil = false;
-    componente.pintar(0.4);
-    expect(capa(raiz, '.fachada').style.transform).not.toBe(enMovil);
+    componente.pintar(0.5);
+    expect(leer(capa(raiz, '.umbral').style.transform).escala).not.toBeCloseTo(enMovil.escala, 4);
+    fixture.destroy();
   });
 
   for (const [caso, preparar] of [
@@ -271,7 +309,7 @@ describe('EscaparatePuertaComponent', () => {
       preparar();
       const { componente, raiz } = montar();
       expect(raiz.classList).toContain('sin-recorrido');
-      for (const selector of ['.ventana-umbral', '.umbral', '.ventana-tatami', '.tatami']) {
+      for (const selector of ['.umbral', '.tatami']) {
         expect(raiz.querySelector(selector)).withContext(selector).toBeNull();
       }
       await esperar();
@@ -280,7 +318,7 @@ describe('EscaparatePuertaComponent', () => {
       for (const selector of CAPAS_PINTADAS.filter((s) => raiz.querySelector(s))) {
         expect(capa(raiz, selector).getAttribute('style')).withContext(selector).toBeNull();
       }
-      for (const selector of ['.fachada img', '.texto-a .a', '.entrada-cta', '.vaiven']) {
+      for (const selector of ['.camara', '.texto-a .a', '.entrada-cta', '.vaiven']) {
         expect(getComputedStyle(capa(raiz, selector)).animationName).withContext(selector).toBe('none');
       }
       // El titular y el botón se ven.
@@ -289,10 +327,10 @@ describe('EscaparatePuertaComponent', () => {
     });
   }
 
-  it('con movimiento, la entrada está animada (acercamiento de la fachada, titular, botón y vaivén)', () => {
+  it('con movimiento, la entrada está animada (acercamiento de la cámara, titular, botón y vaivén)', () => {
     const { raiz } = montar();
     expect(raiz.classList).not.toContain('sin-recorrido');
-    for (const selector of ['.fachada img', '.texto-a .a', '.entrada-cta', '.vaiven']) {
+    for (const selector of ['.camara', '.texto-a .a', '.entrada-cta', '.vaiven']) {
       expect(getComputedStyle(capa(raiz, selector)).animationName).withContext(selector).not.toBe('none');
     }
   });
