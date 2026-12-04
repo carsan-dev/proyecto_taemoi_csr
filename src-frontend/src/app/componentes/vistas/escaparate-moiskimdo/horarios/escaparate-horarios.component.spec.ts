@@ -199,6 +199,30 @@ describe('EscaparateHorariosComponent', () => {
     expect(todos('.turno').length).toBe(5);
   });
 
+  it('error: «Volver a intentar» deja el foco en el contenedor del listado', () => {
+    let falla = true;
+    turnos$ = () => (falla ? throwError(() => new Error('red')) : of(TURNOS));
+    crear();
+    falla = false;
+    pulsar(el().querySelector<HTMLButtonElement>('.fallo .boton-negro')!);
+    const resultado = el().querySelector<HTMLElement>('.resultado')!;
+    expect(resultado.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(resultado);
+  });
+
+  it('cargando: el esqueleto se anuncia con rol de estado', () => {
+    turnos$ = () => new Subject<TurnoApi[]>();
+    crear();
+    expect(el().querySelector('.esqueleto[role=status][aria-label]')).not.toBeNull();
+  });
+
+  it('competición en sábado: la vista «Por día» no pinta la columna del sábado', () => {
+    turnos$ = () => of([...TURNOS, t(7, 'Sábado', '10:00', '11:00', 'Taekwondo Competición')]);
+    crear();
+    pulsar(radio('dia'));
+    expect(todos('.columna-dia h3').map((h) => h.textContent?.trim())).not.toContain('Sábado');
+  });
+
   it('vacío: sin turnos publicables lo dice, y la leyenda queda sin deportes', () => {
     turnos$ = () => of([TURNOS[5]]);
     crear();

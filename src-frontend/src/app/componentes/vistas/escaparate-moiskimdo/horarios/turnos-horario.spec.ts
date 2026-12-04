@@ -68,6 +68,22 @@ describe('turnos-horario (página de horarios)', () => {
     expect(prepararTurnos([turno({ tipoGrupo: 'Taekwondo Competicion', rangoEdadMax: 10 })], 36)).toEqual([]);
   });
 
+  describe('días de la semana (la competición no cuenta)', () => {
+    it('un turno de competición en sábado no crea la columna del sábado', () => {
+      const lista = prepararTurnos(
+        [turno({}), turno({ id: 2, diaSemana: 'Sábado', tipoGrupo: 'Taekwondo Competición' })],
+        36
+      );
+      expect(lista.map((t) => t.dia)).toEqual(['Lunes']);
+      expect(diasDeLaSemana([turno({})])).not.toContain('Sábado');
+    });
+
+    it('un turno normal en sábado sí la crea', () => {
+      const lista = prepararTurnos([turno({}), turno({ id: 2, diaSemana: 'Sábado', tipoGrupo: 'Pilates Sábado' })], 36);
+      expect(lista.map((t) => t.dia)).toEqual(['Lunes', 'Sábado']);
+    });
+  });
+
   describe('plazas (misma regla que la página de siempre)', () => {
     it('completo solo si el API lo dice', () => {
       expect(estadoPlaza(turno({ completo: true, ocupacionEfectiva: 3 }), 36)).toBe('lleno');

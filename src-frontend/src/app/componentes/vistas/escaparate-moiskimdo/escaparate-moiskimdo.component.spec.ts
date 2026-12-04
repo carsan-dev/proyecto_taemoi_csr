@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { NavigationEnd, Router, Scroll, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
@@ -126,6 +126,30 @@ describe('EscaparateMoiskimdoComponent', () => {
     raiz.querySelectorAll<HTMLButtonElement>('button.probar')[0].click();
     expect(reserva.clase()).toBe('tkd-inf');
     expect(reserva.quien()).toBe('peque');
+  });
+
+  describe('llegada a /#reserva desde una página interior', () => {
+    async function llegar(url: string) {
+      const fixture = await montar();
+      const irAReserva = spyOn(fixture.debugElement.injector.get(EscaparateReservaService), 'irAReserva');
+      // El desplazamiento corrige en el segundo fotograma: se ejecutan a mano.
+      spyOn(window, 'requestAnimationFrame').and.callFake((cb: FrameRequestCallback) => (cb(0), 0));
+      const evento = new Scroll(new NavigationEnd(1, url, url), null, null);
+      (router.events as unknown as Subject<unknown>).next(evento);
+      return irAReserva;
+    }
+
+    it('con el fragmento «reserva» lleva al panel de reserva', async () => {
+      expect(await llegar('/#reserva')).toHaveBeenCalledTimes(1);
+    });
+
+    it('con otro fragmento no hace nada', async () => {
+      expect(await llegar('/#otro')).not.toHaveBeenCalled();
+    });
+
+    it('sin fragmento no hace nada', async () => {
+      expect(await llegar('/')).not.toHaveBeenCalled();
+    });
   });
 
   it('con sesión de gestión va a su panel, igual que la home de hoy', async () => {
