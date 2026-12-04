@@ -119,97 +119,99 @@
         </p>
       </div>
 
-      @switch (estado()) {
-        @case ('cargando') {
-          <div class="esqueleto" aria-busy="true" aria-label="Cargando el horario">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-        }
-        @case ('error') {
-          <div class="fallo" role="alert">
-            <p>
-              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg
-              >No hemos podido obtener el horario.
-            </p>
-            <div class="acciones">
-              <button type="button" class="boton-negro" (click)="cargar()">Volver a intentar</button>
-              <span>o llama al <a href="tel:+34625752354">625 752 354</a></span>
+      <div #resultado class="resultado" tabindex="-1">
+        @switch (estado()) {
+          @case ('cargando') {
+            <div class="esqueleto" role="status" aria-busy="true" aria-label="Cargando el horario">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
             </div>
-          </div>
-        }
-        @default {
-          @if (vacio()) {
-            <div class="vacio">
-              <p>Ahora mismo no hay clases publicadas.</p>
-              <p>Llama al <a href="tel:+34625752354">625 752 354</a> y te contamos.</p>
-            </div>
-          } @else if (vista() === 'clase') {
-            <div class="por-clase">
-              @for (b of bloques(); track b.deporte.clave) {
-                <section class="disciplina" [hidden]="!b.visible" [attr.aria-labelledby]="'d-' + b.deporte.clave">
-                  <div class="disciplina-cab" [class]="b.deporte.clase">
-                    <svg escaparateIconoDeporte class="icono" [icono]="b.deporte.icono"></svg>
-                    <h3 [id]="'d-' + b.deporte.clave">{{ b.deporte.nombre }}</h3>
-                    @if (b.edad) {
-                      <span class="edad">{{ b.edad }}</span>
-                    }
-                    <span class="precio"><a routerLink="/tarifas">{{ b.deporte.precio }}</a></span>
-                  </div>
-                  <div class="turnos">
-                    <div class="turnos-cab" aria-hidden="true"><span>Día</span><span>Hora</span><span>Plazas</span></div>
-                    <ul>
-                      @for (t of b.turnos; track $index) {
-                        <li class="turno">
-                          <span class="cuando"
-                            ><span class="dia">{{ t.dia }}</span
-                            ><span class="hora"><ng-container *ngTemplateOutlet="horas; context: { $implicit: t }" /></span
-                          ></span>
-                          @if (repetido(t)) {
-                            <span class="grupo">{{ t.grupo }}</span>
-                          }
-                          <span class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: t }" /></span>
-                        </li>
-                      }
-                    </ul>
-                  </div>
-                </section>
-              }
-            </div>
-          } @else {
-            <div class="semana">
-              <div class="dias" [style.--n-dias]="columnas().length">
-                @for (c of columnas(); track c.dia) {
-                  <section class="columna-dia" [style.--col]="c.indice + 1" [attr.aria-labelledby]="'h-dia-' + c.indice">
-                    <h3 [id]="'h-dia-' + c.indice">{{ c.dia }}</h3>
-                    @if (c.turnos.length) {
-                      <ul class="fichas">
-                        @for (f of c.turnos; track $index) {
-                          <li class="ficha" [class]="claseDe(f.turno.clave)" [class.atenuada]="f.atenuada" [style.--fila]="f.fila">
-                            <p class="ficha-cab">
-                              <svg escaparateIconoDeporte class="icono" [icono]="iconoDe(f.turno.clave)"></svg>
-                              <span><span class="mini">{{ f.turno.inicio }} · </span>{{ nombre(f.turno.clave) }}</span>
-                            </p>
-                            <div class="ficha-cuerpo">
-                              <p class="ficha-hora"><ng-container *ngTemplateOutlet="horas; context: { $implicit: f.turno }" /></p>
-                              @if (repetido(f.turno)) {
-                                <span class="grupo">{{ f.turno.grupo }}</span>
-                              }
-                              <p class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: f.turno }" /></p>
-                            </div>
-                          </li>
-                        }
-                      </ul>
-                    } @else {
-                      <p class="vacio-dia" style="--fila: 2">No hay clases este día</p>
-                    }
-                  </section>
-                }
+          }
+          @case ('error') {
+            <div class="fallo" role="alert">
+              <p>
+                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg
+                >No hemos podido obtener el horario.
+              </p>
+              <div class="acciones">
+                <button type="button" class="boton-negro" (click)="reintentar()">Volver a intentar</button>
+                <span>o llama al <a href="tel:+34625752354">625 752 354</a></span>
               </div>
             </div>
           }
+          @default {
+            @if (vacio()) {
+              <div class="vacio">
+                <p>Ahora mismo no hay clases publicadas.</p>
+                <p>Llama al <a href="tel:+34625752354">625 752 354</a> y te contamos.</p>
+              </div>
+            } @else if (vista() === 'clase') {
+              <div class="por-clase">
+                @for (b of bloques(); track b.deporte.clave) {
+                  <section class="disciplina" [hidden]="!b.visible" [attr.aria-labelledby]="'d-' + b.deporte.clave">
+                    <div class="disciplina-cab" [class]="b.deporte.clase">
+                      <svg escaparateIconoDeporte class="icono" [icono]="b.deporte.icono"></svg>
+                      <h3 [id]="'d-' + b.deporte.clave">{{ b.deporte.nombre }}</h3>
+                      @if (b.edad) {
+                        <span class="edad">{{ b.edad }}</span>
+                      }
+                      <span class="precio"><a routerLink="/tarifas">{{ b.deporte.precio }}</a></span>
+                    </div>
+                    <div class="turnos">
+                      <div class="turnos-cab" aria-hidden="true"><span>Día</span><span>Hora</span><span>Plazas</span></div>
+                      <ul>
+                        @for (t of b.turnos; track $index) {
+                          <li class="turno">
+                            <span class="cuando"
+                              ><span class="dia">{{ t.dia }}</span
+                              ><span class="hora"><ng-container *ngTemplateOutlet="horas; context: { $implicit: t }" /></span
+                            ></span>
+                            @if (repetido(t)) {
+                              <span class="grupo">{{ t.grupo }}</span>
+                            }
+                            <span class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: t }" /></span>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  </section>
+                }
+              </div>
+            } @else {
+              <div class="semana">
+                <div class="dias" [style.--n-dias]="columnas().length">
+                  @for (c of columnas(); track c.dia) {
+                    <section class="columna-dia" [style.--col]="c.indice + 1" [attr.aria-labelledby]="'h-dia-' + c.indice">
+                      <h3 [id]="'h-dia-' + c.indice">{{ c.dia }}</h3>
+                      @if (c.turnos.length) {
+                        <ul class="fichas">
+                          @for (f of c.turnos; track $index) {
+                            <li class="ficha" [class]="claseDe(f.turno.clave)" [class.atenuada]="f.atenuada" [style.--fila]="f.fila">
+                              <p class="ficha-cab">
+                                <svg escaparateIconoDeporte class="icono" [icono]="iconoDe(f.turno.clave)"></svg>
+                                <span><span class="mini">{{ f.turno.inicio }} · </span>{{ nombre(f.turno.clave) }}</span>
+                              </p>
+                              <div class="ficha-cuerpo">
+                                <p class="ficha-hora"><ng-container *ngTemplateOutlet="horas; context: { $implicit: f.turno }" /></p>
+                                @if (repetido(f.turno)) {
+                                  <span class="grupo">{{ f.turno.grupo }}</span>
+                                }
+                                <p class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: f.turno }" /></p>
+                              </div>
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="vacio-dia" style="--fila: 2">No hay clases este día</p>
+                      }
+                    </section>
+                  }
+                </div>
+              </div>
+            }
+          }
         }
-      }
+      </div>
       <p class="vh" role="status">{{ aviso() }}</p>
 
       <div class="pie-hoja">

@@ -89,7 +89,7 @@ export function diasDeLaSemana(turnos: readonly TurnoPublico[]): string[] {
 
 /** Turnos publicables, con su deporte y su estado, ordenados por día y hora. */
 export function prepararTurnos(turnos: readonly TurnoApi[], limite: number): TurnoHorario[] {
-  const dias = diasDeLaSemana(turnos);
+  const dias = diasDeLaSemana(turnos.filter((t) => deporteDelTurno(t) !== null));
   const claves = dias.map(claveDiaSemana);
   const lista: TurnoHorario[] = [];
   for (const turno of turnos) {

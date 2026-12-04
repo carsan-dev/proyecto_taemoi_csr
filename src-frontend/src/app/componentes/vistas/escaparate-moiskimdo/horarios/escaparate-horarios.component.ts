@@ -5,6 +5,7 @@ import {
   ElementRef,
   computed,
   inject,
+  viewChild,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -23,6 +24,7 @@ import {
   FiltroQuien,
   TurnoApi,
   TurnoHorario,
+  deporteDelTurno,
   deporteParaQuien,
   diasDeLaSemana,
   filasPorHora,
@@ -66,6 +68,7 @@ export class EscaparateHorariosComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private carga?: Subscription;
+  private readonly resultado = viewChild<ElementRef<HTMLElement>>('resultado');
 
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver tarifas →', ruta: '/tarifas' },
@@ -123,6 +126,12 @@ export class EscaparateHorariosComponent {
     this.cargar();
   }
 
+  /** «Volver a intentar»: el botón desaparece al recargar, así que el foco pasa al contenedor estable del listado. */
+  reintentar(): void {
+    this.cargar();
+    this.resultado()?.nativeElement.focus();
+  }
+
   cargar(): void {
     this.carga?.unsubscribe();
     this.estado.set('cargando');
@@ -135,7 +144,7 @@ export class EscaparateHorariosComponent {
       .subscribe({
         next: ({ limite, turnos }) => {
           const crudos: TurnoApi[] = Array.isArray(turnos) ? turnos : [];
-          this.dias.set(diasDeLaSemana(crudos));
+          this.dias.set(diasDeLaSemana(crudos.filter((t) => deporteDelTurno(t) !== null)));
           this.turnos.set(prepararTurnos(crudos, typeof limite === 'number' ? limite : LIMITE_POR_DEFECTO));
           this.estado.set('listo');
         },

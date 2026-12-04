@@ -35,6 +35,11 @@ legend {
   line-height: 1.55;
 }
 
+// Destino del foco al «Volver a intentar»: no es un control, no necesita anillo.
+.resultado:focus {
+  outline: none;
+}
+
 // «¿Quién viene?», sobre el tablón azul (contenido de la cabeza del marco).
 .quien {
   margin-top: 24px;
