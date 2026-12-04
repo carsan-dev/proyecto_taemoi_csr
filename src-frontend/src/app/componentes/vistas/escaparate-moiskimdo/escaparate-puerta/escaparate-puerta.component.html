@@ -1,23 +1,19 @@
 <div class="puerta" id="puerta" #puerta>
   <div class="escenario" #escenario>
-    <img
-      #interior
-      class="imagen dentro"
-      src="assets/media/interior_escuela.webp"
-      alt="Interior de la escuela con tatami azul y rosa y banderas de Corea y España"
-      width="3319"
-      height="1659"
-      loading="lazy"
-    />
-    <img
-      #fachada
-      class="imagen fuera"
-      src="assets/media/fachada_escuela.webp"
-      alt="Fachada de la escuela: cartel negro con el nombre y puerta naranja"
-      width="3200"
-      height="1953"
-      fetchpriority="high"
-    />
+    <!-- Primer fotograma del paseo: lo primero que se ve y el respaldo si la secuencia no llega a cargar. -->
+    <picture>
+      <source [attr.media]="consultaMovil" [attr.srcset]="primerFotograma.movil" width="720" height="1280" />
+      <img
+        class="imagen fachada"
+        [src]="primerFotograma.escritorio"
+        alt="Fachada de la escuela: cartel negro con el nombre y puerta naranja"
+        width="1600"
+        height="900"
+        fetchpriority="high"
+      />
+    </picture>
+    <canvas #lienzo class="imagen lienzo" aria-hidden="true"></canvas>
+    <div class="velo-titular" #velo aria-hidden="true"></div>
     <div class="velo" aria-hidden="true"></div>
     <div class="texto texto-a" #titular><p class="a">Pasa al tatami.</p></div>
     <!-- El h1 de la página: siempre en el árbol accesible, aunque a la vista aparezca al final de la animación. -->

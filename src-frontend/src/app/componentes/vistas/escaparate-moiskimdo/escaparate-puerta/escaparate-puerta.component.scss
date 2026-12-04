@@ -8,20 +8,23 @@
 @include boton;
 @include sin-movimiento;
 
-// Con movimiento, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
-// es el progreso de la animación (alturas de la maqueta, pestaña 10). Con menos movimiento, la altura del escenario.
+// Con secuencia, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
+// es el progreso del paseo. 90 fotogramas en escritorio y 80 en móvil piden más recorrido que el zoom de antes (190/160)
+// para que no salten. Sin secuencia (menos movimiento o ahorro de datos), la altura del escenario.
 .puerta {
   position: relative;
   background: $negro;
 }
 @media (prefers-reduced-motion: no-preference) {
   .puerta {
-    height: 190vh;
+    height: 280vh;
   }
 }
-@media (prefers-reduced-motion: no-preference) and (max-width: 599px) {
+// La misma consulta que elige el juego vertical de fotogramas (CONSULTA_MOVIL).
+@media (prefers-reduced-motion: no-preference) and (max-width: 767px),
+  (prefers-reduced-motion: no-preference) and (orientation: portrait) {
   .puerta {
-    height: 160vh;
+    height: 240vh;
   }
 }
 
@@ -41,15 +44,18 @@
   height: 100%;
   max-width: none;
   object-fit: cover;
-  will-change: transform, opacity;
 }
-.dentro {
-  object-position: 50% 60%;
-  transform: scale(1.18);
+// El lienzo tapa el primer fotograma en cuanto tiene uno dibujado (el componente le pone opacity 1).
+.lienzo {
+  opacity: 0;
 }
-.fuera {
-  object-position: 48.4% 54.9%;
-  transform-origin: 48.4% 54.9%;
+
+// Oscurece el fotograma al principio para leer el titular sobre la fachada soleada; se va con el titular.
+.velo-titular {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 20, 0.3);
+  pointer-events: none;
 }
 
 .velo {
@@ -117,22 +123,24 @@
   color: #e6eeff;
 }
 
-// Con menos movimiento: sin animación se ve el interior con el nombre de la escuela (como en la maqueta).
-@media (prefers-reduced-motion: reduce) {
+// Sin secuencia: el primer fotograma fijo, con el titular y el botón; sin recorrido ni «Baja para entrar». El nombre
+// sigue en el árbol accesible (opacity 0, como al principio de la secuencia). Menos movimiento se resuelve ya en el
+// primer render con la media query; el ahorro de datos, con la clase que pone el componente.
+@mixin sin-secuencia {
+  .puerta {
+    height: auto;
+  }
   .escenario {
     position: relative;
   }
-  .imagen {
-    transform: none !important;
-    will-change: auto;
-  }
-  .fuera,
-  .texto-a,
+  .lienzo,
   .aviso {
     display: none;
   }
-  .texto-b {
-    opacity: 1 !important;
-    transform: none !important;
-  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @include sin-secuencia;
+}
+:host(.sin-secuencia) {
+  @include sin-secuencia;
 }

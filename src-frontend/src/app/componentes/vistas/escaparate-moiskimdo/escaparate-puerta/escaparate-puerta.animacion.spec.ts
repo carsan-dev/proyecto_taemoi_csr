@@ -1,4 +1,15 @@
-import { estadoPuerta, progresoPuerta, suavizar, tramo } from './escaparate-puerta.animacion';
+import {
+  encuadreCover,
+  estadoPuerta,
+  FOTOGRAMAS,
+  fotogramaCercano,
+  indiceFotograma,
+  progresoPuerta,
+  rutaFotograma,
+  suavizar,
+  tamanoLienzo,
+  tramo,
+} from './escaparate-puerta.animacion';
 
 /** Compara campo a campo con tolerancia (los tramos cortan en decimales que no son exactos en coma flotante). */
 function cerca(real: object, esperado: Record<string, number>): void {
@@ -44,49 +55,31 @@ describe('Animación de «La puerta» (funciones puras)', () => {
   });
 
   describe('estadoPuerta', () => {
-    it('al principio: fachada entera, titular y aviso visibles, nombre oculto, interior ampliado', () => {
+    it('al principio: titular, velo y aviso visibles, nombre oculto', () => {
       const e = estadoPuerta(0);
-      cerca(e.fachada, { escala: 1, opacidad: 1 });
-      expect(e.interior.escala).toBe(1.18);
       cerca(e.titular, { opacidad: 1, desplazamiento: 0 });
+      expect(e.velo.opacidad).toBe(1);
       expect(e.aviso.opacidad).toBe(1);
       cerca(e.nombre, { opacidad: 0, escala: 1.06 });
     });
 
-    it('0–0,08: la fachada retrocede hasta 0,985', () => {
-      expect(estadoPuerta(0.04).fachada.escala).toBeCloseTo(1 - 0.015 * 0.5, 10);
-      expect(estadoPuerta(0.08).fachada.escala).toBeCloseTo(0.985, 10);
+    it('ya no hay zoom ni fundido de fotos: solo capas de texto y el velo', () => {
+      expect(Object.keys(estadoPuerta(0.5)).sort()).toEqual(['aviso', 'nombre', 'titular', 'velo']);
     });
 
-    it('0,08–0,80: zoom de la fachada hasta 14', () => {
-      expect(estadoPuerta(0.44).fachada.escala).toBeCloseTo(0.985 + (14 - 0.985) * 0.5, 10);
-      expect(estadoPuerta(0.8).fachada.escala).toBeCloseTo(14, 10);
-      expect(estadoPuerta(1).fachada.escala).toBeCloseTo(14, 10);
-    });
-
-    it('0,60–0,80: la fachada se desvanece', () => {
-      expect(estadoPuerta(0.6).fachada.opacidad).toBeCloseTo(1, 6);
-      expect(estadoPuerta(0.7).fachada.opacidad).toBeCloseTo(0.5, 10);
-      expect(estadoPuerta(0.8).fachada.opacidad).toBeCloseTo(0, 6);
-    });
-
-    it('0,05–0,30: el titular se desvanece subiendo 24 px', () => {
+    it('0,05–0,30: el titular se desvanece subiendo 24 px y el velo se va con él', () => {
       cerca(estadoPuerta(0.05).titular, { opacidad: 1, desplazamiento: 0 });
-      const medio = estadoPuerta(0.175).titular;
-      expect(medio.opacidad).toBeCloseTo(0.5, 10);
-      expect(medio.desplazamiento).toBeCloseTo(-12, 10);
+      const medio = estadoPuerta(0.175);
+      expect(medio.titular.opacidad).toBeCloseTo(0.5, 10);
+      expect(medio.titular.desplazamiento).toBeCloseTo(-12, 10);
+      expect(medio.velo.opacidad).toBeCloseTo(0.5, 10);
       cerca(estadoPuerta(0.3).titular, { opacidad: 0, desplazamiento: -24 });
+      expect(estadoPuerta(0.3).velo.opacidad).toBeCloseTo(0, 6);
     });
 
     it('0–0,15: «Baja para entrar» se desvanece', () => {
       expect(estadoPuerta(0.075).aviso.opacidad).toBeCloseTo(0.5, 10);
       expect(estadoPuerta(0.15).aviso.opacidad).toBeCloseTo(0, 6);
-    });
-
-    it('0,45–1: el interior pasa de 1,18 a 1', () => {
-      expect(estadoPuerta(0.45).interior.escala).toBeCloseTo(1.18, 6);
-      expect(estadoPuerta(0.725).interior.escala).toBeCloseTo(1.09, 10);
-      expect(estadoPuerta(1).interior.escala).toBeCloseTo(1, 6);
     });
 
     it('0,72–0,90: aparece el nombre de la escuela (escala 1,06 → 1)', () => {
@@ -100,6 +93,91 @@ describe('Animación de «La puerta» (funciones puras)', () => {
     it('recorta el progreso fuera de 0–1', () => {
       expect(estadoPuerta(-1)).toEqual(estadoPuerta(0));
       expect(estadoPuerta(2)).toEqual(estadoPuerta(1));
+    });
+  });
+
+  describe('indiceFotograma (paseo de 0,08 a 0,88)', () => {
+    for (const total of [90, 80]) {
+      it(`con ${total} fotogramas: el primero hasta 0,08 y el último desde 0,88`, () => {
+        expect(indiceFotograma(0, total)).toBe(0);
+        expect(indiceFotograma(0.08, total)).toBe(0);
+        expect(indiceFotograma(0.88, total)).toBe(total - 1);
+        expect(indiceFotograma(1, total)).toBe(total - 1);
+        expect(indiceFotograma(-3, total)).toBe(0);
+        expect(indiceFotograma(3, total)).toBe(total - 1);
+      });
+
+      it(`con ${total} fotogramas: es el redondeo de tramo(p, 0,08, 0,88) × (N − 1)`, () => {
+        for (const p of [0.1, 0.25, 0.48, 0.6, 0.77]) {
+          expect(indiceFotograma(p, total)).withContext(`p=${p}`).toBe(Math.round(tramo(p, 0.08, 0.88) * (total - 1)));
+        }
+        // A mitad del paseo, el fotograma central (± medio por el redondeo).
+        expect(Math.abs(indiceFotograma(0.48, total) - (total - 1) / 2)).toBeLessThanOrEqual(0.5);
+      });
+
+      it(`con ${total} fotogramas: nunca retrocede al avanzar y pasa por todos`, () => {
+        let anterior = 0;
+        const vistos = new Set<number>();
+        for (let i = 0; i <= 10000; i++) {
+          const indice = indiceFotograma(i / 10000, total);
+          expect(indice).toBeGreaterThanOrEqual(anterior);
+          expect(Number.isInteger(indice)).toBeTrue();
+          anterior = indice;
+          vistos.add(indice);
+        }
+        expect(vistos.size).toBe(total);
+      });
+    }
+
+    it('con un solo fotograma siempre es el 0', () => {
+      expect(indiceFotograma(0.5, 1)).toBe(0);
+    });
+  });
+
+  describe('fotogramaCercano', () => {
+    const cargados = (total: number, indices: number[]) => Array.from({ length: total }, (_, i) => indices.includes(i));
+
+    it('el pedido si ya está', () => {
+      expect(fotogramaCercano(5, cargados(10, [0, 5, 9]))).toBe(5);
+    });
+
+    it('si no, el más cercano; a igual distancia, el de atrás', () => {
+      expect(fotogramaCercano(5, cargados(10, [0, 7]))).toBe(7);
+      expect(fotogramaCercano(5, cargados(10, [2, 9]))).toBe(2);
+      expect(fotogramaCercano(5, cargados(10, [3, 7]))).toBe(3);
+    });
+
+    it('busca hacia delante cuando atrás no hay ninguno', () => {
+      expect(fotogramaCercano(2, cargados(10, [8]))).toBe(8);
+    });
+
+    it('null si no hay ninguno cargado', () => {
+      expect(fotogramaCercano(4, cargados(10, []))).toBeNull();
+    });
+  });
+
+  describe('rutaFotograma', () => {
+    it('numera desde f-001 con tres cifras y elige la carpeta del juego', () => {
+      expect(rutaFotograma('escritorio', 0)).toBe('assets/media/escaparate/puerta/escritorio/f-001.webp');
+      expect(rutaFotograma('escritorio', 89)).toBe('assets/media/escaparate/puerta/escritorio/f-090.webp');
+      expect(rutaFotograma('movil', 9)).toBe('assets/media/escaparate/puerta/movil/f-010.webp');
+      expect(FOTOGRAMAS).toEqual({ escritorio: 90, movil: 80 });
+    });
+  });
+
+  describe('tamanoLienzo y encuadreCover', () => {
+    it('multiplica por la densidad de píxeles, como mucho 2', () => {
+      expect(tamanoLienzo(400, 800, 1)).toEqual({ ancho: 400, alto: 800 });
+      expect(tamanoLienzo(400, 800, 1.5)).toEqual({ ancho: 600, alto: 1200 });
+      expect(tamanoLienzo(400, 800, 3)).toEqual({ ancho: 800, alto: 1600 });
+      expect(tamanoLienzo(400.4, 800, 0)).toEqual({ ancho: 400, alto: 800 });
+    });
+
+    it('cubre el lienzo centrado, recortando lo que sobra', () => {
+      // Lienzo vertical con fotograma apaisado: se ajusta al alto y se recorta por los lados.
+      cerca(encuadreCover(900, 1600, 1600, 900), { x: (900 - 1600 * (16 / 9)) / 2, y: 0, ancho: 1600 * (16 / 9), alto: 1600 });
+      // Lienzo apaisado más ancho que el fotograma: se ajusta al ancho y se recorta arriba y abajo.
+      cerca(encuadreCover(2000, 900, 1600, 900), { x: 0, y: (900 - 1125) / 2, ancho: 2000, alto: 1125 });
     });
   });
 });
