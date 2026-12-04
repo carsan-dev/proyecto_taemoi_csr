@@ -5,6 +5,10 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { SEO_DEFAULTS, SEO_ROUTES, SeoMeta } from '../../core/constants/seo.constants';
 import { hayMetaWebPlantilla } from '../../guards/web-plantilla.guard';
+import {
+  ClaveDisciplina,
+  PREGUNTAS_DISCIPLINA,
+} from '../../componentes/vistas/escaparate-moiskimdo/disciplina/preguntas-disciplinas';
 
 export interface BreadcrumbItem {
   name: string;
@@ -466,23 +470,7 @@ export class SeoService {
             SEO_ROUTES.taekwondo.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.taekwondo.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question: 'Hay clases de taekwondo para ninos en Umbrete?',
-              answer:
-                'Si. Tenemos grupos para ninos, jovenes y adultos, con acceso desde Umbrete, Aljarafe y Sevilla.',
-            },
-            {
-              question: 'Se puede empezar taekwondo sin experiencia previa?',
-              answer:
-                'Si. Las clases de iniciacion estan preparadas para personas que empiezan desde cero.',
-            },
-            {
-              question: 'Donde esta la escuela para taekwondo en el Aljarafe?',
-              answer:
-                'La escuela esta en Umbrete, Sevilla, en Calle Parada de la Ciguena 36.',
-            },
-          ], '/taekwondo'),
+          this.buildFaqSchema(this.preguntasDisciplina('taekwondo'), '/taekwondo'),
         ];
       case '/kickboxing':
         return [
@@ -493,25 +481,7 @@ export class SeoService {
             SEO_ROUTES.kickboxing.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.kickboxing.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question:
-                'Las clases de kickboxing en Umbrete son para principiantes?',
-              answer:
-                'Si. Trabajamos con niveles de iniciacion e intermedio para entrenar con seguridad.',
-            },
-            {
-              question:
-                'Puedo entrenar kickboxing si vivo en Sevilla o el Aljarafe?',
-              answer:
-                'Si. Muchas alumnas y alumnos llegan desde municipios del Aljarafe y desde Sevilla.',
-            },
-            {
-              question: 'Que necesito para empezar kickboxing light?',
-              answer:
-                'Solo ropa comoda. Te orientamos con el material basico en la primera clase.',
-            },
-          ], '/kickboxing'),
+          this.buildFaqSchema(this.preguntasDisciplina('kickboxing'), '/kickboxing'),
         ];
       case '/pilates':
         return [
@@ -522,24 +492,7 @@ export class SeoService {
             SEO_ROUTES.pilates.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.pilates.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question: 'Hay pilates para principiantes en Umbrete?',
-              answer:
-                'Si. Las sesiones se adaptan al nivel y objetivo de cada persona.',
-            },
-            {
-              question: 'El pilates esta pensado solo para gente joven?',
-              answer:
-                'No. Trabajamos con diferentes edades y niveles de condicion fisica.',
-            },
-            {
-              question:
-                'Puedo venir desde Sevilla o el Aljarafe a clases de pilates?',
-              answer:
-                'Si. La escuela en Umbrete da servicio a alumnado de Aljarafe y Sevilla.',
-            },
-          ], '/pilates'),
+          this.buildFaqSchema(this.preguntasDisciplina('pilates'), '/pilates'),
         ];
       case '/defensa-personal-femenina':
         return [
@@ -550,24 +503,7 @@ export class SeoService {
             SEO_ROUTES.defensaPersonal.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.defensaPersonal.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question:
-                'Las clases de defensa personal femenina son solo para mujeres en forma?',
-              answer:
-                'No. Las clases se adaptan a cualquier nivel de condicion fisica y experiencia.',
-            },
-            {
-              question: 'Se practica defensa personal femenina en grupo?',
-              answer:
-                'Si. Se trabaja en grupo y por parejas para entrenar tecnicas utiles con seguridad y progresion.',
-            },
-            {
-              question: 'Atendeis alumnas de Sevilla y del Aljarafe?',
-              answer:
-                'Si. La escuela de Umbrete recibe alumnas de Sevilla y municipios cercanos.',
-            },
-          ], '/defensa-personal-femenina'),
+          this.buildFaqSchema(this.preguntasDisciplina('defensa'), '/defensa-personal-femenina'),
         ];
       case '/horarios':
         return [
@@ -628,6 +564,11 @@ export class SeoService {
         availability: 'https://schema.org/InStock',
       },
     };
+  }
+
+  /** Las preguntas visibles de la página de disciplina, palabra por palabra (Google pide que coincidan). */
+  private preguntasDisciplina(clave: ClaveDisciplina): Array<{ question: string; answer: string }> {
+    return PREGUNTAS_DISCIPLINA[clave].map((p) => ({ question: p.pregunta, answer: p.respuesta }));
   }
 
   private buildFaqSchema(

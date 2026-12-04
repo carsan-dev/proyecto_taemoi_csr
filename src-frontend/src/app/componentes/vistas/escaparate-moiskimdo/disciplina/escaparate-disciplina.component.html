@@ -1,0 +1,206 @@
+<app-escaparate-interior
+  [titulo]="d.h1"
+  [entrada]="d.entrada"
+  idTitulo="h1-disciplina"
+  [conFoto]="true"
+  [enlacesCierre]="enlacesCierre"
+>
+  <figure cabezaFoto class="foto foto-cabeza">
+    <span class="chincheta" aria-hidden="true"></span>
+    <img
+      [src]="d.foto.src"
+      [alt]="d.foto.alt"
+      [attr.width]="d.foto.ancho"
+      [attr.height]="d.foto.alto"
+      fetchpriority="high"
+    />
+    <figcaption>{{ d.foto.pie }}</figcaption>
+  </figure>
+
+  <!-- De un vistazo: para quién, cuándo, cuánto y la acción -->
+  <app-escaparate-hoja>
+    <div class="en-hoja">
+      <div class="banda" [class]="principal.clase">
+        <svg escaparateIconoDeporte class="icono" [icono]="principal.icono"></svg>
+        <h2>{{ principal.nombre }}</h2>
+        <span class="edad">{{ edades }}</span>
+      </div>
+
+      <div class="vistazo">
+        <div>
+          <h3>Para quién</h3>
+          <ul class="para">
+            @for (f of filas; track f.deporte.clave) {
+              <li>
+                <span class="sello" [class]="f.deporte.clase"
+                  ><svg escaparateIconoDeporte class="icono" [icono]="f.deporte.icono"></svg
+                ></span>
+                <b>{{ f.deporte.nombre }} · {{ f.deporte.edad }}</b>
+                <span class="linea">{{ f.linea }}</span>
+              </li>
+            }
+          </ul>
+          <p class="nota-vistazo">{{ d.notaPara }}</p>
+        </div>
+
+        <div class="col-cuando" #cuando tabindex="-1">
+          <h3>Cuándo · 2 clases por semana</h3>
+          @switch (estado()) {
+            @case ('cargando') {
+              <div class="esqueleto" role="status" aria-busy="true" aria-label="Cargando el horario">
+                <span></span><span></span><span></span>
+              </div>
+            }
+            @case ('error') {
+              <div class="fallo" role="alert">
+                <p>
+                  <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg
+                  >No hemos podido obtener el horario.
+                </p>
+                <div class="fallo-acciones">
+                  <button type="button" class="boton-negro" (click)="reintentar()">Volver a intentar</button>
+                  <span>o llama al <a href="tel:+34625752354">625 752 354</a></span>
+                </div>
+              </div>
+            }
+            @default {
+              @for (s of semana(); track $index) {
+                @if (s.deporte; as dep) {
+                  <p class="cuando-fila">
+                    <span class="sello" [class]="dep.clase"
+                      ><svg escaparateIconoDeporte class="icono" [icono]="dep.icono"></svg></span
+                    >{{ dep.nombre }} · {{ dep.edad }}
+                  </p>
+                }
+                <ul class="semana-corta">
+                  @for (dia of s.dias; track dia.dia) {
+                    <li>
+                      <span class="dia">{{ dia.dia }}</span>
+                      <span class="horas">
+                        @for (t of dia.turnos; track $index) {
+                          <span
+                            ><span aria-hidden="true">{{ t.inicio }}<span class="raya"> – </span>{{ t.fin }}</span
+                            ><span class="vh">de {{ t.inicio }} a {{ t.fin }}</span></span
+                          >
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              } @empty {
+                <div class="vacio">
+                  <p>Ahora mismo no hay clases publicadas.</p>
+                  <p>Llama al <a href="tel:+34625752354">625 752 354</a> y te contamos.</p>
+                </div>
+              }
+            }
+          }
+        </div>
+
+        <div>
+          <h3>Cuánto</h3>
+          <ul class="cuanto">
+            @for (f of filas; track f.deporte.clave) {
+              <li>
+                <span class="quien">{{ filas.length > 1 ? mayuscula(f.deporte.edad) : '' }}</span>
+                <span class="importe">
+                  @if (f.tarifa.desde) {
+                    <!-- El espacio, dentro: para que el lector de pantalla no lea «desde30». -->
+                    <span class="desde">desde </span>
+                  }
+                  <span class="cifra">{{ f.tarifa.importe }}&nbsp;€</span><span class="mes">/mes</span>
+                </span>
+              </li>
+            }
+          </ul>
+          <p class="nota-vistazo">
+            Sin permanencia.
+            @if (d.conDescuentos) {
+              <b>Descuentos.</b> {{ descuentos }}
+            }
+            <a routerLink="/tarifas">Ver tarifas</a>
+          </p>
+        </div>
+      </div>
+
+      <div class="acciones">
+        <a class="boton" [routerLink]="rutaReserva" [queryParams]="paramsReserva" [fragment]="fragmentoReserva"
+          >Pide tu clase gratis</a
+        >
+        <a class="boton-contorno" routerLink="/horarios" [queryParams]="paramsHorarios">Ver horarios y plazas libres</a>
+      </div>
+    </div>
+  </app-escaparate-hoja>
+
+  <!-- Cómo es: los tres apartados de la página vieja, en columnas -->
+  <app-escaparate-hoja [papel]="true">
+    <div class="en-hoja como">
+      @for (a of d.como; track a.titulo) {
+        <article>
+          <h2 class="hoja-h2">{{ a.titulo }}</h2>
+          @for (p of a.parrafos; track $index) {
+            <p>{{ p }}</p>
+          }
+          <ul class="claves">
+            @for (c of a.claves; track c) {
+              <li>
+                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{{ c }}
+              </li>
+            }
+          </ul>
+        </article>
+      }
+    </div>
+  </app-escaparate-hoja>
+
+  <!-- Fotos reales clavadas en el tablón -->
+  @if (d.fotos.length) {
+    <div class="tablon-fotos">
+      @for (f of d.fotos; track f.src) {
+        <figure class="foto sin-pie">
+          <span class="chincheta" aria-hidden="true"></span>
+          <img [src]="f.src" [alt]="f.alt" [attr.width]="f.ancho" [attr.height]="f.alto" loading="lazy" decoding="async" />
+        </figure>
+      }
+    </div>
+  }
+
+  <!-- Preguntas frecuentes (las mismas del JSON-LD FAQPage de la ruta) -->
+  <app-escaparate-hoja>
+    <div class="en-hoja">
+      <h2 class="hoja-h2">Preguntas frecuentes</h2>
+      <div class="preguntas">
+        @for (p of d.preguntas; track p.pregunta) {
+          <details>
+            <summary>
+              <span>{{ p.pregunta }}</span>
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <p>{{ p.respuesta }}</p>
+          </details>
+        }
+      </div>
+    </div>
+  </app-escaparate-hoja>
+
+  <!-- Las otras clases, cada una con su identidad -->
+  <app-escaparate-hoja [papel]="true">
+    <div class="en-hoja">
+      <h2 class="hoja-h2">También ofrecemos en Umbrete</h2>
+      <ul class="otras">
+        @for (o of otras; track o.ruta) {
+          <li>
+            <a class="otra" [routerLink]="o.ruta">
+              <span class="sello" [class]="o.deporte.clase"
+                ><svg escaparateIconoDeporte class="icono" [icono]="o.deporte.icono"></svg
+              ></span>
+              <span><b>{{ o.deporte.nombre }}</b><small>{{ o.detalle }}</small></span>
+              <svg class="icono flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  </app-escaparate-hoja>
+</app-escaparate-interior>

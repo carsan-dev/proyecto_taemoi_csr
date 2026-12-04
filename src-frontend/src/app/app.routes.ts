@@ -124,18 +124,33 @@ export const routes: Routes = [
   },
   {
     path: 'taekwondo',
-    data: { seo: SEO_ROUTES.taekwondo },
-    loadComponent: () => import('./componentes/vistas/taekwondo/taekwondo.component').then(m => m.TaekwondoComponent)
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.taekwondo, sinMarcoGlobal: true, disciplina: 'taekwondo' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
   },
   {
     path: 'kickboxing',
-    data: { seo: SEO_ROUTES.kickboxing },
-    loadComponent: () => import('./componentes/vistas/kickboxing/kickboxing.component').then(m => m.KickboxingComponent)
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.kickboxing, sinMarcoGlobal: true, disciplina: 'kickboxing' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
   },
   {
     path: 'pilates',
-    data: { seo: SEO_ROUTES.pilates },
-    loadComponent: () => import('./componentes/vistas/pilates/pilates.component').then(m => m.PilatesComponent)
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.pilates, sinMarcoGlobal: true, disciplina: 'pilates' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
   },
   {
     path: 'defensapersonalfemenina',
@@ -144,10 +159,12 @@ export const routes: Routes = [
   },
   {
     path: 'defensa-personal-femenina',
-    data: { seo: SEO_ROUTES.defensaPersonal },
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.defensaPersonal, sinMarcoGlobal: true, disciplina: 'defensa' },
     loadComponent: () =>
-      import('./componentes/vistas/defensa-personal-femenina/defensa-personal-femenina.component').then(
-        (m) => m.DefensaPersonalFemeninaComponent
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
       ),
   },
   {

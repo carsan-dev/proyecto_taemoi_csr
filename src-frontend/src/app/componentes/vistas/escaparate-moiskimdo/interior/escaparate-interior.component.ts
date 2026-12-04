@@ -28,6 +28,7 @@ export const BARRA_DESDE_PX = 260;
  * ```html
  * <app-escaparate-interior titulo="Horarios" entrada="…" [enlacesCierre]="[{ texto: 'Ver tarifas →', ruta: '/tarifas' }]">
  *   <fieldset cabeza>…</fieldset>               <!-- opcional: va bajo la entrada, sobre el azul -->
+ *   <figure cabezaFoto>…</figure>               <!-- opcional, con [conFoto]="true": a la derecha del título -->
  *   <app-escaparate-hoja>…</app-escaparate-hoja>
  * </app-escaparate-interior>
  * ```
@@ -56,6 +57,11 @@ export class EscaparateInteriorComponent {
   readonly idTitulo = input('titulo-pagina');
   /** Enlaces secundarios del cierre. */
   readonly enlacesCierre = input<readonly EnlaceCierre[]>([]);
+  /**
+   * Cabeza a dos columnas (páginas de disciplina): el título y la entrada a la izquierda y, a la derecha, la foto que
+   * la página proyecta con el atributo `cabezaFoto`.
+   */
+  readonly conFoto = input(false);
   /** Barra fija del móvil con «Pide tu clase gratis» (Contacto no la lleva). */
   readonly barraReserva = input(true);
 

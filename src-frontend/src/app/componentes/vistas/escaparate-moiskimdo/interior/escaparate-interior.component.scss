@@ -38,6 +38,31 @@
     padding: calc(60px + 64px) 0 40px;
   }
 }
+// Con foto (páginas de disciplina, boceto «fase2-bloque2»): título más estrecho y la foto clavada al lado.
+.cabeza.con-foto {
+  padding-bottom: 34px;
+  h1 {
+    font-size: clamp(2.6rem, 10.5vw, 4.5rem);
+    max-width: 14ch;
+  }
+  .entrada {
+    margin-top: 16px;
+    max-width: 42ch;
+    font-size: 1.1875rem;
+  }
+  .cabeza-rejilla {
+    display: grid;
+    gap: 34px;
+    align-items: center;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding-bottom: 52px;
+    .cabeza-rejilla {
+      grid-template-columns: 7fr 5fr;
+      gap: 56px;
+    }
+  }
+}
 .contenido {
   padding-bottom: 72px;
 }

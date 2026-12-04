@@ -1,0 +1,437 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+@use '../estilos/deportes' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include vh;
+@include icono;
+@include boton;
+@include chincheta;
+@include foto-clavada;
+@include hoja-contenido;
+@include preguntas;
+@include deportes-identidad;
+@include sin-movimiento;
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+summary:focus-visible {
+  outline: 3px solid $negro;
+  outline-offset: 2px;
+}
+
+// ───────── Fotos clavadas (polaroid) ─────────
+.foto {
+  transform: rotate(-1deg);
+  img {
+    aspect-ratio: 4 / 3;
+  }
+}
+// Sin pie a mano, el marco blanco es igual en los cuatro lados (con pie, el borde de abajo lo da el propio pie).
+.foto.sin-pie {
+  padding-bottom: 10px;
+}
+.foto-cabeza {
+  justify-self: center;
+  width: 100%;
+  max-width: 520px;
+  figcaption {
+    font-size: 1.25rem;
+  }
+  @media (min-width: $bp-escritorio) {
+    transform: rotate(1.5deg);
+  }
+}
+
+// ───────── Sello y banda del deporte: color + icono + nombre, siempre juntos ─────────
+// El icono va en el color de texto de su deporte (--t): blanco o negro según el fondo.
+.sello {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--t);
+  box-shadow: inset 0 0 0 2px var(--b, transparent);
+  .icono {
+    width: 22px;
+    height: 22px;
+  }
+}
+.banda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--c);
+  color: var(--t);
+  box-shadow: inset 0 0 0 2px var(--b, transparent);
+  .icono {
+    width: 32px;
+    height: 32px;
+  }
+  h2 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: clamp(1.4rem, 5.5vw, 1.85rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .edad {
+    font-weight: 700;
+  }
+}
+
+// ───────── De un vistazo ─────────
+.vistazo {
+  display: grid;
+  gap: 26px;
+  margin-top: 24px;
+  h3 {
+    padding-bottom: 8px;
+    border-bottom: 2px solid $negro;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 36px;
+    .col-cuando {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 1100px) {
+    grid-template-columns: 4fr 5fr 3fr;
+    .col-cuando {
+      grid-column: auto;
+    }
+  }
+}
+// Destino del foco al «Volver a intentar»: no es un control, no necesita anillo.
+.col-cuando:focus {
+  outline: none;
+}
+.para {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    align-items: start;
+  }
+  .sello {
+    grid-row: span 2;
+    width: 36px;
+    height: 36px;
+    .icono {
+      width: 20px;
+      height: 20px;
+    }
+  }
+  b {
+    font-size: 1.0625rem;
+  }
+  // Solo la línea va en gris: el sello conserva el color de texto de su deporte.
+  .linea {
+    color: $tinta-2;
+  }
+}
+.nota-vistazo {
+  margin-top: 12px;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  b {
+    color: $negro;
+  }
+  a {
+    color: $negro;
+    font-weight: 700;
+  }
+}
+
+// Días y horas del deporte, con el formato de Horarios: «17:00 – 18:00».
+.cuando-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-weight: 700;
+  .sello {
+    width: 32px;
+    height: 32px;
+    .icono {
+      width: 18px;
+      height: 18px;
+    }
+  }
+}
+.semana-corta {
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+  li {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: 4px 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid #e6e5df;
+  }
+  .dia {
+    font-weight: 700;
+  }
+  .horas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    font-weight: 700;
+    > span {
+      white-space: nowrap;
+    }
+  }
+  // Como en el boceto: la raya, con aire y del mismo tamaño y tinta que las horas.
+  .raya {
+    white-space: pre;
+  }
+  @media (max-width: 559px) {
+    li {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+.esqueleto {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  span {
+    display: block;
+    height: 20px;
+    border-radius: 6px;
+    background: #ecebe6;
+    &:nth-child(2n) {
+      width: 72%;
+    }
+  }
+}
+.fallo {
+  margin-top: 14px;
+  padding: 16px;
+  border: 2px solid $lleno;
+  border-radius: 12px;
+  background: $lleno-fondo;
+  color: $negro;
+  p {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: $lleno;
+    font-weight: 700;
+  }
+  .fallo-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    margin-top: 12px;
+    a {
+      color: $negro;
+      font-weight: 700;
+    }
+  }
+}
+.vacio {
+  margin-top: 12px;
+  p:first-child {
+    font-weight: 700;
+  }
+  a {
+    color: $negro;
+    font-weight: 700;
+  }
+}
+
+.cuanto {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+  .quien {
+    font-weight: 700;
+  }
+}
+.importe {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  .desde {
+    margin-right: 4px;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  .cifra {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 2rem;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .mes {
+    font-weight: 700;
+  }
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 2px solid $negro;
+  .boton {
+    margin-top: 0;
+    box-shadow: none;
+    text-decoration: none;
+  }
+  .boton,
+  .boton-contorno {
+    flex: 1 1 15rem;
+  }
+  @media (min-width: $bp-tablet) {
+    .boton,
+    .boton-contorno {
+      flex: 0 1 auto;
+    }
+  }
+}
+
+// ───────── Cómo es ─────────
+.como {
+  display: grid;
+  gap: 34px;
+  article {
+    padding-top: 14px;
+    border-top: 2px solid $negro;
+  }
+  .hoja-h2 {
+    font-size: clamp(1.4rem, 5vw, 1.65rem);
+  }
+  p {
+    margin-top: 10px;
+    max-width: 62ch;
+  }
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 40px;
+  }
+}
+.claves {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-weight: 700;
+  }
+  .icono {
+    margin-top: 4px;
+    width: 18px;
+    height: 18px;
+    stroke-width: 3;
+  }
+}
+
+// ───────── Fotos sueltas en el tablón, entre hojas ─────────
+.tablon-fotos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px 16px;
+  margin-top: 44px;
+  padding: 6px 4px 0;
+  .foto {
+    padding: 6px;
+  }
+  .foto:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .foto:nth-child(2) {
+    transform: rotate(1.4deg);
+  }
+  .foto:nth-child(3) {
+    transform: rotate(-0.6deg);
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+    align-items: start;
+    .foto {
+      padding: 10px;
+    }
+    .foto:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+    .foto:nth-child(2) {
+      margin-top: 26px;
+    }
+  }
+}
+
+// ───────── Otras clases (lista de bandas, no tarjetas) ─────────
+.otras {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.otra {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 2px solid $negro;
+  border-radius: 14px;
+  background: #fff;
+  color: $negro;
+  text-decoration: none;
+  transition: background-color 0.14s;
+  &:hover {
+    background: $papel;
+  }
+  b {
+    display: block;
+    font-size: 1.0625rem;
+    line-height: 1.2;
+  }
+  small {
+    display: block;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+  }
+  .flecha {
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+  }
+}

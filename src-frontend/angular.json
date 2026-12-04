@@ -359,6 +359,8 @@
               "src/app/componentes/vistas/escaparate-moiskimdo/tarifas/escaparate-tarifas.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/contacto/escaparate-contacto.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/interior/escaparate-interior.component.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/disciplina/disciplinas.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component.spec.ts",
               "src/app/componentes/vistas/layout/skeleton/skeleton.component.spec.ts",
               "src/app/app.routes.spec.ts",
               "src/app/app.config.locale.spec.ts",
