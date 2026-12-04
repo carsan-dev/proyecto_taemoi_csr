@@ -1,0 +1,220 @@
+// Piezas comunes de la home nueva de Moiskimdo (maqueta «Tablón de club»). Cada componente las incluye en sus propios
+// estilos (encapsulados): nada de esto toca los estilos globales de la aplicación.
+
+$azul: #1f5fbf;
+$naranja: #f5921e;
+$naranja-hover: #ffa53d;
+$amarillo: #ffc400;
+$rosa: #e8527a;
+$negro: #121212;
+$papel: #f3f2ee;
+$verde: #1e9e4a;
+$rojo: #c8102e;
+
+$f-cuerpo: 'Figtree', system-ui, sans-serif;
+$f-titulo: 'Bricolage Grotesque', sans-serif;
+$f-mano: 'Gochi Hand', cursive;
+
+$bp-tablet: 760px;
+$bp-escritorio: 960px;
+
+// Base de cada componente: la aplicación trae Bootstrap, así que se repone lo que la maqueta da por hecho.
+@mixin base {
+  // La hoja global fija `* { font-family: Montserrat }` (también en los hosts): sin esto ningún texto hereda la tipografía de la home.
+  :host,
+  * {
+    font-family: inherit;
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  figure,
+  blockquote {
+    margin: 0;
+  }
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  ::selection {
+    background: $amarillo;
+    color: $negro;
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 3px solid $amarillo;
+    outline-offset: 3px;
+  }
+}
+
+@mixin envoltorio {
+  .envoltorio {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+}
+
+@mixin titulo {
+  .titulo {
+    font-family: $f-titulo;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 0.94;
+    text-wrap: balance;
+  }
+}
+
+@mixin mano {
+  .mano {
+    font-family: $f-mano;
+  }
+}
+
+@mixin chincheta {
+  .chincheta {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+    z-index: 3;
+  }
+}
+
+// La misma chincheta como pseudo-elemento (notas que no llevan un span propio).
+@mixin chincheta-pseudo {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+  z-index: 3;
+}
+
+@mixin foto-clavada {
+  .foto {
+    position: relative;
+    background: #fff;
+    padding: 10px 10px 0;
+    box-shadow:
+      0 10px 24px rgba(8, 26, 64, 0.38),
+      0 2px 4px rgba(8, 26, 64, 0.25);
+    img {
+      width: 100%;
+      object-fit: cover;
+    }
+    figcaption {
+      color: #1a1a1a;
+      font-family: $f-mano;
+      font-size: 1.2rem;
+      line-height: 1.25;
+      padding: 8px 4px 12px;
+    }
+  }
+}
+
+@mixin boton {
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 26px;
+    margin-top: 18px;
+    border: 0;
+    border-radius: 14px;
+    background: $naranja;
+    color: $negro;
+    font: 700 1.0625rem/1.2 $f-cuerpo;
+    box-shadow: 0 6px 14px rgba(8, 26, 64, 0.35);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 0.14s ease-out,
+      background-color 0.14s;
+    &:hover {
+      background: $naranja-hover;
+    }
+    &:active {
+      transform: translateY(1px) scale(0.98);
+    }
+  }
+}
+
+// Cartel negro con la franja de cuatro colores arriba.
+@mixin franja {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: linear-gradient(90deg, $rojo 0 25%, $azul 25% 50%, $verde 50% 75%, $amarillo 75% 100%);
+}
+
+@mixin cartel {
+  .cartel {
+    position: relative;
+    background: $negro;
+    color: #fff;
+    padding: 34px 18px 26px;
+    box-shadow: 0 12px 28px rgba(8, 26, 64, 0.4);
+    &::before {
+      @include franja;
+    }
+  }
+}
+
+// Suelo de tatami azul y violeta con los bordes negros.
+@mixin suelo-tatami {
+  .suelo {
+    --t: 120px;
+    border-top: 10px solid $negro;
+    border-bottom: 10px solid $negro;
+    background-color: $azul;
+    background-image:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px),
+      linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px),
+      conic-gradient($azul 0 25%, #5b5baa 0 50%, $azul 0 75%, #5b5baa 0);
+    background-size:
+      var(--t) var(--t),
+      var(--t) var(--t),
+      calc(var(--t) * 2) calc(var(--t) * 2);
+    @media (min-width: $bp-tablet) {
+      --t: 160px;
+    }
+  }
+}
+
+// Quien pide menos movimiento no ve transiciones.
+@mixin sin-movimiento {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

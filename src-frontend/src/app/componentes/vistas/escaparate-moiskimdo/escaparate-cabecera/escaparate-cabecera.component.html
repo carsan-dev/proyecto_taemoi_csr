@@ -1,0 +1,11 @@
+<header class="cabecera" [class.es-solida]="solida()">
+  <span class="marca">Moi's Kim Do</span>
+  <nav class="menu" aria-label="Principal">
+    <a routerLink="/horarios">Horarios</a>
+    <a routerLink="/tarifas">Tarifas</a>
+    <a routerLink="/contacto">Contacto</a>
+    <a routerLink="/login">Acceder</a>
+    <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
+  </nav>
+  <button type="button" class="boton-menu">Menú</button>
+</header>

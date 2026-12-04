@@ -1,0 +1,117 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include mano;
+@include chincheta;
+@include sin-movimiento;
+
+.pasos {
+  padding: 72px 0 56px;
+}
+.titulo-pasos {
+  font-size: clamp(2.2rem, 8.5vw, 3.6rem);
+  max-width: 15ch;
+}
+.rejilla {
+  display: grid;
+  gap: 30px;
+  margin-top: 20px;
+}
+.maki-pasos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  img {
+    flex: 0 0 auto;
+    width: 150px;
+    height: 150px;
+  }
+  p {
+    font-size: 1.6rem;
+    line-height: 1.15;
+    color: #fff;
+    transform: rotate(-5deg);
+  }
+}
+.notas {
+  list-style: none;
+  margin: 34px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 30px;
+}
+.paso {
+  position: relative;
+  color: $negro;
+  padding: 26px 20px 20px;
+  font-family: $f-mano;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  box-shadow: 0 8px 16px rgba(8, 26, 64, 0.4);
+  &:nth-child(1) {
+    background: #fff;
+    transform: rotate(-1.4deg);
+  }
+  &:nth-child(2) {
+    background: $amarillo;
+    transform: rotate(1deg);
+  }
+  &:nth-child(3) {
+    background: $papel;
+    transform: rotate(-0.8deg);
+  }
+}
+.numero {
+  display: block;
+  font-size: 2.3rem;
+  line-height: 1;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.texto {
+  display: block;
+  font-family: $f-cuerpo;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.como {
+  margin-top: 30px;
+  font-weight: 600;
+  a {
+    display: inline-block;
+    padding: 8px 6px;
+    color: #fff;
+    font-weight: 700;
+  }
+}
+
+@media (min-width: $bp-escritorio) {
+  .rejilla {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: center;
+    gap: 36px;
+    margin-top: 28px;
+  }
+  .maki-pasos {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    img {
+      width: 220px;
+      height: 220px;
+    }
+  }
+  .notas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+    align-items: start;
+  }
+}

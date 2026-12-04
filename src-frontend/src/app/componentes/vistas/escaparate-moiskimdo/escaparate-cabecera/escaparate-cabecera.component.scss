@@ -1,0 +1,86 @@
+@use '../estilos/comun' as *;
+
+// Sin caja propia: la cabecera se queda pegada arriba dentro de la home, no solo dentro de este componente.
+:host {
+  display: contents;
+}
+
+@include base;
+@include boton;
+@include sin-movimiento;
+
+.cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 60px;
+  margin-bottom: -60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  color: #fff;
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s;
+  &.es-solida {
+    background: $negro;
+    box-shadow: 0 6px 16px rgba(8, 16, 40, 0.35);
+  }
+}
+
+.marca {
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
+.menu {
+  display: none;
+}
+
+.boton-menu {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  background: rgba(18, 18, 18, 0.35);
+  color: #fff;
+  font: 700 1rem/1 $f-cuerpo;
+  cursor: pointer;
+}
+
+@media (min-width: $bp-escritorio) {
+  .cabecera {
+    padding: 0 32px;
+  }
+  .menu {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    a {
+      color: #fff;
+      font-weight: 600;
+      text-decoration: none;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+      padding: 10px 0;
+      &:hover {
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+      }
+    }
+    .boton {
+      margin-top: 0;
+      min-height: 44px;
+      padding: 0 18px;
+      font-size: 1rem;
+      box-shadow: none;
+    }
+  }
+  .boton-menu {
+    display: none;
+  }
+}

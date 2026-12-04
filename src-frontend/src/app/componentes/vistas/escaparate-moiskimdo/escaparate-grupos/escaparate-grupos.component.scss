@@ -1,0 +1,84 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include cartel;
+@include sin-movimiento;
+
+.grupos {
+  padding: 8px 0 76px;
+}
+.cartel {
+  padding: 40px 20px 30px;
+  transform: none;
+  @media (min-width: $bp-escritorio) {
+    padding: 52px 48px 42px;
+  }
+  a {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 8px 0;
+    color: #fff;
+    font-weight: 700;
+  }
+}
+.titulo-grupos {
+  font-size: clamp(2.2rem, 8.5vw, 3.6rem);
+}
+
+.filas {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+    align-items: baseline;
+    padding: 14px 0;
+    border-bottom: 1px solid #3a3a3a;
+    font-variant-numeric: tabular-nums;
+    @media (min-width: $bp-escritorio) {
+      grid-template-columns: 2fr 3fr auto;
+    }
+  }
+  b {
+    font-weight: 700;
+  }
+  small {
+    display: block;
+    font-size: 0.9375rem;
+    color: #cfcfcf;
+  }
+}
+.horas {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  padding: 4px 8px;
+  border: 1px dashed #7a7a7a;
+  color: #cfcfcf;
+  font-size: 0.9375rem;
+  @media (min-width: $bp-escritorio) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+.precio {
+  font-weight: 700;
+  color: $amarillo;
+  white-space: nowrap;
+}
+.notas {
+  margin-top: 16px;
+  color: #e8e8e8;
+}
+.abre {
+  margin-top: 18px;
+  color: #e8e8e8;
+}

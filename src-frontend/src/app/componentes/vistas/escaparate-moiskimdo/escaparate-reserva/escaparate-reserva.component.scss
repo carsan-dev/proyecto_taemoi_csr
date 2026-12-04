@@ -1,0 +1,91 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include suelo-tatami;
+@include sin-movimiento;
+
+.reserva {
+  padding: 72px 0 88px;
+  // Que el panel no quede tapado por la cabecera fija al llegar desde un botón.
+  scroll-margin-top: 76px;
+  @media (min-width: $bp-escritorio) {
+    padding-top: 96px;
+  }
+}
+.panel {
+  position: relative;
+  background: $negro;
+  padding: 38px 20px 28px;
+  box-shadow: 0 12px 28px rgba(8, 16, 40, 0.45);
+  &::before {
+    @include franja;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: 54px 48px 46px;
+  }
+}
+.maki {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% - 14px);
+  width: 120px;
+  height: 120px;
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+  @media (min-width: $bp-escritorio) {
+    width: 180px;
+    height: 180px;
+    right: 44px;
+    bottom: calc(100% - 20px);
+  }
+}
+.rejilla {
+  display: grid;
+  gap: 30px;
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: 5fr 7fr;
+    gap: 56px;
+    align-items: start;
+  }
+}
+.titulo-reserva {
+  font-size: clamp(2.2rem, 9vw, 3.6rem);
+}
+.linea {
+  margin-top: 12px;
+  color: #e8e8e8;
+}
+.donde {
+  margin-top: 14px;
+  color: #e8e8e8;
+  a {
+    color: #fff;
+    font-weight: 700;
+    display: inline-block;
+    padding: 8px 0;
+  }
+}
+.whatsapp {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  margin-top: 20px;
+  padding: 0 20px;
+  border: 2px solid #fff;
+  border-radius: 14px;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+  &:hover {
+    background: #fff;
+    color: $negro;
+  }
+}

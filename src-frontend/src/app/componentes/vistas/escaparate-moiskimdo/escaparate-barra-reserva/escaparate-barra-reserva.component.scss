@@ -1,0 +1,38 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include boton;
+@include sin-movimiento;
+
+.barra {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 10px 16px 12px;
+  background: $negro;
+  box-shadow: 0 -6px 16px rgba(8, 16, 40, 0.35);
+  transform: translateY(110%);
+  visibility: hidden;
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0.32s;
+  &.es-visible {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .boton {
+    width: 100%;
+    margin-top: 0;
+    box-shadow: none;
+  }
+  @media (min-width: $bp-escritorio) {
+    display: none;
+  }
+}
