@@ -6,7 +6,6 @@ import { ActivatedRouteSnapshot, Route, Router, Routes, provideRouter } from '@a
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { routes } from './app.routes';
-import { EscaparatePrincipalComponent } from './componentes/vistas/escaparate-principal/escaparate-principal.component';
 import { esWebPlantilla } from './guards/web-plantilla.guard';
 import { gestionPanelGuard } from './panel-nuevo/no-encontrada/gestion-panel.guard';
 import { ponerMetaWebPlantilla, quedaMetaWebPlantilla } from './testing/meta-web-plantilla';
@@ -69,7 +68,7 @@ describe('app.routes · grupo de la web por plantilla', () => {
     expect(grupos.length).toBe(1);
     const grupo = grupos[0];
     expect(routes.indexOf(grupo)).toBe(0);
-    expect(routes.indexOf(grupo)).toBeLessThan(routes.findIndex((r) => r.path === '' && r.component === EscaparatePrincipalComponent));
+    expect(routes.indexOf(grupo)).toBeLessThan(routes.findIndex((r) => r.path === '' && !r.canMatch && r.loadComponent !== undefined));
     expect(grupo.path).toBe('');
     expect(grupo.canMatch).toEqual([esWebPlantilla]);
     expect(grupo.loadChildren).toBeDefined();
@@ -176,11 +175,11 @@ describe('app.routes · grupo de la web por plantilla', () => {
 
     const entrada = (path: string) => routes.find((r) => r.path === path && !r.canMatch?.includes(esWebPlantilla))!;
 
-    it('sin la meta: la portada es EscaparatePrincipalComponent y el grupo ni se descarga', async () => {
+    it('sin la meta: la portada es la home de Moiskimdo (carga perezosa) y el grupo ni se descarga', async () => {
       const harness = await montar();
       await harness.navigateByUrl('/');
       expect(entradaActiva()).toBe(entrada(''));
-      expect(entradaActiva()!.component).toBe(EscaparatePrincipalComponent);
+      expect(entradaActiva()!.loadComponent).toBeDefined();
       expect(hoja().data['webPlantilla']).toBeUndefined();
       await harness.navigateByUrl('/tarifas');
       expect(entradaActiva()).toBe(entrada('tarifas'));

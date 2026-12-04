@@ -11,7 +11,6 @@ import { estilosPanelGuard } from './panel-nuevo/estilos-panel.guard';
 import { estilosGestionGuard } from './panel-nuevo/estilos-gestion.guard';
 import { gestionPanelGuard } from './panel-nuevo/no-encontrada/gestion-panel.guard';
 import { salirSinGuardarGuard } from './panel-nuevo/productos-alumno/salir-sin-guardar.guard';
-import { EscaparatePrincipalComponent } from './componentes/vistas/escaparate-principal/escaparate-principal.component';
 import { SEO_ROUTES } from './core/constants/seo.constants';
 import { RouteScrollPolicy } from './servicios/generales/page-scroll.service';
 import { catalogoResolver } from './features/catalogo/catalogo.resolver';
@@ -93,7 +92,12 @@ export const routes: Routes = [
   {
     path: '',
     data: { seo: SEO_ROUTES.home },
-    component: EscaparatePrincipalComponent // Eager-load main page to prevent white screen
+    // Home nueva de Moiskimdo (rediseño web). Va detrás del grupo de la web por plantilla, que casa antes con su meta:
+    // sin ella (Moiskimdo) se llega aquí; con ella manda la plantilla y esta ruta no se ve.
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/escaparate-moiskimdo.component').then(
+        (m) => m.EscaparateMoiskimdoComponent
+      ),
   },
   { path: 'inicio', redirectTo: '', pathMatch: 'full' },
   {

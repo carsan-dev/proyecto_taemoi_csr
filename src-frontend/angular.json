@@ -340,6 +340,7 @@
               "src/app/panel-nuevo/visor-pdf/visor-pdf.component.spec.ts",
               "src/app/panel-nuevo/carga/lecturas-panel.service.spec.ts",
               "src/app/componentes/vistas/escaparate-principal/escaparate-principal.component.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-moiskimdo.component.spec.ts",
               "src/app/componentes/vistas/layout/skeleton/skeleton.component.spec.ts",
               "src/app/app.routes.spec.ts",
               "src/app/app.config.locale.spec.ts",
