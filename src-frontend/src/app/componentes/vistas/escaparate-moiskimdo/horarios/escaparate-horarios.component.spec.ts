@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
@@ -228,5 +228,43 @@ describe('EscaparateHorariosComponent', () => {
     crear();
     expect(el().querySelector('.vacio')).not.toBeNull();
     expect(todos('button.deporte').length).toBe(0);
+  });
+
+  describe('deporte ya elegido desde su página (?deporte=)', () => {
+    async function llegar(url: string): Promise<void> {
+      turnos$ = () => of(TURNOS);
+      obtenerTurnosDTO = jasmine.createSpy('obtenerTurnosDTO').and.callFake(() => turnos$());
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'horarios', children: [] }]),
+          { provide: EndpointsService, useValue: { obtenerTurnosDTO, obtenerLimiteTurno: () => of(36) } },
+        ],
+      });
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture = TestBed.createComponent(EscaparateHorariosComponent);
+      fixture.detectChanges();
+    }
+
+    it('kickboxing: su pastilla sale pulsada y solo se ve su bloque', async () => {
+      await llegar('/horarios?deporte=kickboxing');
+      expect(deporte('d-kick').getAttribute('aria-pressed')).toBe('true');
+      expect(deporte('d-pilates').getAttribute('aria-pressed')).toBe('false');
+      expect(visibles('.disciplina').map((d) => texto('#' + d.getAttribute('aria-labelledby')))).toEqual([
+        'Kickboxing Light',
+      ]);
+    });
+
+    it('taekwondo: marca las dos filas de taekwondo', async () => {
+      await llegar('/horarios?deporte=taekwondo');
+      expect(deporte('d-tkd-inf').getAttribute('aria-pressed')).toBe('true');
+      expect(deporte('d-tkd').getAttribute('aria-pressed')).toBe('true');
+      expect(deporte('d-kick').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('un valor desconocido se ignora: todos los deportes', async () => {
+      await llegar('/horarios?deporte=karate');
+      expect(todos('button.deporte[aria-pressed=true]').length).toBe(0);
+      expect(visibles('.disciplina').length).toBe(5);
+    });
   });
 });

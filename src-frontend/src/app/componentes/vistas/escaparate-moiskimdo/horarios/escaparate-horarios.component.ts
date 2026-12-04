@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, catchError, forkJoin, of } from 'rxjs';
 
 import { disciplinaDeEtiquetaHorario } from '../../../../features/catalogo/legado-taemoi';
@@ -22,10 +22,12 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import {
   FiltroQuien,
+  PARAMETRO_DEPORTE,
   TurnoApi,
   TurnoHorario,
   deporteDelTurno,
   deporteParaQuien,
+  deportesDeParametro,
   diasDeLaSemana,
   filasPorHora,
   prepararTurnos,
@@ -123,6 +125,11 @@ export class EscaparateHorariosComponent {
   });
 
   constructor() {
+    // «Ver horarios y plazas libres» de una página de disciplina llega con su deporte ya marcado en la leyenda.
+    const marcados = deportesDeParametro(inject(ActivatedRoute).snapshot.queryParamMap.get(PARAMETRO_DEPORTE));
+    if (marcados.length) {
+      this.elegidos.set(new Set(marcados));
+    }
     this.cargar();
   }
 

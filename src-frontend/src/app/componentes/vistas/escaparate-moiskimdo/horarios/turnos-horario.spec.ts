@@ -2,6 +2,7 @@ import {
   TurnoApi,
   deporteDelTurno,
   deporteParaQuien,
+  deportesDeParametro,
   diasDeLaSemana,
   estadoPlaza,
   filasPorHora,
@@ -138,5 +139,20 @@ describe('turnos-horario (página de horarios)', () => {
     const filas = filasPorHora(lista, diasDeLaSemana([]));
     const fila = (id: number) => filas.get(lista.find((t) => t.id === id)!);
     expect([fila(1), fila(2), fila(3), fila(4)]).toEqual([2, 3, 2, 4]);
+  });
+});
+
+describe('deportesDeParametro (?deporte= de Horarios)', () => {
+  it('marca el deporte de cada etiqueta; taekwondo, sus dos filas', () => {
+    expect(deportesDeParametro('kickboxing')).toEqual(['kick']);
+    expect(deportesDeParametro('pilates')).toEqual(['pilates']);
+    expect(deportesDeParametro('defensa')).toEqual(['dpf']);
+    expect(deportesDeParametro('taekwondo')).toEqual(['tkd-inf', 'tkd']);
+  });
+
+  it('un valor desconocido o vacío no marca nada', () => {
+    expect(deportesDeParametro('karate')).toEqual([]);
+    expect(deportesDeParametro('')).toEqual([]);
+    expect(deportesDeParametro(null)).toEqual([]);
   });
 });

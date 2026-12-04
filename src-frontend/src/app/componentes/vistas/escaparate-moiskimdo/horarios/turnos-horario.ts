@@ -148,3 +148,14 @@ export function filasPorHora(lista: readonly TurnoHorario[], dias: readonly stri
   }
   return filas;
 }
+
+/**
+ * Parámetro con el que una página de disciplina abre Horarios con su deporte ya filtrado (`/horarios?deporte=pilates`).
+ * Valores: la etiqueta de horario de cada deporte (`taekwondo`, `kickboxing`, `pilates`, `defensa`).
+ */
+export const PARAMETRO_DEPORTE = 'deporte';
+
+/** Los deportes de la leyenda que marca el parámetro `deporte` (taekwondo marca sus dos filas); desconocido, ninguno. */
+export function deportesDeParametro(valor: string | null | undefined): ClaveDeporte[] {
+  return DEPORTES.filter((d) => d.etiquetaHorario === valor).map((d) => d.clave);
+}
