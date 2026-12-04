@@ -20,15 +20,27 @@ import {
   FOTOGRAMAS,
   FotogramaCargado,
   fotogramaCercano,
-  indiceFotograma,
   JuegoFotogramas,
+  ordenPrecarga,
+  pasoInercia,
+  posicionFotograma,
   progresoPuerta,
   rutaFotograma,
   tamanoLienzo,
+  UMBRAL_INERCIA,
 } from './escaparate-puerta.animacion';
 
 /** Descargas de fotogramas a la vez. */
 const CONCURRENCIA = 4;
+
+/** Por debajo de esta fracción no se funde el fotograma siguiente: se dibuja solo el cercano. */
+const FRACCION_MINIMA = 0.005;
+
+/** Cambio de fundido que no merece redibujar (a ojo no se distingue). */
+const CAMBIO_FUNDIDO_MINIMO = 0.01;
+
+/** Duración de un cuadro a 60 Hz (ms): el paso con el que arranca la inercia tras estar en reposo. */
+const CUADRO_MS = 1000 / 60;
 
 /** Redondeo para no escribir en el estilo decimales que no se ven. */
 const redondear = (v: number, decimales: number) => {
@@ -45,6 +57,10 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
  * estilos; aquí solo se mide y se pinta. El bucle (scroll pasivo fuera de la zona, un requestAnimationFrame por
  * fotograma) es el de la home, que en el mismo fotograma mide la puerta para la cabecera y la llama: primero se lee
  * (`progreso`, `bordeSuperiorCta`) y luego se escribe (`pintar`).
+ *
+ * Lo que se pinta no salta al progreso del scroll: lo persigue con inercia (`pasoInercia`), en un requestAnimationFrame
+ * propio que solo vive mientras no se ha asentado. Entre dos fotogramas se funde el siguiente sobre el anterior según la
+ * parte decimal de la posición, así el paseo no avanza a saltos aunque la secuencia tenga pocos fotogramas.
  *
  * El primer fotograma es un `<img>` normal (lo primero que se ve y el respaldo); el resto se precarga tras el primer
  * pintado y el lienzo se muestra encima en cuanto tiene uno dibujado. Con menos movimiento o ahorro de datos no hay
@@ -85,6 +101,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private juego: JuegoFotogramas;
   private fotogramas: (FotogramaCargado | undefined)[] = [];
   private cargados: boolean[] = [];
+  /** Orden de descarga del juego en uso (`ordenPrecarga`). */
+  private orden: number[] = [];
   private readonly enVuelo = new Set<HTMLImageElement>();
   /** Sube al cambiar de juego: lo que llega tarde del juego anterior se descarta. */
   private generacion = 0;
@@ -92,10 +110,27 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private readonly alCambiarConsulta = () => this.cambiarJuego(this.consultaJuego?.matches ? 'movil' : 'escritorio');
 
   private siguiente = 0;
-  private pedido = 0;
-  private ultimoProgreso = 0;
   private precargaIniciada = false;
-  private dibujado = -1;
+
+  /** Progreso que pide el scroll y progreso pintado (null hasta el primer pintado, que no lleva inercia). */
+  private objetivo = 0;
+  private pintado: number | null = null;
+  private instante = 0;
+  private rafInercia = 0;
+
+  /** Posición fraccionaria pedida en la secuencia y lo que se elige dibujar para ella (sin crear objetos por cuadro). */
+  private posicion = 0;
+  private elegidoBase = -1;
+  private elegidoEncima = -1;
+  private elegidoAlfa = 0;
+  /** Lo último dibujado en el lienzo. */
+  private dibujadoBase = -1;
+  private dibujadoEncima = -1;
+  private dibujadoAlfa = 0;
+  /** Encuadre `cover` del último tamaño calculado: los fotogramas de un juego miden lo mismo y se reutiliza. */
+  private encuadre = { x: 0, y: 0, ancho: 0, alto: 0 };
+  private readonly encuadrePara = { lienzoAncho: 0, lienzoAlto: 0, imagenAncho: 0, imagenAlto: 0 };
+
   private lienzoVisible = false;
   private contexto: CanvasRenderingContext2D | null = null;
   private anchoEscenario = 0;
@@ -124,6 +159,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.destruido = true;
     cancelAnimationFrame(this.rafInicio);
     cancelAnimationFrame(this.rafRedibujo);
+    cancelAnimationFrame(this.rafInercia);
     clearTimeout(this.temporizador);
     this.consultaJuego?.removeEventListener?.('change', this.alCambiarConsulta);
     this.cancelarDescargas();
@@ -148,15 +184,52 @@ export class EscaparatePuertaComponent implements OnDestroy {
     return this.cta().nativeElement.getBoundingClientRect().top;
   }
 
-  /** Pinta el progreso p: el fotograma en el lienzo y los textos (solo `transform` y `opacity`). */
+  /**
+   * Pide pintar el progreso p: el fotograma en el lienzo y los textos (solo `transform` y `opacity`). La primera vez se
+   * pinta tal cual; después, con inercia hacia p.
+   */
   pintar(p: number | null): void {
     if (p === null || this.sinSecuencia || this.destruido) {
       return;
     }
-    this.ultimoProgreso = p;
-    this.pedido = indiceFotograma(p, this.cargados.length);
+    this.objetivo = p;
+    const ahora = performance.now();
+    if (!this.rafInercia) {
+      // En reposo, el último paso es de hace mucho: el primero de un movimiento nuevo cuenta como un solo cuadro.
+      this.instante = ahora - CUADRO_MS;
+    }
+    this.avanzar(ahora);
+  }
+
+  /** Un paso de la inercia hasta `ahora`: pinta el progreso suavizado y sigue en el próximo fotograma si no ha llegado. */
+  private avanzar(ahora: number): void {
+    let p = this.pintado === null ? this.objetivo : pasoInercia(this.pintado, this.objetivo, ahora - this.instante);
+    if (Math.abs(this.objetivo - p) < UMBRAL_INERCIA) {
+      p = this.objetivo;
+    }
+    this.pintado = p;
+    this.instante = ahora;
+    this.posicion = posicionFotograma(p, this.cargados.length);
     this.dibujar();
     this.pintarTextos(estadoPuerta(p));
+    if (p !== this.objetivo) {
+      this.programarInercia();
+    }
+  }
+
+  /** Fuera de la zona: el bucle de la inercia solo toca el lienzo y estilos. */
+  private programarInercia(): void {
+    if (this.rafInercia) {
+      return;
+    }
+    this.zone.runOutsideAngular(() => {
+      this.rafInercia = requestAnimationFrame(() => {
+        this.rafInercia = 0;
+        if (!this.destruido) {
+          this.avanzar(performance.now());
+        }
+      });
+    });
   }
 
   /** Descarga y decodifica un fotograma sin bloquear (punto de sustitución en los tests). */
@@ -214,8 +287,9 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.juego = juego;
     this.vaciarJuego();
     this.siguiente = 0;
-    this.dibujado = -1;
-    this.pedido = indiceFotograma(this.ultimoProgreso, this.cargados.length);
+    this.dibujadoBase = -1;
+    this.dibujadoEncima = -1;
+    this.posicion = posicionFotograma(this.pintado ?? this.objetivo, this.cargados.length);
     if (this.lienzoVisible) {
       this.lienzoVisible = false;
       this.lienzo().nativeElement.style.opacity = '0';
@@ -230,6 +304,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const total = FOTOGRAMAS[this.juego];
     this.fotogramas = new Array(total);
     this.cargados = new Array(total).fill(false);
+    this.orden = ordenPrecarga(total);
   }
 
   private cancelarDescargas(): void {
@@ -239,13 +314,13 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.enVuelo.clear();
   }
 
-  /** En orden; cada descarga que acaba (bien o mal: si falla se salta) arranca la siguiente. */
+  /** En el orden de `ordenPrecarga`; cada descarga que acaba (bien o mal: si falla se salta) arranca la siguiente. */
   private cargarSiguiente(): void {
-    if (this.destruido || this.siguiente >= this.cargados.length) {
+    if (this.destruido || this.siguiente >= this.orden.length) {
       return;
     }
     const generacion = this.generacion;
-    const indice = this.siguiente++;
+    const indice = this.orden[this.siguiente++];
     this.cargarImagen(rutaFotograma(this.juego, indice))
       .then(
         (fotograma) => {
@@ -255,7 +330,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
           this.fotogramas[indice] = fotograma;
           this.cargados[indice] = true;
           // Si mejora lo que se ve (p. ej. el usuario ya bajó y no ha vuelto a hacer scroll), se redibuja.
-          if (fotogramaCercano(this.pedido, this.cargados) !== this.dibujado) {
+          this.elegir();
+          if (this.cambiaLoDibujado()) {
             this.programarRedibujo();
           }
         },
@@ -280,11 +356,39 @@ export class EscaparatePuertaComponent implements OnDestroy {
     });
   }
 
-  /** Dibuja el fotograma pedido o el más cercano ya cargado; nada si no cambia ni el fotograma ni el tamaño. */
+  /**
+   * Elige qué dibujar para la posición pedida: si están los dos fotogramas que la rodean, el anterior y encima el
+   * siguiente con la parte decimal como opacidad; si no, el más cercano ya cargado.
+   */
+  private elegir(): void {
+    const total = this.cargados.length;
+    const base = Math.floor(this.posicion);
+    const encima = base + 1 < total ? base + 1 : base;
+    const fraccion = this.posicion - base;
+    if (fraccion > FRACCION_MINIMA && encima !== base && this.cargados[base] && this.cargados[encima]) {
+      this.elegidoBase = base;
+      this.elegidoEncima = encima;
+      this.elegidoAlfa = fraccion;
+      return;
+    }
+    this.elegidoBase = fotogramaCercano(Math.round(this.posicion), this.cargados) ?? -1;
+    this.elegidoEncima = -1;
+    this.elegidoAlfa = 0;
+  }
+
+  private cambiaLoDibujado(): boolean {
+    return (
+      this.elegidoBase !== this.dibujadoBase ||
+      this.elegidoEncima !== this.dibujadoEncima ||
+      Math.abs(this.elegidoAlfa - this.dibujadoAlfa) >= CAMBIO_FUNDIDO_MINIMO
+    );
+  }
+
+  /** Dibuja lo elegido para la posición pedida; nada si apenas cambia y el tamaño es el mismo. */
   private dibujar(): void {
-    const indice = fotogramaCercano(this.pedido, this.cargados);
-    const fotograma = indice === null ? undefined : this.fotogramas[indice];
-    if (indice === null || !fotograma) {
+    this.elegir();
+    const base = this.elegidoBase < 0 ? undefined : this.fotogramas[this.elegidoBase];
+    if (!base) {
       return;
     }
     if (!this.anchoEscenario || !this.altoEscenario) {
@@ -295,7 +399,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const { ancho, alto } = tamanoLienzo(this.anchoEscenario, this.altoEscenario, globalThis.devicePixelRatio);
     const lienzo = this.lienzo().nativeElement;
     const otroTamano = lienzo.width !== ancho || lienzo.height !== alto;
-    if (!ancho || !alto || (indice === this.dibujado && !otroTamano)) {
+    if (!ancho || !alto || (!otroTamano && !this.cambiaLoDibujado())) {
       return;
     }
     if (otroTamano) {
@@ -304,20 +408,43 @@ export class EscaparatePuertaComponent implements OnDestroy {
       this.contexto = null;
     }
     this.contexto ??= lienzo.getContext('2d');
-    if (!this.contexto) {
+    const contexto = this.contexto;
+    if (!contexto) {
       return;
     }
-    const e = encuadreCover(ancho, alto, fotograma.ancho, fotograma.alto);
+    const encima = this.elegidoEncima < 0 ? undefined : this.fotogramas[this.elegidoEncima];
     try {
-      this.contexto.drawImage(fotograma.fuente, e.x, e.y, e.ancho, e.alto);
+      contexto.globalAlpha = 1;
+      this.dibujarFotograma(contexto, base, ancho, alto);
+      if (encima) {
+        contexto.globalAlpha = this.elegidoAlfa;
+        this.dibujarFotograma(contexto, encima, ancho, alto);
+        contexto.globalAlpha = 1;
+      }
     } catch {
+      contexto.globalAlpha = 1;
       return;
     }
-    this.dibujado = indice;
+    this.dibujadoBase = this.elegidoBase;
+    this.dibujadoEncima = encima ? this.elegidoEncima : -1;
+    this.dibujadoAlfa = encima ? this.elegidoAlfa : 0;
     if (!this.lienzoVisible) {
       this.lienzoVisible = true;
       lienzo.style.opacity = '1';
     }
+  }
+
+  private dibujarFotograma(contexto: CanvasRenderingContext2D, f: FotogramaCargado, ancho: number, alto: number): void {
+    const c = this.encuadrePara;
+    if (c.lienzoAncho !== ancho || c.lienzoAlto !== alto || c.imagenAncho !== f.ancho || c.imagenAlto !== f.alto) {
+      this.encuadre = encuadreCover(ancho, alto, f.ancho, f.alto);
+      c.lienzoAncho = ancho;
+      c.lienzoAlto = alto;
+      c.imagenAncho = f.ancho;
+      c.imagenAlto = f.alto;
+    }
+    const e = this.encuadre;
+    contexto.drawImage(f.fuente, e.x, e.y, e.ancho, e.alto);
   }
 
   private pintarTextos(e: EstadoPuerta): void {

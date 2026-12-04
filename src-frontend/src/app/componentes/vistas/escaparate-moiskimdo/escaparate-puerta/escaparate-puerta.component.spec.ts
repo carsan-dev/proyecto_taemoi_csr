@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
-import { FotogramaCargado } from './escaparate-puerta.animacion';
+import { FOTOGRAMAS, FotogramaCargado, ordenPrecarga, rutaFotograma } from './escaparate-puerta.animacion';
 import { EscaparatePuertaComponent } from './escaparate-puerta.component';
 
 /** Una carga de fotograma que el test resuelve o rechaza cuando quiere. */
@@ -52,6 +52,11 @@ describe('EscaparatePuertaComponent', () => {
 
   const capa = (raiz: HTMLElement, selector: string) => raiz.querySelector<HTMLElement>(selector)!;
   const rutas = () => cargas.map((c) => c.ruta.split('/').slice(-2).join('/'));
+  /** Las rutas (carpeta/fichero) que pide la precarga del juego, en su orden. */
+  const rutasEnOrden = (juego: 'escritorio' | 'movil') =>
+    ordenPrecarga(FOTOGRAMAS[juego]).map((i) => rutaFotograma(juego, i).split('/').slice(-2).join('/'));
+  /** Progreso cuya posición en la secuencia de escritorio es `posicion` (fraccionaria). */
+  const progresoDe = (posicion: number) => 0.08 + (0.8 * posicion) / (FOTOGRAMAS.escritorio - 1);
 
   beforeEach(() => {
     menosMovimiento = false;
@@ -121,23 +126,38 @@ describe('EscaparatePuertaComponent', () => {
     expect(capa(raiz, '.texto-b').getAttribute('style')).toBeNull();
   });
 
-  it('precarga después del primer pintado, en orden y de cuatro en cuatro', async () => {
+  it('precarga después del primer pintado, de cuatro en cuatro: f-001 y luego uno de cada tres', async () => {
     const { fixture } = montar();
     expect(cargas.length).withContext('nada antes del primer pintado').toBe(0);
     await esperar();
-    expect(rutas()).toEqual(['escritorio/f-001.webp', 'escritorio/f-002.webp', 'escritorio/f-003.webp', 'escritorio/f-004.webp']);
+    const orden = rutasEnOrden('escritorio');
+    expect(rutas()).toEqual(['escritorio/f-001.webp', 'escritorio/f-004.webp', 'escritorio/f-007.webp', 'escritorio/f-010.webp']);
+    expect(rutas()).toEqual(orden.slice(0, 4));
     cargas[1].resolver(fotograma());
     await esperar(0);
-    expect(rutas()[4]).toBe('escritorio/f-005.webp');
+    expect(rutas()[4]).toBe(orden[4]);
     expect(cargas.length).toBe(5);
     fixture.destroy();
   });
 
-  it('en móvil (o en vertical) carga el juego de 80 fotogramas verticales', async () => {
+  it('acaba pidiendo todos los fotogramas del juego, cada uno una vez', async () => {
+    const { fixture } = montar();
+    await esperar();
+    for (let resueltas = 0; resueltas < cargas.length; resueltas++) {
+      cargas[resueltas].resolver(fotograma());
+      await esperar(0);
+    }
+    expect(rutas()).toEqual(rutasEnOrden('escritorio'));
+    expect(new Set(rutas()).size).toBe(FOTOGRAMAS.escritorio);
+    fixture.destroy();
+  });
+
+  it(`en móvil (o en vertical) carga el juego de ${FOTOGRAMAS.movil} fotogramas verticales`, async () => {
     movil = true;
     const { fixture } = montar();
     await esperar();
     expect(rutas()[0]).toBe('movil/f-001.webp');
+    expect(rutas()).toEqual(rutasEnOrden('movil').slice(0, 4));
     fixture.destroy();
   });
 
@@ -159,12 +179,7 @@ describe('EscaparatePuertaComponent', () => {
     await esperar();
     // Mientras no llega el primero del juego nuevo, se ve el respaldo (que el <picture> ya cambió a escritorio).
     expect(lienzo.style.opacity).toBe('0');
-    expect(rutas().slice(-4)).toEqual([
-      'escritorio/f-001.webp',
-      'escritorio/f-002.webp',
-      'escritorio/f-003.webp',
-      'escritorio/f-004.webp',
-    ]);
+    expect(rutas().slice(-4)).toEqual(rutasEnOrden('escritorio').slice(0, 4));
     // Lo que llegue tarde del juego vertical no se pinta ni cuenta.
     dibujar.calls.reset();
     cargas[1].resolver(fotograma());
@@ -189,7 +204,7 @@ describe('EscaparatePuertaComponent', () => {
 
     cargas[0].resolver(fotograma());
     await esperar();
-    // Se pidió el fotograma de 0,5 (el 47 de 90) y solo está el 1: se dibuja ese, sin esperar a un scroll.
+    // Se pidió el fotograma de 0,5 (hacia la mitad del paseo) y solo está el 1: se dibuja ese, sin esperar a un scroll.
     expect(dibujar).toHaveBeenCalledTimes(1);
     expect(lienzo.style.opacity).toBe('1');
     expect(lienzo.width).toBe(320 * Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -200,11 +215,62 @@ describe('EscaparatePuertaComponent', () => {
     fixture.destroy();
   });
 
+  it('entre dos fotogramas cargados dibuja el anterior y funde encima el siguiente con la parte decimal', async () => {
+    const { fixture, componente } = await montarConPrecarga();
+    // Carga hasta tener f-001 y f-002 (f-002 llega en la segunda pasada de la precarga).
+    const fuentes = new Map<string, CanvasImageSource>();
+    for (let resueltas = 0; !fuentes.has('escritorio/f-002.webp') && resueltas < cargas.length; resueltas++) {
+      const f = fotograma();
+      fuentes.set(rutas()[resueltas], f.fuente);
+      cargas[resueltas].resolver(f);
+      await esperar(0);
+    }
+    const alfas: number[] = [];
+    const dibujar = spyOn(CanvasRenderingContext2D.prototype, 'drawImage').and.callFake(function (
+      this: CanvasRenderingContext2D
+    ) {
+      alfas.push(this.globalAlpha);
+    } as never);
+    componente.pintar(progresoDe(0.25));
+    expect(dibujar).toHaveBeenCalledTimes(2);
+    expect(dibujar.calls.argsFor(0)[0]).toBe(fuentes.get('escritorio/f-001.webp')!);
+    expect(dibujar.calls.argsFor(1)[0]).toBe(fuentes.get('escritorio/f-002.webp')!);
+    expect(alfas[0]).toBe(1);
+    expect(alfas[1]).toBeCloseTo(0.25, 3);
+
+    // Un cambio de fundido que no se ve no redibuja.
+    dibujar.calls.reset();
+    componente.pintar(progresoDe(0.255));
+    expect(dibujar).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('con inercia: tras un salto, lo pintado persigue al progreso, llega en menos de 1 s y el bucle se para', async () => {
+    const { fixture, componente, raiz } = montar();
+    componente.pintar(0);
+    // Un rato en reposo: el primer paso del salto no puede contar todo ese tiempo como si fuera un cuadro.
+    await esperar(300);
+    const raf = spyOn(globalThis, 'requestAnimationFrame').and.callThrough();
+    componente.pintar(1);
+    const titular = () => Number(capa(raiz, '.texto-a').style.opacity);
+    // Al principio del salto aún se ve casi todo el titular (no salta al final).
+    expect(titular()).toBeGreaterThan(0.5);
+    expect(raf).toHaveBeenCalled();
+    await esperar(900);
+    expect(titular()).toBe(0);
+    expect(capa(raiz, '.texto-b').style.opacity).toBe('1');
+    // Asentado: no queda ningún requestAnimationFrame pidiendo más cuadros.
+    const llamadas = raf.calls.count();
+    await esperar(200);
+    expect(raf.calls.count()).withContext('el bucle se para al asentarse').toBe(llamadas);
+    fixture.destroy();
+  });
+
   it('si un fotograma falla, se salta y la precarga sigue', async () => {
     const { fixture } = await montarConPrecarga();
     cargas[0].rechazar(new Error('404'));
     await esperar(0);
-    expect(rutas()[4]).toBe('escritorio/f-005.webp');
+    expect(rutas()[4]).toBe(rutasEnOrden('escritorio')[4]);
     fixture.destroy();
   });
 

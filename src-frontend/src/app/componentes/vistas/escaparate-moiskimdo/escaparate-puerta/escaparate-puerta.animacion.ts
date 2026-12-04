@@ -73,14 +73,65 @@ export function estadoPuerta(progreso: number): EstadoPuerta {
 }
 
 /**
- * Fotograma (0 … total − 1) del progreso p: el paseo ocupa de 0,08 a 0,88; antes, la fachada; después, el tatami. Mapa
- * lineal, sin suavizar: el paseo grabado ya lleva su propio ritmo.
+ * Posición en la secuencia (número real de 0 a total − 1) del progreso p: el paseo ocupa de 0,08 a 0,88; antes, la
+ * fachada; después, el tatami. Mapa lineal, sin suavizar: el paseo grabado ya lleva su propio ritmo. La parte decimal es
+ * cuánto se funde el fotograma siguiente sobre el anterior.
  */
-export function indiceFotograma(p: number, total: number): number {
+export function posicionFotograma(p: number, total: number): number {
   if (total <= 1) {
     return 0;
   }
-  return Math.round(recortar((p - 0.08) / (0.88 - 0.08)) * (total - 1));
+  return recortar((p - 0.08) / (0.88 - 0.08)) * (total - 1);
+}
+
+/** Fotograma entero (0 … total − 1) más cercano a la posición del progreso p. */
+export function indiceFotograma(p: number, total: number): number {
+  return Math.round(posicionFotograma(p, total));
+}
+
+/**
+ * Constante de tiempo (ms) de la inercia: el progreso pintado recorre el 63 % de lo que le falta en este tiempo. Con
+ * 100 ms un salto de rueda se asienta en unos 400 ms, sin sentirse retrasado.
+ */
+export const TAU_INERCIA_MS = 100;
+
+/** Por debajo de esta distancia al objetivo, la inercia se da por asentada y el bucle se para. */
+export const UMBRAL_INERCIA = 0.0005;
+
+/**
+ * Un paso de la inercia: el valor pintado persigue al objetivo con un suavizado exponencial que no depende de la tasa
+ * de refresco (dos pasos de dt/2 llevan al mismo sitio que uno de dt) y nunca se pasa del objetivo.
+ */
+export function pasoInercia(actual: number, objetivo: number, dt: number, tau = TAU_INERCIA_MS): number {
+  if (!(dt > 0)) {
+    return actual;
+  }
+  return actual + (objetivo - actual) * (1 - Math.exp(-dt / tau));
+}
+
+/**
+ * Orden de descarga de una secuencia: primero uno de cada `paso` (y el último), para que todo el paseo tenga pronto
+ * fotogramas cercanos aunque se baje deprisa; luego el resto, en orden. Empieza siempre por el 0 y no repite ninguno.
+ */
+export function ordenPrecarga(total: number, paso = 3): number[] {
+  const orden: number[] = [];
+  const pedido = new Array<boolean>(total).fill(false);
+  const anadir = (i: number) => {
+    if (!pedido[i]) {
+      pedido[i] = true;
+      orden.push(i);
+    }
+  };
+  for (let i = 0; i < total; i += paso) {
+    anadir(i);
+  }
+  if (total > 0) {
+    anadir(total - 1);
+  }
+  for (let i = 0; i < total; i++) {
+    anadir(i);
+  }
+  return orden;
 }
 
 /**

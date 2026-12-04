@@ -4,11 +4,15 @@ import {
   FOTOGRAMAS,
   fotogramaCercano,
   indiceFotograma,
+  ordenPrecarga,
+  pasoInercia,
+  posicionFotograma,
   progresoPuerta,
   rutaFotograma,
   suavizar,
   tamanoLienzo,
   tramo,
+  UMBRAL_INERCIA,
 } from './escaparate-puerta.animacion';
 
 /** Compara campo a campo con tolerancia (los tramos cortan en decimales que no son exactos en coma flotante). */
@@ -97,7 +101,7 @@ describe('Animación de «La puerta» (funciones puras)', () => {
   });
 
   describe('indiceFotograma (paseo de 0,08 a 0,88)', () => {
-    for (const total of [90, 80]) {
+    for (const total of [FOTOGRAMAS.escritorio, FOTOGRAMAS.movil]) {
       it(`con ${total} fotogramas: el primero hasta 0,08 y el último desde 0,88`, () => {
         expect(indiceFotograma(0, total)).toBe(0);
         expect(indiceFotograma(0.08, total)).toBe(0);
@@ -138,6 +142,108 @@ describe('Animación de «La puerta» (funciones puras)', () => {
     });
   });
 
+  describe('posicionFotograma (índice fraccionario para fundir fotogramas)', () => {
+    for (const total of [FOTOGRAMAS.escritorio, FOTOGRAMAS.movil]) {
+      it(`con ${total} fotogramas: 0 hasta 0,08 y total − 1 desde 0,88, recortando fuera`, () => {
+        expect(posicionFotograma(0, total)).toBe(0);
+        expect(posicionFotograma(0.08, total)).toBe(0);
+        expect(posicionFotograma(0.88, total)).toBe(total - 1);
+        expect(posicionFotograma(1, total)).toBe(total - 1);
+        expect(posicionFotograma(-3, total)).toBe(0);
+        expect(posicionFotograma(3, total)).toBe(total - 1);
+      });
+
+      it(`con ${total} fotogramas: lineal y con decimales dentro del paseo`, () => {
+        for (const p of [0.1, 0.25, 0.48, 0.6, 0.77]) {
+          expect(posicionFotograma(p, total))
+            .withContext(`p=${p}`)
+            .toBeCloseTo(((p - 0.08) / 0.8) * (total - 1), 9);
+        }
+        // Mitad del paseo: justo el centro, aunque no sea un fotograma entero.
+        expect(posicionFotograma(0.48, total)).toBeCloseTo((total - 1) / 2, 9);
+        // El índice entero es la posición redondeada.
+        expect(indiceFotograma(0.333, total)).toBe(Math.round(posicionFotograma(0.333, total)));
+      });
+
+      it(`con ${total} fotogramas: nunca retrocede al avanzar`, () => {
+        let anterior = 0;
+        for (let i = 0; i <= 10000; i++) {
+          const posicion = posicionFotograma(i / 10000, total);
+          expect(posicion).toBeGreaterThanOrEqual(anterior);
+          anterior = posicion;
+        }
+      });
+    }
+
+    it('con un solo fotograma siempre es el 0', () => {
+      expect(posicionFotograma(0.5, 1)).toBe(0);
+    });
+  });
+
+  describe('pasoInercia (suavizado exponencial independiente del refresco)', () => {
+    it('acerca el valor al objetivo sin pasarse, en las dos direcciones', () => {
+      const subiendo = pasoInercia(0, 1, 16);
+      expect(subiendo).toBeGreaterThan(0);
+      expect(subiendo).toBeLessThan(1);
+      const bajando = pasoInercia(1, 0, 16);
+      expect(bajando).toBeLessThan(1);
+      expect(bajando).toBeGreaterThan(0);
+      // Ni con un paso enorme (pestaña en segundo plano) se pasa.
+      expect(pasoInercia(0, 1, 1e6)).toBeLessThanOrEqual(1);
+      expect(pasoInercia(1, 0, 1e6)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('dos pasos de dt/2 llegan donde uno de dt (igual a 60 Hz que a 120 Hz)', () => {
+      for (const dt of [8, 16.7, 33, 100]) {
+        const dosPasos = pasoInercia(pasoInercia(0.2, 0.9, dt / 2), 0.9, dt / 2);
+        expect(dosPasos).withContext(`dt=${dt}`).toBeCloseTo(pasoInercia(0.2, 0.9, dt), 12);
+      }
+    });
+
+    it('converge: tras un salto completo queda por debajo del umbral en menos de 1 s a 60 Hz', () => {
+      let valor = 0;
+      let cuadros = 0;
+      while (Math.abs(1 - valor) >= UMBRAL_INERCIA && cuadros < 1000) {
+        valor = pasoInercia(valor, 1, 1000 / 60);
+        cuadros++;
+      }
+      expect(cuadros * (1000 / 60)).toBeLessThan(1000);
+    });
+
+    it('sin tiempo transcurrido (o negativo) no se mueve', () => {
+      expect(pasoInercia(0.3, 1, 0)).toBe(0.3);
+      expect(pasoInercia(0.3, 1, -5)).toBe(0.3);
+      expect(pasoInercia(0.3, 1, Number.NaN)).toBe(0.3);
+    });
+  });
+
+  describe('ordenPrecarga', () => {
+    for (const total of [FOTOGRAMAS.escritorio, FOTOGRAMAS.movil, 10, 1]) {
+      it(`con ${total} fotogramas: empieza por el 0 y los pide todos una sola vez`, () => {
+        const orden = ordenPrecarga(total);
+        expect(orden[0]).toBe(0);
+        expect(orden.length).toBe(total);
+        expect(new Set(orden).size).toBe(total);
+        expect([...orden].sort((a, b) => a - b)).toEqual(Array.from({ length: total }, (_, i) => i));
+      });
+    }
+
+    it('primero uno de cada tres y el último (todo el paseo cubierto), luego el resto en orden', () => {
+      expect(ordenPrecarga(10)).toEqual([0, 3, 6, 9, 1, 2, 4, 5, 7, 8]);
+      expect(ordenPrecarga(8)).toEqual([0, 3, 6, 7, 1, 2, 4, 5]);
+    });
+
+    it('en la primera pasada no hay huecos de más de tres fotogramas', () => {
+      const total = FOTOGRAMAS.escritorio;
+      const primeraPasada = ordenPrecarga(total).slice(0, Math.ceil(total / 3) + 1);
+      const ordenados = [...new Set(primeraPasada)].sort((a, b) => a - b);
+      expect(ordenados[ordenados.length - 1]).toBe(total - 1);
+      for (let i = 1; i < ordenados.length; i++) {
+        expect(ordenados[i] - ordenados[i - 1]).toBeLessThanOrEqual(3);
+      }
+    });
+  });
+
   describe('fotogramaCercano', () => {
     const cargados = (total: number, indices: number[]) => Array.from({ length: total }, (_, i) => indices.includes(i));
 
@@ -164,8 +270,14 @@ describe('Animación de «La puerta» (funciones puras)', () => {
     it('numera desde f-001 con tres cifras y elige la carpeta del juego', () => {
       expect(rutaFotograma('escritorio', 0)).toBe('assets/media/escaparate/puerta/escritorio/f-001.webp');
       expect(rutaFotograma('escritorio', 89)).toBe('assets/media/escaparate/puerta/escritorio/f-090.webp');
+      expect(rutaFotograma('escritorio', 149)).toBe('assets/media/escaparate/puerta/escritorio/f-150.webp');
       expect(rutaFotograma('movil', 9)).toBe('assets/media/escaparate/puerta/movil/f-010.webp');
-      expect(FOTOGRAMAS).toEqual({ escritorio: 90, movil: 80 });
+    });
+
+    it('cada juego tiene un número entero de fotogramas', () => {
+      for (const total of Object.values(FOTOGRAMAS)) {
+        expect(Number.isInteger(total) && total > 1).withContext(`${total}`).toBeTrue();
+      }
     });
   });
 
