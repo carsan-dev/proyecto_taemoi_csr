@@ -164,6 +164,7 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-pie/escaparate-pie.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/horarios/turnos-horario.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/horarios/escaparate-horarios.component.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/tarifas/escaparate-tarifas.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/interior/escaparate-interior.component.spec.ts",
     "src/app/componentes/vistas/layout/skeleton/skeleton.component.spec.ts",
     "src/app/app.routes.spec.ts",

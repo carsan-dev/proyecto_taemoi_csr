@@ -190,8 +190,12 @@ export const routes: Routes = [
   },
   {
     path: 'tarifas',
-    data: { seo: SEO_ROUTES.tarifas },
-    loadComponent: () => import('./componentes/vistas/tarifas/tarifas.component').then(m => m.TarifasComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.tarifas, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/tarifas/escaparate-tarifas.component').then(
+        (m) => m.EscaparateTarifasComponent
+      ),
   },
   {
     path: 'preinscripcion',
