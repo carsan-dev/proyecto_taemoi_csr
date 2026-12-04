@@ -1,4 +1,9 @@
-<header class="cabecera" [class.es-solida]="solida()">
+<header
+  class="cabecera"
+  [class.es-solida]="solida() || abierto()"
+  [class.con-menu]="abierto()"
+  (keydown.escape)="alEscape()"
+>
   <span class="marca">Moi's Kim Do</span>
   <nav class="menu" aria-label="Principal">
     <a routerLink="/horarios">Horarios</a>
@@ -7,5 +12,21 @@
     <a routerLink="/login">Acceder</a>
     <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
   </nav>
-  <button type="button" class="boton-menu">Menú</button>
+  <button
+    #botonMenu
+    type="button"
+    class="boton-menu"
+    aria-controls="menu-movil"
+    [attr.aria-expanded]="abierto()"
+    (click)="alternar()"
+  >
+    {{ abierto() ? 'Cerrar' : 'Menú' }}
+  </button>
+  <nav id="menu-movil" class="panel" aria-label="Principal" [hidden]="!abierto()">
+    <a routerLink="/horarios" (click)="cerrar()">Horarios</a>
+    <a routerLink="/tarifas" (click)="cerrar()">Tarifas</a>
+    <a routerLink="/contacto" (click)="cerrar()">Contacto</a>
+    <a routerLink="/login" (click)="cerrar()">Acceder</a>
+    <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
+  </nav>
 </header>

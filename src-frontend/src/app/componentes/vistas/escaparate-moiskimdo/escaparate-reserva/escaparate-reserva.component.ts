@@ -9,15 +9,17 @@ import {
 } from '@angular/core';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
+import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
 
 /**
- * «Pide tu clase de prueba gratis»: panel con Maki y los datos de contacto. La columna derecha es un hueco vacío
- * (`#reserva-formulario`): el formulario se construye después y lee la clase elegida de `EscaparateReservaService`.
+ * «Pide tu clase de prueba gratis»: panel con Maki y los datos de contacto. La columna derecha
+ * (`#reserva-formulario`) lleva el formulario, que lee la clase elegida de `EscaparateReservaService`.
  * El panel entero (`#reserva`) es el destino de todos los botones «Pide tu clase gratis».
  */
 @Component({
   selector: 'app-escaparate-reserva',
   standalone: true,
+  imports: [EscaparateReservaFormularioComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-reserva.component.html',
   styleUrl: './escaparate-reserva.component.scss',

@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 
 /** Pie de la home: dirección y contacto, clases, redes y enlaces legales. */
 @Component({
@@ -10,4 +12,11 @@ import { RouterLink } from '@angular/router';
   templateUrl: './escaparate-pie.component.html',
   styleUrl: './escaparate-pie.component.scss',
 })
-export class EscaparatePieComponent {}
+export class EscaparatePieComponent {
+  private readonly avisoCookies = inject(AvisoCookiesService);
+
+  /** «Configurar cookies»: vuelve a abrir el aviso de consentimiento (que cuelga del skeleton). */
+  configurarCookies(): void {
+    this.avisoCookies.reabrir();
+  }
+}

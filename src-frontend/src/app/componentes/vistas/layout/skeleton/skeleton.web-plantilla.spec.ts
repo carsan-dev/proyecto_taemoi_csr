@@ -4,12 +4,13 @@ import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { BotonscrollComponent } from '../../../generales/botonscroll/botonscroll.component';
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { PermisosSesionService } from '../../../../servicios/authentication/permisos-sesion.service';
 import { EstilosPanelService } from '../../../../panel-nuevo/estilos-panel.service';
 import { ponerMetaWebPlantilla, quedaMetaWebPlantilla } from '../../../../testing/meta-web-plantilla';
 import { HeaderComponent } from '../header/header.component';
-import { SkeletonComponent } from './skeleton.component';
+import { SkeletonComponent, rutaSinMarcoGlobal } from './skeleton.component';
 
 @Component({ selector: 'app-header', standalone: true, template: '' })
 class HeaderFalsoComponent {}
@@ -55,6 +56,7 @@ describe('SkeletonComponent · web por plantilla', () => {
           { path: '', component: PaginaPlantillaComponent, data: { webPlantilla: true } },
           { path: 'login', component: PaginaHoyComponent },
           { path: 'mi-caja', component: PaginaHoyComponent },
+          { path: 'home-nueva', component: PaginaHoyComponent, data: { sinMarcoGlobal: true } },
           { path: '**', component: PaginaHoyComponent },
         ]),
         {
@@ -197,6 +199,59 @@ describe('SkeletonComponent · web por plantilla', () => {
       await navegar(fixture, '/login');
       expect(gtag).toHaveBeenCalledWith('set', jasmine.objectContaining({ page_location: jasmine.any(String) }));
       expect(gtag).toHaveBeenCalledWith('event', 'page_view', jasmine.objectContaining({ page_path: '/login' }));
+    });
+
+    describe('ruta con data.sinMarcoGlobal (home nueva de Moiskimdo)', () => {
+      function esperarSinMarcoGlobal(f: ComponentFixture<RaizComponent>): void {
+        const r = raiz(f);
+        expect(cascara(f).modo()).toBe('hoy');
+        expect(r.querySelector('app-header')).withContext('sin cabecera global').toBeNull();
+        expect(r.querySelector('app-footer')).withContext('sin pie global').toBeNull();
+        expect(r.querySelector('app-botonscroll')).withContext('sin el botón global de subir (choca con la barra fija)').toBeNull();
+        expect(r.querySelector('main#content .pagina-hoy')).withContext('la página dentro del <main>').not.toBeNull();
+      }
+
+      it('sin decisión guardada: sin cabecera ni pie globales, pero con el aviso de cookies', async () => {
+        localStorage.removeItem('cookieConsent');
+        const fixture = await arrancar('/home-nueva');
+        esperarSinMarcoGlobal(fixture);
+        expect(avisoCookies(fixture)).not.toBeNull();
+      });
+
+      it('«Configurar cookies» del pie de la home nueva (AvisoCookiesService) vuelve a abrir el aviso', async () => {
+        localStorage.setItem('cookieConsent', 'rejected');
+        const fixture = await arrancar('/home-nueva');
+        esperarSinMarcoGlobal(fixture);
+        expect(avisoCookies(fixture)).toBeNull();
+        TestBed.inject(AvisoCookiesService).reabrir();
+        fixture.detectChanges();
+        expect(avisoCookies(fixture)).not.toBeNull();
+      });
+
+      it('con las cookies aceptadas: GA4 y page_view como en cualquier ruta; al salir vuelven cabecera y pie', async () => {
+        localStorage.setItem('cookieConsent', 'accepted');
+        const fixture = await arrancar('/login');
+        await navegar(fixture, '/home-nueva');
+        esperarSinMarcoGlobal(fixture);
+        expect(aceptar).toHaveBeenCalledTimes(1);
+        expect(gtag).toHaveBeenCalledWith('event', 'page_view', jasmine.objectContaining({ page_path: '/home-nueva' }));
+        await navegar(fixture, '/login');
+        esperarHoy(fixture, '.pagina-hoy');
+      });
+    });
+
+    it('rutaSinMarcoGlobal: la home nueva de app.routes sí; el resto de rutas, no', () => {
+      expect(rutaSinMarcoGlobal('')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/?utm_source=x')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/login')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/horarios')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/adminpage')).toBeFalse();
+      // Con la config que se le pase (la del router): sin la marca, o con canMatch (la plantilla), no.
+      expect(rutaSinMarcoGlobal('/', [{ path: '', component: PaginaHoyComponent }])).toBeFalse();
+      expect(
+        rutaSinMarcoGlobal('/', [{ path: '', canMatch: [() => true], component: PaginaHoyComponent, data: { sinMarcoGlobal: true } }])
+      ).toBeFalse();
     });
 
     it('«Configurar cookies» del pie en el login abre el aviso, como hoy', async () => {

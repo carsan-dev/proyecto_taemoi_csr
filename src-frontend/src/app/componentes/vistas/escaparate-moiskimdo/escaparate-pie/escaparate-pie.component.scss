@@ -40,6 +40,18 @@
     padding: 7px 0;
     color: #fff;
   }
+  // «Configurar cookies» no navega, abre el aviso: botón con el aspecto de sus vecinos enlaces.
+  .enlace {
+    display: inline-block;
+    padding: 7px 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
 }
 .rejilla {
   display: grid;

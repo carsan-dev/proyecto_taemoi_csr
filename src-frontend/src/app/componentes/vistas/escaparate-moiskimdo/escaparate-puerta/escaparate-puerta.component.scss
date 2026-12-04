@@ -8,11 +8,21 @@
 @include boton;
 @include sin-movimiento;
 
-// La altura de .puerta es la de la pantalla (estática). La animación de scroll la alargará y .escenario, pegajoso,
-// se quedará fijo mientras tanto.
+// Con movimiento, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
+// es el progreso de la animación (alturas de la maqueta, pestaña 10). Con menos movimiento, la altura del escenario.
 .puerta {
   position: relative;
   background: $negro;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .puerta {
+    height: 190vh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 599px) {
+  .puerta {
+    height: 160vh;
+  }
 }
 
 .escenario {
@@ -100,6 +110,12 @@
     margin-top: 0;
   }
 }
+.aviso {
+  margin-top: 10px;
+  font-family: $f-mano;
+  font-size: 1.25rem;
+  color: #e6eeff;
+}
 
 // Con menos movimiento: sin animación se ve el interior con el nombre de la escuela (como en la maqueta).
 @media (prefers-reduced-motion: reduce) {
@@ -111,7 +127,8 @@
     will-change: auto;
   }
   .fuera,
-  .texto-a {
+  .texto-a,
+  .aviso {
     display: none;
   }
   .texto-b {

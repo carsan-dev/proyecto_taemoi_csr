@@ -1,6 +1,7 @@
-<div class="puerta" id="puerta">
-  <div class="escenario">
+<div class="puerta" id="puerta" #puerta>
+  <div class="escenario" #escenario>
     <img
+      #interior
       class="imagen dentro"
       src="assets/media/interior_escuela.webp"
       alt="Interior de la escuela con tatami azul y rosa y banderas de Corea y España"
@@ -9,6 +10,7 @@
       loading="lazy"
     />
     <img
+      #fachada
       class="imagen fuera"
       src="assets/media/fachada_escuela.webp"
       alt="Fachada de la escuela: cartel negro con el nombre y puerta naranja"
@@ -17,13 +19,15 @@
       fetchpriority="high"
     />
     <div class="velo" aria-hidden="true"></div>
-    <div class="texto texto-a"><p class="a">Pasa al tatami.</p></div>
-    <div class="texto texto-b">
+    <div class="texto texto-a" #titular><p class="a">Pasa al tatami.</p></div>
+    <!-- El h1 de la página: siempre en el árbol accesible, aunque a la vista aparezca al final de la animación. -->
+    <div class="texto texto-b" #nombre>
       <h1 class="nombre">Moi's Kim Do</h1>
       <p class="sub">Escuela de artes marciales en Umbrete</p>
     </div>
-    <div class="cta">
+    <div class="cta" #cta>
       <button type="button" class="boton" (click)="pedirClase()">Pide tu clase gratis</button>
+      <p class="aviso" #aviso>Baja para entrar ↓</p>
     </div>
   </div>
 </div>

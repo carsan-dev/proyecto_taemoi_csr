@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
@@ -18,6 +20,8 @@ describe('EscaparateMoiskimdoComponent', () => {
       imports: [EscaparateMoiskimdoComponent],
       providers: [
         provideRouter([{ path: '**', component: EscaparateMoiskimdoComponent }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         {
           provide: AuthenticationService,
           useValue: {
@@ -61,7 +65,6 @@ describe('EscaparateMoiskimdoComponent', () => {
       '¡Anímate a probar!',
       'Retrato pendiente',
       '4,9 en Google · 50 reseñas',
-      'Días y horas del grupo · pendiente',
       'Sin permanencia y sin compromiso.',
       'Prefiero WhatsApp',
     ]) {
@@ -73,16 +76,20 @@ describe('EscaparateMoiskimdoComponent', () => {
 
   it('la cabecera enlaza a rutas reales de la aplicación', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
-    const enlaces = Array.from(raiz.querySelectorAll('app-escaparate-cabecera nav a')).map((a) => a.getAttribute('href'));
-    expect(enlaces).toEqual(['/horarios', '/tarifas', '/contacto', '/login']);
+    const esperadas = ['/horarios', '/tarifas', '/contacto', '/login'];
+    const hrefs = (selector: string) =>
+      Array.from(raiz.querySelectorAll(`app-escaparate-cabecera ${selector} a`)).map((a) => a.getAttribute('href'));
+    expect(hrefs('nav.menu')).toEqual(esperadas);
+    expect(hrefs('nav.panel')).toEqual(esperadas);
+    expect(new Set(hrefs('nav'))).toEqual(new Set(esperadas));
   });
 
-  it('deja un hueco vacío para el formulario dentro del panel de reserva', async () => {
+  it('pone el formulario de la clase de prueba dentro del panel de reserva', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
     const hueco = raiz.querySelector('#reserva #reserva-formulario');
     expect(hueco).not.toBeNull();
-    expect(hueco!.children.length).toBe(0);
-    expect(raiz.querySelector('form')).toBeNull();
+    expect(hueco!.querySelector('app-escaparate-reserva-formulario form')).not.toBeNull();
+    expect(raiz.querySelectorAll('form').length).toBe(1);
   });
 
   it('«Pide tu clase gratis», «Clase gratis» y la barra llevan al panel de reserva', async () => {
@@ -93,9 +100,14 @@ describe('EscaparateMoiskimdoComponent', () => {
     const botones = Array.from(raiz.querySelectorAll('button')).filter((b) =>
       ['Pide tu clase gratis', 'Clase gratis'].includes(b.textContent?.trim() ?? '')
     );
-    expect(botones.length).toBe(3);
+    // cabecera (barra), cabecera (panel móvil), puerta y barra de reserva
+    expect(botones.length).toBe(4);
+    expect(botones.filter((b) => b.closest('app-escaparate-cabecera nav.menu')).length).toBe(1);
+    expect(botones.filter((b) => b.closest('app-escaparate-cabecera nav.panel')).length).toBe(1);
+    expect(botones.filter((b) => b.closest('app-escaparate-puerta')).length).toBe(1);
+    expect(botones.filter((b) => b.closest('app-escaparate-barra-reserva')).length).toBe(1);
     botones.forEach((b) => b.click());
-    expect(scroll).toHaveBeenCalledTimes(3);
+    expect(scroll).toHaveBeenCalledTimes(4);
   });
 
   it('«Probar gratis →» deja la clase elegida en el estado compartido', async () => {

@@ -1,0 +1,139 @@
+@if (estado() !== 'hecho') {
+  <form
+    class="tarjeta"
+    [formGroup]="formulario"
+    (ngSubmit)="enviar()"
+    novalidate
+    [attr.aria-busy]="estado() === 'enviando' ? 'true' : null"
+  >
+    <div class="campo">
+      <label class="etiqueta" for="reserva-nombre">Tu nombre</label>
+      <input
+        #campoNombre
+        id="reserva-nombre"
+        type="text"
+        name="nombre"
+        formControlName="nombre"
+        autocomplete="name"
+        autocapitalize="words"
+        [attr.maxlength]="maxNombre"
+        required
+        aria-required="true"
+        [attr.aria-invalid]="errores().nombre"
+        [attr.aria-describedby]="errores().nombre ? 'reserva-nombre-error' : null"
+      />
+      @if (errores().nombre) {
+        <p class="error" id="reserva-nombre-error">Escribe tu nombre.</p>
+      }
+    </div>
+
+    <div class="campo">
+      <label class="etiqueta" for="reserva-contacto">Teléfono o correo</label>
+      <small class="ayuda" id="reserva-contacto-ayuda">Para confirmarte el grupo y el horario.</small>
+      <input
+        #campoContacto
+        id="reserva-contacto"
+        type="text"
+        name="contacto"
+        formControlName="contacto"
+        autocomplete="tel"
+        autocapitalize="off"
+        spellcheck="false"
+        [attr.maxlength]="maxContacto"
+        required
+        aria-required="true"
+        [attr.aria-invalid]="errores().contacto"
+        [attr.aria-describedby]="
+          errores().contacto ? 'reserva-contacto-ayuda reserva-contacto-error' : 'reserva-contacto-ayuda'
+        "
+      />
+      @if (errores().contacto) {
+        <p class="error" id="reserva-contacto-error">Escribe un teléfono o un correo para poder avisarte.</p>
+      }
+    </div>
+
+    <fieldset>
+      <legend>¿Para quién es?</legend>
+      <div class="chips">
+        <label class="chip">
+          <input
+            type="radio"
+            name="reserva-quien"
+            value="yo"
+            [checked]="reserva.quien() === 'yo'"
+            (change)="reserva.elegirQuien('yo')"
+          /><span>Para mí</span>
+        </label>
+        <label class="chip">
+          <input
+            type="radio"
+            name="reserva-quien"
+            value="peque"
+            [checked]="reserva.quien() === 'peque'"
+            (change)="reserva.elegirQuien('peque')"
+          /><span>Para mi hijo o hija</span>
+        </label>
+      </div>
+    </fieldset>
+
+    @if (paraPeque()) {
+      <div class="campo">
+        <label class="etiqueta" for="reserva-edad">Su edad</label>
+        <input
+          #campoEdad
+          id="reserva-edad"
+          type="number"
+          name="edad"
+          formControlName="edad"
+          inputmode="numeric"
+          autocomplete="off"
+          [attr.min]="edadMinima"
+          [attr.max]="edadMaxima"
+          step="1"
+          [attr.aria-invalid]="errores().edad"
+          [attr.aria-describedby]="errores().edad ? 'reserva-edad-error' : null"
+        />
+        @if (errores().edad) {
+          <!-- PROVISIONAL: la maqueta no trae texto para este error; pendiente de aprobar. -->
+          <p class="error" id="reserva-edad-error">Escribe una edad entre {{ edadMinima }} y {{ edadMaxima }} años.</p>
+        }
+      </div>
+    }
+
+    <fieldset>
+      <legend>¿Qué clase te interesa?</legend>
+      <div class="chips">
+        @for (opcion of clases; track opcion.valor) {
+          <label class="chip">
+            <input
+              type="radio"
+              name="reserva-clase"
+              [attr.value]="opcion.valor"
+              [checked]="reserva.clase() === opcion.valor"
+              (change)="reserva.elegirClase(opcion.valor)"
+            /><span>{{ opcion.texto }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    @if (estado() === 'fallo') {
+      <div class="fallo" role="alert">
+        <p>No se ha podido enviar. Tus datos siguen aquí.</p>
+        <div class="fallo-acciones">
+          <button type="submit">Volver a intentar</button><span>o llama al 625 752 354</span>
+        </div>
+      </div>
+    }
+
+    <button type="submit" class="boton enviar" [disabled]="estado() === 'enviando'">Pedir mi clase gratis</button>
+    <p class="legal">
+      Al enviar aceptas la <a routerLink="/politica-privacidad">política de privacidad</a>. Solo usamos tus datos para
+      avisarte de la clase.
+    </p>
+  </form>
+} @else {
+  <div class="nota-hecho" role="status" tabindex="-1" #notaHecho>
+    <p>Hemos recibido tu solicitud. Te escribiremos para confirmar el grupo y el horario.</p>
+  </div>
+}

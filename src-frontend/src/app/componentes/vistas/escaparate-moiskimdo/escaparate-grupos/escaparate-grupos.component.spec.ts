@@ -1,0 +1,92 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
+import { EscaparateGruposComponent } from './escaparate-grupos.component';
+
+describe('EscaparateGruposComponent', () => {
+  let http: HttpTestingController;
+  let contextos: boolean[];
+
+  function montar() {
+    contextos = [];
+    TestBed.configureTestingModule({
+      imports: [EscaparateGruposComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(
+          withInterceptors([
+            (req, next) => {
+              contextos.push(req.context.get(ERROR_HANDLED_LOCALLY));
+              return next(req);
+            },
+          ])
+        ),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(EscaparateGruposComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const horas = (f: { nativeElement: HTMLElement }) =>
+    Array.from(f.nativeElement.querySelectorAll<HTMLElement>('.horas'));
+
+  it('mientras carga deja el hueco sin texto ni «pendiente»', () => {
+    const f = montar();
+    const h = horas(f);
+    expect(h.length).toBe(5);
+    h.forEach((e) => {
+      expect(e.textContent?.trim()).toBe('');
+      expect(e.classList).toContain('horas-hueco');
+    });
+    http.expectOne((r) => r.url.endsWith('/turnos/dto'));
+  });
+
+  it('pide sin credenciales y con ERROR_HANDLED_LOCALLY', () => {
+    montar();
+    const req = http.expectOne((r) => r.url.endsWith('/turnos/dto'));
+    expect(req.request.withCredentials).toBeFalse();
+    expect(contextos).toEqual([true]);
+  });
+
+  it('pinta los horarios reales y «Consulta el horario» en las filas sin turnos', () => {
+    const f = montar();
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([
+      { diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:00', tipoGrupo: 'Taekwondo Primer Turno Lunes', rangoEdadMin: 4, rangoEdadMax: 12 },
+      { diaSemana: 'Miércoles', horaInicio: '17:00', horaFin: '18:00', tipoGrupo: 'Taekwondo Primer Turno Miércoles', rangoEdadMin: 4, rangoEdadMax: 12 },
+      { diaSemana: 'Martes', horaInicio: '19:00', horaFin: '20:00', tipoGrupo: 'Pilates Martes' },
+      { diaSemana: 'Jueves', horaInicio: '19:00', horaFin: '20:00', tipoGrupo: 'Taekwondo Competición', rangoEdadMin: 13 },
+    ]);
+    f.detectChanges();
+    const h = horas(f);
+    expect(h[0].textContent?.trim()).toBe('L y X 17:00–18:00');
+    expect(h[0].getAttribute('aria-label')).toBe('Lunes y miércoles de 17:00 a 18:00');
+    expect(h[3].textContent?.trim()).toBe('M 19:00–20:00');
+    for (const i of [1, 2, 4]) {
+      const a = h[i].querySelector('a');
+      expect(a?.textContent?.trim()).toBe('Consulta el horario');
+      expect(a?.getAttribute('href')).toBe('/horarios');
+    }
+    expect(f.nativeElement.textContent).not.toContain('pendiente');
+  });
+
+  it('con la lista vacía todas las filas enlazan a /horarios', () => {
+    const f = montar();
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
+    f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(5);
+  });
+
+  it('con error de red muestra «Consulta el horario» y no lanza nada más', () => {
+    const f = montar();
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).error(new ProgressEvent('error'));
+    f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(5);
+    expect(contextos).toEqual([true]);
+  });
+});

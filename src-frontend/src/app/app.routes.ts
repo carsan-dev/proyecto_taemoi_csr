@@ -91,7 +91,8 @@ export const routes: Routes = [
   },
   {
     path: '',
-    data: { seo: SEO_ROUTES.home },
+    // sinMarcoGlobal: la home trae su propia cabecera y su pie; el skeleton no pinta los globales (lo demás, igual).
+    data: { seo: SEO_ROUTES.home, sinMarcoGlobal: true },
     // Home nueva de Moiskimdo (rediseño web). Va detrás del grupo de la web por plantilla, que casa antes con su meta:
     // sin ella (Moiskimdo) se llega aquí; con ella manda la plantilla y esta ruta no se ve.
     loadComponent: () =>

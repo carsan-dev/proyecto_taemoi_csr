@@ -25,12 +25,18 @@ import { EscaparateReservaComponent } from './escaparate-reserva/escaparate-rese
 import { EscaparateReservaService } from './escaparate-reserva.service';
 import { EscaparateResenasComponent } from './escaparate-resenas/escaparate-resenas.component';
 
-/** Margen bajo el borde de la puerta a partir del cual la cabecera se vuelve sólida (el de la maqueta). */
-const MARGEN_CABECERA_SOLIDA = 62;
+/**
+ * La cabecera se vuelve sólida cuando el botón del héroe llega a esta distancia del borde superior: su alto (60 px) y un
+ * margen. Así el botón nunca pasa por encima de la cabecera transparente (en la maqueta, con el borde inferior de la
+ * puerta a 62 px, sí se montaba). Durante la animación el botón está quieto abajo, en el escenario pegajoso: solo sube
+ * al acabar la puerta.
+ */
+const CABECERA_SOLIDA_CON_CTA_A = 60 + 12;
 
 /**
  * Home nueva de Moiskimdo (rediseño de la web pública, maqueta «Tablón de club»). Reparte la página en un componente
- * por bloque y decide, al hacer scroll, cuándo la cabecera es sólida y cuándo se ve la barra fija del móvil.
+ * por bloque y, al hacer scroll, pinta la animación de la puerta y decide cuándo la cabecera es sólida y cuándo se ve la
+ * barra fija del móvil.
  * Provee el estado compartido con la reserva (`EscaparateReservaService`).
  */
 @Component({
@@ -111,15 +117,18 @@ export class EscaparateMoiskimdoComponent {
     this.medir();
   }
 
+  /** Un fotograma: primero se lee todo (puerta, botón, reserva) y después se escribe (la puerta y, si cambia, la cabecera). */
   private medir(): void {
-    const puerta = this.puerta()?.elemento.nativeElement;
+    const puerta = this.puerta();
     if (!puerta) {
       return;
     }
-    const pasada = puerta.getBoundingClientRect().bottom <= MARGEN_CABECERA_SOLIDA;
+    const progreso = puerta.progreso();
+    const pasada = puerta.bordeSuperiorCta() <= CABECERA_SOLIDA_CON_CTA_A;
     const ancla = this.reserva.anclaReserva;
     const reservaLejos = !ancla || ancla.getBoundingClientRect().top > globalThis.innerHeight * 0.75;
     const barra = pasada && reservaLejos;
+    puerta.pintar(progreso);
     if (pasada === this.puertaPasada() && barra === this.barraVisible()) {
       return;
     }

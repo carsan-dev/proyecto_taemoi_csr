@@ -9,7 +9,8 @@
   [class.admin-ui]="modo() !== 'hoy'">
   <div class="row flex-grow-1">
     <div class="content-container p-0 d-flex flex-column w-100">
-      @if (modo() === 'hoy') {
+      <!-- data.sinMarcoGlobal (home nueva de Moiskimdo): la página trae su propia cabecera y su pie. -->
+      @if (modo() === 'hoy' && !sinMarcoGlobal()) {
       <app-header class="row justify-content-center"></app-header>
       } @else if (modo() === 'nuevo') {
       <!-- Panel nuevo (8b-N): la navegación va aparte del inicial; mientras llega, el hueco que deja .marco-panel. -->
@@ -22,10 +23,10 @@
       </main>
     </div>
   </div>
-  @if (modo() === 'hoy') {
+  @if (modo() === 'hoy' && !sinMarcoGlobal()) {
   <app-botonscroll></app-botonscroll>
   }
-  @if (modo() === 'hoy') {
+  @if (modo() === 'hoy' && !sinMarcoGlobal()) {
   <app-footer class="row" (configurarCookies)="showCookieBanner = true"></app-footer>
   }
 </div>
