@@ -26,6 +26,8 @@ describe('EscaparatePuertaComponent', () => {
   let menosMovimiento: boolean;
   let movil: boolean;
   let cargas: CargaPendiente[];
+  /** Quien escucha el cambio de la consulta del juego vertical (girar la pantalla o cambiar su tamaño). */
+  let cambiosDeConsulta: (() => void)[];
 
   function montar() {
     TestBed.configureTestingModule({
@@ -55,12 +57,18 @@ describe('EscaparatePuertaComponent', () => {
     menosMovimiento = false;
     movil = false;
     cargas = [];
+    cambiosDeConsulta = [];
     spyOn(globalThis, 'matchMedia').and.callFake(
       (consulta: string) =>
         ({
-          matches: consulta.includes('reduce') ? menosMovimiento : consulta.includes('max-width: 767px') && movil,
+          get matches() {
+            return consulta.includes('reduce') ? menosMovimiento : consulta.includes('max-width: 767px') && movil;
+          },
           media: consulta,
-        }) as MediaQueryList
+          addEventListener: (_tipo: string, avisar: () => void) => cambiosDeConsulta.push(avisar),
+          removeEventListener: (_tipo: string, avisar: () => void) =>
+            (cambiosDeConsulta = cambiosDeConsulta.filter((a) => a !== avisar)),
+        }) as unknown as MediaQueryList
     );
     spyOn(EscaparatePuertaComponent.prototype as unknown as { cargarImagen: () => void }, 'cargarImagen').and.callFake(
       ((ruta: string) =>
@@ -130,6 +138,44 @@ describe('EscaparatePuertaComponent', () => {
     const { fixture } = montar();
     await esperar();
     expect(rutas()[0]).toBe('movil/f-001.webp');
+    fixture.destroy();
+  });
+
+  it('si la pantalla pasa de vertical a apaisada, cambia al juego de escritorio (como la imagen de respaldo)', async () => {
+    movil = true;
+    const { fixture, componente, raiz } = await montarConPrecarga();
+    const lienzo = capa(raiz, 'canvas') as HTMLCanvasElement;
+    const dibujar = spyOn(CanvasRenderingContext2D.prototype, 'drawImage').and.callThrough();
+    const vertical = fotograma();
+    cargas[0].resolver(vertical);
+    componente.pintar(0);
+    await esperar();
+    expect(dibujar.calls.mostRecent().args[0]).toBe(vertical.fuente);
+    expect(lienzo.style.opacity).toBe('1');
+
+    // Gira (o se ensancha): cambia la consulta del juego vertical.
+    movil = false;
+    cambiosDeConsulta.forEach((avisar) => avisar());
+    await esperar();
+    // Mientras no llega el primero del juego nuevo, se ve el respaldo (que el <picture> ya cambió a escritorio).
+    expect(lienzo.style.opacity).toBe('0');
+    expect(rutas().slice(-4)).toEqual([
+      'escritorio/f-001.webp',
+      'escritorio/f-002.webp',
+      'escritorio/f-003.webp',
+      'escritorio/f-004.webp',
+    ]);
+    // Lo que llegue tarde del juego vertical no se pinta ni cuenta.
+    dibujar.calls.reset();
+    cargas[1].resolver(fotograma());
+    await esperar();
+    expect(dibujar).not.toHaveBeenCalled();
+
+    const apaisado = fotograma();
+    cargas[cargas.length - 4].resolver(apaisado);
+    await esperar();
+    expect(dibujar.calls.mostRecent().args[0]).toBe(apaisado.fuente);
+    expect(lienzo.style.opacity).toBe('1');
     fixture.destroy();
   });
 

@@ -37,6 +37,15 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(cabecera().classList).not.toContain('es-solida');
   });
 
+  it('se vuelve sólida al instante (el botón de la puerta no se ve detrás) y vuelve a transparente con fundido', () => {
+    const duraciones = () => getComputedStyle(cabecera()).transitionDuration.split(',').map((d) => parseFloat(d));
+    expect(duraciones().some((d) => d > 0)).withContext('a transparente, con fundido').toBeTrue();
+    fixture.componentRef.setInput('solida', true);
+    fixture.detectChanges();
+    expect(cabecera().classList).toContain('es-solida');
+    expect(duraciones().every((d) => d === 0)).withContext('a sólida, sin fundido').toBeTrue();
+  });
+
   it('abre y cierra con el botón: texto, aria-expanded y cabecera sólida', () => {
     botonMenu().click();
     fixture.detectChanges();

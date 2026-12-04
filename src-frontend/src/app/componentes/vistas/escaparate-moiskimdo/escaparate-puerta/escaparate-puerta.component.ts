@@ -77,14 +77,24 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   /** Con menos movimiento o ahorro de datos: solo el primer fotograma, sin recorrido ni precarga. */
   readonly sinSecuencia: boolean;
-  /** Juego elegido al iniciar; si luego cambia la orientación se sigue con él (el encuadre cover lo resuelve). */
-  private readonly juego: JuegoFotogramas;
-  private readonly fotogramas: (FotogramaCargado | undefined)[];
-  private readonly cargados: boolean[];
+  /**
+   * Juego de fotogramas en uso: el de la misma consulta que el `<picture>` del primer fotograma. Si la pantalla gira o
+   * cambia de tamaño y la consulta cambia, se cambia de juego: un fotograma vertical recortado en apaisado deja fuera el
+   * rótulo y se vería un paseo distinto del respaldo.
+   */
+  private juego: JuegoFotogramas;
+  private fotogramas: (FotogramaCargado | undefined)[] = [];
+  private cargados: boolean[] = [];
   private readonly enVuelo = new Set<HTMLImageElement>();
+  /** Sube al cambiar de juego: lo que llega tarde del juego anterior se descarta. */
+  private generacion = 0;
+  private consultaJuego: MediaQueryList | undefined;
+  private readonly alCambiarConsulta = () => this.cambiarJuego(this.consultaJuego?.matches ? 'movil' : 'escritorio');
 
   private siguiente = 0;
   private pedido = 0;
+  private ultimoProgreso = 0;
+  private precargaIniciada = false;
   private dibujado = -1;
   private lienzoVisible = false;
   private contexto: CanvasRenderingContext2D | null = null;
@@ -101,11 +111,12 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const ahorroDatos = navegador && (globalThis.navigator as NavegadorConConexion | undefined)?.connection?.saveData === true;
     this.sinSecuencia = consulta('(prefers-reduced-motion: reduce)') || ahorroDatos;
     this.juego = consulta(CONSULTA_MOVIL) ? 'movil' : 'escritorio';
-    const total = FOTOGRAMAS[this.juego];
-    this.fotogramas = new Array(total);
-    this.cargados = new Array(total).fill(false);
+    this.vaciarJuego();
     if (navegador && !this.sinSecuencia) {
-      afterNextRender(() => this.programarPrecarga());
+      afterNextRender(() => {
+        this.programarPrecarga();
+        this.vigilarJuego();
+      });
     }
   }
 
@@ -114,10 +125,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
     cancelAnimationFrame(this.rafInicio);
     cancelAnimationFrame(this.rafRedibujo);
     clearTimeout(this.temporizador);
-    for (const imagen of this.enVuelo) {
-      imagen.src = '';
-    }
-    this.enVuelo.clear();
+    this.consultaJuego?.removeEventListener?.('change', this.alCambiarConsulta);
+    this.cancelarDescargas();
     this.fotogramas.length = 0;
   }
 
@@ -144,6 +153,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     if (p === null || this.sinSecuencia || this.destruido) {
       return;
     }
+    this.ultimoProgreso = p;
     this.pedido = indiceFotograma(p, this.cargados.length);
     this.dibujar();
     this.pintarTextos(estadoPuerta(p));
@@ -165,13 +175,68 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private programarPrecarga(): void {
     this.zone.runOutsideAngular(() => {
       this.rafInicio = requestAnimationFrame(() => {
-        this.temporizador = setTimeout(() => {
-          for (let i = 0; i < CONCURRENCIA; i++) {
-            this.cargarSiguiente();
-          }
-        });
+        this.temporizador = setTimeout(() => this.arrancarDescargas());
       });
     });
+  }
+
+  /** Arranca las descargas en paralelo desde el primer fotograma del juego en uso. */
+  private arrancarDescargas(): void {
+    this.precargaIniciada = true;
+    for (let i = 0; i < CONCURRENCIA; i++) {
+      this.cargarSiguiente();
+    }
+  }
+
+  /** Escucha la consulta del juego vertical (fuera de la zona: solo cambia el lienzo). */
+  private vigilarJuego(): void {
+    if (this.destruido) {
+      return;
+    }
+    this.zone.runOutsideAngular(() => {
+      this.consultaJuego = globalThis.matchMedia?.(CONSULTA_MOVIL);
+      this.consultaJuego?.addEventListener?.('change', this.alCambiarConsulta);
+    });
+  }
+
+  /**
+   * Cambia de juego: descarta lo cargado y lo que esté en vuelo, oculta el lienzo (debajo queda el primer fotograma del
+   * `<picture>`, que ya eligió el juego nuevo) y precarga el nuevo desde el principio.
+   */
+  private cambiarJuego(juego: JuegoFotogramas): void {
+    if (this.destruido || juego === this.juego) {
+      return;
+    }
+    this.generacion++;
+    this.cancelarDescargas();
+    cancelAnimationFrame(this.rafRedibujo);
+    this.rafRedibujo = 0;
+    this.juego = juego;
+    this.vaciarJuego();
+    this.siguiente = 0;
+    this.dibujado = -1;
+    this.pedido = indiceFotograma(this.ultimoProgreso, this.cargados.length);
+    if (this.lienzoVisible) {
+      this.lienzoVisible = false;
+      this.lienzo().nativeElement.style.opacity = '0';
+    }
+    // Si la precarga aún no había empezado (tras el primer pintado), ya arrancará con el juego nuevo.
+    if (this.precargaIniciada) {
+      this.arrancarDescargas();
+    }
+  }
+
+  private vaciarJuego(): void {
+    const total = FOTOGRAMAS[this.juego];
+    this.fotogramas = new Array(total);
+    this.cargados = new Array(total).fill(false);
+  }
+
+  private cancelarDescargas(): void {
+    for (const imagen of this.enVuelo) {
+      imagen.src = '';
+    }
+    this.enVuelo.clear();
   }
 
   /** En orden; cada descarga que acaba (bien o mal: si falla se salta) arranca la siguiente. */
@@ -179,11 +244,12 @@ export class EscaparatePuertaComponent implements OnDestroy {
     if (this.destruido || this.siguiente >= this.cargados.length) {
       return;
     }
+    const generacion = this.generacion;
     const indice = this.siguiente++;
     this.cargarImagen(rutaFotograma(this.juego, indice))
       .then(
         (fotograma) => {
-          if (this.destruido) {
+          if (this.destruido || generacion !== this.generacion) {
             return;
           }
           this.fotogramas[indice] = fotograma;
@@ -195,7 +261,11 @@ export class EscaparatePuertaComponent implements OnDestroy {
         },
         () => undefined
       )
-      .finally(() => this.cargarSiguiente());
+      .finally(() => {
+        if (generacion === this.generacion) {
+          this.cargarSiguiente();
+        }
+      });
   }
 
   private programarRedibujo(): void {

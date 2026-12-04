@@ -24,7 +24,9 @@
   transition:
     background-color 0.25s,
     box-shadow 0.25s;
+  // A sólida, al instante: el botón de la puerta sube hasta ella y con el fundido se vería detrás un momento.
   &.es-solida {
+    transition: none;
     background: $negro;
     box-shadow: 0 6px 16px rgba(8, 16, 40, 0.35);
   }

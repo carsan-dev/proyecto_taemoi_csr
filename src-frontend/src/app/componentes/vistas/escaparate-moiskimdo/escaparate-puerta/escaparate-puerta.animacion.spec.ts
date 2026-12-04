@@ -107,10 +107,14 @@ describe('Animación de «La puerta» (funciones puras)', () => {
         expect(indiceFotograma(3, total)).toBe(total - 1);
       });
 
-      it(`con ${total} fotogramas: es el redondeo de tramo(p, 0,08, 0,88) × (N − 1)`, () => {
+      it(`con ${total} fotogramas: mapa lineal, sin suavizar (el paseo grabado ya es lineal)`, () => {
         for (const p of [0.1, 0.25, 0.48, 0.6, 0.77]) {
-          expect(indiceFotograma(p, total)).withContext(`p=${p}`).toBe(Math.round(tramo(p, 0.08, 0.88) * (total - 1)));
+          expect(indiceFotograma(p, total))
+            .withContext(`p=${p}`)
+            .toBe(Math.round(((p - 0.08) / 0.8) * (total - 1)));
         }
+        // Un cuarto del paseo es un cuarto de los fotogramas (con la curva cúbica sería bastante menos).
+        expect(indiceFotograma(0.28, total)).toBe(Math.round(0.25 * (total - 1)));
         // A mitad del paseo, el fotograma central (± medio por el redondeo).
         expect(Math.abs(indiceFotograma(0.48, total) - (total - 1) / 2)).toBeLessThanOrEqual(0.5);
       });

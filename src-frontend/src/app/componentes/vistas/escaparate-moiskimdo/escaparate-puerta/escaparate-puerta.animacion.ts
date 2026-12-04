@@ -72,12 +72,15 @@ export function estadoPuerta(progreso: number): EstadoPuerta {
   };
 }
 
-/** Fotograma (0 … total − 1) del progreso p: el paseo ocupa de 0,08 a 0,88; antes, la fachada; después, el tatami. */
+/**
+ * Fotograma (0 … total − 1) del progreso p: el paseo ocupa de 0,08 a 0,88; antes, la fachada; después, el tatami. Mapa
+ * lineal, sin suavizar: el paseo grabado ya lleva su propio ritmo.
+ */
 export function indiceFotograma(p: number, total: number): number {
   if (total <= 1) {
     return 0;
   }
-  return Math.round(tramo(p, 0.08, 0.88) * (total - 1));
+  return Math.round(recortar((p - 0.08) / (0.88 - 0.08)) * (total - 1));
 }
 
 /**
