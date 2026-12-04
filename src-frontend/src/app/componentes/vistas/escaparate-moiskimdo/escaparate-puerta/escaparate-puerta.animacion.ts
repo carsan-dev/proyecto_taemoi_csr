@@ -19,8 +19,9 @@ export type Rect = readonly [number, number, number, number];
 
 /**
  * Una foto colocada como plano. `ancho` y `alto` son los de la foto original; `margen`, lo que el fichero añade por
- * cada lado (contenido reflejado) para que ningún encuadre deje ver su borde, y `margenAlto`, el de arriba y abajo si es
- * distinto. El elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS y el componente lo escala.
+ * cada lado para que ningún encuadre deje ver su borde, y `margenAlto`, el de arriba y abajo si es distinto. En el
+ * umbral ese margen es una penumbra lisa casi negra en la que la foto se funde (la recepción con poca luz), nunca la
+ * foto reflejada. El elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS y el componente lo escala.
  */
 export interface Plano {
   ancho: number;
@@ -40,9 +41,18 @@ export interface ConfigEncuadre {
    * `miradaHueco`: el punto del umbral que se ve en el centro del hueco de la fachada. `centroPaso`: hacia donde gira
    * la cámara al cruzar. `ancla`: el punto del umbral que casa con el `ancla` del tatami. `tamanoReal`: lo que mide de
    * verdad un píxel de la foto del umbral, en píxeles de la foto de la fachada (medido en las grabaciones).
-   * `aumento`: su encuadre desde donde se hizo la foto.
+   * `aumento`: su encuadre desde donde se hizo la foto. `enFoto`, en su lugar: la profundidad de la cámara a la que se
+   * casa el tatami, cuando la foto no tiene la forma de la pantalla (en escritorio, la foto vertical de la puerta de
+   * cristal entera; se toma la profundidad desde la que se hizo la apaisada que se usaba antes, así que el tatami queda
+   * donde estaba).
    */
-  umbral: Plano & { paso: Rect; miradaHueco: Par; centroPaso: Par; aumento: number; ancla: Par; tamanoReal: number };
+  umbral: Plano & {
+    paso: Rect;
+    miradaHueco: Par;
+    centroPaso: Par;
+    ancla: Par;
+    tamanoReal: number;
+  } & ({ aumento: number; enFoto?: undefined } | { enFoto: number; aumento?: undefined });
   /**
    * `proporcion`: escala del tatami respecto al umbral desde donde se hizo la foto del umbral; `aumentoFinal`: su
    * encuadre al acabar.
@@ -91,23 +101,29 @@ export const SEPARACION_REAL = 0.23;
  * (`SEPARACION_REAL`) y con su tamaño real (`tamanoReal`, medido contra la fachada en el primer fotograma de las
  * grabaciones). Los márgenes son los mínimos con los que ningún encuadre deja ver el fondo. Si cambian las fotos, hay
  * que volver a medir.
+ *
+ * El umbral es en los dos encuadres la foto vertical de la puerta de cristal entera, con su montante y el suelo (la
+ * apaisada era un primer plano: desde la puerta naranja no llenaba la vista). En escritorio la apaisada sigue siendo la
+ * referencia: sus medidas se pasan a la vertical con la similitud que casa las dos fotos en el plano de la puerta (0,5167
+ * px de la vertical por px de la apaisada, sin el interior, que está a otra profundidad), así que el tamaño real, lo que
+ * se ve por el hueco, el giro hacia el paso y el tatami quedan donde estaban.
  */
 export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
   escritorio: {
     fachada: { ancho: 4000, alto: 1848, margen: 100, hueco: [1946, 682, 2254, 1510], mirada: [2060, 944], aumento: 1.04 },
     umbral: {
-      ancho: 4000,
-      alto: 1848,
-      margen: 1600,
-      margenAlto: 2550,
-      paso: [1258, -2550, 3060, 4398],
-      miradaHueco: [1660, 840],
-      centroPaso: [1764, 800],
-      aumento: 1.06,
-      ancla: [1505, 664],
-      tamanoReal: 0.182,
+      ancho: 1848,
+      alto: 4000,
+      margen: 1000,
+      margenAlto: 120,
+      paso: [506, 1046, 1480, 4120],
+      miradaHueco: [700, 2048],
+      centroPaso: [754, 2028],
+      enFoto: 1051.4,
+      ancla: [621, 1956],
+      tamanoReal: 0.3522,
     },
-    tatami: { ancho: 4000, alto: 1848, margen: 400, margenAlto: 700, ancla: [1623, 852], proporcion: 0.924, aumentoFinal: 1.25 },
+    tatami: { ancho: 4000, alto: 1848, margen: 400, margenAlto: 700, ancla: [1623, 852], proporcion: 0.4774, aumentoFinal: 1.25 },
     separacion: 230,
     enHueco: 870,
     final: 1250,
@@ -186,8 +202,8 @@ export function montarEscena(encuadre: Encuadre, ancho: number, alto: number): E
   const zU = Z_FACHADA + cfg.separacion;
   const ca = cfg.enHueco;
   const sU = um.tamanoReal * sF;
-  const sigU = cubrir(um, ancho, alto) * um.aumento;
-  const cU = zU - (sU * FOCAL) / sigU;
+  const cU = um.enFoto ?? zU - (sU * FOCAL) / (cubrir(um, ancho, alto) * um.aumento);
+  const sigU = (sU * FOCAL) / (zU - cU);
   const oU: Par = [hueco[0] - (um.miradaHueco[0] + mxU) * sU, hueco[1] - (um.miradaHueco[1] + myU) * sU];
   const pasoW: Par = [
     hueco[0] + (um.centroPaso[0] - um.miradaHueco[0]) * sU,

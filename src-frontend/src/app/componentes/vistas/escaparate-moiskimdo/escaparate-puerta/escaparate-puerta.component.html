@@ -24,19 +24,19 @@
           </picture>
         }
       </div>
-      <!-- El umbral: la puerta de cristal, con el paso al tatami recortado hasta el suelo. -->
+      <!-- El umbral: la puerta de cristal entera, con el paso al tatami recortado hasta el suelo; alrededor, la recepción se funde en penumbra. -->
       <div class="plano umbral" #umbral aria-hidden="true">
         @if (pedidas() >= 1) {
           <picture>
             <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(142.7vw, 65.9vh)" width="1080" height="2431" />
             <img
               class="imagen"
-              srcset="assets/media/escaparate/puerta/umbral-escritorio-1600.webp 1600w, assets/media/escaparate/puerta/umbral-escritorio-2400.webp 2400w, assets/media/escaparate/puerta/umbral-escritorio-3200.webp 3200w"
-              sizes="max(190.8vw, 413vh)"
-              src="assets/media/escaparate/puerta/umbral-escritorio-2400.webp"
+              srcset="assets/media/escaparate/puerta/umbral-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/umbral-escritorio-2880.webp 2880w, assets/media/escaparate/puerta/umbral-escritorio-3848.webp 3848w"
+              sizes="max(164.6vw, 356.3vh)"
+              src="assets/media/escaparate/puerta/umbral-escritorio-2880.webp"
               alt=""
-              width="2400"
-              height="2316"
+              width="2880"
+              height="3173"
               decoding="async"
               fetchpriority="low"
               (load)="fotoTerminada('umbral', true)"

@@ -49,7 +49,7 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   inset: 0;
 }
 
-// Cada plano es una foto con su margen (contenido reflejado): el componente le escribe translate + scale con el origen
+// Cada plano es una foto con su margen (en el umbral, penumbra lisa): el componente le escribe translate + scale con el origen
 // arriba a la izquierda (fotograma, relativaABase). Las medidas son las de ESCENAS en la animación.
 .plano {
   position: absolute;
@@ -69,8 +69,8 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   opacity: 0;
 }
 .umbral {
-  width: 7200px;
-  height: 6948px;
+  width: 3848px;
+  height: 4240px;
 }
 .tatami {
   width: 4800px;

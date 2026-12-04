@@ -99,8 +99,13 @@ describe('escaparate-puerta.animacion', () => {
         expect(cfg.separacion / Z_FACHADA).toBeCloseTo(SEPARACION_REAL, 10);
         expect(e.umbral.s).toBeCloseTo(cfg.umbral.tamanoReal * e.fachada.s, 10);
         // Se ve con su encuadre desde donde se hizo la foto: pasada la cámara por el hueco y antes de la puerta de cristal.
+        // (en escritorio, la profundidad fijada en `enFoto`: la de la foto apaisada que se usaba antes).
         const kFoto = FOCAL / (e.umbral.z - e.enFotoUmbral);
-        expect(e.umbral.s * kFoto).toBeCloseTo(cubrir(encuadre, 'umbral', ancho, alto) * cfg.umbral.aumento, 10);
+        if (cfg.umbral.enFoto === undefined) {
+          expect(e.umbral.s * kFoto).toBeCloseTo(cubrir(encuadre, 'umbral', ancho, alto) * cfg.umbral.aumento, 10);
+        } else {
+          expect(e.enFotoUmbral).toBe(cfg.umbral.enFoto);
+        }
         expect(e.enFotoUmbral).toBeGreaterThan(cfg.enHueco);
         expect(e.enFotoUmbral).toBeLessThan(e.umbral.z);
         // Visto desde ahí, el ancla del tatami queda justo detrás de la del umbral.
@@ -276,8 +281,42 @@ describe('escaparate-puerta.animacion', () => {
       // El paso llega al borde inferior del fichero y, a la derecha, hasta el marco de la otra hoja de cristal.
       expect(ESCENAS.escritorio.umbral.paso[3]).toBe(ESCENAS.escritorio.umbral.alto + margenes(ESCENAS.escritorio.umbral)[1]);
       expect(ESCENAS.movil.umbral.paso[3]).toBe(ESCENAS.movil.umbral.alto + margenes(ESCENAS.movil.umbral)[1]);
-      expect(ESCENAS.escritorio.umbral.paso[2]).toBe(3060);
+      expect(ESCENAS.escritorio.umbral.paso[2]).toBe(1480);
       expect(ESCENAS.movil.umbral.paso[2]).toBe(1480);
+    });
+
+    it('el umbral es la foto vertical de la puerta de cristal entera: en escritorio, arriba y abajo siempre es foto', () => {
+      // La misma foto en los dos encuadres, con el mismo paso.
+      for (const encuadre of ['escritorio', 'movil'] as const) {
+        const um = ESCENAS[encuadre].umbral;
+        expect([um.ancho, um.alto]).toEqual([1848, 4000]);
+        expect(um.paso.slice(0, 3)).toEqual([506, 1046, 1480]);
+      }
+      // En escritorio, lo que se ve del umbral nunca cae en su margen de arriba ni en el de abajo (por el paso, abajo, se
+      // ve el tatami); a los lados, sí: ahí la recepción se funde en la penumbra del margen.
+      const um = ESCENAS.escritorio.umbral;
+      const [mx, my] = margenes(um);
+      for (const { encuadre, ancho, alto } of PANTALLAS) {
+        if (encuadre !== 'escritorio') {
+          continue;
+        }
+        const e = montarEscena(encuadre, ancho, alto);
+        const puntos = rejilla(ancho, alto, 24);
+        for (const p of PROGRESOS) {
+          const f = fotograma(e, p);
+          for (const [x, y] of puntos) {
+            if (capaEn(e, f, x, y) !== 'umbral') {
+              continue;
+            }
+            const v = (y - f.umbral.y) / f.umbral.escala - my;
+            expect(v).withContext(`${ancho}×${alto} p ${p} (${x}, ${y})`).toBeGreaterThanOrEqual(0);
+            expect(v).withContext(`${ancho}×${alto} p ${p} (${x}, ${y})`).toBeLessThanOrEqual(um.alto);
+            const u = (x - f.umbral.x) / f.umbral.escala - mx;
+            expect(u).toBeGreaterThan(-mx);
+            expect(u).toBeLessThan(um.ancho + mx);
+          }
+        }
+      }
     });
 
     it('si falta una foto del interior, la cámara no pasa de la fachada (por el hueco, el fondo oscuro)', () => {

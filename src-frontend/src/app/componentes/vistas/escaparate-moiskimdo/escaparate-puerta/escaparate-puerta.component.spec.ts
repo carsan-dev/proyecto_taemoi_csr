@@ -137,8 +137,9 @@ describe('EscaparatePuertaComponent', () => {
     for (const [i, paso] of PASOS.entries()) {
       const imagen = capa(raiz, `.${paso} img`) as HTMLImageElement;
       const nombre = paso;
-      // El umbral de escritorio, con su gran margen reflejado, va en anchos mayores para que la foto siga nítida.
-      const anchos = paso === 'umbral' ? [1600, 2400, 3200] : [1280, 1920, 2560];
+      // El umbral de escritorio (la foto vertical en el centro de un fichero ancho de penumbra) llega a 3848 px: la foto
+      // a su resolución original.
+      const anchos = paso === 'umbral' ? [1920, 2880, 3848] : [1280, 1920, 2560];
       expect(imagen.getAttribute('srcset')).toBe(
         anchos.map((w) => `${RUTA}${nombre}-escritorio-${w}.webp ${w}w`).join(', ')
       );
