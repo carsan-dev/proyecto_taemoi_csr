@@ -152,8 +152,12 @@ export const routes: Routes = [
   },
   {
     path: 'horarios',
-    data: { seo: SEO_ROUTES.horarios },
-    loadComponent: () => import('./componentes/vistas/horarios/horarios.component').then(m => m.HorariosComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.horarios, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/horarios/escaparate-horarios.component').then(
+        (m) => m.EscaparateHorariosComponent
+      ),
   },
   {
     path: 'eventos',

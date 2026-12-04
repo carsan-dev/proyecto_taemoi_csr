@@ -240,12 +240,13 @@ describe('SkeletonComponent · web por plantilla', () => {
       });
     });
 
-    it('rutaSinMarcoGlobal: la home nueva de app.routes sí; el resto de rutas, no', () => {
+    it('rutaSinMarcoGlobal: la home nueva y las páginas interiores nuevas de app.routes sí; el resto de rutas, no', () => {
       expect(rutaSinMarcoGlobal('')).toBeTrue();
       expect(rutaSinMarcoGlobal('/')).toBeTrue();
       expect(rutaSinMarcoGlobal('/?utm_source=x')).toBeTrue();
       expect(rutaSinMarcoGlobal('/login')).toBeFalse();
-      expect(rutaSinMarcoGlobal('/horarios')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/horarios')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/eventos')).toBeFalse();
       expect(rutaSinMarcoGlobal('/adminpage')).toBeFalse();
       // Con la config que se le pase (la del router): sin la marca, o con canMatch (la plantilla), no.
       expect(rutaSinMarcoGlobal('/', [{ path: '', component: PaginaHoyComponent }])).toBeFalse();

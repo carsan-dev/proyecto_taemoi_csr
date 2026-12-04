@@ -1,0 +1,521 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+@use '../estilos/deportes' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include vh;
+@include icono;
+@include chips;
+@include hoja-contenido;
+@include deportes-identidad;
+@include sin-movimiento;
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+// Bootstrap hace flotar la leyenda y le da su tamaño: aquí, la de la maqueta.
+legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+// «¿Quién viene?», sobre el tablón azul (contenido de la cabeza del marco).
+.quien {
+  margin-top: 24px;
+  legend {
+    font-size: 1.0625rem;
+  }
+}
+
+// ───────── Barra de la hoja: deportes, vista y leyenda de plazas ─────────
+.barra-hoja {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 18px;
+  border-bottom: 2px solid $negro;
+}
+.vista {
+  legend {
+    font-size: 0.9375rem;
+  }
+  .chips {
+    margin-top: 6px;
+  }
+}
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  font-size: 0.9375rem;
+  > span:first-child {
+    font-weight: 700;
+    margin-right: 2px;
+  }
+}
+
+.plaza {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  .icono {
+    width: 1em;
+    height: 1em;
+    stroke-width: 2.6;
+  }
+  &.libre {
+    color: $libre;
+    background: $libre-fondo;
+  }
+  &.pocas {
+    color: $pocas;
+    background: $pocas-fondo;
+  }
+  &.lleno {
+    color: $lleno;
+    background: $lleno-fondo;
+  }
+}
+.ocupacion {
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.espera {
+  display: inline-block;
+  padding: 12px 0;
+  color: $negro;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+// Hora de un turno: inicio y fin iguales, separados por una raya con aire (atenuada); nunca se parte.
+.horas {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  .raya {
+    color: $tinta-2;
+    font-weight: 400;
+    white-space: pre;
+  }
+}
+
+// Filtro por deporte: la leyenda de colores que además filtra (aria-pressed).
+.deportes {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 8px;
+}
+.deportes-tit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  span {
+    font-weight: 400;
+    color: $tinta-2;
+  }
+}
+.deportes-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+}
+.deporte {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 16px 0 6px;
+  border: 2px solid $negro;
+  border-radius: 999px;
+  background: #fff;
+  color: $negro;
+  font: 700 1rem/1.15 $f-cuerpo;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.14s,
+    color 0.14s,
+    border-color 0.14s;
+  &[hidden] {
+    display: none;
+  }
+  &:hover {
+    background: $papel;
+  }
+  .sello {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--c);
+    color: var(--t);
+    flex: none;
+    .icono {
+      width: 20px;
+      height: 20px;
+    }
+  }
+  .marca-pulsado {
+    display: none;
+    width: 18px;
+    height: 18px;
+    stroke-width: 3;
+    margin-left: -2px;
+  }
+  &[aria-pressed='true'] {
+    background: var(--c);
+    color: var(--t);
+    border-color: $negro;
+    .sello {
+      background: transparent;
+    }
+    .marca-pulsado {
+      display: block;
+    }
+  }
+}
+.quitar {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: $negro;
+  font: 700 1rem/1 $f-cuerpo;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  &[hidden] {
+    display: none;
+  }
+}
+
+// ───────── Por clase ─────────
+.disciplina {
+  padding: 26px 0 8px;
+  &[hidden] {
+    display: none;
+  }
+}
+.disciplina-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--c);
+  color: var(--t);
+  .icono {
+    width: 30px;
+    height: 30px;
+  }
+  h3 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: clamp(1.4rem, 5vw, 1.75rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .edad {
+    font-weight: 700;
+  }
+  .precio {
+    margin-left: auto;
+    font-weight: 700;
+    white-space: nowrap;
+    a {
+      padding: 12px 0;
+      display: inline-block;
+      color: inherit;
+    }
+  }
+  a:focus-visible {
+    outline-color: currentColor;
+  }
+}
+.turnos {
+  margin-top: 6px;
+}
+.turnos-cab {
+  display: none;
+}
+.turno {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #e6e5df;
+  font-variant-numeric: tabular-nums;
+  .dia,
+  .hora {
+    font-weight: 700;
+  }
+  .grupo {
+    color: $tinta-2;
+    font-size: 0.9375rem;
+  }
+  .cuando {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    font-size: 1.125rem;
+  }
+  .estado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+}
+@media (min-width: $bp-tablet) {
+  .turnos-cab,
+  .turno {
+    display: grid;
+    grid-template-columns: 9rem 9rem 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  .turnos-cab {
+    padding: 6px 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: $tinta-2;
+    border-bottom: 1px solid #d9d8d2;
+  }
+  .turno {
+    .cuando {
+      display: contents;
+      font-size: inherit;
+    }
+    .grupo {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+// ───────── Por día: la semana apilada en el móvil; columnas alineadas por hora en escritorio ─────────
+.semana {
+  margin-top: 22px;
+}
+.columna-dia + .columna-dia {
+  margin-top: 28px;
+}
+.columna-dia h3 {
+  position: sticky;
+  top: 60px;
+  z-index: 2;
+  padding: 8px 0;
+  background: #fff;
+  border-bottom: 2px solid $negro;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+}
+.fichas {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ficha {
+  border: 2px solid var(--b, var(--c));
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  .grupo {
+    flex-basis: 100%;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+  }
+  .estado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+}
+.ficha-cab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--c);
+  color: var(--t);
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1.2;
+  .icono {
+    width: 22px;
+    height: 22px;
+  }
+  .mini {
+    display: none;
+  }
+}
+.ficha-cuerpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 12px 12px;
+}
+// Inicio y fin con el mismo tamaño y peso: un punto intermedio entre la hora grande y la pequeña de la maqueta.
+.ficha-hora {
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+// Atenuada: queda una línea con la hora y el deporte, para no perder la semana.
+.ficha.atenuada {
+  border: 1px dashed #b9b8b1;
+  background: transparent;
+  .ficha-cab {
+    background: none;
+    color: $tinta-2;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    padding: 6px 10px;
+    .icono {
+      width: 18px;
+      height: 18px;
+    }
+    .mini {
+      display: inline;
+      font-weight: 700;
+    }
+  }
+  .ficha-cuerpo {
+    display: none;
+  }
+}
+.vacio-dia {
+  padding: 14px 0;
+  color: $tinta-2;
+}
+@media (min-width: $bp-escritorio) {
+  .dias {
+    display: grid;
+    grid-template-columns: repeat(var(--n-dias, 5), minmax(0, 1fr));
+    gap: 10px 14px;
+    align-items: start;
+  }
+  .columna-dia,
+  .fichas {
+    display: contents;
+  }
+  .columna-dia + .columna-dia {
+    margin-top: 0;
+  }
+  .columna-dia h3 {
+    grid-row: 1;
+    grid-column: var(--col);
+    position: static;
+    margin-bottom: 4px;
+  }
+  .ficha,
+  .vacio-dia {
+    grid-column: var(--col);
+    grid-row: var(--fila);
+  }
+  .ficha-cuerpo {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+// ───────── Estados ─────────
+.esqueleto {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  span {
+    display: block;
+    height: 22px;
+    border-radius: 6px;
+    background: #ecebe6;
+    &:nth-child(3n) {
+      width: 70%;
+    }
+    &:nth-child(3n + 1) {
+      width: 88%;
+    }
+  }
+}
+.fallo {
+  margin-top: 22px;
+  padding: 18px;
+  border: 2px solid $lleno;
+  border-radius: 12px;
+  background: $lleno-fondo;
+  color: $negro;
+  p:first-child {
+    font-weight: 700;
+    color: $lleno;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    margin-top: 12px;
+    a {
+      color: $negro;
+      font-weight: 700;
+    }
+  }
+}
+.vacio {
+  margin-top: 22px;
+  padding: 18px 0 4px;
+  p:first-child {
+    font-weight: 700;
+  }
+  a {
+    color: $negro;
+    font-weight: 700;
+  }
+}
