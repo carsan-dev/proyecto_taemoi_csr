@@ -4,62 +4,12 @@ import { RouterLink } from '@angular/router';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
-
-interface Tarifa {
-  readonly nombre: string;
-  readonly edad: string;
-  readonly rasgos: string;
-  /** Euros al mes. */
-  readonly importe: number;
-  /** «desde»: el precio depende del grupo. */
-  readonly desde: boolean;
-  readonly popular?: boolean;
-}
+import { DESCUENTOS, DESCUENTOS_CONDICIONES, TARIFAS } from './tarifas';
 
 interface Pregunta {
   readonly pregunta: string;
   readonly respuesta: string;
 }
-
-/** Precios de la página de tarifas de siempre (estáticos): ni uno nuevo. */
-export const TARIFAS: readonly Tarifa[] = [
-  {
-    nombre: 'Taekwondo infantil',
-    edad: '4 a 12 años',
-    rasgos: 'Grupos reducidos · Instructores certificados',
-    importe: 30,
-    desde: true,
-    popular: true,
-  },
-  {
-    nombre: 'Taekwondo adulto',
-    edad: 'desde 13 años',
-    rasgos: 'Flexibilidad de horarios · Instructores certificados',
-    importe: 32,
-    desde: true,
-  },
-  {
-    nombre: 'Kickboxing Light',
-    edad: 'desde 12 años',
-    rasgos: 'Flexibilidad de horarios · Entrenamiento personalizado',
-    importe: 32,
-    desde: false,
-  },
-  {
-    nombre: 'Pilates Balance',
-    edad: 'adultos',
-    rasgos: 'Flexibilidad de horarios · Entrenamiento personalizado',
-    importe: 30,
-    desde: true,
-  },
-  {
-    nombre: 'Defensa personal femenina',
-    edad: 'adultas',
-    rasgos: 'Flexibilidad de horarios · Entrenamiento personalizado',
-    importe: 25,
-    desde: false,
-  },
-];
 
 export const PREGUNTAS: readonly Pregunta[] = [
   {
@@ -109,6 +59,8 @@ export const PREGUNTAS: readonly Pregunta[] = [
 export class EscaparateTarifasComponent {
   readonly tarifas = TARIFAS;
   readonly preguntas = PREGUNTAS;
+  readonly descuentos = DESCUENTOS;
+  readonly descuentosCondiciones = DESCUENTOS_CONDICIONES;
 
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },

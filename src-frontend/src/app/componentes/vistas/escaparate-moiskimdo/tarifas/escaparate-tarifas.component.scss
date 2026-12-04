@@ -149,47 +149,4 @@ dd {
 }
 
 // Preguntas: acordeón nativo (details/summary).
-.preguntas {
-  margin-top: 16px;
-  border-top: 2px solid $negro;
-  details {
-    border-bottom: 1px solid #d9d8d2;
-  }
-  summary {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    min-height: 56px;
-    padding: 12px 0;
-    font-weight: 700;
-    font-size: 1.0625rem;
-    cursor: pointer;
-    list-style: none;
-    &::-webkit-details-marker {
-      display: none;
-    }
-    &:hover span {
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-    &:focus-visible {
-      outline: 3px solid $negro;
-      outline-offset: 2px;
-    }
-    .icono {
-      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-      @media (prefers-reduced-motion: reduce) {
-        transition: none;
-      }
-    }
-  }
-  details[open] summary .icono {
-    transform: rotate(180deg);
-  }
-  details p {
-    padding: 0 0 18px;
-    max-width: 70ch;
-    color: #2b2e33;
-  }
-}
+@include preguntas;
