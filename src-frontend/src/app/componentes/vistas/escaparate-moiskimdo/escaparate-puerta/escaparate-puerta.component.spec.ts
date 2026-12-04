@@ -9,7 +9,7 @@ const esperar = (ms = 60) => new Promise<void>((r) => setTimeout(r, ms));
 const RUTA = 'assets/media/escaparate/puerta/';
 
 /** Capas que pinta el recorrido: solo pueden llevar transform, opacity y (mientras dura) will-change. */
-const CAPAS_PINTADAS = ['.fachada', '.abierta', '.penumbra', '.umbral', '.tatami', '.texto-a', '.texto-b', '.aviso', '.maki'];
+const CAPAS_PINTADAS = ['.fachada', '.abierta', '.penumbra', '.umbral', '.penumbra-tatami', '.tatami', '.texto-a', '.texto-b', '.aviso'];
 
 /** Las fotos del paso, en el orden en que se piden. */
 const PASOS = ['abierta', 'umbral', 'tatami'] as const;
@@ -93,11 +93,10 @@ describe('EscaparatePuertaComponent', () => {
     expect(imagen.alt).toContain('Fachada de la escuela');
   });
 
-  it('Maki es decorativo: sin texto alternativo y oculto a los lectores', () => {
+  it('Maki ya no está en la portada (saluda en la introducción)', () => {
     const { raiz } = montar();
-    const maki = capa(raiz, '.maki');
-    expect(maki.getAttribute('aria-hidden')).toBe('true');
-    expect((maki.querySelector('img') as HTMLImageElement).getAttribute('alt')).toBe('');
+    expect(raiz.querySelector('.maki')).toBeNull();
+    expect(raiz.querySelector('img[src*="maki"]')).toBeNull();
   });
 
   /** Simula que llega una foto del paso (su evento load). */
@@ -171,11 +170,11 @@ describe('EscaparatePuertaComponent', () => {
     expect(capa(raiz, '.texto-a').style.opacity).toBe('0');
     expect(capa(raiz, '.texto-a').style.transform).toBe('translateY(-24px)');
     expect(capa(raiz, '.aviso').style.opacity).toBe('0');
-    expect(capa(raiz, '.maki').style.opacity).toBe('0');
     expect(capa(raiz, '.fachada').style.opacity).toBe('0');
     expect(capa(raiz, '.abierta').style.opacity).toBe('0');
     expect(capa(raiz, '.umbral').style.opacity).toBe('0');
     expect(capa(raiz, '.penumbra').style.opacity).toBe('0');
+    expect(capa(raiz, '.penumbra-tatami').style.opacity).toBe('0');
     expect(capa(raiz, '.tatami').style.opacity).toBe('1');
     expect(capa(raiz, '.tatami').style.transform).toBe('translate(0px, 0px) scale(1)');
     expect(capa(raiz, '.texto-b').style.opacity).toBe('1');
@@ -269,7 +268,7 @@ describe('EscaparatePuertaComponent', () => {
       preparar();
       const { componente, raiz } = montar();
       expect(raiz.classList).toContain('sin-recorrido');
-      for (const selector of ['.abierta', '.umbral', '.tatami', '.penumbra']) {
+      for (const selector of ['.abierta', '.umbral', '.tatami', '.penumbra', '.penumbra-tatami']) {
         expect(raiz.querySelector(selector)).withContext(selector).toBeNull();
       }
       await esperar();
@@ -278,19 +277,19 @@ describe('EscaparatePuertaComponent', () => {
       for (const selector of CAPAS_PINTADAS.filter((s) => raiz.querySelector(s))) {
         expect(capa(raiz, selector).getAttribute('style')).withContext(selector).toBeNull();
       }
-      for (const selector of ['.fachada img', '.texto-a .a', '.entrada-cta', '.maki img', '.vaiven']) {
+      for (const selector of ['.fachada img', '.texto-a .a', '.entrada-cta', '.vaiven']) {
         expect(getComputedStyle(capa(raiz, selector)).animationName).withContext(selector).toBe('none');
       }
-      // El titular y el botón se ven; Maki puede estar, quieto.
+      // El titular y el botón se ven.
       expect(getComputedStyle(capa(raiz, '.texto-a')).opacity).toBe('1');
       expect(getComputedStyle(capa(raiz, '.boton')).display).not.toBe('none');
     });
   }
 
-  it('con movimiento, la entrada está animada (acercamiento de la fachada, titular, botón, Maki y vaivén)', () => {
+  it('con movimiento, la entrada está animada (acercamiento de la fachada, titular, botón y vaivén)', () => {
     const { raiz } = montar();
     expect(raiz.classList).not.toContain('sin-recorrido');
-    for (const selector of ['.fachada img', '.texto-a .a', '.entrada-cta', '.maki img', '.vaiven']) {
+    for (const selector of ['.fachada img', '.texto-a .a', '.entrada-cta', '.vaiven']) {
       expect(getComputedStyle(capa(raiz, selector)).animationName).withContext(selector).not.toBe('none');
     }
   });

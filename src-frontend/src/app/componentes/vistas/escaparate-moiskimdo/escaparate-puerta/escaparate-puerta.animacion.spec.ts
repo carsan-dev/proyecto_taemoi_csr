@@ -3,7 +3,8 @@ import {
   camaraPuerta,
   coincidencia,
   componer,
-  ESCALA_FACHADA_AL_FUNDIR,
+  Encuadre,
+  ESCALA_FACHADA_REFERENCIA,
   escalarEn,
   estadoPuerta,
   EstadoPuerta,
@@ -34,6 +35,28 @@ const PANTALLAS = [
 /** Capas de foto de abajo arriba. */
 const CAPAS = ['fachada', 'abierta', 'umbral', 'tatami'] as const;
 const opacidad = (e: EstadoPuerta, capa: (typeof CAPAS)[number]) => e[capa].opacidad;
+
+const ENCUADRES: readonly Encuadre[] = ['escritorio', 'movil'];
+
+/** Por debajo de esta parte de la pantalla una foto no se lee; por encima, sí. */
+const LEGIBLE = 0.15;
+
+/**
+ * Cuánto se ve de cada foto con las capas apiladas: la de encima tapa a las de debajo en su opacidad. Devuelve las que se
+ * leen (al menos LEGIBLE).
+ */
+function legibles(e: EstadoPuerta): string[] {
+  let encima = 1;
+  const vistas: string[] = [];
+  for (const capa of [...CAPAS].reverse()) {
+    const vista = opacidad(e, capa) * encima;
+    if (vista >= LEGIBLE) {
+      vistas.push(capa);
+    }
+    encima *= 1 - opacidad(e, capa);
+  }
+  return vistas;
+}
 
 describe('escaparate-puerta.animacion', () => {
   describe('curvas y tramos', () => {
@@ -66,11 +89,10 @@ describe('escaparate-puerta.animacion', () => {
   });
 
   describe('estadoPuerta', () => {
-    it('en 0: solo la fachada, con titular, pista y Maki; sin velo, sin fotos del paso y sin nombre', () => {
+    it('en 0: solo la fachada, con titular y pista; sin velo, sin fotos del paso y sin nombre', () => {
       const e = estadoPuerta(0);
       expect(e.titular).toEqual({ opacidad: 1, desplazamiento: 0 });
       expect(e.aviso.opacidad).toBe(1);
-      expect(e.maki).toEqual({ opacidad: 1, desplazamiento: 0 });
       expect(e.camara).toBe(0);
       expect(e.fachada.opacidad).toBe(1);
       expect(e.abierta.opacidad).toBe(0);
@@ -80,25 +102,68 @@ describe('escaparate-puerta.animacion', () => {
       expect(e.nombre).toEqual({ opacidad: 0, escala: 1.06 });
     });
 
-    it('en 0,3: la puerta abierta empieza a fundirse sobre la fachada, que sigue entera debajo', () => {
-      const e = estadoPuerta(0.3);
-      expect(e.titular.opacidad).toBe(0);
-      expect(e.fachada.opacidad).toBe(1);
-      expect(e.abierta.opacidad).toBeGreaterThan(0);
-      expect(e.abierta.opacidad).toBeLessThan(0.5);
-      expect(e.umbral.opacidad).toBe(0);
-      expect(e.velo.opacidad).toBe(0);
+    it('ya no mueve a Maki: la portada no lo lleva', () => {
+      expect('maki' in estadoPuerta(0)).toBeFalse();
     });
 
-    it('en 0,5: la puerta abierta entera (con la fachada casada debajo), aún sin umbral', () => {
-      const e = estadoPuerta(0.5);
-      expect(e.abierta.opacidad).toBe(1);
-      expect(e.fachada.opacidad).toBe(1);
-      expect(e.umbral.opacidad).toBe(0);
-      expect(e.tatami.opacidad).toBe(0);
-      expect(e.camara).toBeGreaterThan(0.6);
-      expect(e.camara).toBeLessThan(1);
+    it('escritorio: la puerta abierta entra tarde (0,46–0,52), cuando su borde de arriba ya casi sale de la pantalla', () => {
+      expect(estadoPuerta(0.45, undefined, 'escritorio').abierta.opacidad).toBe(0);
+      const mitad = estadoPuerta(0.48, undefined, 'escritorio');
+      expect(mitad.abierta.opacidad).toBeGreaterThan(0.5);
+      expect(mitad.abierta.opacidad).toBeLessThan(1);
+      expect(mitad.fachada.opacidad).toBe(1);
+      expect(estadoPuerta(0.52, undefined, 'escritorio').abierta.opacidad).toBe(1);
     });
+
+    it('móvil: la puerta abierta entra antes (0,31–0,37), como casaba bien', () => {
+      expect(estadoPuerta(0.3, undefined, 'movil').abierta.opacidad).toBe(0);
+      expect(estadoPuerta(0.33, undefined, 'movil').abierta.opacidad).toBeGreaterThan(0.5);
+      expect(estadoPuerta(0.37, undefined, 'movil').abierta.opacidad).toBe(1);
+    });
+
+    it('por defecto, el encuadre de escritorio', () => {
+      expect(estadoPuerta(0.48)).toEqual(estadoPuerta(0.48, undefined, 'escritorio'));
+    });
+
+    for (const encuadre of ENCUADRES) {
+      it(`${encuadre}: en 0,55 la puerta abierta entera (con la fachada casada debajo), aún sin umbral`, () => {
+        const e = estadoPuerta(0.55, undefined, encuadre);
+        expect(e.titular.opacidad).toBe(0);
+        expect(e.abierta.opacidad).toBe(1);
+        expect(e.fachada.opacidad).toBe(1);
+        expect(e.umbral.opacidad).toBe(0);
+        expect(e.tatami.opacidad).toBe(0);
+        expect(e.camara).toBeGreaterThan(0.6);
+        expect(e.camara).toBeLessThan(1);
+      });
+
+      it(`${encuadre}: dos fotos no se leen a la vez más de un 6 % del recorrido seguido (ni un 12 % en total)`, () => {
+        const paso = 0.0005;
+        let seguido = 0;
+        let peor = 0;
+        let total = 0;
+        for (let p = 0; p <= 1 + 1e-9; p += paso) {
+          if (legibles(estadoPuerta(p, undefined, encuadre)).length >= 2) {
+            seguido += paso;
+            total += paso;
+            peor = Math.max(peor, seguido);
+          } else {
+            seguido = 0;
+          }
+        }
+        expect(peor).toBeLessThanOrEqual(0.06);
+        expect(total).toBeLessThanOrEqual(0.12);
+      });
+
+      it(`${encuadre}: la foto que entra gana opacidad deprisa (a la mitad del tramo ya pasa de 0,8)`, () => {
+        // Puerta abierta, umbral y tatami: a mitad de su tramo de fundido.
+        const mitades = encuadre === 'escritorio' ? [0.49, 0.61, 0.77] : [0.34, 0.61, 0.77];
+        const capas = ['abierta', 'umbral', 'tatami'] as const;
+        mitades.forEach((p, i) =>
+          expect(estadoPuerta(p, undefined, encuadre)[capas[i]].opacidad).withContext(capas[i]).toBeGreaterThan(0.8)
+        );
+      });
+    }
 
     it('en 0,75: el umbral entero y el tatami llegando; la fachada y la puerta ya no hacen falta', () => {
       const e = estadoPuerta(0.75);
@@ -117,6 +182,7 @@ describe('escaparate-puerta.animacion', () => {
       expect(e.abierta.opacidad).toBe(0);
       expect(e.fachada.opacidad).toBe(0);
       expect(e.velo.opacidad).toBe(0);
+      expect(e.veloTatami.opacidad).toBe(0);
       expect(e.nombre).toEqual({ opacidad: 1, escala: 1 });
     });
 
@@ -125,21 +191,33 @@ describe('escaparate-puerta.animacion', () => {
       expect(estadoPuerta(2)).toEqual(estadoPuerta(1));
     });
 
-    it('el velo no pasa nunca de 0,35: no hay pantalla negra', () => {
-      expect(VELO_MAXIMO).toBeLessThanOrEqual(0.35);
-      const maximo = Math.max(...PROGRESOS.map((p) => estadoPuerta(p).velo.opacidad));
-      expect(maximo).toBeGreaterThan(0);
-      expect(maximo).toBeLessThanOrEqual(0.35);
-    });
+    for (const [velo, antes, despues] of [
+      ['velo', 0.55, 0.65],
+      ['veloTatami', 0.72, 0.8],
+    ] as const) {
+      it(`${velo}: sube solo en su cruce, en una ventana corta, y nunca pasa de 0,5 (no hay pantalla negra)`, () => {
+        expect(VELO_MAXIMO).toBeLessThanOrEqual(0.5);
+        const finos = Array.from({ length: 1001 }, (_, i) => i / 1000);
+        const conVelo = finos.filter((p) => estadoPuerta(p)[velo].opacidad > 0);
+        expect(conVelo.length).toBeGreaterThan(0);
+        expect(conVelo[conVelo.length - 1] - conVelo[0]).toBeLessThanOrEqual(0.1);
+        const maximo = Math.max(...finos.map((p) => estadoPuerta(p)[velo].opacidad));
+        expect(maximo).toBeGreaterThan(0.4);
+        expect(maximo).toBeLessThanOrEqual(0.5);
+        // Arranca justo antes de que llegue la foto y se ha ido cuando ya tapa.
+        expect(estadoPuerta(antes)[velo].opacidad).toBe(0);
+        expect(estadoPuerta(despues)[velo].opacidad).toBe(0);
+      });
+    }
 
     it('nunca se ve el fondo: siempre hay una foto opaca debajo de las que se funden', () => {
-      for (const p of PROGRESOS) {
-        const e = estadoPuerta(p);
+      for (const p of PROGRESOS.flatMap((p) => ENCUADRES.map((encuadre) => [p, encuadre] as const))) {
+        const e = estadoPuerta(p[0], undefined, p[1]);
         const opaca = CAPAS.findIndex((c) => opacidad(e, c) === 1);
-        expect(opaca).withContext(`p=${p}: alguna foto opaca`).toBeGreaterThanOrEqual(0);
+        expect(opaca).withContext(`p=${p.join(' ')}: alguna foto opaca`).toBeGreaterThanOrEqual(0);
         // Lo que queda por debajo de la primera opaca está apagado o tapado; lo de encima solo se funde sobre ella.
         for (let i = 0; i < opaca; i++) {
-          expect(opacidad(e, CAPAS[i])).withContext(`p=${p} ${CAPAS[i]} bajo la opaca`).toBe(0);
+          expect(opacidad(e, CAPAS[i])).withContext(`p=${p.join(' ')} ${CAPAS[i]} bajo la opaca`).toBe(0);
         }
       }
     });
@@ -160,21 +238,22 @@ describe('escaparate-puerta.animacion', () => {
     });
 
     it('escalas de llegada geométricas: el umbral 1,15 → 1,05 al entrar y el tatami 1,12 → 1', () => {
-      expect(estadoPuerta(0.55).umbral.escala).toBeCloseTo(1.15, 6);
-      expect(estadoPuerta(0.65).umbral.escala).toBeCloseTo(1.05, 6);
-      expect(estadoPuerta(0.6).umbral.escala).toBeCloseTo(Math.sqrt(1.15 * 1.05), 6);
-      expect(estadoPuerta(0.65).tatami.escala).toBeCloseTo(1.12, 6);
-      expect(estadoPuerta(0.9).tatami.escala).toBeCloseTo(1, 6);
+      expect(estadoPuerta(0.58).umbral.escala).toBeCloseTo(1.15, 6);
+      expect(estadoPuerta(0.64).umbral.escala).toBeCloseTo(1.05, 6);
+      expect(estadoPuerta(0.61).umbral.escala).toBeCloseTo(Math.sqrt(1.15 * 1.05), 6);
+      expect(estadoPuerta(0.84).umbral.escala).toBeCloseTo(1, 6);
+      expect(estadoPuerta(0.7).tatami.escala).toBeCloseTo(1.12, 6);
+      expect(estadoPuerta(0.92).tatami.escala).toBeCloseTo(1, 6);
       // Mismo cociente en pasos iguales: velocidad de escala constante.
-      const r1 = estadoPuerta(0.7).tatami.escala / estadoPuerta(0.75).tatami.escala;
-      const r2 = estadoPuerta(0.8).tatami.escala / estadoPuerta(0.85).tatami.escala;
+      const r1 = estadoPuerta(0.72).tatami.escala / estadoPuerta(0.76).tatami.escala;
+      const r2 = estadoPuerta(0.84).tatami.escala / estadoPuerta(0.88).tatami.escala;
       expect(r1).toBeCloseTo(r2, 6);
     });
 
     it('mientras se ve algo de la fachada, el nombre aún no aparece', () => {
       for (const p of PROGRESOS) {
-        const e = estadoPuerta(p);
-        if (e.fachada.opacidad > 0) {
+        const e = estadoPuerta(p, undefined, 'movil');
+        if (e.fachada.opacidad > 0 || estadoPuerta(p).fachada.opacidad > 0) {
           expect(e.nombre.opacidad).withContext(`p=${p}`).toBe(0);
         }
       }
@@ -287,7 +366,7 @@ describe('escaparate-puerta.animacion', () => {
         const hojaAbierta = huecoEnPantalla(ancho, alto, aspecto, HOJA_ABIERTA[encuadre]);
         const foco = puntoEnPantalla(ancho, alto, aspecto, FOCO[encuadre]);
         const camara = (u: number) => camaraPuerta(u, hojaFachada, hojaAbierta, foco, ancho, alto);
-        const uFundido = estadoPuerta(0.4).camara;
+        const uReferencia = estadoPuerta(0.4).camara;
 
         it('en 0 la fachada no se mueve', () => {
           const c = camara(0);
@@ -306,9 +385,9 @@ describe('escaparate-puerta.animacion', () => {
           }
         });
 
-        it(`al acabar el fundido la fachada está a ~${ESCALA_FACHADA_AL_FUNDIR}× y el marco del portón sigue a la vista`, () => {
-          const c = camara(uFundido);
-          expect(c.fachada.escala).toBeCloseTo(ESCALA_FACHADA_AL_FUNDIR, 6);
+        it(`en 0,4 la fachada está a ${ESCALA_FACHADA_REFERENCIA}× y el marco del portón sigue a la vista`, () => {
+          const c = camara(uReferencia);
+          expect(c.fachada.escala).toBeCloseTo(ESCALA_FACHADA_REFERENCIA, 6);
           expect(c.fachada.escala).toBeGreaterThanOrEqual(2);
           expect(c.fachada.escala).toBeLessThanOrEqual(3);
           // Los dos cantos verticales de la hoja, en pantalla.
@@ -331,6 +410,17 @@ describe('escaparate-puerta.animacion', () => {
             expect(c.fachada.y + alto * c.fachada.escala).withContext(`u=${u}`).toBeGreaterThanOrEqual(alto - 1e-6);
           }
         });
+
+        if (encuadre === 'escritorio') {
+          it('la puerta abierta solo se lee cuando su borde de arriba (cortado en la foto) está casi fuera de la pantalla', () => {
+            for (let i = 0; i <= 1000; i++) {
+              const e = estadoPuerta(i / 1000, undefined, encuadre);
+              if (e.abierta.opacidad >= 0.15) {
+                expect(camara(e.camara).abierta.y).withContext(`p=${i / 1000}`).toBeLessThanOrEqual(60);
+              }
+            }
+          });
+        }
 
         it('en 1 el foco del hueco queda en el centro y la puerta abierta cubre la pantalla', () => {
           const c = camara(1);

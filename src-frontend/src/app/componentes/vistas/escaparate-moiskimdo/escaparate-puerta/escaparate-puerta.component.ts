@@ -63,8 +63,8 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
 /**
  * «La puerta»: la fachada nítida a pantalla completa y, con el scroll, el paso por la puerta con cuatro fotos
  * encadenadas (fachada, puerta abierta, umbral, tatami), sin pantalla negra. El contenedor alto y el escenario pegajoso
- * van en la hoja de estilos, igual que la entrada animada al cargar (acercamiento lento de la foto, titular, botón, Maki
- * y el vaivén de la pista); aquí solo se mide y se pinta. El bucle (scroll pasivo fuera de la zona, un
+ * van en la hoja de estilos, igual que la entrada animada al cargar (acercamiento lento de la foto, titular, botón y el
+ * vaivén de la pista); aquí solo se mide y se pinta. El bucle (scroll pasivo fuera de la zona, un
  * requestAnimationFrame por fotograma) es el de la home, que en el mismo fotograma mide la puerta para la cabecera y la
  * llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se escribe (`pintar`).
  *
@@ -95,10 +95,10 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private readonly abierta = viewChild<ElementRef<HTMLElement>>('abierta');
   private readonly penumbra = viewChild<ElementRef<HTMLElement>>('penumbra');
   private readonly umbral = viewChild<ElementRef<HTMLElement>>('umbral');
+  private readonly penumbraTatami = viewChild<ElementRef<HTMLElement>>('penumbraTatami');
   private readonly tatami = viewChild<ElementRef<HTMLElement>>('tatami');
   private readonly titular = viewChild.required<ElementRef<HTMLElement>>('titular');
   private readonly nombre = viewChild.required<ElementRef<HTMLElement>>('nombre');
-  private readonly maki = viewChild.required<ElementRef<HTMLElement>>('maki');
   private readonly aviso = viewChild.required<ElementRef<HTMLElement>>('aviso');
   private readonly cta = viewChild.required<ElementRef<HTMLElement>>('cta');
 
@@ -166,7 +166,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     if (llego && !this.listas[paso]) {
       this.listas[paso] = true;
       if (this.pintado !== null) {
-        this.pintarCapas(this.pintado, estadoPuerta(this.pintado, this.listas));
+        this.pintarCapas(this.pintado);
       }
     }
   }
@@ -207,7 +207,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     }
     this.pintado = p;
     this.instante = ahora;
-    this.pintarCapas(p, estadoPuerta(p, this.listas));
+    this.pintarCapas(p);
     if (p !== this.objetivo) {
       this.programarInercia();
     }
@@ -275,7 +275,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     return escala > 0 ? escala : 1;
   }
 
-  private pintarCapas(p: number, e: EstadoPuerta): void {
+  private pintarCapas(p: number): void {
     // Lecturas antes de cualquier escritura.
     const k = this.escalaEntrada();
     if (!this.anchoEscenario || !this.altoEscenario) {
@@ -287,6 +287,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const alto = this.altoEscenario;
     const encuadre: Encuadre = this.consultaMovil?.matches ? 'movil' : 'escritorio';
     const aspecto = ASPECTO_FOTO[encuadre];
+    const e: EstadoPuerta = estadoPuerta(p, this.listas, encuadre);
     const hoja = huecoEnPantalla(ancho, alto, aspecto, HUECO[encuadre]);
     const hojaVista = { ...hoja, ancho: hoja.ancho * k, alto: hoja.alto * k };
 
@@ -302,6 +303,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
       abierta: this.abierta()?.nativeElement.style,
       penumbra: this.penumbra()?.nativeElement.style,
       umbral: this.umbral()?.nativeElement.style,
+      penumbraTatami: this.penumbraTatami()?.nativeElement.style,
       tatami: this.tatami()?.nativeElement.style,
     };
 
@@ -344,6 +346,9 @@ export class EscaparatePuertaComponent implements OnDestroy {
       capas.umbral.transform = transformar(escalarEn(o.x, o.y, e.umbral.escala));
       capas.umbral.opacity = `${redondear(e.umbral.opacidad, 3)}`;
     }
+    if (capas.penumbraTatami) {
+      capas.penumbraTatami.opacity = `${redondear(e.veloTatami.opacidad, 3)}`;
+    }
     if (capas.tatami) {
       const o = puntoEnPantalla(ancho, alto, aspecto, ORIGEN_TATAMI[encuadre]);
       capas.tatami.transform = transformar(escalarEn(o.x, o.y, e.tatami.escala));
@@ -356,9 +361,6 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const nombre = this.nombre().nativeElement.style;
     nombre.opacity = `${redondear(e.nombre.opacidad, 3)}`;
     nombre.transform = `scale(${redondear(e.nombre.escala, 4)})`;
-    const maki = this.maki().nativeElement.style;
-    maki.opacity = `${redondear(e.maki.opacidad, 3)}`;
-    maki.transform = `translateY(${redondear(e.maki.desplazamiento, 2)}px)`;
     this.aviso().nativeElement.style.opacity = `${redondear(e.aviso.opacidad, 3)}`;
   }
 }

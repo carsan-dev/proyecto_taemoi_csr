@@ -63,6 +63,8 @@
           </picture>
         }
       </div>
+      <!-- Oscurece un momento el umbral mientras entra el tatami: así no se leen las dos fotos a la vez. -->
+      <div class="capa penumbra penumbra-tatami" #penumbraTatami aria-hidden="true"></div>
       <!-- El tatami de frente: la franja roja lleva la mirada al fondo. -->
       <div class="capa tatami" #tatami aria-hidden="true">
         @if (pedidas() >= 3) {
@@ -92,9 +94,6 @@
     <div class="texto texto-b" #nombre>
       <h1 class="nombre">Moi's Kim Do</h1>
       <p class="sub">Escuela de artes marciales en Umbrete</p>
-    </div>
-    <div class="maki" #maki aria-hidden="true">
-      <img src="assets/media/escaparate/maki-saludar-3d.webp" alt="" width="512" height="512" decoding="async" />
     </div>
     <div class="cta" #cta>
       <div class="entrada-cta">

@@ -17,6 +17,7 @@ import { EscaparateCabeceraComponent } from './escaparate-cabecera/escaparate-ca
 import { EscaparateCinturonComponent } from './escaparate-cinturon/escaparate-cinturon.component';
 import { EscaparateEquipoComponent } from './escaparate-equipo/escaparate-equipo.component';
 import { EscaparateGruposComponent } from './escaparate-grupos/escaparate-grupos.component';
+import { EscaparateIntroComponent } from './escaparate-intro/escaparate-intro.component';
 import { EscaparatePieComponent } from './escaparate-pie/escaparate-pie.component';
 import { EscaparatePrimeraClaseComponent } from './escaparate-primera-clase/escaparate-primera-clase.component';
 import { EscaparatePuertaComponent } from './escaparate-puerta/escaparate-puerta.component';
@@ -43,6 +44,7 @@ const CABECERA_SOLIDA_CON_CTA_A = 60 + 12;
   selector: 'app-escaparate-moiskimdo',
   standalone: true,
   imports: [
+    EscaparateIntroComponent,
     EscaparateCabeceraComponent,
     EscaparatePuertaComponent,
     EscaparateQuienComponent,

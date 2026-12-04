@@ -157,6 +157,7 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-quien/escaparate-quien.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-grupos/horarios-grupos.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-grupos/escaparate-grupos.component.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-intro/escaparate-intro.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-puerta/escaparate-puerta.animacion.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-puerta/escaparate-puerta.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-cabecera/escaparate-cabecera.component.spec.ts",

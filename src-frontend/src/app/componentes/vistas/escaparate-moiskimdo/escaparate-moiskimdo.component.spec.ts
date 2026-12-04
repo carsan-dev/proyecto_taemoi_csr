@@ -6,6 +6,7 @@ import { Subject, of } from 'rxjs';
 
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
 import { reiniciarRedireccionEscaparate } from '../../../servicios/generales/redireccion-escaparate.service';
+import { CLAVE_INTRO_VISTA } from './escaparate-intro/escaparate-intro.component';
 import { EscaparateMoiskimdoComponent } from './escaparate-moiskimdo.component';
 import { EscaparateReservaService } from './escaparate-reserva.service';
 
@@ -43,8 +44,15 @@ describe('EscaparateMoiskimdoComponent', () => {
     return fixture;
   }
 
-  beforeEach(() => reiniciarRedireccionEscaparate());
-  afterEach(() => reiniciarRedireccionEscaparate());
+  beforeEach(() => {
+    reiniciarRedireccionEscaparate();
+    // La introducción de la primera visita no es de estos tests: se da por vista.
+    sessionStorage.setItem(CLAVE_INTRO_VISTA, '1');
+  });
+  afterEach(() => {
+    reiniciarRedireccionEscaparate();
+    sessionStorage.removeItem(CLAVE_INTRO_VISTA);
+  });
 
   it('pinta todos los bloques con un solo h1 y los encabezados de cada uno', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;

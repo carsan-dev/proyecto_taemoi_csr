@@ -95,17 +95,18 @@ $difuminado: 9%;
   mask-composite: intersect;
 }
 // En la foto apaisada, a la derecha del marco, el cartel y el ladrillo se fotografiaron desde otro ángulo que en la
-// fachada y saldrían dos veces en el fundido: esa parte se deja a la fachada.
+// fachada y saldrían dos veces en el fundido: esa parte se deja a la fachada. Arriba la foto corta el hueco de la puerta:
+// el difuminado es corto (y la capa entra cuando ese borde ya casi ha salido de la pantalla) para que no se vea una franja.
 @media (min-width: 768px) and (orientation: landscape) {
   .abierta {
     $h: linear-gradient(90deg, transparent, #000 $difuminado, #000 64%, transparent 74%);
-    $v: linear-gradient(180deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
+    $v: linear-gradient(180deg, transparent, #000 3%, #000 calc(100% - #{$difuminado}), transparent);
     -webkit-mask-image: $h, $v;
     mask-image: $h, $v;
   }
 }
 
-// Penumbra breve entre la calle y el umbral: tapa el salto de luz y nunca llega a negro (VELO_MAXIMO).
+// Penumbras breves en los cruces (al umbral y al tatami): tapan el solape y nunca llegan a negro (VELO_MAXIMO).
 .penumbra {
   background: #000;
 }
@@ -195,38 +196,6 @@ $difuminado: 9%;
   }
 }
 
-// Maki asoma por la esquina inferior derecha con un rebote corto y se queda quieto; con el scroll baja y se va.
-.maki {
-  position: absolute;
-  right: clamp(8px, 3vw, 48px);
-  bottom: -6px;
-  width: clamp(96px, 10vw, 156px);
-  pointer-events: none;
-  img {
-    width: 100%;
-    animation: asomar 700ms 650ms both;
-  }
-}
-@keyframes asomar {
-  0% {
-    transform: translateY(105%);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  65% {
-    transform: translateY(-5%);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  100% {
-    transform: translateY(0);
-  }
-}
-@media (max-width: 767px) {
-  .maki {
-    right: 4px;
-    width: 64px;
-  }
-}
-
 .cta {
   position: absolute;
   left: 0;
@@ -267,7 +236,7 @@ $difuminado: 9%;
 }
 
 // Sin recorrido: la fachada fija, con el titular y el botón, sin entrada animada; sin «Baja para entrar» (no hay nada que
-// bajar). Maki se queda quieto. El nombre sigue en el árbol accesible (opacity 0, como al principio del recorrido).
+// bajar). El nombre sigue en el árbol accesible (opacity 0, como al principio del recorrido).
 // Menos movimiento se resuelve ya en el primer render con la media query; el ahorro de datos, con la clase que pone el
 // componente.
 @mixin sin-recorrido {

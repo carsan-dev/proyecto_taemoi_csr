@@ -80,21 +80,33 @@ export const ORIGEN_TATAMI: Readonly<Record<Encuadre, Punto>> = {
   movil: { x: 0.5, y: 0.46 },
 };
 
-/** Escala de la fachada al acabar de fundirse con la puerta abierta: el marco naranja del portón sigue en pantalla. */
-export const ESCALA_FACHADA_AL_FUNDIR = 2.6;
+/** Escala de la fachada en P_REFERENCIA_CAMARA: fija el ritmo (geométrico) de la cámara; el marco del portón sigue en pantalla. */
+export const ESCALA_FACHADA_REFERENCIA = 2.6;
 
-/** Tope del velo oscuro entre la puerta y el umbral: tapa el salto de luz sin llegar nunca a negro. */
-export const VELO_MAXIMO = 0.3;
+/** Progreso en el que la fachada está a ESCALA_FACHADA_REFERENCIA. */
+const P_REFERENCIA_CAMARA = 0.4;
+
+/** Tope de los velos oscuros de los cruces (al umbral y al tatami): tapan el solape sin llegar nunca a negro. */
+export const VELO_MAXIMO = 0.5;
 
 /** Tramos del recorrido (progreso p). */
 const CAMARA = [0.05, 0.65] as const;
-const FUNDIDO_ABIERTA = [0.28, 0.4] as const;
-const VELO_SUBE = [0.5, 0.58] as const;
-const VELO_BAJA = [0.62, 0.68] as const;
-const FUNDIDO_UMBRAL = [0.55, 0.65] as const;
-const ASIENTO_UMBRAL = [0.65, 0.85] as const;
-const FUNDIDO_TATAMI = [0.68, 0.85] as const;
-const ASIENTO_TATAMI = [0.65, 0.9] as const;
+/**
+ * La puerta abierta entra cuando su borde de arriba ya casi ha salido de la pantalla: en la foto apaisada el hueco sigue
+ * por encima del corte, y antes se veía como una franja borrosa. En vertical el hueco cabe entero y casa antes.
+ */
+const FUNDIDO_ABIERTA: Readonly<Record<Encuadre, readonly [number, number]>> = {
+  escritorio: [0.46, 0.52],
+  movil: [0.31, 0.37],
+};
+const VELO_SUBE = [0.555, 0.585] as const;
+const VELO_BAJA = [0.6, 0.64] as const;
+const FUNDIDO_UMBRAL = [0.58, 0.64] as const;
+const ASIENTO_UMBRAL = [0.64, 0.84] as const;
+const VELO_TATAMI_SUBE = [0.725, 0.75] as const;
+const VELO_TATAMI_BAJA = [0.76, 0.79] as const;
+const FUNDIDO_TATAMI = [0.74, 0.8] as const;
+const ASIENTO_TATAMI = [0.7, 0.92] as const;
 
 /** Escalas de llegada del umbral (al entrar y al irse) y del tatami. */
 const UMBRAL_ENTRA = 1.15;
@@ -116,14 +128,14 @@ export interface EstadoPuerta {
   titular: { opacidad: number; desplazamiento: number };
   /** «Baja para entrar ↓». */
   aviso: { opacidad: number };
-  /** Maki: se va bajando (px). */
-  maki: { opacidad: number; desplazamiento: number };
   /** Avance (0–1, lineal) de la cámara que acerca la fachada y la puerta abierta (`camaraPuerta`). */
   camara: number;
   fachada: { opacidad: number };
   abierta: { opacidad: number };
   /** Velo oscuro breve entre la puerta y el umbral (nunca más de VELO_MAXIMO). */
   velo: { opacidad: number };
+  /** El mismo velo entre el umbral y el tatami: oscurece el umbral mientras entra el tatami. */
+  veloTatami: { opacidad: number };
   umbral: { opacidad: number; escala: number };
   tatami: { opacidad: number; escala: number };
   /** El nombre de la escuela y el lugar, al final. */
@@ -135,6 +147,14 @@ const recortar = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** Cúbica de entrada y salida. */
 export function suavizar(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Entrada de una foto: cúbica de salida, gana opacidad muy deprisa al principio (a un tercio del tramo ya pasa de 0,7).
+ * Así las dos fotos se leen a la vez solo un instante, y no en un fundido largo.
+ */
+export function entrar(p: number, a: number, b: number): number {
+  return 1 - Math.pow(1 - recortar((p - a) / (b - a)), 3);
 }
 
 /** Avance suavizado (0–1) de p dentro del tramo [a, b]. */
@@ -168,16 +188,22 @@ export function progresoPuerta(bordeSuperior: number, altoPuerta: number, altoEs
  * Los tramos de cada capa. Las fotos se apilan (fachada, puerta abierta, umbral, tatami) y cada una se funde encima de
  * la anterior, que sigue entera debajo hasta que la de encima es opaca y cubre: nunca asoma el fondo. La puerta abierta
  * no cubre (lleva los bordes difuminados y empieza más pequeña que la pantalla), así que la fachada sigue debajo hasta
- * que el umbral o el tatami están enteros. `|| 0` evita los −0 al multiplicar.
+ * que el umbral o el tatami están enteros. Los fundidos son cortos, con la cámara en marcha y con la foto que entra
+ * ganando opacidad deprisa (`entrar`): dos fotos no se leen a la vez más de un instante. `|| 0` evita los −0 al
+ * multiplicar.
  */
-export function estadoPuerta(progreso: number, listas: Readonly<FotosListas> = TODAS_LISTAS): EstadoPuerta {
+export function estadoPuerta(
+  progreso: number,
+  listas: Readonly<FotosListas> = TODAS_LISTAS,
+  encuadre: Encuadre = 'escritorio'
+): EstadoPuerta {
   const p = recortar(progreso);
   const salida = tramo(p, 0, 0.15);
   const nombre = tramo(p, 0.82, 1);
 
-  const abierta = listas.abierta ? tramo(p, ...FUNDIDO_ABIERTA) : 0;
-  const umbral = listas.umbral ? tramo(p, ...FUNDIDO_UMBRAL) : 0;
-  const tatami = listas.tatami ? tramo(p, ...FUNDIDO_TATAMI) : 0;
+  const abierta = listas.abierta ? entrar(p, ...FUNDIDO_ABIERTA[encuadre]) : 0;
+  const umbral = listas.umbral ? entrar(p, ...FUNDIDO_UMBRAL) : 0;
+  const tatami = listas.tatami ? entrar(p, ...FUNDIDO_TATAMI) : 0;
   const tapadaPorTatami = tatami === 1;
   const tapadaPorInterior = umbral === 1 || tapadaPorTatami;
 
@@ -189,11 +215,11 @@ export function estadoPuerta(progreso: number, listas: Readonly<FotosListas> = T
   return {
     titular: { opacidad: 1 - salida, desplazamiento: -24 * salida || 0 },
     aviso: { opacidad: 1 - salida },
-    maki: { opacidad: 1 - salida, desplazamiento: 48 * salida },
     camara: lineal(p, CAMARA),
     fachada: { opacidad: tapadaPorInterior ? 0 : 1 },
     abierta: { opacidad: tapadaPorInterior ? 0 : abierta },
     velo: { opacidad: VELO_MAXIMO * tramo(p, ...VELO_SUBE) * (1 - tramo(p, ...VELO_BAJA)) || 0 },
+    veloTatami: { opacidad: VELO_MAXIMO * tramo(p, ...VELO_TATAMI_SUBE) * (1 - tramo(p, ...VELO_TATAMI_BAJA)) || 0 },
     umbral: { opacidad: tapadaPorTatami ? 0 : umbral, escala: escalaUmbral },
     tatami: { opacidad: tatami, escala: geometrica(TATAMI_ENTRA, 1, lineal(p, ASIENTO_TATAMI)) },
     nombre: { opacidad: nombre, escala: 1 + 0.06 * (1 - nombre) },
@@ -247,7 +273,7 @@ export function escalarEn(px: number, py: number, escala: number): Transformacio
  * Una sola cámara mueve la fachada y la puerta abierta, para que en el fundido la hoja de las dos fotos esté en el mismo
  * sitio. El «mundo» es la foto de la puerta abierta a pantalla completa; la fachada se coloca en él con `coincidencia`
  * (su hoja sobre la hoja abierta). La cámara amplía de forma geométrica, desde la escala que deja la fachada tal cual
- * (u = 0) a la que la tiene a ESCALA_FACHADA_AL_FUNDIR al acabar el fundido, y sigue al mismo ritmo hasta u = 1. A la
+ * (u = 0) a la que la tiene a ESCALA_FACHADA_REFERENCIA en P_REFERENCIA_CAMARA, y sigue al mismo ritmo hasta u = 1. A la
  * vez, el foco del hueco viaja en línea recta desde donde está en la fachada hasta el centro de la pantalla.
  */
 export function camaraPuerta(
@@ -261,8 +287,8 @@ export function camaraPuerta(
   const t = recortar(u);
   const colocacion = coincidencia(hojaFachada, hojaAbierta);
   const inicial = 1 / colocacion.escala;
-  const uFundido = lineal(FUNDIDO_ABIERTA[1], CAMARA);
-  const escala = inicial * Math.pow(ESCALA_FACHADA_AL_FUNDIR, t / uFundido);
+  const uReferencia = lineal(P_REFERENCIA_CAMARA, CAMARA);
+  const escala = inicial * Math.pow(ESCALA_FACHADA_REFERENCIA, t / uReferencia);
   const focoInicialX = (foco.x - colocacion.x) / colocacion.escala;
   const focoInicialY = (foco.y - colocacion.y) / colocacion.escala;
   const pantallaX = focoInicialX + (ancho / 2 - focoInicialX) * t;
