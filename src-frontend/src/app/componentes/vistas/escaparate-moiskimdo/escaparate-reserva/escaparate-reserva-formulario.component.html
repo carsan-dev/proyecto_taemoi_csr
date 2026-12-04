@@ -140,7 +140,7 @@
   <div class="hecho">
     <div class="nota-hecho" role="status" tabindex="-1" #notaHecho>
       <p class="hecho-titulo">Hecho, {{ vale()?.nombre }}</p>
-      <p class="hecho-texto">Te escribimos para acordar el día. Guarda tu vale y enséñalo al llegar.</p>
+      <p class="hecho-texto">Ya tienes tu clase gratis: ven a cualquier clase de tu grupo y enseña el vale al llegar.</p>
     </div>
     @if (vale(); as datos) {
       <app-escaparate-vale class="vale" [nombre]="datos.nombre" [clase]="datos.clase" [fecha]="datos.fecha" />

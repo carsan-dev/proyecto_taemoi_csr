@@ -1,6 +1,6 @@
 @use '../../estilos/comun' as *;
 
-// El vale como un tique: franja azul con Maki arriba, corte discontinuo con muescas y tres filas debajo. Va sobre el
+// El vale como un tique: franja azul con Maki arriba, corte discontinuo con muescas y cuatro filas debajo. Va sobre el
 // panel negro de la reserva (las muescas son de ese negro). Lo mismo se dibuja en el PNG de `vale-clase-gratis.ts`.
 
 $secundario: #3d4350;
@@ -121,6 +121,7 @@ $separador: #e6e8ee;
     margin: 0;
     font-weight: 700;
     text-align: right;
+    text-wrap: balance;
     overflow-wrap: anywhere;
   }
 }

@@ -1,3 +1,4 @@
+import { FilaGrupo, HorarioFila } from '../escaparate-grupos/horarios-grupos';
 import { ClaseEscaparate } from '../escaparate-reserva.service';
 
 /**
@@ -14,7 +15,8 @@ export const NOMBRES_CLASE: Readonly<Record<Exclude<ClaseEscaparate, 'nose'>, st
   dpf: 'Defensa personal femenina',
 };
 
-export const TEXTO_NOTA_VALE = 'Enséñalo en la escuela el día de tu clase. Sin permanencia y sin compromiso.';
+export const TEXTO_NOTA_VALE = 'Enséñalo en la escuela cuando vengas a probar. Sin permanencia y sin compromiso.';
+export const TEXTO_SIN_HORARIO = 'Consulta el horario en moiskimdo.es';
 export const NOMBRE_FICHERO_VALE = 'vale-clase-gratis-moiskimdo.png';
 export const RUTA_MAKI_VALE = 'assets/media/escaparate/maki-invitar-3d.webp';
 
@@ -40,6 +42,8 @@ const MESES = [
 export interface DatosVale {
   nombre: string;
   clase: string;
+  /** Días y horas del grupo (el texto de la home) o `TEXTO_SIN_HORARIO`. */
+  horario: string;
   fecha: string;
 }
 
@@ -51,6 +55,20 @@ export function formatearFechaVale(fecha: Date): string {
 /** Nombre de la clase pedida; «Aún no lo sé» se escribe «Por decidir». */
 export function nombreClaseVale(clase: ClaseEscaparate): string {
   return clase === 'nose' ? 'Por decidir' : NOMBRES_CLASE[clase];
+}
+
+/**
+ * Horario del grupo de la clase elegida, con el mismo texto que la home. Sin clase concreta («Aún no lo sé»), sin
+ * horario cargado o con la carga fallida (`horarios` a `null`) se remite a la web.
+ */
+export function horarioVale(
+  clase: ClaseEscaparate,
+  horarios: Readonly<Record<FilaGrupo, HorarioFila | null>> | null,
+): string {
+  if (clase === 'nose') {
+    return TEXTO_SIN_HORARIO;
+  }
+  return horarios?.[clase]?.texto || TEXTO_SIN_HORARIO;
 }
 
 /** Mide el ancho de un texto con un cuerpo (en px). */
@@ -100,6 +118,44 @@ export function partirEnLineas(texto: string, ancho: number, medir: (texto: stri
   return lineas;
 }
 
+/**
+ * Parte un horario («L y X 17:00–18:00 · M y J 18:00–19:00») en hasta `maxLineas` líneas sin pasar del ancho: junta
+ * tramos enteros mientras caben, sin cortar un tramo salvo que él solo no quepa. Si aún sobran líneas, la última se
+ * recorta con «…».
+ */
+export function partirHorario(texto: string, ancho: number, medir: (texto: string) => number, maxLineas = 3): string[] {
+  const lineas: string[] = [];
+  let actual = '';
+  const cerrar = () => {
+    if (actual) {
+      lineas.push(actual);
+      actual = '';
+    }
+  };
+  for (const tramo of texto.split(' · ').map((t) => t.trim()).filter(Boolean)) {
+    const prueba = actual ? `${actual} · ${tramo}` : tramo;
+    if (medir(prueba) <= ancho) {
+      actual = prueba;
+      continue;
+    }
+    cerrar();
+    if (medir(tramo) <= ancho) {
+      actual = tramo;
+    } else {
+      const partes = partirEnLineas(tramo, ancho, medir);
+      lineas.push(...partes.slice(0, -1));
+      actual = partes[partes.length - 1] ?? '';
+    }
+  }
+  cerrar();
+  if (lineas.length <= maxLineas) {
+    return lineas;
+  }
+  const resto = lineas.slice(maxLineas - 1).join(' · ');
+  const ultima = ajustarTexto(resto, ancho, (t) => medir(t), 1, 1);
+  return [...lineas.slice(0, maxLineas - 1), ultima.texto];
+}
+
 // Colores y letras del tablón (`estilos/_comun.scss`).
 const AZUL = '#1f5fbf';
 const NEGRO = '#121212';
@@ -122,7 +178,8 @@ function rectanguloRedondeado(ctx: CanvasRenderingContext2D, x: number, y: numbe
 
 /**
  * Dibuja el vale en un lienzo de `ANCHO_VALE`×`ALTO_VALE`: el tique blanco sobre el negro del panel de reserva, con la
- * franja azul de arriba (Maki, «Moi's Kim Do» y «Vale por una clase gratis»), el corte y las tres filas.
+ * franja azul de arriba (Maki, «Moi's Kim Do» y «Vale por una clase gratis»), el corte y las cuatro filas (el horario
+ * parte en hasta tres líneas, alineadas a la derecha).
  * Sin `maki` (no cargó) se dibuja igual, solo con el círculo blanco.
  */
 export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, maki: CanvasImageSource | null): void {
@@ -137,18 +194,38 @@ export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, mak
     ctx.fillRect((W / 4) * i, 0, W / 4 + 1, 16);
   });
 
-  // El tique, centrado en vertical: su alto sale de lo que lleva (la nota puede ocupar una o dos líneas).
+  // El tique, centrado en vertical: su alto sale de lo que lleva (la nota y el horario pueden ocupar varias líneas).
   const x = 72;
   const w = W - 2 * x;
   const radio = 28;
   const alturaFranja = 452;
   const izquierda = x + 56;
   const derecha = x + w - 56;
-  const altoFila = 122;
+  const altoFila = 104;
   const altoLineaNota = 52;
+  const cuerpoHorario = 40;
+  const altoLineaHorario = 50;
   ctx.font = CUERPO(400, 36);
   const lineasNota = partirEnLineas(TEXTO_NOTA_VALE, derecha - izquierda, (t) => ctx.measureText(t).width);
-  const h = alturaFranja + 48 + 3 * altoFila + 40 + lineasNota.length * altoLineaNota + 64;
+
+  // Las filas etiqueta–valor; el horario puede llevar varias líneas y su fila crece con ellas.
+  const filas: Array<{ etiqueta: string; lineas: string[] | null; valor: string; alto: number }> = [
+    { etiqueta: 'Para', lineas: null, valor: datos.nombre, alto: altoFila },
+    { etiqueta: 'Clase', lineas: null, valor: datos.clase, alto: altoFila },
+    { etiqueta: 'Pedido el', lineas: null, valor: datos.fecha, alto: altoFila },
+  ];
+  ctx.font = CUERPO(500, 38);
+  const anchoHorario = derecha - izquierda - ctx.measureText('Horario').width - 40;
+  ctx.font = CUERPO(700, cuerpoHorario);
+  const lineasHorario = partirHorario(datos.horario, anchoHorario, (t) => ctx.measureText(t).width);
+  filas.splice(2, 0, {
+    etiqueta: 'Horario',
+    lineas: lineasHorario,
+    valor: datos.horario,
+    alto: Math.max(altoFila, 54 + lineasHorario.length * altoLineaHorario),
+  });
+  const altoFilas = filas.reduce((suma, fila) => suma + fila.alto, 0);
+  const h = alturaFranja + 48 + altoFilas + 40 + lineasNota.length * altoLineaNota + 64;
   const y = Math.max(56, Math.round((H - h) / 2) + 8);
   const corte = y + alturaFranja;
 
@@ -218,43 +295,43 @@ export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, mak
     ctx.fill();
   }
 
-  // Las tres filas etiqueta–valor.
-  const filas: Array<[string, string]> = [
-    ['Para', datos.nombre],
-    ['Clase', datos.clase],
-    ['Pedido el', datos.fecha],
-  ];
+  // Las filas etiqueta–valor.
   let yFila = corte + 48;
   ctx.textBaseline = 'middle';
-  filas.forEach(([etiqueta, valor], i) => {
-    const centro = yFila + altoFila / 2;
+  filas.forEach((fila, i) => {
+    const centro = yFila + fila.alto / 2;
     ctx.textAlign = 'left';
     ctx.fillStyle = SECUNDARIO;
     ctx.font = CUERPO(500, 38);
-    ctx.fillText(etiqueta, izquierda, centro);
-    const anchoEtiqueta = ctx.measureText(etiqueta).width;
+    ctx.fillText(fila.etiqueta, izquierda, centro);
+    const anchoEtiqueta = ctx.measureText(fila.etiqueta).width;
 
-    const hueco = derecha - izquierda - anchoEtiqueta - 40;
-    const ajuste = ajustarTexto(
-      valor,
-      hueco,
-      (t, c) => {
-        ctx.font = CUERPO(700, c);
-        return ctx.measureText(t).width;
-      },
-      46,
-      32,
-    );
     ctx.textAlign = 'right';
     ctx.fillStyle = NEGRO;
-    ctx.font = CUERPO(700, ajuste.cuerpo);
-    ctx.fillText(ajuste.texto, derecha, centro);
+    if (fila.lineas) {
+      ctx.font = CUERPO(700, cuerpoHorario);
+      const primera = centro - ((fila.lineas.length - 1) * altoLineaHorario) / 2;
+      fila.lineas.forEach((linea, n) => ctx.fillText(linea, derecha, primera + n * altoLineaHorario));
+    } else {
+      const ajuste = ajustarTexto(
+        fila.valor,
+        derecha - izquierda - anchoEtiqueta - 40,
+        (t, c) => {
+          ctx.font = CUERPO(700, c);
+          return ctx.measureText(t).width;
+        },
+        46,
+        32,
+      );
+      ctx.font = CUERPO(700, ajuste.cuerpo);
+      ctx.fillText(ajuste.texto, derecha, centro);
+    }
 
     if (i < filas.length - 1) {
       ctx.fillStyle = SEPARADOR;
-      ctx.fillRect(izquierda, yFila + altoFila - 1, derecha - izquierda, 2);
+      ctx.fillRect(izquierda, yFila + fila.alto - 1, derecha - izquierda, 2);
     }
-    yFila += altoFila;
+    yFila += fila.alto;
   });
 
   // La nota final.

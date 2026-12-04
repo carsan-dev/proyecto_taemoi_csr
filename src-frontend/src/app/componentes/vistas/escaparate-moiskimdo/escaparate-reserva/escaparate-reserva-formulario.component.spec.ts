@@ -2,7 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject } from 'rxjs';
+import { ReplaySubject, Subject } from 'rxjs';
+
+import { EscaparateGruposService } from '../escaparate-grupos/escaparate-grupos.service';
+import { TurnoPublico } from '../escaparate-grupos/horarios-grupos';
 
 import { environment } from '../../../../../environments/environment';
 
@@ -11,7 +14,7 @@ import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formu
 import { SolicitudClasePrueba } from './solicitud-clase-prueba';
 import { SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
 import { GeneradorValeService } from './escaparate-vale/generador-vale.service';
-import { DatosVale, formatearFechaVale } from './vale-clase-gratis';
+import { DatosVale, TEXTO_SIN_HORARIO, formatearFechaVale } from './vale-clase-gratis';
 
 describe('EscaparateReservaFormularioComponent', () => {
   let reserva: EscaparateReservaService;
@@ -20,10 +23,12 @@ describe('EscaparateReservaFormularioComponent', () => {
   let envios: SolicitudClasePrueba[];
   let respuesta: Subject<void>;
   let generador: jasmine.SpyObj<GeneradorValeService>;
+  let turnos: ReplaySubject<TurnoPublico[]>;
 
   beforeEach(() => {
     generador = jasmine.createSpyObj<GeneradorValeService>('GeneradorValeService', ['descargar']);
     generador.descargar.and.resolveTo();
+    turnos = new ReplaySubject<TurnoPublico[]>(1);
     envios = [];
     respuesta = new Subject<void>();
     const envio = {
@@ -39,6 +44,7 @@ describe('EscaparateReservaFormularioComponent', () => {
         EscaparateReservaService,
         { provide: SolicitudClasePruebaService, useValue: envio },
         { provide: GeneradorValeService, useValue: generador },
+        { provide: EscaparateGruposService, useValue: { turnos: () => turnos.asObservable() } },
       ],
     });
     reserva = TestBed.inject(EscaparateReservaService);
@@ -251,14 +257,21 @@ describe('EscaparateReservaFormularioComponent', () => {
       const nota = raiz.querySelector<HTMLElement>('[role="status"]')!;
       expect(nota.querySelector('.hecho-titulo')?.textContent?.trim()).toBe('Hecho, Ana Pérez');
       expect(nota.querySelector('.hecho-texto')?.textContent?.trim()).toBe(
-        'Te escribimos para acordar el día. Guarda tu vale y enséñalo al llegar.',
+        'Ya tienes tu clase gratis: ven a cualquier clase de tu grupo y enseña el vale al llegar.',
       );
       expect(document.activeElement).toBe(nota);
       expect(raiz.textContent).not.toContain('Hemos recibido');
       expect(raiz.textContent).not.toContain('Maqueta');
     });
 
-    it('éxito: el vale con Maki, sus tres filas, la nota y «Descargar vale»', async () => {
+    const turnosPilates: TurnoPublico[] = [
+      { diaSemana: 'LUNES', horaInicio: '19:00:00', horaFin: '20:00:00', tipoGrupo: 'Pilates' },
+      { diaSemana: 'MIERCOLES', horaInicio: '19:00:00', horaFin: '20:00:00', tipoGrupo: 'Pilates' },
+      { diaSemana: 'MARTES', horaInicio: '10:00:00', horaFin: '11:00:00', tipoGrupo: 'Pilates' },
+    ];
+
+    it('éxito: el vale con Maki, sus cuatro filas, la nota y «Descargar vale»', async () => {
+      turnos.next(turnosPilates);
       rellenar();
       reserva.elegirClase('pilates');
       fixture.detectChanges();
@@ -271,23 +284,59 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(filasVale()).toEqual([
         ['Para', 'Ana Pérez'],
         ['Clase', 'Pilates Balance'],
+        ['Horario', 'M 10:00–11:00 · L y X 19:00–20:00'],
         ['Pedido el', formatearFechaVale(new Date())],
       ]);
       expect(vale.querySelector('.nota')?.textContent?.trim()).toBe(
-        'Enséñalo en la escuela el día de tu clase. Sin permanencia y sin compromiso.',
+        'Enséñalo en la escuela cuando vengas a probar. Sin permanencia y sin compromiso.',
       );
       expect(botonDescargar()).toBeDefined();
       expect(vale.textContent).not.toMatch(/caduca|válido hasta|código|nº/i);
     });
 
-    it('con «Aún no lo sé» la clase del vale es «Por decidir»', async () => {
+    it('con «Aún no lo sé» la clase del vale es «Por decidir» y el horario remite a la web', async () => {
+      turnos.next(turnosPilates);
       rellenar();
       enviar();
       await responderBien();
       expect(filasVale()[1]).toEqual(['Clase', 'Por decidir']);
+      expect(filasVale()[2]).toEqual(['Horario', 'Consulta el horario en moiskimdo.es']);
+    });
+
+    it('si el grupo de la clase no tiene horario cargado, el horario remite a la web', async () => {
+      turnos.next(turnosPilates);
+      rellenar();
+      reserva.elegirClase('kick');
+      fixture.detectChanges();
+      enviar();
+      await responderBien();
+      expect(filasVale()[2]).toEqual(['Horario', TEXTO_SIN_HORARIO]);
+    });
+
+    it('si la carga de turnos falla, el vale sale igual con el horario remitido a la web', async () => {
+      turnos.error(new Error('sin red'));
+      rellenar();
+      reserva.elegirClase('pilates');
+      fixture.detectChanges();
+      enviar();
+      await responderBien();
+      expect(filasVale()[2]).toEqual(['Horario', TEXTO_SIN_HORARIO]);
+    });
+
+    it('si los turnos aún no han llegado, el horario remite a la web y se completa al llegar', async () => {
+      rellenar();
+      reserva.elegirClase('pilates');
+      fixture.detectChanges();
+      enviar();
+      await responderBien();
+      expect(filasVale()[2]).toEqual(['Horario', TEXTO_SIN_HORARIO]);
+      turnos.next(turnosPilates);
+      fixture.detectChanges();
+      expect(filasVale()[2]).toEqual(['Horario', 'M 10:00–11:00 · L y X 19:00–20:00']);
     });
 
     it('«Descargar vale» pide la imagen con los datos del vale', async () => {
+      turnos.next([{ diaSemana: 'viernes', horaInicio: '20:00', horaFin: '21:00', tipoGrupo: 'Kickboxing Light' }]);
       rellenar();
       reserva.elegirClase('kick');
       fixture.detectChanges();
@@ -299,6 +348,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(generador.descargar).toHaveBeenCalledOnceWith({
         nombre: 'Ana Pérez',
         clase: 'Kickboxing Light',
+        horario: 'V 20:00–21:00',
         fecha: formatearFechaVale(new Date()),
       } satisfies DatosVale);
       expect(raiz.querySelector('.sin-imagen')).toBeNull();
@@ -316,7 +366,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(aviso.textContent?.trim()).toBe('No se pudo crear la imagen. Haz una captura de pantalla del vale.');
       expect(aviso.getAttribute('role')).toBe('alert');
       expect(botonDescargar()!.disabled).toBeFalse();
-      expect(filasVale().length).toBe(3);
+      expect(filasVale().length).toBe(4);
     });
 
     it('el nombre se pinta como texto: «<b>» no se interpreta', async () => {
@@ -436,6 +486,14 @@ describe('EscaparateReservaFormularioComponent', () => {
       fixture.detectChanges();
       expect(raiz.querySelector('[role="status"]')).not.toBeNull();
       expect(form()).toBeNull();
+      // El vale pide los turnos al llegar (una sola vez): con ellos, su horario es el de la home.
+      http.expectOne(`${environment.apiUrl}/turnos/dto`).flush([
+        { diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:00', tipoGrupo: 'Taekwondo', rangoEdadMin: 4, rangoEdadMax: 12 },
+      ]);
+      fixture.detectChanges();
+      const filaHorario = raiz.querySelectorAll('app-escaparate-vale .fila')[2];
+      expect(filaHorario.querySelector('dt')?.textContent?.trim()).toBe('Horario');
+      expect(filaHorario.querySelector('dd')?.textContent?.trim()).toBe('L 17:00–18:00');
     });
 
     it('el valor del campo trampa viaja tal cual', () => {

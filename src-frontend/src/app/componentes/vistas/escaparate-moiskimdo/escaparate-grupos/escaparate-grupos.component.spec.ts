@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
 import { EscaparateGruposComponent } from './escaparate-grupos.component';
+import { EscaparateGruposService } from './escaparate-grupos.service';
 
 describe('EscaparateGruposComponent', () => {
   let http: HttpTestingController;
@@ -88,5 +89,28 @@ describe('EscaparateGruposComponent', () => {
     f.detectChanges();
     expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(5);
     expect(contextos).toEqual([true]);
+  });
+
+  it('el servicio comparte una sola petición entre quienes piden los turnos y reintenta tras un fallo', () => {
+    montar();
+    const servicio = TestBed.inject(EscaparateGruposService);
+    const recibidos: unknown[] = [];
+    servicio.turnos().subscribe((t) => recibidos.push(t));
+    servicio.turnos().subscribe((t) => recibidos.push(t));
+    // La del componente y las dos de aquí son una sola petición.
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
+    expect(recibidos.length).toBe(2);
+    servicio.turnos().subscribe((t) => recibidos.push(t));
+    http.expectNone((r) => r.url.endsWith('/turnos/dto'));
+    expect(recibidos.length).toBe(3);
+  });
+
+  it('un fallo de red no se guarda: la siguiente llamada vuelve a pedir', () => {
+    montar();
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).error(new ProgressEvent('error'));
+    let n = 0;
+    TestBed.inject(EscaparateGruposService).turnos().subscribe(() => n++);
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
+    expect(n).toBe(1);
   });
 });
