@@ -2,51 +2,49 @@
   <div class="escenario" #escenario>
     <!-- La cámara: los tres planos del travelling. Al cargar se acerca muy despacio (acercamiento de entrada). -->
     <div class="camara" #camara>
-      @if (!sinRecorrido) {
-        <!-- Las fotos del interior se piden en reposo tras la carga, una detrás de otra, para no competir con la fachada. -->
-        <!-- Al fondo, el tatami: es el suelo que se ve siempre a través de los dos pasos. -->
-        <div class="plano tatami" #tatami aria-hidden="true">
-          @if (pedidas() >= 2) {
-            <picture>
-              <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/tatami-movil-720.webp 720w, assets/media/escaparate/puerta/tatami-movil-1080.webp 1080w" sizes="max(192.6vw, 89vh)" width="1080" height="1896" />
-              <img
-                class="imagen"
-                srcset="assets/media/escaparate/puerta/tatami-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/tatami-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/tatami-escritorio-2560.webp 2560w"
-                sizes="max(150vw, 324.7vh)"
-                src="assets/media/escaparate/puerta/tatami-escritorio-1920.webp"
-                alt=""
-                width="1920"
-                height="1059"
-                decoding="async"
-                fetchpriority="low"
-                (load)="fotoTerminada('tatami', true)"
-                (error)="fotoTerminada('tatami', false)"
-              />
-            </picture>
-          }
-        </div>
-        <!-- El umbral: la puerta de cristal, con el paso al tatami recortado hasta el suelo. -->
-        <div class="plano umbral" #umbral aria-hidden="true">
-          @if (pedidas() >= 1) {
-            <picture>
-              <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(135.8vw, 62.8vh)" width="1080" height="2061" />
-              <img
-                class="imagen"
-                srcset="assets/media/escaparate/puerta/umbral-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/umbral-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/umbral-escritorio-2560.webp 2560w"
-                sizes="max(146.3vw, 316.6vh)"
-                src="assets/media/escaparate/puerta/umbral-escritorio-1920.webp"
-                alt=""
-                width="1920"
-                height="1171"
-                decoding="async"
-                fetchpriority="low"
-                (load)="fotoTerminada('umbral', true)"
-                (error)="fotoTerminada('umbral', false)"
-              />
-            </picture>
-          }
-        </div>
-      }
+      <!-- Con recorrido, las fotos del interior se piden en reposo tras la carga, una detrás de otra, para no competir con la fachada. Sin recorrido, se piden ya y quedan fijas tras el hueco. -->
+      <!-- Al fondo, el tatami: es el suelo que se ve siempre a través de los dos pasos. -->
+      <div class="plano tatami" #tatami aria-hidden="true">
+        @if (pedidas() >= 2) {
+          <picture>
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/tatami-movil-720.webp 720w, assets/media/escaparate/puerta/tatami-movil-1080.webp 1080w" sizes="max(192.6vw, 89vh)" width="1080" height="1896" />
+            <img
+              class="imagen"
+              srcset="assets/media/escaparate/puerta/tatami-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/tatami-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/tatami-escritorio-2560.webp 2560w"
+              sizes="max(150vw, 324.7vh)"
+              src="assets/media/escaparate/puerta/tatami-escritorio-1920.webp"
+              alt=""
+              width="1920"
+              height="1059"
+              decoding="async"
+              fetchpriority="low"
+              (load)="fotoTerminada('tatami', true)"
+              (error)="fotoTerminada('tatami', false)"
+            />
+          </picture>
+        }
+      </div>
+      <!-- El umbral: la puerta de cristal, con el paso al tatami recortado hasta el suelo. -->
+      <div class="plano umbral" #umbral aria-hidden="true">
+        @if (pedidas() >= 1) {
+          <picture>
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(135.8vw, 62.8vh)" width="1080" height="2061" />
+            <img
+              class="imagen"
+              srcset="assets/media/escaparate/puerta/umbral-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/umbral-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/umbral-escritorio-2560.webp 2560w"
+              sizes="max(146.3vw, 316.6vh)"
+              src="assets/media/escaparate/puerta/umbral-escritorio-1920.webp"
+              alt=""
+              width="1920"
+              height="1171"
+              decoding="async"
+              fetchpriority="low"
+              (load)="fotoTerminada('umbral', true)"
+              (error)="fotoTerminada('umbral', false)"
+            />
+          </picture>
+        }
+      </div>
       <!-- Desde la calle soleada el interior se ve oscuro; se abre al cruzar. -->
       <div class="luz penumbra" #penumbra aria-hidden="true"></div>
       <!-- La fachada, con la hoja pequeña abierta (hueco transparente): lo primero que se ve (LCP). -->

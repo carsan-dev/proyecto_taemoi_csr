@@ -26,6 +26,7 @@ import {
   pasoInercia,
   progresoPuerta,
   relativaABase,
+  TODAS_LISTAS,
   UMBRAL_INERCIA,
 } from './escaparate-puerta.animacion';
 
@@ -73,7 +74,8 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
  *
  * Las dos fotos del interior se piden en reposo tras la carga, una detrás de otra; mientras falta alguna, la cámara no
  * pasa de la fachada (por el hueco solo se ve el fondo oscuro). Con menos movimiento o ahorro de datos no hay
- * recorrido: la fachada fija con el titular y el botón, sin entrada animada y sin pedir las fotos del interior.
+ * recorrido: la fachada fija con el titular y el botón, sin entrada animada, y el interior (umbral y tatami) fijo tras el
+ * hueco, colocado una sola vez como en el fotograma 0.
  */
 @Component({
   selector: 'app-escaparate-puerta',
@@ -133,9 +135,15 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const consulta = (q: string) => (navegador ? (globalThis.matchMedia?.(q).matches ?? false) : false);
     const ahorroDatos = navegador && (globalThis.navigator as NavegadorConConexion | undefined)?.connection?.saveData === true;
     this.sinRecorrido = consulta('(prefers-reduced-motion: reduce)') || ahorroDatos;
-    if (navegador && !this.sinRecorrido) {
+    if (navegador) {
       this.consultaMovil = globalThis.matchMedia?.(CONSULTA_MOVIL);
-      afterNextRender(() => this.pedirFotosTrasCarga());
+      if (this.sinRecorrido) {
+        // Fijo: el interior se pide ya y se coloca una sola vez, como en el fotograma 0.
+        this.pedidas.set(PASOS.length);
+        afterNextRender(() => this.colocarInteriorFijo());
+      } else {
+        afterNextRender(() => this.pedirFotosTrasCarga());
+      }
     }
   }
 
@@ -223,6 +231,23 @@ export class EscaparatePuertaComponent implements OnDestroy {
         }
       });
     });
+  }
+
+  /**
+   * Sin recorrido: el umbral y el tatami detrás del hueco de la fachada, en su sitio del fotograma 0 (sin balanceo),
+   * escritos una sola vez. Sin escuchas de scroll ni de cambio de tamaño, sin requestAnimationFrame y sin will-change.
+   */
+  private colocarInteriorFijo(): void {
+    if (this.destruido) {
+      return;
+    }
+    this.medir();
+    if (!this.anchoEscenario || !this.altoEscenario) {
+      return;
+    }
+    const f = fotograma(this.escenaActual(), 0, TODAS_LISTAS, 1, false);
+    this.pintarPlano(this.umbral()?.nativeElement.style, f.umbral, SIN_BASE);
+    this.pintarPlano(this.tatami()?.nativeElement.style, f.tatami, SIN_BASE);
   }
 
   /** Tras la carga de la página (sin competir con la fachada), en el primer reposo del navegador. */

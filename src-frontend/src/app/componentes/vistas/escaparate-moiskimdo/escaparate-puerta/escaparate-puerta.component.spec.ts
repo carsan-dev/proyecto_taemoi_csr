@@ -305,17 +305,32 @@ describe('EscaparatePuertaComponent', () => {
         spyOnProperty(navigator as Navigator & { connection?: unknown }, 'connection').and.returnValue({ saveData: true }),
     ],
   ] as const) {
-    it(`con ${caso}: fachada fija, sin recorrido, sin fotos del paso, sin pintar y sin animaciones de entrada`, async () => {
+    it(`con ${caso}: fachada fija, interior fijo tras el hueco, sin recorrido ni animaciones de entrada`, async () => {
       preparar();
+      spyOn(Element.prototype, 'getBoundingClientRect').and.returnValue({ width: 1440, height: 900 } as DOMRect);
+      const raf = spyOn(globalThis, 'requestAnimationFrame').and.callThrough();
       const { componente, raiz } = montar();
       expect(raiz.classList).toContain('sin-recorrido');
-      for (const selector of ['.umbral', '.tatami']) {
-        expect(raiz.querySelector(selector)).withContext(selector).toBeNull();
+      // El umbral y el tatami están, con su foto, colocados como en el fotograma 0 y sin will-change.
+      const f0 = fotograma(montarEscena('escritorio', 1440, 900), 0, undefined, 1, false);
+      for (const plano of ['umbral', 'tatami'] as const) {
+        const el = capa(raiz, `.${plano}`);
+        expect(el.querySelector('img')).withContext(plano).not.toBeNull();
+        const t = leer(el.style.transform);
+        expect(t.escala).withContext(plano).toBeCloseTo(f0[plano].escala, 4);
+        expect(t.x).withContext(plano).toBeCloseTo(f0[plano].x, 1);
+        expect(t.y).withContext(plano).toBeCloseTo(f0[plano].y, 1);
+        expect(el.style.opacity).withContext(plano).toBe('1');
+        expect(el.style.willChange).withContext(plano).toBe('');
       }
       await esperar();
-      expect(enReposo.length).withContext('no precarga las fotos del paso').toBe(0);
+      expect(enReposo.length).withContext('no espera al reposo').toBe(0);
       componente.pintar(0.5);
-      for (const selector of CAPAS_PINTADAS.filter((s) => raiz.querySelector(s))) {
+      expect(raf).withContext('sin rAF').not.toHaveBeenCalled();
+      const fijo = capa(raiz, '.umbral').style.transform;
+      componente.pintar(1);
+      expect(capa(raiz, '.umbral').style.transform).withContext('no se mueve').toBe(fijo);
+      for (const selector of ['.fachada', '.penumbra', '.destello', '.texto-a', '.texto-b', '.aviso']) {
         expect(capa(raiz, selector).getAttribute('style')).withContext(selector).toBeNull();
       }
       for (const selector of ['.camara', '.texto-a .a', '.entrada-cta', '.vaiven']) {
