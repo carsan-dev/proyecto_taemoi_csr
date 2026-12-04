@@ -1,0 +1,41 @@
+@use '../estilos/comun' as *;
+
+:host {
+  position: relative;
+  display: block;
+  background: #fff;
+  color: $negro;
+  padding: 30px 18px 26px;
+  box-shadow:
+    0 10px 24px rgba(8, 26, 64, 0.38),
+    0 2px 4px rgba(8, 26, 64, 0.25);
+  @media (min-width: $bp-tablet) {
+    padding: 40px 36px 34px;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: 48px 48px 40px;
+  }
+}
+:host(.papel) {
+  background: $papel;
+}
+:host(:not(:first-child)) {
+  margin-top: 44px;
+}
+.chincheta {
+  position: absolute;
+  top: -9px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  z-index: 3;
+  background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+}
+.i {
+  left: 22px;
+}
+.d {
+  right: 22px;
+}
+  

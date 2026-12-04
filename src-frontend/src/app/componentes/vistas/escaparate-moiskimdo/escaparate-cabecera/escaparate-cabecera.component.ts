@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink } from '@angular/router';
+import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
@@ -20,12 +20,13 @@ const CONSULTA_ESCRITORIO = '(min-width: 960px)';
 
 /**
  * Cabecera de la home: transparente sobre la puerta y sólida (negra) una vez pasada. En móvil el botón «Menú» despliega
- * un panel a todo el ancho bajo la cabecera.
+ * un panel a todo el ancho bajo la cabecera. En las páginas interiores va siempre sólida, la marca enlaza a la home y el
+ * enlace de la página actual lleva `aria-current="page"`.
  */
 @Component({
   selector: 'app-escaparate-cabecera',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-cabecera.component.html',
   styleUrl: './escaparate-cabecera.component.scss',
@@ -39,6 +40,9 @@ export class EscaparateCabeceraComponent {
 
   /** La puerta ya quedó atrás: fondo sólido. */
   readonly solida = input(false);
+
+  /** En las páginas interiores la marca lleva a la home (en la home es solo texto). */
+  readonly marcaEnlace = input(false);
 
   /** Panel del menú móvil desplegado (con él abierto la cabecera es siempre sólida). */
   readonly abierto = signal(false);

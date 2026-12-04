@@ -9,6 +9,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, Scroll } from '@angular/router';
+import { filter } from 'rxjs';
 
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
 import { RedireccionEscaparateService } from '../../../servicios/generales/redireccion-escaparate.service';
@@ -24,6 +26,7 @@ import { EscaparatePuertaComponent } from './escaparate-puerta/escaparate-puerta
 import { EscaparateQuienComponent } from './escaparate-quien/escaparate-quien.component';
 import { EscaparateReservaComponent } from './escaparate-reserva/escaparate-reserva.component';
 import { EscaparateReservaService } from './escaparate-reserva.service';
+import { FRAGMENTO_RESERVA } from './interior/escaparate-reserva-interior.service';
 import { EscaparateResenasComponent } from './escaparate-resenas/escaparate-resenas.component';
 
 /**
@@ -90,6 +93,22 @@ export class EscaparateMoiskimdoComponent {
     this.authService.rolesCambio.pipe(takeUntilDestroyed()).subscribe((roles) => this.redirigir(roles));
 
     afterNextRender(() => this.escucharScroll());
+    this.llegarALaReserva();
+  }
+
+  /**
+   * Se llega con `/#reserva` (el botón «Pide tu clase gratis» de una página interior): el desplazamiento genérico al
+   * ancla (`RouteScrollCoordinator`) no conoce la cabecera de la home ni el `scroll-margin` del panel y lo deja debajo
+   * de ella. Justo después se corrige con el mismo desplazamiento que usan los botones de la home.
+   */
+  private llegarALaReserva(): void {
+    inject(Router)
+      .events.pipe(
+        filter((e): e is Scroll => e instanceof Scroll && e.routerEvent.url.endsWith(`#${FRAGMENTO_RESERVA}`)),
+        takeUntilDestroyed()
+      )
+      // El genérico desplaza en el siguiente fotograma; esta corrección va en el de después y manda.
+      .subscribe(() => requestAnimationFrame(() => requestAnimationFrame(() => this.reserva.irAReserva())));
   }
 
   private redirigir(roles: string[]): void {

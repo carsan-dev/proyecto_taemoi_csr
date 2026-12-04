@@ -4,11 +4,15 @@
   [class.con-menu]="abierto()"
   (keydown.escape)="alEscape()"
 >
-  <span class="marca">Moi's Kim Do</span>
+  @if (marcaEnlace()) {
+    <a class="marca" routerLink="/">Moi's Kim Do</a>
+  } @else {
+    <span class="marca">Moi's Kim Do</span>
+  }
   <nav class="menu" aria-label="Principal">
-    <a routerLink="/horarios">Horarios</a>
-    <a routerLink="/tarifas">Tarifas</a>
-    <a routerLink="/contacto">Contacto</a>
+    <a routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page">Horarios</a>
+    <a routerLink="/tarifas" routerLinkActive ariaCurrentWhenActive="page">Tarifas</a>
+    <a routerLink="/contacto" routerLinkActive ariaCurrentWhenActive="page">Contacto</a>
     <a routerLink="/login">Acceder</a>
     <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
   </nav>
@@ -23,9 +27,9 @@
     {{ abierto() ? 'Cerrar' : 'Menú' }}
   </button>
   <nav id="menu-movil" class="panel" aria-label="Principal" [hidden]="!abierto()">
-    <a routerLink="/horarios" (click)="cerrar()">Horarios</a>
-    <a routerLink="/tarifas" (click)="cerrar()">Tarifas</a>
-    <a routerLink="/contacto" (click)="cerrar()">Contacto</a>
+    <a routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Horarios</a>
+    <a routerLink="/tarifas" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Tarifas</a>
+    <a routerLink="/contacto" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Contacto</a>
     <a routerLink="/login" (click)="cerrar()">Acceder</a>
     <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
   </nav>

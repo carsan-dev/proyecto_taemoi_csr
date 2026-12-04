@@ -1,0 +1,42 @@
+@use '../estilos/comun' as *;
+@use '../estilos/fuentes' as *;
+
+@include fuentes;
+
+// El lienzo de las páginas interiores: el mismo tablón azul de la home.
+:host {
+  display: block;
+  position: relative;
+  background: $azul;
+  color: #fff;
+  font-family: $f-cuerpo;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  caret-color: $naranja;
+  overflow-x: clip;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+
+// La cabecera se monta 60 px sobre lo que sigue (en la home, sobre la puerta): aquí se le deja su hueco.
+.cabeza {
+  padding: calc(60px + 44px) 0 30px;
+  h1 {
+    font-size: clamp(2.75rem, 11vw, 4.75rem);
+  }
+  .entrada {
+    margin-top: 14px;
+    max-width: 44ch;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #fff;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: calc(60px + 64px) 0 40px;
+  }
+}
+.contenido {
+  padding-bottom: 72px;
+}

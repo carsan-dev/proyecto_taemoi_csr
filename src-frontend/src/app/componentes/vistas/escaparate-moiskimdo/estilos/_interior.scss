@@ -1,0 +1,183 @@
+@use 'comun' as *;
+
+// Piezas de las páginas interiores (Horarios, Tarifas, Contacto). Cada página las incluye en sus estilos.
+
+// Tinta secundaria sobre blanco y papel (8,2:1).
+$tinta-2: #4a4f57;
+
+// Estados de plaza: tinta oscura sobre fondo suave (AA sobre el fondo de la pastilla).
+$libre: #17663a;
+$libre-fondo: #e2f3e7;
+$pocas: #7a4a00;
+$pocas-fondo: #fff0bf;
+$lleno: #a50d25;
+$lleno-fondo: #fde4e8;
+
+@mixin vh {
+  .vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@mixin icono {
+  .icono {
+    width: 1.1em;
+    height: 1.1em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+// Chips de radio («¿Quién viene?» sobre el tablón azul; sobre la hoja, en negro como el formulario de reserva).
+@mixin chips {
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .chip {
+    position: relative;
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    span {
+      display: inline-flex;
+      align-items: center;
+      min-height: 52px;
+      padding: 0 20px;
+      border: 2px solid #fff;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      transition:
+        background-color 0.14s,
+        color 0.14s;
+    }
+    input:hover + span {
+      background: rgba(18, 18, 18, 0.35);
+    }
+    input:checked + span {
+      background: $amarillo;
+      border-color: $amarillo;
+      color: $negro;
+    }
+    input:focus-visible + span {
+      outline: 3px solid $amarillo;
+      outline-offset: 2px;
+    }
+  }
+  .en-hoja .chip {
+    span {
+      border-color: $negro;
+      color: $negro;
+      min-height: 48px;
+      padding: 0 16px;
+      font-size: 1rem;
+      gap: 8px;
+    }
+    input:hover + span {
+      background: $papel;
+    }
+    input:checked + span {
+      background: $negro;
+      border-color: $negro;
+      color: #fff;
+    }
+    input:focus-visible + span {
+      outline-color: $negro;
+    }
+  }
+}
+
+// Lo que va dentro de una hoja clavada (contenido proyectado en `app-escaparate-hoja`).
+@mixin hoja-contenido {
+  .hoja-h2 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    font-size: clamp(1.6rem, 6vw, 2.2rem);
+    text-wrap: balance;
+  }
+  .sub {
+    margin-top: 6px;
+    color: $tinta-2;
+  }
+  .pie-hoja {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 2px solid $negro;
+    display: grid;
+    gap: 6px;
+    color: $tinta-2;
+    p {
+      max-width: 70ch;
+    }
+    a {
+      color: $negro;
+      font-weight: 700;
+    }
+  }
+  // Botones de las hojas (negro y contorno): el naranja queda solo para «Pide tu clase gratis».
+  .boton-negro,
+  .boton-contorno {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 22px;
+    border-radius: 14px;
+    font: 700 1.0625rem/1.2 $f-cuerpo;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 0.14s,
+      color 0.14s,
+      transform 0.14s ease-out;
+    &:active {
+      transform: translateY(1px) scale(0.98);
+    }
+  }
+  .boton-negro {
+    background: $negro;
+    color: #fff;
+    border: 2px solid $negro;
+    &:hover {
+      background: #2c2c2c;
+    }
+  }
+  .boton-contorno {
+    background: #fff;
+    color: $negro;
+    border: 2px solid $negro;
+    &:hover {
+      background: $papel;
+    }
+  }
+  // Sobre el papel, el foco amarillo no se ve: negro.
+  .en-hoja {
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline-color: $negro;
+    }
+  }
+}
