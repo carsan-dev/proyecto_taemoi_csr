@@ -2,6 +2,8 @@
 @use '../estilos/fuentes' as *;
 
 @include fuentes;
+// Antes que el :host: la base hereda la tipografía (`:host { font-family: inherit }`) y aquí se fija la del lienzo.
+@include base;
 
 // El lienzo de las páginas interiores: el mismo tablón azul de la home.
 :host {
@@ -16,7 +18,6 @@
   overflow-x: clip;
 }
 
-@include base;
 @include envoltorio;
 @include titulo;
 
