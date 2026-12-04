@@ -8,7 +8,7 @@
 export type JuegoFotogramas = 'escritorio' | 'movil';
 
 /** Fotogramas de cada juego (`f-001.webp` … `f-0NN.webp`). */
-export const FOTOGRAMAS: Readonly<Record<JuegoFotogramas, number>> = { escritorio: 90, movil: 80 };
+export const FOTOGRAMAS: Readonly<Record<JuegoFotogramas, number>> = { escritorio: 150, movil: 130 };
 
 /** Pantallas que usan el juego vertical (se decide una vez, al iniciar). */
 export const CONSULTA_MOVIL = '(max-width: 767px), (orientation: portrait)';
@@ -107,6 +107,26 @@ export function pasoInercia(actual: number, objetivo: number, dt: number, tau = 
     return actual;
   }
   return actual + (objetivo - actual) * (1 - Math.exp(-dt / tau));
+}
+
+/**
+ * Distancia (en fotogramas) al objetivo por debajo de la cual la posición pintada se lleva hacia el fotograma entero más
+ * cercano a la posición final: así, al detenerse el scroll, no queda una doble imagen entre dos fotogramas.
+ */
+export const UMBRAL_ASENTAMIENTO = 0.25;
+
+/**
+ * Posición que se dibuja: la inercial (`actual`) mientras está lejos del objetivo; al acercarse a menos de `umbral`
+ * fotogramas se mezcla, de forma continua, con `round(objetivo)`, y al llegar (distancia 0) es exactamente ese entero.
+ * Con el scroll quieto el fotograma al que se asienta es el mismo que el más cercano al objetivo.
+ */
+export function posicionAsentada(actual: number, objetivo: number, umbral = UMBRAL_ASENTAMIENTO): number {
+  const distancia = Math.abs(objetivo - actual);
+  if (!(distancia < umbral)) {
+    return actual;
+  }
+  const entero = Math.round(objetivo);
+  return actual + (entero - actual) * (1 - distancia / umbral);
 }
 
 /**

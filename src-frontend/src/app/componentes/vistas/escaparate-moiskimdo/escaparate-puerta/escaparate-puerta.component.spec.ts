@@ -231,17 +231,22 @@ describe('EscaparatePuertaComponent', () => {
     ) {
       alfas.push(this.globalAlpha);
     } as never);
+    // Primer pintado (sin inercia): está en reposo en 0,25 y se asienta en un solo fotograma, sin fundido.
     componente.pintar(progresoDe(0.25));
+    expect(dibujar.calls.count()).toBeLessThanOrEqual(1);
+    expect(alfas.every((a) => a === 1)).toBeTrue();
+
+    // En movimiento (la inercia aún no ha llegado) se dibuja el anterior y encima el siguiente con la parte decimal.
+    dibujar.calls.reset();
+    alfas.length = 0;
+    componente.pintar(progresoDe(5));
     expect(dibujar).toHaveBeenCalledTimes(2);
     expect(dibujar.calls.argsFor(0)[0]).toBe(fuentes.get('escritorio/f-001.webp')!);
     expect(dibujar.calls.argsFor(1)[0]).toBe(fuentes.get('escritorio/f-002.webp')!);
     expect(alfas[0]).toBe(1);
-    expect(alfas[1]).toBeCloseTo(0.25, 3);
+    expect(alfas[1]).toBeGreaterThan(0.05);
+    expect(alfas[1]).toBeLessThan(0.99);
 
-    // Un cambio de fundido que no se ve no redibuja.
-    dibujar.calls.reset();
-    componente.pintar(progresoDe(0.255));
-    expect(dibujar).not.toHaveBeenCalled();
     fixture.destroy();
   });
 

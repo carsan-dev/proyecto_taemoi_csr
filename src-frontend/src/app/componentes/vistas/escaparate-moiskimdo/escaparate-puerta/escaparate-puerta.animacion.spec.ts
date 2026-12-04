@@ -6,6 +6,7 @@ import {
   indiceFotograma,
   ordenPrecarga,
   pasoInercia,
+  posicionAsentada,
   posicionFotograma,
   progresoPuerta,
   rutaFotograma,
@@ -263,6 +264,47 @@ describe('Animación de «La puerta» (funciones puras)', () => {
 
     it('null si no hay ninguno cargado', () => {
       expect(fotogramaCercano(4, cargados(10, []))).toBeNull();
+    });
+  });
+
+  describe('posicionAsentada', () => {
+    it('lejos del objetivo deja la posición inercial tal cual', () => {
+      expect(posicionAsentada(10.3, 12.9)).toBe(10.3);
+    });
+
+    it('en reposo (distancia 0) es siempre un entero: el más cercano al objetivo', () => {
+      for (const objetivo of [0, 3.2, 3.5, 3.51, 57.49, 149]) {
+        const r = posicionAsentada(objetivo, objetivo);
+        expect(Number.isInteger(r)).withContext(`${objetivo}`).toBeTrue();
+        expect(r).toBe(Math.round(objetivo));
+      }
+    });
+
+    it('es continua: sin saltos al cruzar el umbral ni al llegar', () => {
+      const objetivo = 40.5;
+      let anterior = posicionAsentada(objetivo - 1, objetivo);
+      for (let d = 1; d >= 0; d -= 0.001) {
+        const r = posicionAsentada(objetivo - d, objetivo);
+        expect(Math.abs(r - anterior)).withContext(`d=${d}`).toBeLessThan(0.01);
+        anterior = r;
+      }
+    });
+
+    it('con la inercia convergiendo termina en un entero y no se pasa del fotograma al que se asienta', () => {
+      let actual = 10;
+      const objetivo = 20.5;
+      for (let i = 0; i < 400; i++) {
+        actual = pasoInercia(actual, objetivo, 16);
+      }
+      const r = posicionAsentada(Math.abs(objetivo - actual) < 1e-9 ? objetivo : actual, objetivo);
+      expect(Number.isInteger(r)).toBeTrue();
+      expect(r).toBe(Math.round(objetivo));
+    });
+
+    it('si el objetivo ya es entero no se mueve', () => {
+      expect(posicionAsentada(7, 7)).toBe(7);
+      expect(posicionAsentada(6.9, 7)).toBeGreaterThan(6.9);
+      expect(posicionAsentada(6.9, 7)).toBeLessThanOrEqual(7);
     });
   });
 

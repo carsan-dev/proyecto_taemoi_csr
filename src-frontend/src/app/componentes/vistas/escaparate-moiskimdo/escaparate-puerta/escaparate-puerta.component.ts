@@ -23,6 +23,7 @@ import {
   JuegoFotogramas,
   ordenPrecarga,
   pasoInercia,
+  posicionAsentada,
   posicionFotograma,
   progresoPuerta,
   rutaFotograma,
@@ -209,7 +210,10 @@ export class EscaparatePuertaComponent implements OnDestroy {
     }
     this.pintado = p;
     this.instante = ahora;
-    this.posicion = posicionFotograma(p, this.cargados.length);
+    this.posicion = posicionAsentada(
+      posicionFotograma(p, this.cargados.length),
+      posicionFotograma(this.objetivo, this.cargados.length)
+    );
     this.dibujar();
     this.pintarTextos(estadoPuerta(p));
     if (p !== this.objetivo) {
