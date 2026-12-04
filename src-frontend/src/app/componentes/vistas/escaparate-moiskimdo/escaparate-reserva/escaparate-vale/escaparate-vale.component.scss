@@ -1,0 +1,152 @@
+@use '../../estilos/comun' as *;
+
+// El vale como un tique: franja azul con Maki arriba, corte discontinuo con muescas y tres filas debajo. Va sobre el
+// panel negro de la reserva (las muescas son de ese negro). Lo mismo se dibuja en el PNG de `vale-clase-gratis.ts`.
+
+$secundario: #3d4350;
+$corte: #b9c3d3;
+$separador: #e6e8ee;
+
+:host {
+  display: block;
+  color: $negro;
+}
+
+@include base;
+@include boton;
+@include sin-movimiento;
+
+.vale {
+  position: relative;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.cabeza {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 16px;
+  background: $azul;
+  color: #fff;
+  @media (min-width: $bp-escritorio) {
+    gap: 18px;
+    padding: 22px 24px;
+  }
+}
+
+.maki {
+  flex: 0 0 auto;
+  width: 68px;
+  height: 68px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #fff;
+  object-fit: contain;
+  @media (min-width: $bp-escritorio) {
+    width: 88px;
+    height: 88px;
+  }
+}
+
+.marca {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.titulo-vale {
+  margin-top: 2px;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: clamp(1.45rem, 6.4vw, 2rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+// La línea de corte, con una muesca a cada lado.
+.corte {
+  position: relative;
+  height: 0;
+  margin: 0 18px;
+  border-top: 2px dashed $corte;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -12px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: $negro;
+  }
+  &::before {
+    left: -29px;
+  }
+  &::after {
+    right: -29px;
+  }
+}
+
+.cuerpo {
+  padding: 8px 16px 18px;
+  @media (min-width: $bp-escritorio) {
+    padding: 10px 24px 22px;
+  }
+}
+
+.filas {
+  margin: 0;
+}
+
+.fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  & + & {
+    border-top: 1px solid $separador;
+  }
+  dt {
+    flex: 0 0 auto;
+    font-weight: 500;
+    color: $secundario;
+  }
+  dd {
+    min-width: 0;
+    margin: 0;
+    font-weight: 700;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
+
+.nota {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: $secundario;
+}
+
+.descargar {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 22px;
+  font-size: 1.125rem;
+  box-shadow: none;
+  &[aria-busy='true'] {
+    cursor: progress;
+    opacity: 0.8;
+  }
+}
+
+.sin-imagen {
+  margin-top: 10px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}

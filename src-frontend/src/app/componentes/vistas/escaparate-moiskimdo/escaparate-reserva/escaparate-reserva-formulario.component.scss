@@ -200,22 +200,44 @@ fieldset {
   }
 }
 
+// Hecho: la nota amarilla y, debajo, el vale. Entran juntos, una vez y sin prisa.
+.hecho {
+  animation: hecho-entra 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hecho-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 .nota-hecho {
   background: $amarillo;
   transform: rotate(-1deg);
-  display: flex;
-  align-items: center;
-  gap: 10px;
   // Recibe el foco por programa al aparecer (no es un control): sin anillo.
   &:focus {
     outline: none;
   }
-  p {
-    font-family: $f-mano;
-    font-weight: 400;
-    font-size: 1.7rem;
-    line-height: 1.15;
-  }
+}
+
+.hecho-titulo {
+  font-family: $f-mano;
+  font-weight: 400;
+  font-size: 1.9rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.hecho-texto {
+  margin-top: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.vale {
+  margin-top: 28px;
 }
 
 // Campo trampa: fuera de la vista pero presente (un bot lo rellena); ni `display: none` ni `type="hidden"`.

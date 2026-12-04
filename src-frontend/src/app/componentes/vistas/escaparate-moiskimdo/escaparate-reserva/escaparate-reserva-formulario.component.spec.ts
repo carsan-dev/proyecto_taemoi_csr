@@ -10,6 +10,8 @@ import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
 import { SolicitudClasePrueba } from './solicitud-clase-prueba';
 import { SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
+import { GeneradorValeService } from './escaparate-vale/generador-vale.service';
+import { DatosVale, formatearFechaVale } from './vale-clase-gratis';
 
 describe('EscaparateReservaFormularioComponent', () => {
   let reserva: EscaparateReservaService;
@@ -17,8 +19,11 @@ describe('EscaparateReservaFormularioComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<EscaparateReservaFormularioComponent>>;
   let envios: SolicitudClasePrueba[];
   let respuesta: Subject<void>;
+  let generador: jasmine.SpyObj<GeneradorValeService>;
 
   beforeEach(() => {
+    generador = jasmine.createSpyObj<GeneradorValeService>('GeneradorValeService', ['descargar']);
+    generador.descargar.and.resolveTo();
     envios = [];
     respuesta = new Subject<void>();
     const envio = {
@@ -29,7 +34,12 @@ describe('EscaparateReservaFormularioComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [EscaparateReservaFormularioComponent],
-      providers: [provideRouter([]), EscaparateReservaService, { provide: SolicitudClasePruebaService, useValue: envio }],
+      providers: [
+        provideRouter([]),
+        EscaparateReservaService,
+        { provide: SolicitudClasePruebaService, useValue: envio },
+        { provide: GeneradorValeService, useValue: generador },
+      ],
     });
     reserva = TestBed.inject(EscaparateReservaService);
     fixture = TestBed.createComponent(EscaparateReservaFormularioComponent);
@@ -219,20 +229,105 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(envios.length).toBe(1);
     });
 
-    it('éxito: oculta el formulario y muestra la nota con role="status" y el foco en ella', async () => {
-      rellenar();
-      enviar();
+    const responderBien = async () => {
       respuesta.next();
       respuesta.complete();
       await fixture.whenStable();
       fixture.detectChanges();
+    };
+    const filasVale = () =>
+      Array.from(raiz.querySelectorAll('app-escaparate-vale .fila')).map((fila) => [
+        fila.querySelector('dt')?.textContent?.trim(),
+        fila.querySelector('dd')?.textContent?.trim(),
+      ]);
+    const botonDescargar = () =>
+      Array.from(raiz.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Descargar vale');
+
+    it('éxito: sin formulario, «Hecho, {nombre}» con role="status" y el foco en la nota', async () => {
+      rellenar();
+      enviar();
+      await responderBien();
       expect(form()).toBeNull();
       const nota = raiz.querySelector<HTMLElement>('[role="status"]')!;
-      expect(nota.textContent?.trim()).toBe(
-        'Hemos recibido tu solicitud. Te escribiremos para confirmar el grupo y el horario.',
+      expect(nota.querySelector('.hecho-titulo')?.textContent?.trim()).toBe('Hecho, Ana Pérez');
+      expect(nota.querySelector('.hecho-texto')?.textContent?.trim()).toBe(
+        'Te escribimos para acordar el día. Guarda tu vale y enséñalo al llegar.',
       );
       expect(document.activeElement).toBe(nota);
+      expect(raiz.textContent).not.toContain('Hemos recibido');
       expect(raiz.textContent).not.toContain('Maqueta');
+    });
+
+    it('éxito: el vale con Maki, sus tres filas, la nota y «Descargar vale»', async () => {
+      rellenar();
+      reserva.elegirClase('pilates');
+      fixture.detectChanges();
+      enviar();
+      await responderBien();
+      const vale = raiz.querySelector<HTMLElement>('app-escaparate-vale')!;
+      expect(vale.querySelector('img')?.getAttribute('src')).toBe('assets/media/escaparate/maki-invitar-3d.webp');
+      expect(vale.querySelector('.marca')?.textContent?.trim()).toBe("Moi's Kim Do");
+      expect(vale.querySelector('.titulo-vale')?.textContent?.trim()).toBe('Vale por una clase gratis');
+      expect(filasVale()).toEqual([
+        ['Para', 'Ana Pérez'],
+        ['Clase', 'Pilates Balance'],
+        ['Pedido el', formatearFechaVale(new Date())],
+      ]);
+      expect(vale.querySelector('.nota')?.textContent?.trim()).toBe(
+        'Enséñalo en la escuela el día de tu clase. Sin permanencia y sin compromiso.',
+      );
+      expect(botonDescargar()).toBeDefined();
+      expect(vale.textContent).not.toMatch(/caduca|válido hasta|código|nº/i);
+    });
+
+    it('con «Aún no lo sé» la clase del vale es «Por decidir»', async () => {
+      rellenar();
+      enviar();
+      await responderBien();
+      expect(filasVale()[1]).toEqual(['Clase', 'Por decidir']);
+    });
+
+    it('«Descargar vale» pide la imagen con los datos del vale', async () => {
+      rellenar();
+      reserva.elegirClase('kick');
+      fixture.detectChanges();
+      enviar();
+      await responderBien();
+      botonDescargar()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(generador.descargar).toHaveBeenCalledOnceWith({
+        nombre: 'Ana Pérez',
+        clase: 'Kickboxing Light',
+        fecha: formatearFechaVale(new Date()),
+      } satisfies DatosVale);
+      expect(raiz.querySelector('.sin-imagen')).toBeNull();
+    });
+
+    it('si no se puede crear la imagen, avisa bajo el botón y el vale sigue ahí', async () => {
+      generador.descargar.and.rejectWith(new Error('sin lienzo'));
+      rellenar();
+      enviar();
+      await responderBien();
+      botonDescargar()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const aviso = raiz.querySelector<HTMLElement>('.sin-imagen')!;
+      expect(aviso.textContent?.trim()).toBe('No se pudo crear la imagen. Haz una captura de pantalla del vale.');
+      expect(aviso.getAttribute('role')).toBe('alert');
+      expect(botonDescargar()!.disabled).toBeFalse();
+      expect(filasVale().length).toBe(3);
+    });
+
+    it('el nombre se pinta como texto: «<b>» no se interpreta', async () => {
+      escribir('nombre', '<b>Ana</b>');
+      escribir('contacto', '625752354');
+      enviar();
+      await responderBien();
+      expect(raiz.querySelector('[role="status"] b')).toBeNull();
+      expect(raiz.querySelector('app-escaparate-vale b')).toBeNull();
+      expect(raiz.querySelector('.hecho-titulo')?.textContent?.trim()).toBe('Hecho, <b>Ana</b>');
+      expect(filasVale()[0]).toEqual(['Para', '<b>Ana</b>']);
     });
 
     it('un cierre sin respuesta no cuenta como enviado', () => {

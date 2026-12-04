@@ -26,6 +26,8 @@ import {
   validarSolicitud,
 } from './solicitud-clase-prueba';
 import { SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
+import { EscaparateValeComponent } from './escaparate-vale/escaparate-vale.component';
+import { NOMBRES_CLASE } from './vale-clase-gratis';
 
 type Estado = 'editando' | 'enviando' | 'fallo' | 'hecho';
 
@@ -34,11 +36,11 @@ const SIN_ERRORES: ErroresFormulario = { nombre: false, contacto: false, edad: f
 /** Chips de «¿Qué clase te interesa?», en el orden de la maqueta. */
 const CLASES: ReadonlyArray<{ valor: ClaseEscaparate; texto: string }> = [
   { valor: 'nose', texto: 'Aún no lo sé' },
-  { valor: 'tkd-inf', texto: 'Taekwondo infantil' },
-  { valor: 'tkd', texto: 'Taekwondo' },
-  { valor: 'kick', texto: 'Kickboxing Light' },
-  { valor: 'pilates', texto: 'Pilates Balance' },
-  { valor: 'dpf', texto: 'Defensa personal femenina' },
+  { valor: 'tkd-inf', texto: NOMBRES_CLASE['tkd-inf'] },
+  { valor: 'tkd', texto: NOMBRES_CLASE.tkd },
+  { valor: 'kick', texto: NOMBRES_CLASE.kick },
+  { valor: 'pilates', texto: NOMBRES_CLASE.pilates },
+  { valor: 'dpf', texto: NOMBRES_CLASE.dpf },
 ];
 
 /**
@@ -49,7 +51,7 @@ const CLASES: ReadonlyArray<{ valor: ClaseEscaparate; texto: string }> = [
 @Component({
   selector: 'app-escaparate-reserva-formulario',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, EscaparateValeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-reserva-formulario.component.html',
   styleUrl: './escaparate-reserva-formulario.component.scss',
@@ -75,6 +77,8 @@ export class EscaparateReservaFormularioComponent {
   });
 
   protected readonly estado = signal<Estado>('editando');
+  /** Lo que lleva el vale tras el envío: solo en memoria, mientras dura la página. */
+  protected readonly vale = signal<{ nombre: string; clase: ClaseEscaparate; fecha: Date } | null>(null);
   /** Hasta el primer «Pedir mi clase gratis» no se marca nada. */
   private readonly intentado = signal(false);
 
@@ -119,6 +123,7 @@ export class EscaparateReservaFormularioComponent {
       .subscribe({
         error: () => this.estado.set('fallo'),
         next: () => {
+          this.vale.set({ nombre: solicitud.nombre, clase: solicitud.clase, fecha: new Date() });
           this.estado.set('hecho');
           // El formulario desaparece con el foco dentro: se lleva a la nota para que se lea y no se pierda.
           afterNextRender(() => this.notaHecho()?.nativeElement.focus(), { injector: this.injector });

@@ -137,7 +137,13 @@
     </p>
   </form>
 } @else {
-  <div class="nota-hecho" role="status" tabindex="-1" #notaHecho>
-    <p>Hemos recibido tu solicitud. Te escribiremos para confirmar el grupo y el horario.</p>
+  <div class="hecho">
+    <div class="nota-hecho" role="status" tabindex="-1" #notaHecho>
+      <p class="hecho-titulo">Hecho, {{ vale()?.nombre }}</p>
+      <p class="hecho-texto">Te escribimos para acordar el día. Guarda tu vale y enséñalo al llegar.</p>
+    </div>
+    @if (vale(); as datos) {
+      <app-escaparate-vale class="vale" [nombre]="datos.nombre" [clase]="datos.clase" [fecha]="datos.fecha" />
+    }
   </div>
 }
