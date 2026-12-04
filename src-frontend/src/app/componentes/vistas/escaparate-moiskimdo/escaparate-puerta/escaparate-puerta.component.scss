@@ -12,7 +12,7 @@
 $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
 
 // Con recorrido, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
-// es el progreso del paso por la puerta (fachada, puerta abierta, umbral y tatami, encadenadas). Sin recorrido (menos
+// es el progreso del paso por la puerta (fachada, umbral y tatami, encadenadas). Sin recorrido (menos
 // movimiento o ahorro de datos), la altura del escenario.
 .puerta {
   position: relative;
@@ -54,10 +54,10 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   object-fit: cover;
 }
 
-// El componente escribe en las capas de foto translate + scale con el origen arriba a la izquierda (camaraPuerta,
-// escalarEn).
+// El componente escribe en las capas de foto y en las ventanas translate + scale con el origen arriba a la izquierda
+// (camaraFachada, ventanaEnPantalla, dentroDeVentana).
 .fachada,
-.abierta,
+.ventana,
 .umbral,
 .tatami {
   transform-origin: 0 0;
@@ -76,39 +76,19 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-.abierta,
-.penumbra,
-.umbral,
-.tatami {
+// Cada foto del paso va dentro de una ventana: una capa del tamaño del escenario que el componente encoge hasta su
+// abertura (el hueco de la fachada, el paso del umbral) y agranda hasta pasarse de la pantalla. Recorta lo de fuera y
+// difumina su borde, que en la abertura son pocos píxeles y al final queda fuera de la pantalla (MARGEN_VENTANA).
+$difuminado: 2.5%;
+.ventana {
+  overflow: hidden;
   opacity: 0;
-}
-
-// La puerta abierta empieza más pequeña que la pantalla, encima de la fachada con la que casa: los bordes difuminados
-// evitan que se vea el canto de la foto durante el fundido.
-$difuminado: 9%;
-.abierta {
   $h: linear-gradient(90deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
   $v: linear-gradient(180deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
   -webkit-mask-image: $h, $v;
   -webkit-mask-composite: source-in;
   mask-image: $h, $v;
   mask-composite: intersect;
-}
-// En la foto apaisada, a la derecha del marco, el cartel y el ladrillo se fotografiaron desde otro ángulo que en la
-// fachada y saldrían dos veces en el fundido: esa parte se deja a la fachada. Arriba la foto corta el hueco de la puerta:
-// el difuminado es corto (y la capa entra cuando ese borde ya casi ha salido de la pantalla) para que no se vea una franja.
-@media (min-width: 768px) and (orientation: landscape) {
-  .abierta {
-    $h: linear-gradient(90deg, transparent, #000 $difuminado, #000 64%, transparent 74%);
-    $v: linear-gradient(180deg, transparent, #000 3%, #000 calc(100% - #{$difuminado}), transparent);
-    -webkit-mask-image: $h, $v;
-    mask-image: $h, $v;
-  }
-}
-
-// Penumbras breves en los cruces (al umbral y al tatami): tapan el solape y nunca llegan a negro (VELO_MAXIMO).
-.penumbra {
-  background: #000;
 }
 
 // Degradado superior fijo: la cabecera transparente (texto blanco) se lee también sobre la pared encalada.
