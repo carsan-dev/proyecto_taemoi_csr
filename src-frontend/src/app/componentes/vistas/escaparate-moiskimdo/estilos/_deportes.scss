@@ -1,0 +1,27 @@
+@use 'comun' as *;
+
+// Identidad de cada deporte (deportes/deportes.ts): color + icono + nombre, siempre juntos. --c es el fondo; --t, el
+// texto encima (AA); --b, el borde de la ficha. El naranja queda para «Pide tu clase gratis».
+@mixin deportes-identidad {
+  .d-tkd {
+    --c: #{$azul}; // blanco 6,09:1
+    --t: #fff;
+  }
+  .d-tkd-inf {
+    --c: #b3d8fb; // negro 12,61:1
+    --t: #{$negro};
+    --b: #7db4ef;
+  }
+  .d-kick {
+    --c: #c4380f; // blanco 5,36:1
+    --t: #fff;
+  }
+  .d-pilates {
+    --c: #2fbf82; // negro 8:1
+    --t: #{$negro};
+  }
+  .d-dpf {
+    --c: #521b74; // blanco 11,4:1
+    --t: #fff;
+  }
+}
