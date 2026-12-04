@@ -10,6 +10,8 @@ import {
   signal,
 } from '@angular/core';
 
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
+
 /** Marca de la sesión: la introducción ya se vio y no se repite hasta cerrar la pestaña. */
 export const CLAVE_INTRO_VISTA = 'moiskimdo.escaparate.intro-vista';
 
@@ -52,7 +54,8 @@ function paginaDesplazada(): boolean {
  * suave y saluda sobre «Moi's Kim Do · Umbrete»; después el azul se abre como un telón y deja ver la portada, que se ha
  * cargado debajo desde el principio (la intro no retrasa la fachada). Dura 1,4 s, se salta con cualquier gesto y se
  * retira del DOM al acabar. No se muestra con menos movimiento, con ahorro de datos ni si se llega con la página ya
- * desplazada. Es decorativa: oculta a los lectores de pantalla y sin nada enfocable.
+ * desplazada. Es decorativa: oculta a los lectores de pantalla y sin nada enfocable. Mientras está en pantalla retiene el
+ * aviso de cookies, que sale al retirarse (sola o saltada).
  */
 @Component({
   selector: 'app-escaparate-intro',
@@ -63,6 +66,7 @@ function paginaDesplazada(): boolean {
 })
 export class EscaparateIntroComponent implements OnDestroy {
   private readonly zone = inject(NgZone);
+  private readonly avisoCookies = inject(AvisoCookiesService);
 
   /** La capa está en el DOM. */
   readonly visible = signal(false);
@@ -79,6 +83,7 @@ export class EscaparateIntroComponent implements OnDestroy {
       return;
     }
     marcarVista();
+    this.avisoCookies.retener();
     this.visible.set(true);
     afterNextRender(() => this.empezar());
   }
@@ -121,7 +126,11 @@ export class EscaparateIntroComponent implements OnDestroy {
     this.visible.set(false);
   }
 
+  /** Deja de escuchar y de contar, y suelta el aviso de cookies si lo tenía retenido. */
   private limpiar(): void {
+    if (this.visible()) {
+      this.avisoCookies.soltar();
+    }
     clearTimeout(this.temporizador);
     this.temporizador = undefined;
     if (this.escuchando) {

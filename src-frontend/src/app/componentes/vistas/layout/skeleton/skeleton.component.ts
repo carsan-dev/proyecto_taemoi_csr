@@ -130,6 +130,18 @@ export class SkeletonComponent implements OnInit {
         : rutaSinMarcoGlobal(this.rutaInicial, this.router.config))
   );
 
+  /** Ha acabado (o fallado) la primera navegación. */
+  private readonly primeraNavegacionHecha = signal(this.router.navigated);
+
+  /**
+   * El aviso espera sin pintarse: mientras una página lo retiene (la introducción de la home, `AvisoCookiesService`)
+   * y, en una ruta con su propio marco (la home), hasta que acaba la primera navegación, que es cuando la página ya ha
+   * dicho si lo retiene. En el resto de rutas sale desde el primer fotograma, como siempre.
+   */
+  readonly avisoEnEspera = computed(
+    () => this.avisoCookiesService.enEspera() || (this.sinMarcoGlobal() && !this.primeraNavegacionHecha())
+  );
+
   /** Aviso de cookies de Moiskimdo. Con la meta nunca se abre (tampoco desde «Configurar cookies»). */
   get showCookieBanner(): boolean {
     return this.avisoCookies;
@@ -191,6 +203,15 @@ export class SkeletonComponent implements OnInit {
           this.enviarPageView(pagina);
         }
       });
+    if (!this.primeraNavegacionHecha()) {
+      this.router.events
+        .pipe(
+          filter((e) => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError),
+          take(1),
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe(() => this.primeraNavegacionHecha.set(true));
+    }
     if (this.desconocidaSinResolver()) {
       this.router.events
         .pipe(

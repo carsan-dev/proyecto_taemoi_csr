@@ -6,6 +6,7 @@ import {
   DURACION_SALTO_MS,
   EscaparateIntroComponent,
 } from './escaparate-intro.component';
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 
 describe('EscaparateIntroComponent', () => {
   let menosMovimiento: boolean;
@@ -152,6 +153,48 @@ describe('EscaparateIntroComponent', () => {
       expect(capa(raiz)).toBeNull();
     }));
   }
+
+  describe('el aviso de cookies espera a que acabe', () => {
+    const enEspera = () => TestBed.inject(AvisoCookiesService).enEspera();
+
+    it('lo retiene mientras está en pantalla y lo suelta al retirarse sola', fakeAsync(() => {
+      const { fixture } = montar();
+      expect(enEspera()).withContext('con la intro en pantalla').toBeTrue();
+      tick(DURACION_INTRO_MS - 1);
+      expect(enEspera()).toBeTrue();
+      tick(1);
+      fixture.detectChanges();
+      expect(enEspera()).withContext('al acabar').toBeFalse();
+    }));
+
+    it('lo suelta al saltarla, en cuanto se retira', fakeAsync(() => {
+      const { fixture } = montar();
+      tick(200);
+      globalThis.dispatchEvent(new Event('pointerdown'));
+      expect(enEspera()).withContext('mientras se desvanece').toBeTrue();
+      tick(DURACION_SALTO_MS);
+      fixture.detectChanges();
+      expect(enEspera()).toBeFalse();
+    }));
+
+    it('sin intro (segunda visita o menos movimiento) no lo retiene nunca', fakeAsync(() => {
+      sessionStorage.setItem(CLAVE_INTRO_VISTA, '1');
+      montar();
+      expect(enEspera()).toBeFalse();
+      TestBed.resetTestingModule();
+      sessionStorage.removeItem(CLAVE_INTRO_VISTA);
+      menosMovimiento = true;
+      montar();
+      expect(enEspera()).toBeFalse();
+    }));
+
+    it('si se destruye a mitad (se navega fuera), lo suelta', fakeAsync(() => {
+      const { fixture } = montar();
+      tick(300);
+      fixture.destroy();
+      expect(enEspera()).toBeFalse();
+    }));
+  });
 
   it('al destruirse deja de escuchar y no deja temporizadores', fakeAsync(() => {
     const { fixture } = montar();
