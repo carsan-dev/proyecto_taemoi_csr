@@ -9,7 +9,11 @@ const esperar = (ms = 60) => new Promise<void>((r) => setTimeout(r, ms));
 const RUTA = 'assets/media/escaparate/puerta/';
 
 /** Capas que pinta el recorrido: solo pueden llevar transform, opacity y (mientras dura) will-change. */
-const CAPAS_PINTADAS = ['.fachada', '.interior', '.negro', '.texto-a', '.texto-b', '.aviso', '.maki'];
+const CAPAS_PINTADAS = ['.fachada', '.abierta', '.penumbra', '.umbral', '.tatami', '.texto-a', '.texto-b', '.aviso', '.maki'];
+
+/** Las fotos del paso, en el orden en que se piden. */
+const PASOS = ['abierta', 'umbral', 'tatami'] as const;
+const ARCHIVO: Record<(typeof PASOS)[number], string> = { abierta: 'puerta-abierta', umbral: 'umbral', tatami: 'tatami' };
 
 describe('EscaparatePuertaComponent', () => {
   let menosMovimiento: boolean;
@@ -96,38 +100,84 @@ describe('EscaparatePuertaComponent', () => {
     expect((maki.querySelector('img') as HTMLImageElement).getAttribute('alt')).toBe('');
   });
 
-  it('el interior no se pide al cargar: llega en reposo, tras el load, y no compite con la fachada', async () => {
+  /** Simula que llega una foto del paso (su evento load). */
+  function llega(raiz: HTMLElement, paso: (typeof PASOS)[number]) {
+    capa(raiz, `.${paso} img`).dispatchEvent(new Event('load'));
+  }
+
+  it('las fotos del paso no se piden al cargar: llegan en reposo, tras el load, una detrás de otra', async () => {
     const { fixture, raiz } = montar();
-    expect(raiz.querySelector('.interior img')).withContext('nada en el primer render').toBeNull();
+    for (const paso of PASOS) {
+      expect(raiz.querySelector(`.${paso} img`)).withContext(`${paso}: nada en el primer render`).toBeNull();
+    }
     await esperar();
     expect(enReposo.length).withContext('espera al reposo').toBe(1);
-    expect(raiz.querySelector('.interior img')).toBeNull();
+    expect(raiz.querySelector('.abierta img')).toBeNull();
     enReposo[0]();
     fixture.detectChanges();
-    const imagen = capa(raiz, '.interior img') as HTMLImageElement;
-    expect(imagen.getAttribute('srcset')).toBe(
-      `${RUTA}interior-escritorio-1280.webp 1280w, ${RUTA}interior-escritorio-1920.webp 1920w`
-    );
-    expect(imagen.getAttribute('fetchpriority')).toBe('low');
-    expect(imagen.getAttribute('alt')).toBe('');
-    expect(capa(raiz, '.interior source').getAttribute('srcset')).toBe(
-      `${RUTA}interior-movil-720.webp 720w, ${RUTA}interior-movil-1080.webp 1080w`
-    );
-    expect(capa(raiz, '.interior').getAttribute('aria-hidden')).toBe('true');
+    for (const [i, paso] of PASOS.entries()) {
+      const imagen = capa(raiz, `.${paso} img`) as HTMLImageElement;
+      const nombre = ARCHIVO[paso];
+      expect(imagen.getAttribute('srcset')).toBe(
+        `${RUTA}${nombre}-escritorio-1280.webp 1280w, ${RUTA}${nombre}-escritorio-1920.webp 1920w`
+      );
+      expect(capa(raiz, `.${paso} source`).getAttribute('srcset')).toBe(
+        `${RUTA}${nombre}-movil-720.webp 720w, ${RUTA}${nombre}-movil-1080.webp 1080w`
+      );
+      expect(imagen.getAttribute('fetchpriority')).toBe('low');
+      expect(imagen.getAttribute('loading')).toBeNull();
+      expect(imagen.getAttribute('alt')).toBe('');
+      expect(capa(raiz, `.${paso}`).getAttribute('aria-hidden')).toBe('true');
+      const siguiente = PASOS[i + 1];
+      if (siguiente) {
+        expect(raiz.querySelector(`.${siguiente} img`)).withContext(`${siguiente} espera a ${paso}`).toBeNull();
+      }
+      llega(raiz, paso);
+      fixture.detectChanges();
+    }
+    expect(raiz.querySelectorAll('img[fetchpriority="high"]').length).withContext('solo la fachada es prioritaria').toBe(1);
     fixture.destroy();
   });
 
-  it('pinta solo transform y opacity: al final, el interior entero, sin velo, sin fachada y con el nombre', () => {
-    const { componente, raiz } = montarMedido();
+  it('si una foto del paso aún no ha llegado se mantiene la anterior (nunca el fondo)', async () => {
+    const { fixture, componente, raiz } = montarMedido();
+    await esperar();
+    enReposo[0]();
+    fixture.detectChanges();
+    llega(raiz, 'abierta');
+    fixture.detectChanges();
+    // El umbral está pedido pero no ha llegado: en su tramo siguen la fachada y la puerta abierta.
+    componente.pintar(0.7);
+    expect(capa(raiz, '.umbral').style.opacity).toBe('0');
+    expect(capa(raiz, '.abierta').style.opacity).toBe('1');
+    expect(capa(raiz, '.fachada').style.opacity).toBe('1');
+    // Al llegar, se repinta sin esperar al scroll.
+    llega(raiz, 'umbral');
+    expect(capa(raiz, '.umbral').style.opacity).toBe('1');
+    expect(capa(raiz, '.fachada').style.opacity).toBe('0');
+    fixture.destroy();
+  });
+
+  it('pinta solo transform y opacity: al final, el tatami entero, sin velo, sin las demás fotos y con el nombre', async () => {
+    const { fixture, componente, raiz } = montarMedido();
+    await esperar();
+    enReposo[0]();
+    fixture.detectChanges();
+    for (const paso of PASOS) {
+      llega(raiz, paso);
+      fixture.detectChanges();
+    }
     componente.pintar(1);
     expect(capa(raiz, '.texto-a').style.opacity).toBe('0');
     expect(capa(raiz, '.texto-a').style.transform).toBe('translateY(-24px)');
     expect(capa(raiz, '.aviso').style.opacity).toBe('0');
     expect(capa(raiz, '.maki').style.opacity).toBe('0');
     expect(capa(raiz, '.fachada').style.opacity).toBe('0');
-    expect(capa(raiz, '.negro').style.opacity).toBe('0');
-    expect(capa(raiz, '.interior').style.opacity).toBe('1');
-    expect(capa(raiz, '.interior').style.transform).toBe('scale(1)');
+    expect(capa(raiz, '.abierta').style.opacity).toBe('0');
+    expect(capa(raiz, '.umbral').style.opacity).toBe('0');
+    expect(capa(raiz, '.penumbra').style.opacity).toBe('0');
+    expect(capa(raiz, '.tatami').style.opacity).toBe('1');
+    expect(capa(raiz, '.tatami').style.transform).toBe('translate(0px, 0px) scale(1)');
     expect(capa(raiz, '.texto-b').style.opacity).toBe('1');
     expect(capa(raiz, '.texto-b').style.transform).toBe('scale(1)');
     for (const selector of CAPAS_PINTADAS) {
@@ -136,6 +186,7 @@ describe('EscaparatePuertaComponent', () => {
         .withContext(`${selector}: ${lista.join(', ')}`)
         .toBeTrue();
     }
+    fixture.destroy();
   });
 
   it('a mitad del recorrido la fachada se acerca hacia el hueco con will-change, que se quita al llegar', async () => {
@@ -146,7 +197,7 @@ describe('EscaparatePuertaComponent', () => {
     const escala = Number(/scale\(([\d.]+)\)/.exec(fachada.style.transform)![1]);
     expect(escala).toBeGreaterThan(1);
     expect(fachada.style.willChange).toBe('transform');
-    expect(capa(raiz, '.interior').style.willChange).toBe('transform, opacity');
+    expect(capa(raiz, '.abierta').style.willChange).toBe('transform, opacity');
     // El origen del acercamiento de entrada sigue al hueco (en el escenario, no en las capas pintadas).
     expect(capa(raiz, '.escenario').style.getPropertyValue('--origen')).toMatch(/px .*px/);
 
@@ -154,7 +205,7 @@ describe('EscaparatePuertaComponent', () => {
     componente.pintar(1);
     await esperar(900);
     expect(fachada.style.willChange).toBe('');
-    expect(capa(raiz, '.interior').style.willChange).toBe('');
+    expect(capa(raiz, '.abierta').style.willChange).toBe('');
     fixture.destroy();
   });
 
@@ -193,16 +244,16 @@ describe('EscaparatePuertaComponent', () => {
     fixture.destroy();
   });
 
-  it('en móvil el acercamiento usa el hueco de la fachada vertical', () => {
+  it('en móvil el acercamiento usa las medidas de las fotos verticales', () => {
     movil = true;
     const { componente, raiz } = montar();
     const escenario = capa(raiz, '.escenario');
     spyOnProperty(escenario, 'clientWidth').and.returnValue(390);
     spyOnProperty(escenario, 'offsetHeight').and.returnValue(844);
-    componente.pintar(0.75);
+    componente.pintar(0.4);
     const enMovil = capa(raiz, '.fachada').style.transform;
     movil = false;
-    componente.pintar(0.75);
+    componente.pintar(0.4);
     expect(capa(raiz, '.fachada').style.transform).not.toBe(enMovil);
   });
 
@@ -214,14 +265,15 @@ describe('EscaparatePuertaComponent', () => {
         spyOnProperty(navigator as Navigator & { connection?: unknown }, 'connection').and.returnValue({ saveData: true }),
     ],
   ] as const) {
-    it(`con ${caso}: fachada fija, sin recorrido, sin interior, sin pintar y sin animaciones de entrada`, async () => {
+    it(`con ${caso}: fachada fija, sin recorrido, sin fotos del paso, sin pintar y sin animaciones de entrada`, async () => {
       preparar();
       const { componente, raiz } = montar();
       expect(raiz.classList).toContain('sin-recorrido');
-      expect(raiz.querySelector('.interior')).toBeNull();
-      expect(raiz.querySelector('.negro')).toBeNull();
+      for (const selector of ['.abierta', '.umbral', '.tatami', '.penumbra']) {
+        expect(raiz.querySelector(selector)).withContext(selector).toBeNull();
+      }
       await esperar();
-      expect(enReposo.length).withContext('no precarga el interior').toBe(0);
+      expect(enReposo.length).withContext('no precarga las fotos del paso').toBe(0);
       componente.pintar(0.5);
       for (const selector of CAPAS_PINTADAS.filter((s) => raiz.querySelector(s))) {
         expect(capa(raiz, selector).getAttribute('style')).withContext(selector).toBeNull();
@@ -243,7 +295,7 @@ describe('EscaparatePuertaComponent', () => {
     }
   });
 
-  it('al destruirse no pide el interior ni sigue pintando', async () => {
+  it('al destruirse no pide las fotos del paso ni sigue pintando', async () => {
     const { fixture, componente, raiz } = montarMedido();
     componente.pintar(0);
     const raf = spyOn(globalThis, 'requestAnimationFrame').and.callThrough();
@@ -254,7 +306,7 @@ describe('EscaparatePuertaComponent', () => {
     enReposo.forEach((avisar) => avisar());
     componente.pintar(1);
     expect(raf).not.toHaveBeenCalled();
-    expect(raiz.querySelector('.interior img')).toBeNull();
+    expect(raiz.querySelector('.abierta img')).toBeNull();
   });
 
   it('progreso mide el contenedor y el escenario', () => {

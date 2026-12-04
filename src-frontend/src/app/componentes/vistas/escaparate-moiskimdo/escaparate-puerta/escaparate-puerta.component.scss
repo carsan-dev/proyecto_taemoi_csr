@@ -12,22 +12,22 @@
 $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
 
 // Con recorrido, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
-// es el progreso del paso por la puerta (corto: la fachada se acerca, se entra en lo oscuro y aparece el tatami). Sin
-// recorrido (menos movimiento o ahorro de datos), la altura del escenario.
+// es el progreso del paso por la puerta (fachada, puerta abierta, umbral y tatami, encadenadas). Sin recorrido (menos
+// movimiento o ahorro de datos), la altura del escenario.
 .puerta {
   position: relative;
   background: $negro;
 }
 @media (prefers-reduced-motion: no-preference) {
   .puerta {
-    height: 170vh;
+    height: 200vh;
   }
 }
 // La misma consulta que elige las fotos verticales (CONSULTA_MOVIL).
 @media (prefers-reduced-motion: no-preference) and (max-width: 767px),
   (prefers-reduced-motion: no-preference) and (orientation: portrait) {
   .puerta {
-    height: 150vh;
+    height: 180vh;
   }
 }
 
@@ -54,8 +54,12 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   object-fit: cover;
 }
 
-// El componente escribe aquí translate + scale con el origen arriba a la izquierda (acercamientoFachada).
-.fachada {
+// El componente escribe en las capas de foto translate + scale con el origen arriba a la izquierda (camaraPuerta,
+// escalarEn).
+.fachada,
+.abierta,
+.umbral,
+.tatami {
   transform-origin: 0 0;
 }
 // Al cargar, la foto se acerca muy despacio hacia el hueco (--origen lo pone el componente) y se queda ahí.
@@ -72,15 +76,38 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-.interior {
+.abierta,
+.penumbra,
+.umbral,
+.tatami {
   opacity: 0;
-  transform: scale(1.15);
 }
 
-// Lo oscuro del otro lado de la puerta: tapa la fachada ampliada y se abre al tatami.
-.negro {
+// La puerta abierta empieza más pequeña que la pantalla, encima de la fachada con la que casa: los bordes difuminados
+// evitan que se vea el canto de la foto durante el fundido.
+$difuminado: 9%;
+.abierta {
+  $h: linear-gradient(90deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
+  $v: linear-gradient(180deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
+  -webkit-mask-image: $h, $v;
+  -webkit-mask-composite: source-in;
+  mask-image: $h, $v;
+  mask-composite: intersect;
+}
+// En la foto apaisada, a la derecha del marco, el cartel y el ladrillo se fotografiaron desde otro ángulo que en la
+// fachada y saldrían dos veces en el fundido: esa parte se deja a la fachada.
+@media (min-width: 768px) and (orientation: landscape) {
+  .abierta {
+    $h: linear-gradient(90deg, transparent, #000 $difuminado, #000 64%, transparent 74%);
+    $v: linear-gradient(180deg, transparent, #000 $difuminado, #000 calc(100% - #{$difuminado}), transparent);
+    -webkit-mask-image: $h, $v;
+    mask-image: $h, $v;
+  }
+}
+
+// Penumbra breve entre la calle y el umbral: tapa el salto de luz y nunca llega a negro (VELO_MAXIMO).
+.penumbra {
   background: #000;
-  opacity: 0;
 }
 
 // Degradado superior fijo: la cabecera transparente (texto blanco) se lee también sobre la pared encalada.
@@ -92,6 +119,24 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   height: 160px;
   background: linear-gradient(180deg, rgba(10, 12, 20, 0.6) 0%, rgba(10, 12, 20, 0.3) 55%, rgba(10, 12, 20, 0) 100%);
   pointer-events: none;
+}
+// En escritorio el rótulo pintado de la fachada queda en el centro, bajo la cabecera: el velo oscurece solo los
+// extremos (logotipo a la izquierda, menú a la derecha) y es más bajo, para que el rótulo se lea entero.
+@media (min-width: 768px) and (orientation: landscape) {
+  .velo-arriba {
+    height: 112px;
+    background: linear-gradient(
+      90deg,
+      rgba(10, 12, 20, 0.62) 0%,
+      rgba(10, 12, 20, 0.42) 16%,
+      rgba(10, 12, 20, 0) 30%,
+      rgba(10, 12, 20, 0) 56%,
+      rgba(10, 12, 20, 0.45) 66%,
+      rgba(10, 12, 20, 0.62) 100%
+    );
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  }
 }
 
 // Degradado inferior fijo: contraste del titular, del nombre y del botón sobre las fotos.

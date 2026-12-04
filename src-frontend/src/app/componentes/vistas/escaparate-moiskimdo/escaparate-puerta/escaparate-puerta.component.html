@@ -1,10 +1,11 @@
 <div class="puerta" id="puerta" #puerta>
   <div class="escenario" #escenario>
-    <!-- La fachada: lo primero que se ve (LCP). Con el scroll se acerca hacia el hueco de la puerta. -->
+    <!-- La fachada: lo primero que se ve (LCP). Con el scroll se acerca hacia la hoja pequeña de la puerta. -->
     <div class="capa fachada" #fachada>
       <picture>
         <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/fachada-movil-720.webp 720w, assets/media/escaparate/puerta/fachada-movil-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920" />
         <img
+          #imagenFachada
           class="imagen acercar"
           srcset="assets/media/escaparate/puerta/fachada-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/fachada-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/fachada-escritorio-2560.webp 2560w"
           sizes="max(100vw, 177.78vh)"
@@ -17,26 +18,72 @@
       </picture>
     </div>
     @if (!sinRecorrido) {
-      <!-- El tatami, al otro lado de la puerta: se pide en reposo tras la carga para no competir con la fachada. -->
-      <div class="capa interior" #interior aria-hidden="true">
-        @if (interiorPedido()) {
+      <!-- Las fotos del paso se piden en reposo tras la carga, una detrás de otra, para no competir con la fachada. -->
+      <!-- La puerta abierta: entra casada con la fachada (la hoja en el mismo sitio) y avanza hacia el hueco. -->
+      <div class="capa abierta" #abierta aria-hidden="true">
+        @if (pedidas() >= 1) {
           <picture>
-            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/interior-movil-720.webp 720w, assets/media/escaparate/puerta/interior-movil-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920" />
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/puerta-abierta-movil-720.webp 720w, assets/media/escaparate/puerta/puerta-abierta-movil-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920" />
             <img
               class="imagen"
-              srcset="assets/media/escaparate/puerta/interior-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/interior-escritorio-1920.webp 1920w"
+              srcset="assets/media/escaparate/puerta/puerta-abierta-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/puerta-abierta-escritorio-1920.webp 1920w"
               sizes="max(100vw, 177.78vh)"
-              src="assets/media/escaparate/puerta/interior-escritorio-1920.webp"
+              src="assets/media/escaparate/puerta/puerta-abierta-escritorio-1920.webp"
               alt=""
               width="1920"
               height="1080"
               decoding="async"
               fetchpriority="low"
+              (load)="fotoTerminada('abierta', true)"
+              (error)="fotoTerminada('abierta', false)"
             />
           </picture>
         }
       </div>
-      <div class="capa negro" #negro aria-hidden="true"></div>
+      <!-- Oscurece un momento (nunca del todo) el salto de luz entre la calle y el umbral. -->
+      <div class="capa penumbra" #penumbra aria-hidden="true"></div>
+      <!-- Desde el umbral: ya se ve el interior. -->
+      <div class="capa umbral" #umbral aria-hidden="true">
+        @if (pedidas() >= 2) {
+          <picture>
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920" />
+            <img
+              class="imagen"
+              srcset="assets/media/escaparate/puerta/umbral-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/umbral-escritorio-1920.webp 1920w"
+              sizes="max(100vw, 177.78vh)"
+              src="assets/media/escaparate/puerta/umbral-escritorio-1920.webp"
+              alt=""
+              width="1920"
+              height="1080"
+              decoding="async"
+              fetchpriority="low"
+              (load)="fotoTerminada('umbral', true)"
+              (error)="fotoTerminada('umbral', false)"
+            />
+          </picture>
+        }
+      </div>
+      <!-- El tatami de frente: la franja roja lleva la mirada al fondo. -->
+      <div class="capa tatami" #tatami aria-hidden="true">
+        @if (pedidas() >= 3) {
+          <picture>
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/tatami-movil-720.webp 720w, assets/media/escaparate/puerta/tatami-movil-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920" />
+            <img
+              class="imagen"
+              srcset="assets/media/escaparate/puerta/tatami-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/tatami-escritorio-1920.webp 1920w"
+              sizes="max(100vw, 177.78vh)"
+              src="assets/media/escaparate/puerta/tatami-escritorio-1920.webp"
+              alt=""
+              width="1920"
+              height="1080"
+              decoding="async"
+              fetchpriority="low"
+              (load)="fotoTerminada('tatami', true)"
+              (error)="fotoTerminada('tatami', false)"
+            />
+          </picture>
+        }
+      </div>
     }
     <div class="velo-arriba" aria-hidden="true"></div>
     <div class="velo" aria-hidden="true"></div>

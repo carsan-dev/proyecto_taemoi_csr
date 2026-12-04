@@ -14,24 +14,39 @@ import {
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import {
-  acercamientoFachada,
-  ASPECTO_FACHADA,
+  ASPECTO_FOTO,
+  camaraPuerta,
   CONSULTA_MOVIL,
   Encuadre,
+  escalarEn,
   EstadoPuerta,
   estadoPuerta,
+  FOCO,
+  FotosListas,
+  HOJA_ABIERTA,
   HUECO,
   huecoEnPantalla,
+  ORIGEN_TATAMI,
+  ORIGEN_UMBRAL,
   pasoInercia,
   progresoPuerta,
+  puntoEnPantalla,
+  Transformacion,
   UMBRAL_INERCIA,
 } from './escaparate-puerta.animacion';
 
 /** Duración de un cuadro a 60 Hz (ms): el paso con el que arranca la inercia tras estar en reposo. */
 const CUADRO_MS = 1000 / 60;
 
-/** Tope de espera al reposo para pedir el interior (ms): llega antes de que se baje hasta el tatami. */
+/** Tope de espera al reposo para pedir las fotos del paso (ms): llegan antes de que se baje hasta ellas. */
 const ESPERA_REPOSO_MS = 1500;
+
+/** Escala final del acercamiento lento de la fachada al cargar (`@keyframes acercar`). */
+const ESCALA_ENTRADA = 1.06;
+
+/** Las fotos del paso, en el orden en que se piden y se apilan. */
+export type PasoPuerta = keyof FotosListas;
+const PASOS: readonly PasoPuerta[] = ['abierta', 'umbral', 'tatami'];
 
 /** Redondeo para no escribir en el estilo decimales que no se ven. */
 const redondear = (v: number, decimales: number) => {
@@ -39,23 +54,27 @@ const redondear = (v: number, decimales: number) => {
   return Math.round(v * f) / f || 0;
 };
 
+const transformar = (t: Transformacion) =>
+  `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 4)})`;
+
 /** `navigator.connection` (Network Information API) aún no está en los tipos de TypeScript. */
 type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
 
 /**
- * «La puerta»: la fachada nítida a pantalla completa y, con el scroll, el paso por el hueco de la puerta hasta el
- * tatami. El contenedor alto y el escenario pegajoso van en la hoja de estilos, igual que la entrada animada al cargar
- * (acercamiento lento de la foto, titular, botón, Maki y el vaivén de la pista); aquí solo se mide y se pinta. El bucle
- * (scroll pasivo fuera de la zona, un requestAnimationFrame por fotograma) es el de la home, que en el mismo fotograma
- * mide la puerta para la cabecera y la llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se escribe
- * (`pintar`).
+ * «La puerta»: la fachada nítida a pantalla completa y, con el scroll, el paso por la puerta con cuatro fotos
+ * encadenadas (fachada, puerta abierta, umbral, tatami), sin pantalla negra. El contenedor alto y el escenario pegajoso
+ * van en la hoja de estilos, igual que la entrada animada al cargar (acercamiento lento de la foto, titular, botón, Maki
+ * y el vaivén de la pista); aquí solo se mide y se pinta. El bucle (scroll pasivo fuera de la zona, un
+ * requestAnimationFrame por fotograma) es el de la home, que en el mismo fotograma mide la puerta para la cabecera y la
+ * llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se escribe (`pintar`).
  *
  * Lo que se pinta no salta al progreso del scroll: lo persigue con inercia (`pasoInercia`), en un requestAnimationFrame
  * propio que solo vive mientras no se ha asentado. Solo se tocan `transform` y `opacity` (y `will-change` mientras dura
  * el recorrido).
  *
- * Con menos movimiento o ahorro de datos no hay recorrido: la fachada fija con el titular y el botón, sin entrada
- * animada y sin pedir el interior.
+ * Las tres fotos del paso se piden en reposo tras la carga, una detrás de otra; mientras una no llega, en su tramo se
+ * mantiene la anterior. Con menos movimiento o ahorro de datos no hay recorrido: la fachada fija con el titular y el
+ * botón, sin entrada animada y sin pedir las fotos del paso.
  */
 @Component({
   selector: 'app-escaparate-puerta',
@@ -72,20 +91,25 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private readonly puerta = viewChild.required<ElementRef<HTMLElement>>('puerta');
   private readonly escenario = viewChild.required<ElementRef<HTMLElement>>('escenario');
   private readonly fachada = viewChild.required<ElementRef<HTMLElement>>('fachada');
-  private readonly interior = viewChild<ElementRef<HTMLElement>>('interior');
-  private readonly negro = viewChild<ElementRef<HTMLElement>>('negro');
+  private readonly imagenFachada = viewChild.required<ElementRef<HTMLElement>>('imagenFachada');
+  private readonly abierta = viewChild<ElementRef<HTMLElement>>('abierta');
+  private readonly penumbra = viewChild<ElementRef<HTMLElement>>('penumbra');
+  private readonly umbral = viewChild<ElementRef<HTMLElement>>('umbral');
+  private readonly tatami = viewChild<ElementRef<HTMLElement>>('tatami');
   private readonly titular = viewChild.required<ElementRef<HTMLElement>>('titular');
   private readonly nombre = viewChild.required<ElementRef<HTMLElement>>('nombre');
   private readonly maki = viewChild.required<ElementRef<HTMLElement>>('maki');
   private readonly aviso = viewChild.required<ElementRef<HTMLElement>>('aviso');
   private readonly cta = viewChild.required<ElementRef<HTMLElement>>('cta');
 
-  /** Con menos movimiento o ahorro de datos: la fachada fija, sin recorrido ni interior. */
+  /** Con menos movimiento o ahorro de datos: la fachada fija, sin recorrido ni fotos del paso. */
   readonly sinRecorrido: boolean;
-  /** Se pide la foto del tatami (en reposo, tras la carga de la página). */
-  readonly interiorPedido = signal(false);
+  /** Cuántas fotos del paso se han pedido ya (0–3, en orden: puerta abierta, umbral, tatami). */
+  readonly pedidas = signal(0);
+  /** Las fotos del paso que ya han llegado. */
+  private readonly listas: FotosListas = { abierta: false, umbral: false, tatami: false };
 
-  /** La consulta de las fotos verticales: se lee en cada pintado (girar la pantalla cambia de foto y de hueco). */
+  /** La consulta de las fotos verticales: se lee en cada pintado (girar la pantalla cambia de foto y de medidas). */
   private consultaMovil: MediaQueryList | undefined;
 
   /** Progreso que pide el scroll y progreso pintado (null hasta el primer pintado, que no lleva inercia). */
@@ -98,6 +122,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private altoEscenario = 0;
   /** Último origen escrito para el acercamiento de entrada (no se reescribe si no cambia). */
   private origen = '';
+  /** El acercamiento de entrada ya llegó a su escala final: no hace falta volver a leerla. */
+  private entradaAsentada = false;
   private enRecorrido = false;
   private avisoQuieto = false;
   private destruido = false;
@@ -111,7 +137,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.sinRecorrido = consulta('(prefers-reduced-motion: reduce)') || ahorroDatos;
     if (navegador && !this.sinRecorrido) {
       this.consultaMovil = globalThis.matchMedia?.(CONSULTA_MOVIL);
-      afterNextRender(() => this.pedirInteriorTrasCarga());
+      afterNextRender(() => this.pedirFotosTrasCarga());
     }
   }
 
@@ -126,6 +152,23 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   pedirClase(): void {
     this.reserva.irAReserva();
+  }
+
+  /** Llegó (o falló) una foto del paso: se pide la siguiente y, si llegó, se repinta con ella. */
+  fotoTerminada(paso: PasoPuerta, llego: boolean): void {
+    if (this.destruido) {
+      return;
+    }
+    const siguiente = PASOS.indexOf(paso) + 2;
+    if (siguiente <= PASOS.length && this.pedidas() < siguiente) {
+      this.pedidas.set(siguiente);
+    }
+    if (llego && !this.listas[paso]) {
+      this.listas[paso] = true;
+      if (this.pintado !== null) {
+        this.pintarCapas(this.pintado, estadoPuerta(this.pintado, this.listas));
+      }
+    }
   }
 
   /** Progreso del scroll dentro de la puerta (0–1), o null si no hay recorrido. Solo lee. */
@@ -164,7 +207,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     }
     this.pintado = p;
     this.instante = ahora;
-    this.pintarCapas(p, estadoPuerta(p));
+    this.pintarCapas(p, estadoPuerta(p, this.listas));
     if (p !== this.objetivo) {
       this.programarInercia();
     }
@@ -186,7 +229,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
   }
 
   /** Tras la carga de la página (sin competir con la fachada), en el primer reposo del navegador. */
-  private pedirInteriorTrasCarga(): void {
+  private pedirFotosTrasCarga(): void {
     if (this.destruido) {
       return;
     }
@@ -204,7 +247,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const pedir = () => {
       this.reposo = 0;
       if (!this.destruido) {
-        this.zone.run(() => this.interiorPedido.set(true));
+        this.zone.run(() => this.pedidas.set(Math.max(this.pedidas(), 1)));
       }
     };
     this.zone.runOutsideAngular(() => {
@@ -216,29 +259,61 @@ export class EscaparatePuertaComponent implements OnDestroy {
     });
   }
 
+  /**
+   * Escala actual del acercamiento lento de la entrada (1 → 1,06, centrado en la hoja): la hoja de la fachada se ve así
+   * de grande y la puerta abierta tiene que casar con ella. Se lee mientras dura (12 s); después es fija.
+   */
+  private escalaEntrada(): number {
+    if (this.entradaAsentada) {
+      return ESCALA_ENTRADA;
+    }
+    const matriz = /matrix\(\s*([-\d.e]+)/.exec(getComputedStyle(this.imagenFachada().nativeElement).transform);
+    const escala = matriz ? Number(matriz[1]) : 1;
+    if (escala >= ESCALA_ENTRADA - 1e-4) {
+      this.entradaAsentada = true;
+    }
+    return escala > 0 ? escala : 1;
+  }
+
   private pintarCapas(p: number, e: EstadoPuerta): void {
+    // Lecturas antes de cualquier escritura.
+    const k = this.escalaEntrada();
     if (!this.anchoEscenario || !this.altoEscenario) {
       const escenario = this.escenario().nativeElement;
       this.anchoEscenario = escenario.clientWidth;
       this.altoEscenario = escenario.offsetHeight;
     }
+    const ancho = this.anchoEscenario;
+    const alto = this.altoEscenario;
     const encuadre: Encuadre = this.consultaMovil?.matches ? 'movil' : 'escritorio';
-    const hueco = huecoEnPantalla(this.anchoEscenario, this.altoEscenario, ASPECTO_FACHADA[encuadre], HUECO[encuadre]);
+    const aspecto = ASPECTO_FOTO[encuadre];
+    const hoja = huecoEnPantalla(ancho, alto, aspecto, HUECO[encuadre]);
+    const hojaVista = { ...hoja, ancho: hoja.ancho * k, alto: hoja.alto * k };
 
-    // El acercamiento lento de la entrada se centra en el hueco: así nunca lo aparta del recorrido.
-    const origen = `${redondear(hueco.cx, 1)}px ${redondear(hueco.cy, 1)}px`;
+    // El acercamiento lento de la entrada se centra en la hoja: así nunca la aparta del recorrido.
+    const origen = `${redondear(hoja.cx, 1)}px ${redondear(hoja.cy, 1)}px`;
     if (origen !== this.origen) {
       this.origen = origen;
       this.escenario().nativeElement.style.setProperty('--origen', origen);
     }
 
+    const capas = {
+      fachada: this.fachada().nativeElement.style,
+      abierta: this.abierta()?.nativeElement.style,
+      penumbra: this.penumbra()?.nativeElement.style,
+      umbral: this.umbral()?.nativeElement.style,
+      tatami: this.tatami()?.nativeElement.style,
+    };
+
     const enRecorrido = p > 0 && p < 1;
-    const interior = this.interior()?.nativeElement.style;
     if (enRecorrido !== this.enRecorrido) {
       this.enRecorrido = enRecorrido;
-      this.fachada().nativeElement.style.willChange = enRecorrido ? 'transform' : '';
-      if (interior) {
-        interior.willChange = enRecorrido ? 'transform, opacity' : '';
+      capas.fachada.willChange = enRecorrido ? 'transform' : '';
+      for (const paso of PASOS) {
+        const estilo = capas[paso];
+        if (estilo) {
+          estilo.willChange = enRecorrido ? 'transform, opacity' : '';
+        }
       }
     }
     if (p > 0 && !this.avisoQuieto) {
@@ -247,17 +322,32 @@ export class EscaparatePuertaComponent implements OnDestroy {
       this.aviso().nativeElement.classList.add('quieto');
     }
 
-    const t = acercamientoFachada(e.acercamiento, hueco, this.anchoEscenario, this.altoEscenario);
-    const fachada = this.fachada().nativeElement.style;
-    fachada.transform = `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 4)})`;
-    fachada.opacity = `${e.fachada.opacidad}`;
-    if (interior) {
-      interior.opacity = `${redondear(e.interior.opacidad, 3)}`;
-      interior.transform = `scale(${redondear(e.interior.escala, 4)})`;
+    const camara = camaraPuerta(
+      e.camara,
+      hojaVista,
+      huecoEnPantalla(ancho, alto, aspecto, HOJA_ABIERTA[encuadre]),
+      puntoEnPantalla(ancho, alto, aspecto, FOCO[encuadre]),
+      ancho,
+      alto
+    );
+    capas.fachada.transform = transformar(camara.fachada);
+    capas.fachada.opacity = `${e.fachada.opacidad}`;
+    if (capas.abierta) {
+      capas.abierta.transform = transformar(camara.abierta);
+      capas.abierta.opacity = `${redondear(e.abierta.opacidad, 3)}`;
     }
-    const negro = this.negro()?.nativeElement.style;
-    if (negro) {
-      negro.opacity = `${redondear(e.velo.opacidad, 3)}`;
+    if (capas.penumbra) {
+      capas.penumbra.opacity = `${redondear(e.velo.opacidad, 3)}`;
+    }
+    if (capas.umbral) {
+      const o = puntoEnPantalla(ancho, alto, aspecto, ORIGEN_UMBRAL[encuadre]);
+      capas.umbral.transform = transformar(escalarEn(o.x, o.y, e.umbral.escala));
+      capas.umbral.opacity = `${redondear(e.umbral.opacidad, 3)}`;
+    }
+    if (capas.tatami) {
+      const o = puntoEnPantalla(ancho, alto, aspecto, ORIGEN_TATAMI[encuadre]);
+      capas.tatami.transform = transformar(escalarEn(o.x, o.y, e.tatami.escala));
+      capas.tatami.opacity = `${redondear(e.tatami.opacidad, 3)}`;
     }
 
     const titular = this.titular().nativeElement.style;
