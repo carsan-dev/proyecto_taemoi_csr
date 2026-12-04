@@ -137,8 +137,10 @@ describe('EscaparatePuertaComponent', () => {
     for (const [i, paso] of PASOS.entries()) {
       const imagen = capa(raiz, `.${paso} img`) as HTMLImageElement;
       const nombre = paso;
+      // El umbral de escritorio, con su gran margen reflejado, va en anchos mayores para que la foto siga nítida.
+      const anchos = paso === 'umbral' ? [1600, 2400, 3200] : [1280, 1920, 2560];
       expect(imagen.getAttribute('srcset')).toBe(
-        `${RUTA}${nombre}-escritorio-1280.webp 1280w, ${RUTA}${nombre}-escritorio-1920.webp 1920w, ${RUTA}${nombre}-escritorio-2560.webp 2560w`
+        anchos.map((w) => `${RUTA}${nombre}-escritorio-${w}.webp ${w}w`).join(', ')
       );
       expect(capa(raiz, `.${paso} source`).getAttribute('srcset')).toBe(
         `${RUTA}${nombre}-movil-720.webp 720w, ${RUTA}${nombre}-movil-1080.webp 1080w`
@@ -312,7 +314,7 @@ describe('EscaparatePuertaComponent', () => {
       const { componente, raiz } = montar();
       expect(raiz.classList).toContain('sin-recorrido');
       // El umbral y el tatami están, con su foto, colocados como en el fotograma 0 y sin will-change.
-      const f0 = fotograma(montarEscena('escritorio', 1440, 900), 0, undefined, 1, false);
+      const f0 = fotograma(montarEscena('escritorio', 1440, 900), 0, undefined, false);
       for (const plano of ['umbral', 'tatami'] as const) {
         const el = capa(raiz, `.${plano}`);
         expect(el.querySelector('img')).withContext(plano).not.toBeNull();
@@ -333,7 +335,7 @@ describe('EscaparatePuertaComponent', () => {
       for (const selector of ['.fachada', '.penumbra', '.destello', '.texto-a', '.texto-b', '.aviso']) {
         expect(capa(raiz, selector).getAttribute('style')).withContext(selector).toBeNull();
       }
-      for (const selector of ['.camara', '.texto-a .a', '.entrada-cta', '.vaiven']) {
+      for (const selector of ['.texto-a .a', '.entrada-cta', '.vaiven']) {
         expect(getComputedStyle(capa(raiz, selector)).animationName).withContext(selector).toBe('none');
       }
       // El titular y el botón se ven.
@@ -342,12 +344,19 @@ describe('EscaparatePuertaComponent', () => {
     });
   }
 
-  it('con movimiento, la entrada está animada (acercamiento de la cámara, titular, botón y vaivén)', () => {
+  it('con movimiento, la entrada del titular, del botón y el vaivén están animados; la cámara, quieta', () => {
     const { raiz } = montar();
     expect(raiz.classList).not.toContain('sin-recorrido');
-    for (const selector of ['.camara', '.texto-a .a', '.entrada-cta', '.vaiven']) {
+    for (const selector of ['.texto-a .a', '.entrada-cta', '.vaiven']) {
       expect(getComputedStyle(capa(raiz, selector)).animationName).withContext(selector).not.toBe('none');
     }
+  });
+
+  it('al cargar, la portada aparece ya en su encuadre: la cámara no tiene acercamiento de entrada', () => {
+    const { raiz } = montar();
+    const camara = getComputedStyle(capa(raiz, '.camara'));
+    expect(camara.animationName).toBe('none');
+    expect(camara.transform).toBe('none');
   });
 
   it('al destruirse no pide las fotos del paso ni sigue pintando', async () => {

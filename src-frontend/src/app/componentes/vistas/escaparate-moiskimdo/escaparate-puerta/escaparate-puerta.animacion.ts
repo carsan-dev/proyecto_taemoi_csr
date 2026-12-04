@@ -19,14 +19,18 @@ export type Rect = readonly [number, number, number, number];
 
 /**
  * Una foto colocada como plano. `ancho` y `alto` son los de la foto original; `margen`, lo que el fichero añade por
- * cada lado (contenido reflejado) para que el balanceo nunca deje ver su borde. El elemento mide
- * (ancho + 2·margen) × (alto + 2·margen) px CSS y el componente lo escala.
+ * cada lado (contenido reflejado) para que ningún encuadre deje ver su borde, y `margenAlto`, el de arriba y abajo si es
+ * distinto. El elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS y el componente lo escala.
  */
 export interface Plano {
   ancho: number;
   alto: number;
   margen: number;
+  margenAlto?: number;
 }
+
+/** Margen del fichero de un plano: [a cada lado, arriba y abajo]. */
+export const margenes = (p: Plano): Par => [p.margen, p.margenAlto ?? p.margen];
 
 export interface ConfigEncuadre {
   /** `hueco`: la hoja pequeña abierta, transparente. `mirada`: el punto al centro de la pantalla al empezar. */
@@ -34,10 +38,15 @@ export interface ConfigEncuadre {
   /**
    * `paso`: el vano al tatami, transparente hasta el borde inferior del fichero.
    * `miradaHueco`: el punto del umbral que se ve en el centro del hueco de la fachada. `centroPaso`: hacia donde gira
-   * la cámara al cruzar. `ancla`: el punto del umbral que casa con el `ancla` del tatami.
+   * la cámara al cruzar. `ancla`: el punto del umbral que casa con el `ancla` del tatami. `tamanoReal`: lo que mide de
+   * verdad un píxel de la foto del umbral, en píxeles de la foto de la fachada (medido en las grabaciones).
+   * `aumento`: su encuadre desde donde se hizo la foto.
    */
-  umbral: Plano & { paso: Rect; miradaHueco: Par; centroPaso: Par; aumento: number; ancla: Par };
-  /** `proporcion`: escala del tatami respecto al umbral al cruzar la fachada; `aumentoFinal`: su encuadre al acabar. */
+  umbral: Plano & { paso: Rect; miradaHueco: Par; centroPaso: Par; aumento: number; ancla: Par; tamanoReal: number };
+  /**
+   * `proporcion`: escala del tatami respecto al umbral desde donde se hizo la foto del umbral; `aumentoFinal`: su
+   * encuadre al acabar.
+   */
   tatami: Plano & { ancla: Par; proporcion: number; aumentoFinal: number };
   /** Distancia de la fachada al umbral, profundidad de la cámara en el hueco y al acabar. */
   separacion: number;
@@ -68,11 +77,19 @@ export const HOLGURA = 1.006;
 const MARGEN_OCULTAR = 4;
 
 /**
+ * Distancia real de la puerta naranja a la puerta de cristal, en partes de la distancia de la cámara a la fachada al
+ * empezar: 0,21–0,25 en las dos grabaciones del propietario entrando a paso constante (escala aparente de los dos planos
+ * y momentos en que se cruzan); se toma 0,23.
+ */
+export const SEPARACION_REAL = 0.23;
+
+/**
  * Las medidas del clip aprobado (generador `gen.mjs`), en píxeles de las fotos originales, con dos correcciones del
  * propietario en el paso del umbral: llega hasta el borde inferior del fichero (dentro del vano el suelo es siempre el
  * tatami, sin el suelo de la recepción ni el felpudo) y a la derecha llega hasta el marco de la otra hoja de cristal
- * (fuera la pancarta del club y los adornos que tiene delante). Los márgenes son los mínimos con los que ningún
- * encuadre deja ver el fondo (también con la cámara al 97 % del acercamiento de entrada). Si cambian las fotos, hay
+ * (fuera la pancarta del club y los adornos que tiene delante). El umbral está a la distancia real
+ * (`SEPARACION_REAL`) y con su tamaño real (`tamanoReal`, medido contra la fachada en el primer fotograma de las
+ * grabaciones). Los márgenes son los mínimos con los que ningún encuadre deja ver el fondo. Si cambian las fotos, hay
  * que volver a medir.
  */
 export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
@@ -81,15 +98,17 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
     umbral: {
       ancho: 4000,
       alto: 1848,
-      margen: 760,
-      paso: [1258, -760, 3060, 2608],
+      margen: 1600,
+      margenAlto: 2550,
+      paso: [1258, -2550, 3060, 4398],
       miradaHueco: [1660, 840],
       centroPaso: [1764, 800],
       aumento: 1.06,
       ancla: [1505, 664],
+      tamanoReal: 0.182,
     },
-    tatami: { ancho: 4000, alto: 1848, margen: 400, ancla: [1623, 852], proporcion: 0.924, aumentoFinal: 1.25 },
-    separacion: 340,
+    tatami: { ancho: 4000, alto: 1848, margen: 400, margenAlto: 700, ancla: [1623, 852], proporcion: 0.924, aumentoFinal: 1.25 },
+    separacion: 230,
     enHueco: 870,
     final: 1250,
   },
@@ -98,15 +117,17 @@ export const ESCENAS: Readonly<Record<Encuadre, ConfigEncuadre>> = {
     umbral: {
       ancho: 1848,
       alto: 4000,
-      margen: 260,
-      paso: [506, 1046, 1480, 4260],
+      margen: 320,
+      margenAlto: 800,
+      paso: [506, 1046, 1480, 4800],
       miradaHueco: [880, 2000],
       centroPaso: [836, 1900],
       aumento: 1.06,
       ancla: [821, 2130],
+      tamanoReal: 0.277,
     },
     tatami: { ancho: 1848, alto: 4000, margen: 500, ancla: [1088, 1664], proporcion: 0.805, aumentoFinal: 1.25 },
-    separacion: 340,
+    separacion: 230,
     enHueco: 870,
     final: 1250,
   },
@@ -128,6 +149,8 @@ export interface Escena {
   fachada: PlanoEnMundo;
   umbral: PlanoEnMundo;
   tatami: PlanoEnMundo;
+  /** Profundidad de la cámara desde la que el umbral se ve como en su foto (donde se hizo). */
+  enFotoUmbral: number;
   /** Nudos de la trayectoria lateral: [profundidad, x, y]. */
   nudos: readonly (readonly [number, number, number])[];
   tangentes: readonly Par[];
@@ -139,18 +162,22 @@ const recortar = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const cubrir = (p: Plano, ancho: number, alto: number) => Math.max(ancho / p.ancho, alto / p.alto);
 
 /**
- * Coloca los tres planos como en el clip: la fachada llena la pantalla con `mirada` en el centro; el umbral, detrás a
- * `separacion`, se ve por el hueco y llena la pantalla al llegar la cámara a él; el tatami, a la distancia en la que su
- * escala casa con el paso del umbral al cruzar la fachada y con su encuadre final al acabar.
+ * Coloca los tres planos con las medidas reales: la fachada llena la pantalla con `mirada` en el centro; el umbral,
+ * detrás a `separacion`, con su tamaño real respecto a la fachada (`tamanoReal`), así que por el hueco se ve pequeño y
+ * llena la pantalla solo cuando la cámara llega a donde se hizo su foto (`enFotoUmbral`); el tatami, a la distancia en
+ * la que, visto desde ahí, casa con el paso del umbral y, al acabar, tiene su encuadre final.
  */
 export function montarEscena(encuadre: Encuadre, ancho: number, alto: number): Escena {
   const cfg = ESCENAS[encuadre];
   const fa = cfg.fachada;
   const um = cfg.umbral;
   const ta = cfg.tatami;
+  const [mxF, myF] = margenes(fa);
+  const [mxU, myU] = margenes(um);
+  const [mxT, myT] = margenes(ta);
 
   const sF = cubrir(fa, ancho, alto) * fa.aumento;
-  const oF: Par = [-(fa.mirada[0] + fa.margen) * sF, -(fa.mirada[1] + fa.margen) * sF];
+  const oF: Par = [-(fa.mirada[0] + mxF) * sF, -(fa.mirada[1] + myF) * sF];
   const hueco: Par = [
     ((fa.hueco[0] + fa.hueco[2]) / 2 - fa.mirada[0]) * sF,
     ((fa.hueco[1] + fa.hueco[3]) / 2 - fa.mirada[1]) * sF,
@@ -158,22 +185,14 @@ export function montarEscena(encuadre: Encuadre, ancho: number, alto: number): E
 
   const zU = Z_FACHADA + cfg.separacion;
   const ca = cfg.enHueco;
+  const sU = um.tamanoReal * sF;
   const sigU = cubrir(um, ancho, alto) * um.aumento;
-  const sU = (sigU * (zU - ca)) / FOCAL;
-  const oU: Par = [hueco[0] - (um.miradaHueco[0] + um.margen) * sU, hueco[1] - (um.miradaHueco[1] + um.margen) * sU];
+  const cU = zU - (sU * FOCAL) / sigU;
+  const oU: Par = [hueco[0] - (um.miradaHueco[0] + mxU) * sU, hueco[1] - (um.miradaHueco[1] + myU) * sU];
   const pasoW: Par = [
     hueco[0] + (um.centroPaso[0] - um.miradaHueco[0]) * sU,
     hueco[1] + (um.centroPaso[1] - um.miradaHueco[1]) * sU,
   ];
-
-  const sigTa = ta.proporcion * sigU;
-  const sigTe = cubrir(ta, ancho, alto) * ta.aumentoFinal;
-  const r = sigTe / sigTa;
-  const zT = (r * cfg.final - ca) / (r - 1);
-  const sT = (sigTa * (zT - ca)) / FOCAL;
-  const desvio: Par = [(um.ancla[0] - um.miradaHueco[0]) * sigU, (um.ancla[1] - um.miradaHueco[1]) * sigU];
-  const anclaT: Par = [hueco[0] + (desvio[0] * (zT - ca)) / FOCAL, hueco[1] + (desvio[1] * (zT - ca)) / FOCAL];
-  const oT: Par = [anclaT[0] - (ta.ancla[0] + ta.margen) * sT, anclaT[1] - (ta.ancla[1] + ta.margen) * sT];
 
   const nudos = [
     [0, 0, 0],
@@ -190,6 +209,22 @@ export function montarEscena(encuadre: Encuadre, ancho: number, alto: number): E
     return [(b[1] - a[1]) / (b[0] - a[0]), (b[2] - a[2]) / (b[0] - a[0])];
   });
 
+  // El tatami: desde donde se hizo la foto del umbral se ve con `proporcion` y su `ancla` detrás de la del umbral; al
+  // acabar, con su encuadre final.
+  const sigTa = ta.proporcion * sigU;
+  const sigTe = cubrir(ta, ancho, alto) * ta.aumentoFinal;
+  const r = sigTe / sigTa;
+  const zT = (r * cfg.final - cU) / (r - 1);
+  const sT = (sigTa * (zT - cU)) / FOCAL;
+  const ojo = lateral({ nudos, tangentes } as Pick<Escena, 'nudos' | 'tangentes'> as Escena, cU);
+  const anclaU: Par = [
+    hueco[0] + (um.ancla[0] - um.miradaHueco[0]) * sU,
+    hueco[1] + (um.ancla[1] - um.miradaHueco[1]) * sU,
+  ];
+  const k = (zT - cU) / (zU - cU);
+  const anclaT: Par = [ojo[0] + (anclaU[0] - ojo[0]) * k, ojo[1] + (anclaU[1] - ojo[1]) * k];
+  const oT: Par = [anclaT[0] - (ta.ancla[0] + mxT) * sT, anclaT[1] - (ta.ancla[1] + myT) * sT];
+
   return {
     encuadre,
     ancho,
@@ -198,6 +233,7 @@ export function montarEscena(encuadre: Encuadre, ancho: number, alto: number): E
     fachada: { z: Z_FACHADA, s: sF, origen: oF },
     umbral: { z: zU, s: sU, origen: oU },
     tatami: { z: zT, s: sT, origen: oT },
+    enFotoUmbral: cU,
     nudos,
     tangentes,
   };
@@ -306,32 +342,26 @@ function colocar(escena: Escena, plano: PlanoEnMundo, cam: Par, c: number, mueve
 
 const OCULTA: Capa = { x: 0, y: 0, escala: 0, visible: false };
 
-/** Un rectángulo de la foto (sin margen) en la pantalla, con la capa `capa` y el acercamiento de entrada `zoom`. */
-export function rectEnPantalla(escena: Escena, capa: Capa, plano: Plano, r: Rect, zoom = 1): Rect {
-  const cx = escena.ancho / 2;
-  const cy = escena.alto / 2;
-  const px = (v: number) => cx + zoom * (capa.x + (v + plano.margen) * capa.escala - cx);
-  const py = (v: number) => cy + zoom * (capa.y + (v + plano.margen) * capa.escala - cy);
+/** Un rectángulo de la foto (sin margen) en la pantalla, con la capa `capa`. */
+export function rectEnPantalla(_escena: Escena, capa: Capa, plano: Plano, r: Rect): Rect {
+  const [mx, my] = margenes(plano);
+  const px = (v: number) => capa.x + (v + mx) * capa.escala;
+  const py = (v: number) => capa.y + (v + my) * capa.escala;
   return [px(r[0]), py(r[1]), px(r[2]), py(r[3])];
 }
 
 /** El hueco cubre ya toda la pantalla: su pared se oculta (sin fundido; no se nota). */
-function huecoCubre(escena: Escena, capa: Capa, plano: Plano, r: Rect, zoom: number): boolean {
-  const [x0, y0, x1, y1] = rectEnPantalla(escena, capa, plano, r, zoom);
+function huecoCubre(escena: Escena, capa: Capa, plano: Plano, r: Rect): boolean {
+  const [x0, y0, x1, y1] = rectEnPantalla(escena, capa, plano, r);
   const m = MARGEN_OCULTAR;
   return x0 < -m && x1 > escena.ancho + m && y0 < -m && y1 > escena.alto + m;
 }
 
-/**
- * El fotograma del progreso p (0–1): el segundo p·DURACION del clip. `zoom` es la escala actual del acercamiento
- * lento de la entrada (un contenedor de todas las capas, centrado en la pantalla); solo cuenta para decidir cuándo un
- * hueco cubre ya la pantalla. Sin balanceo, la cámara va sobre raíles.
- */
+/** El fotograma del progreso p (0–1): el segundo p·DURACION del clip. Sin balanceo, la cámara va sobre raíles. */
 export function fotograma(
   escena: Escena,
   progreso: number,
   listas: Readonly<FotosListas> = TODAS_LISTAS,
-  zoom = 1,
   conBalanceo = true
 ): Fotograma {
   const cfg = escena.cfg;
@@ -353,8 +383,8 @@ export function fotograma(
   return {
     c,
     camara: cam,
-    fachada: fachada && !huecoCubre(escena, fachada, cfg.fachada, cfg.fachada.hueco, zoom) ? fachada : OCULTA,
-    umbral: umbral && !huecoCubre(escena, umbral, cfg.umbral, cfg.umbral.paso, zoom) ? umbral : OCULTA,
+    fachada: fachada && !huecoCubre(escena, fachada, cfg.fachada, cfg.fachada.hueco) ? fachada : OCULTA,
+    umbral: umbral && !huecoCubre(escena, umbral, cfg.umbral, cfg.umbral.paso) ? umbral : OCULTA,
     tatami: tatami ?? OCULTA,
     // La vista se acostumbra: el interior se ve oscuro desde la calle y se abre al cruzar.
     penumbra: 0.8 * (1 - pasoSuave(380, 990, c)),
@@ -380,21 +410,27 @@ export function relativaABase(capa: Capa, base: Capa): Capa {
  * Qué capa se ve en el punto (x, y) de la pantalla, de delante atrás; null si ahí se vería el borde de un fichero (el
  * fondo o un corte recto). Un recorte que llega al borde del fichero sigue abierto más allá: por él se ve lo de detrás.
  */
-export function capaEn(escena: Escena, f: Fotograma, x: number, y: number, zoom = 1): 'fachada' | 'umbral' | 'tatami' | null {
+export function capaEn(escena: Escena, f: Fotograma, x: number, y: number): 'fachada' | 'umbral' | 'tatami' | null {
   const cfg = escena.cfg;
   const dentro = (r: Rect) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
-  const entero = (p: Plano): Rect => [-p.margen, -p.margen, p.ancho + p.margen, p.alto + p.margen];
-  const abierto = (p: Plano, r: Rect): Rect => [
-    r[0] <= -p.margen ? -Infinity : r[0],
-    r[1] <= -p.margen ? -Infinity : r[1],
-    r[2] >= p.ancho + p.margen ? Infinity : r[2],
-    r[3] >= p.alto + p.margen ? Infinity : r[3],
-  ];
+  const entero = (p: Plano): Rect => {
+    const [mx, my] = margenes(p);
+    return [-mx, -my, p.ancho + mx, p.alto + my];
+  };
+  const abierto = (p: Plano, r: Rect): Rect => {
+    const [mx, my] = margenes(p);
+    return [
+      r[0] <= -mx ? -Infinity : r[0],
+      r[1] <= -my ? -Infinity : r[1],
+      r[2] >= p.ancho + mx ? Infinity : r[2],
+      r[3] >= p.alto + my ? Infinity : r[3],
+    ];
+  };
   const pared = (capa: Capa, p: Plano, hueco: Rect): 'pared' | 'hueco' | null => {
-    if (dentro(rectEnPantalla(escena, capa, p, abierto(p, hueco), zoom))) {
+    if (dentro(rectEnPantalla(escena, capa, p, abierto(p, hueco)))) {
       return 'hueco';
     }
-    return dentro(rectEnPantalla(escena, capa, p, entero(p), zoom)) ? 'pared' : null;
+    return dentro(rectEnPantalla(escena, capa, p, entero(p))) ? 'pared' : null;
   };
   if (f.fachada.visible) {
     const v = pared(f.fachada, cfg.fachada, cfg.fachada.hueco);
@@ -408,7 +444,7 @@ export function capaEn(escena: Escena, f: Fotograma, x: number, y: number, zoom 
       return v && 'umbral';
     }
   }
-  if (f.tatami.visible && dentro(rectEnPantalla(escena, f.tatami, cfg.tatami, entero(cfg.tatami), zoom))) {
+  if (f.tatami.visible && dentro(rectEnPantalla(escena, f.tatami, cfg.tatami, entero(cfg.tatami)))) {
     return 'tatami';
   }
   return null;

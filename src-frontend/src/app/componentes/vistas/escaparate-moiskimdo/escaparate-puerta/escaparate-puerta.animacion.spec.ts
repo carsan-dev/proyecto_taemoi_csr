@@ -10,12 +10,14 @@ import {
   FOCAL,
   HOLGURA,
   lateral,
+  margenes,
   montarEscena,
   pasoInercia,
   profundidad,
   progresoPuerta,
   rectEnPantalla,
   relativaABase,
+  SEPARACION_REAL,
   suavizar,
   TOPE_SIN_INTERIOR,
   tramo,
@@ -92,10 +94,31 @@ describe('escaparate-puerta.animacion', () => {
         // La fachada a la distancia focal, a pantalla completa con un 4 % de aumento.
         expect(e.fachada.z).toBe(Z_FACHADA);
         expect(e.fachada.s).toBeCloseTo(cubrir(encuadre, 'fachada', ancho, alto) * cfg.fachada.aumento, 10);
-        // El umbral detrás, a `separacion`; con la cámara en el hueco se ve con su aumento.
+        // El umbral detrás, a la distancia real, y con su tamaño real respecto a la fachada.
         expect(e.umbral.z).toBe(Z_FACHADA + cfg.separacion);
-        const kHueco = FOCAL / (e.umbral.z - cfg.enHueco);
-        expect(e.umbral.s * kHueco).toBeCloseTo(cubrir(encuadre, 'umbral', ancho, alto) * cfg.umbral.aumento, 10);
+        expect(cfg.separacion / Z_FACHADA).toBeCloseTo(SEPARACION_REAL, 10);
+        expect(e.umbral.s).toBeCloseTo(cfg.umbral.tamanoReal * e.fachada.s, 10);
+        // Se ve con su encuadre desde donde se hizo la foto: pasada la cámara por el hueco y antes de la puerta de cristal.
+        const kFoto = FOCAL / (e.umbral.z - e.enFotoUmbral);
+        expect(e.umbral.s * kFoto).toBeCloseTo(cubrir(encuadre, 'umbral', ancho, alto) * cfg.umbral.aumento, 10);
+        expect(e.enFotoUmbral).toBeGreaterThan(cfg.enHueco);
+        expect(e.enFotoUmbral).toBeLessThan(e.umbral.z);
+        // Visto desde ahí, el ancla del tatami queda justo detrás de la del umbral.
+        const ojo = lateral(e, e.enFotoUmbral);
+        const proyectar = (plano: 'umbral' | 'tatami') => {
+          const p = cfg[plano];
+          const [mx, my] = margenes(p);
+          const mundo = e[plano];
+          const d = mundo.z - e.enFotoUmbral;
+          return [
+            (mundo.origen[0] + (p.ancla[0] + mx) * mundo.s - ojo[0]) / d,
+            (mundo.origen[1] + (p.ancla[1] + my) * mundo.s - ojo[1]) / d,
+          ];
+        };
+        const [ux, uy] = proyectar('umbral');
+        const [tx, ty] = proyectar('tatami');
+        expect(tx).toBeCloseTo(ux, 8);
+        expect(ty).toBeCloseTo(uy, 8);
         // El tatami, al final, con su encuadre final.
         const kFinal = FOCAL / (e.tatami.z - cfg.final);
         expect(e.tatami.s * kFinal).toBeCloseTo(cubrir(encuadre, 'tatami', ancho, alto) * cfg.tatami.aumentoFinal, 8);
@@ -133,6 +156,9 @@ describe('escaparate-puerta.animacion', () => {
       const hueco = rectEnPantalla(e, f.fachada, fa, fa.hueco);
       expect(capaEn(e, f, (hueco[0] + hueco[2]) / 2, (hueco[1] + hueco[3]) / 2)).not.toBe('fachada');
       expect(capaEn(e, f, 10, 10)).toBe('fachada');
+      // La puerta de cristal, al fondo y con su tamaño real: respecto a la fachada, más pequeña que en su foto.
+      const real = (ESCENAS.escritorio.umbral.tamanoReal * Z_FACHADA) / e.umbral.z;
+      expect(f.umbral.escala / f.fachada.escala).toBeCloseTo(real, 10);
     });
 
     it('a mitad (escritorio 1920×1080): la fachada muy cerca, aún a la vista; por el paso se ve el tatami', () => {
@@ -205,22 +231,20 @@ describe('escaparate-puerta.animacion', () => {
           }
           expect(f.tatami.visible).toBeTrue();
         }
-        // Primero la fachada (a ~0,6), después el umbral (a ~0,75–0,8): como en el clip.
+        // Primero la fachada (a ~0,6) y, tras recorrer la recepción (más del 14 % del recorrido), el umbral.
         expect(fachadaOculta).toBeGreaterThan(0.55);
         expect(fachadaOculta).toBeLessThan(0.66);
-        expect(umbralOculto).toBeGreaterThan(fachadaOculta);
+        expect(umbralOculto - fachadaOculta).toBeGreaterThan(0.14);
         expect(umbralOculto).toBeLessThan(0.85);
       });
 
-      it(`${encuadre} ${ancho}×${alto}: nunca se ve el fondo ni el borde de un plano (también con la cámara al 97 %)`, () => {
+      it(`${encuadre} ${ancho}×${alto}: nunca se ve el fondo ni el borde de un plano`, () => {
         const e = montarEscena(encuadre, ancho, alto);
         const puntos = rejilla(ancho, alto, 24);
-        for (const zoom of [1, 0.97]) {
-          for (const p of PROGRESOS) {
-            const f = fotograma(e, p, undefined, zoom);
-            const huecos = puntos.filter(([x, y]) => capaEn(e, f, x, y, zoom) === null);
-            expect(huecos.length).withContext(`p ${p}, cámara ${zoom}: ${JSON.stringify(huecos.slice(0, 3))}`).toBe(0);
-          }
+        for (const p of PROGRESOS) {
+          const f = fotograma(e, p);
+          const huecos = puntos.filter(([x, y]) => capaEn(e, f, x, y) === null);
+          expect(huecos.length).withContext(`p ${p}: ${JSON.stringify(huecos.slice(0, 3))}`).toBe(0);
         }
       });
     }
@@ -250,8 +274,8 @@ describe('escaparate-puerta.animacion', () => {
         }
       }
       // El paso llega al borde inferior del fichero y, a la derecha, hasta el marco de la otra hoja de cristal.
-      expect(ESCENAS.escritorio.umbral.paso[3]).toBe(ESCENAS.escritorio.umbral.alto + ESCENAS.escritorio.umbral.margen);
-      expect(ESCENAS.movil.umbral.paso[3]).toBe(ESCENAS.movil.umbral.alto + ESCENAS.movil.umbral.margen);
+      expect(ESCENAS.escritorio.umbral.paso[3]).toBe(ESCENAS.escritorio.umbral.alto + margenes(ESCENAS.escritorio.umbral)[1]);
+      expect(ESCENAS.movil.umbral.paso[3]).toBe(ESCENAS.movil.umbral.alto + margenes(ESCENAS.movil.umbral)[1]);
       expect(ESCENAS.escritorio.umbral.paso[2]).toBe(3060);
       expect(ESCENAS.movil.umbral.paso[2]).toBe(1480);
     });
@@ -296,7 +320,7 @@ describe('escaparate-puerta.animacion', () => {
         expect(Math.abs(f.balanceo[1])).toBeLessThanOrEqual(BALANCEO_PX);
         // El mismo progreso da siempre el mismo balanceo.
         expect(fotograma(e, p).balanceo).toEqual(f.balanceo);
-        expect(fotograma(e, p, undefined, 1, false).balanceo).toEqual([0, 0]);
+        expect(fotograma(e, p, undefined, false).balanceo).toEqual([0, 0]);
       }
       expect(FINOS.some((p) => Math.abs(fotograma(e, p).balanceo[1]) > 1)).toBeTrue();
     });

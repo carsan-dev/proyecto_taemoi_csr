@@ -12,22 +12,23 @@
 $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
 
 // Con recorrido, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
-// es el progreso del paso por la puerta (fachada, umbral y tatami, encadenadas). Sin recorrido (menos
-// movimiento o ahorro de datos), la altura del escenario.
+// es el progreso del paso por la puerta (fachada, umbral y tatami, encadenadas). La altura da a la recepción (de la
+// puerta naranja a la de cristal, ~16 % del progreso) un tramo de scroll que se nota. Sin recorrido (menos movimiento
+// o ahorro de datos), la altura del escenario.
 .puerta {
   position: relative;
   background: $negro;
 }
 @media (prefers-reduced-motion: no-preference) {
   .puerta {
-    height: 200vh;
+    height: 260vh;
   }
 }
 // La misma consulta que elige las fotos verticales (CONSULTA_MOVIL).
 @media (prefers-reduced-motion: no-preference) and (max-width: 767px),
   (prefers-reduced-motion: no-preference) and (orientation: portrait) {
   .puerta {
-    height: 180vh;
+    height: 240vh;
   }
 }
 
@@ -42,21 +43,10 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   container-type: size;
 }
 
-// La cámara del travelling: los planos van dentro. Al cargar se acerca muy despacio (3 %) y se queda en el encuadre
-// del clip aprobado. Solo escala desde el centro: así nunca deja ver el borde de un plano.
+// La cámara del travelling: los planos van dentro. Al cargar ya está quieta en su encuadre; solo la mueve el scroll.
 .camara {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 50%;
-  animation: acercar 12s cubic-bezier(0.25, 0.6, 0.35, 1) both;
-}
-@keyframes acercar {
-  from {
-    transform: scale(0.97);
-  }
-  to {
-    transform: scale(1);
-  }
 }
 
 // Cada plano es una foto con su margen (contenido reflejado): el componente le escribe translate + scale con el origen
@@ -79,12 +69,12 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   opacity: 0;
 }
 .umbral {
-  width: 5520px;
-  height: 3368px;
+  width: 7200px;
+  height: 6948px;
 }
 .tatami {
   width: 4800px;
-  height: 2648px;
+  height: 3248px;
 }
 // La fachada empieza ya en su encuadre (el fotograma 0 del clip): cubre el escenario con `mirada` en el centro y un
 // 4 % de aumento (por la holgura del balanceo, 1,04 × 1,006). --s: píxeles de pantalla por píxel de la foto.
@@ -105,8 +95,8 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
     @include fachada-inicial(1848, 4000, 180, 950, 1820);
   }
   .umbral {
-    width: 2368px;
-    height: 4520px;
+    width: 2488px;
+    height: 5600px;
   }
   .tatami {
     width: 2848px;
@@ -115,10 +105,9 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 // La luz: velo negro sobre el interior (se ve oscuro desde la calle) y un destello cálido al cruzar. Solo opacity.
-// Un poco más grandes que el escenario: la cámara empieza al 97 %.
 .luz {
   position: absolute;
-  inset: -3%;
+  inset: 0;
   pointer-events: none;
 }
 .penumbra {

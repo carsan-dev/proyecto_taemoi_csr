@@ -49,9 +49,6 @@ const redondear = (v: number, decimales: number) => {
 const transformar = (t: Capa) =>
   `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 5)})`;
 
-/** Escala final del acercamiento de entrada (`@keyframes acercar` del contenedor de la cámara). */
-const ENTRADA_FINAL = 1;
-
 /** Caja de partida del umbral y del tatami: su tamaño en px de foto, arriba a la izquierda (hoja de estilos). */
 const SIN_BASE: Capa = { x: 0, y: 0, escala: 1, visible: true };
 
@@ -62,8 +59,9 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
  * «La puerta»: la fachada nítida a pantalla completa, con la hoja pequeña abierta, y, con el scroll, un solo travelling
  * hacia delante que entra en la escuela (el clip aprobado): una cámara en perspectiva atraviesa la fachada (su hueco es
  * transparente), el umbral de cristal (su paso, recortado hasta el suelo) y se detiene en el tatami. La matemática es
- * la de la animación (`fotograma`); aquí solo se mide y se pinta. El contenedor alto, el escenario pegajoso y la entrada
- * animada al cargar (acercamiento lento de la cámara, titular, botón y el vaivén de la pista) van en la hoja de estilos.
+ * la de la animación (`fotograma`); aquí solo se mide y se pinta. Al cargar, la portada aparece ya quieta en su encuadre:
+ * la cámara solo se mueve con el scroll. El contenedor alto, el escenario pegajoso y la entrada animada del titular, del
+ * botón y del vaivén de la pista van en la hoja de estilos.
  * El bucle (scroll pasivo fuera de la zona, un requestAnimationFrame por fotograma) es el de la home, que en el mismo
  * fotograma mide la puerta para la cabecera y la llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se
  * escribe (`pintar`).
@@ -91,7 +89,6 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   private readonly puerta = viewChild.required<ElementRef<HTMLElement>>('puerta');
   private readonly escenario = viewChild.required<ElementRef<HTMLElement>>('escenario');
-  private readonly camara = viewChild.required<ElementRef<HTMLElement>>('camara');
   private readonly fachada = viewChild.required<ElementRef<HTMLElement>>('fachada');
   private readonly umbral = viewChild<ElementRef<HTMLElement>>('umbral');
   private readonly tatami = viewChild<ElementRef<HTMLElement>>('tatami');
@@ -122,8 +119,6 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private altoEscenario = 0;
   /** La escena montada para el encuadre y las medidas actuales (se rehace solo si cambian). */
   private escena: Escena | undefined;
-  /** El acercamiento de entrada ya llegó a su escala final: no hace falta volver a leerla. */
-  private entradaAsentada = false;
   private enRecorrido = false;
   private avisoQuieto = false;
   private destruido = false;
@@ -245,7 +240,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
     if (!this.anchoEscenario || !this.altoEscenario) {
       return;
     }
-    const f = fotograma(this.escenaActual(), 0, TODAS_LISTAS, 1, false);
+    const f = fotograma(this.escenaActual(), 0, TODAS_LISTAS, false);
     this.pintarPlano(this.umbral()?.nativeElement.style, f.umbral, SIN_BASE);
     this.pintarPlano(this.tatami()?.nativeElement.style, f.tatami, SIN_BASE);
   }
@@ -281,22 +276,6 @@ export class EscaparatePuertaComponent implements OnDestroy {
     });
   }
 
-  /**
-   * Escala actual del acercamiento lento de la entrada (0,97 → 1, el contenedor de la cámara): decide cuándo un hueco
-   * cubre ya la pantalla. Se lee mientras dura (12 s); después es fija.
-   */
-  private escalaEntrada(): number {
-    if (this.entradaAsentada) {
-      return ENTRADA_FINAL;
-    }
-    const matriz = /matrix\(\s*([-\d.e]+)/.exec(getComputedStyle(this.camara().nativeElement).transform);
-    const escala = matriz ? Number(matriz[1]) : 1;
-    if (escala >= ENTRADA_FINAL - 1e-4) {
-      this.entradaAsentada = true;
-    }
-    return escala > 0 ? escala : 1;
-  }
-
   /** Mide el escenario (con decimales: la fachada de partida se encuadra con cqw y cqh) y rehace la escena si cambia. */
   private medir(): void {
     const caja = this.escenario().nativeElement.getBoundingClientRect();
@@ -327,7 +306,6 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   private pintarCapas(p: number): void {
     // Lecturas antes de cualquier escritura.
-    const zoom = this.escalaEntrada();
     if (!this.anchoEscenario || !this.altoEscenario) {
       this.medir();
     }
@@ -335,7 +313,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
       return;
     }
     const escena = this.escenaActual();
-    const f = fotograma(escena, p, this.listas, zoom);
+    const f = fotograma(escena, p, this.listas);
     const texto = estadoTexto(p);
 
     const capas = {

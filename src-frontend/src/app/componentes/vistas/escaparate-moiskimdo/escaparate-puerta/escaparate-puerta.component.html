@@ -1,7 +1,7 @@
 <div class="puerta" id="puerta" #puerta>
   <div class="escenario" #escenario>
-    <!-- La cámara: los tres planos del travelling. Al cargar se acerca muy despacio (acercamiento de entrada). -->
-    <div class="camara" #camara>
+    <!-- La cámara: los tres planos del travelling. Al cargar está quieta en su encuadre; solo la mueve el scroll. -->
+    <div class="camara">
       <!-- Con recorrido, las fotos del interior se piden en reposo tras la carga, una detrás de otra, para no competir con la fachada. Sin recorrido, se piden ya y quedan fijas tras el hueco. -->
       <!-- Al fondo, el tatami: es el suelo que se ve siempre a través de los dos pasos. -->
       <div class="plano tatami" #tatami aria-hidden="true">
@@ -15,7 +15,7 @@
               src="assets/media/escaparate/puerta/tatami-escritorio-1920.webp"
               alt=""
               width="1920"
-              height="1059"
+              height="1299"
               decoding="async"
               fetchpriority="low"
               (load)="fotoTerminada('tatami', true)"
@@ -28,15 +28,15 @@
       <div class="plano umbral" #umbral aria-hidden="true">
         @if (pedidas() >= 1) {
           <picture>
-            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(135.8vw, 62.8vh)" width="1080" height="2061" />
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(142.7vw, 65.9vh)" width="1080" height="2431" />
             <img
               class="imagen"
-              srcset="assets/media/escaparate/puerta/umbral-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/umbral-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/umbral-escritorio-2560.webp 2560w"
-              sizes="max(146.3vw, 316.6vh)"
-              src="assets/media/escaparate/puerta/umbral-escritorio-1920.webp"
+              srcset="assets/media/escaparate/puerta/umbral-escritorio-1600.webp 1600w, assets/media/escaparate/puerta/umbral-escritorio-2400.webp 2400w, assets/media/escaparate/puerta/umbral-escritorio-3200.webp 3200w"
+              sizes="max(190.8vw, 413vh)"
+              src="assets/media/escaparate/puerta/umbral-escritorio-2400.webp"
               alt=""
-              width="1920"
-              height="1171"
+              width="2400"
+              height="2316"
               decoding="async"
               fetchpriority="low"
               (load)="fotoTerminada('umbral', true)"
