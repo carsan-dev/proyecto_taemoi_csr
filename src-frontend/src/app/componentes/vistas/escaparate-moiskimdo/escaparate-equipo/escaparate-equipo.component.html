@@ -4,12 +4,15 @@
       <h2 class="titulo titulo-equipo">Conoce a quienes te van a enseñar</h2>
       <p class="lead">Más de 15 años enseñando en Umbrete.</p>
       <div class="huecos">
-        <figure class="hueco">
+        <figure class="hueco con-cinturon">
           <span class="chincheta" aria-hidden="true"></span>
           <div class="retrato">Retrato pendiente</div>
-          <figcaption>Maestro Moisés · grado</figcaption>
+          <app-escaparate-cinturon-danes [danes]="6" />
+          <figcaption>
+            Moisés Sánchez<span class="vh"> Fajardo</span>&nbsp;· Director<span class="vh">. Cinturón negro 6.º DAN</span>
+          </figcaption>
         </figure>
-        <figure class="hueco">
+        <figure class="hueco con-cinturon">
           <span class="chincheta" aria-hidden="true"></span>
           <img
             class="retrato retrato-foto"
@@ -19,7 +22,10 @@
             height="320"
             loading="lazy"
           />
-          <figcaption>Lola Román Ruíz · Cinturón negro 2.º DAN · Presidenta del club</figcaption>
+          <app-escaparate-cinturon-danes [danes]="2" [retardo]="140" />
+          <figcaption>
+            Lola Román<span class="vh"> Ruíz</span>&nbsp;· Presidenta<span class="vh"> del club. Cinturón negro 2.º DAN</span>
+          </figcaption>
         </figure>
         <figure class="hueco">
           <span class="chincheta" aria-hidden="true"></span>

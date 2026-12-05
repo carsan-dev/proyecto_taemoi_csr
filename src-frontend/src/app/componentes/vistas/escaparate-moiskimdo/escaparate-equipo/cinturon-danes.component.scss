@@ -1,0 +1,106 @@
+@use '../estilos/comun' as *;
+
+// El dibujo mide 62 u de ancho y la esquina del marco cae en (40, 14): --w es su ancho, el 62 % del marco con tope
+// de 80 px (unidades de contenedor del marco).
+:host {
+  --w: min(62cqi, 80px);
+  position: absolute;
+  z-index: 4;
+  right: calc(var(--w) * -22 / 62);
+  top: calc(var(--w) * -14 / 62);
+  width: var(--w);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(8, 26, 64, 0.4));
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.tela {
+  fill: $negro;
+  stroke: #2c2c2c;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.detras {
+  fill: #000;
+}
+.pespunte {
+  fill: none;
+  stroke: #3d3d3d;
+  stroke-width: 0.7;
+  stroke-dasharray: 3.2 2;
+}
+.nudo {
+  fill: $negro;
+  stroke: #3a3a3a;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.nudo-sombra {
+  fill: #000;
+  opacity: 0.55;
+}
+.diagonal {
+  fill: none;
+  stroke: #3a3a3a;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+// Danes bordados en hilo dorado (#D9A12A, el de las rayas del panel) con puntada de raso: hilos verticales.
+.barra {
+  stroke: #9c7016;
+  stroke-width: 0.3;
+}
+.raso {
+  fill: none;
+  stroke: #8a5f10;
+  stroke-dasharray: 0.35 0.45;
+  opacity: 0.35;
+}
+.remate {
+  fill: none;
+  stroke: #3d3d3d;
+  stroke-width: 0.7;
+  stroke-dasharray: 1.6 1.1;
+}
+
+// La punta se balancea una vez al entrar en pantalla (`escaparateAlVer` pone `.en-vista`): arranca ya colgada y se
+// asienta amortiguada. La animación va fuera de @media (Angular no renombra las referencias de dentro) y el
+// movimiento reducido la quita.
+.cola {
+  transform-box: view-box;
+  transform-origin: 37px 38px;
+}
+.en-vista .cola {
+  animation: balanceo 1150ms linear both;
+  animation-delay: var(--retardo, 0ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes balanceo {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  22% {
+    transform: rotate(6deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  48% {
+    transform: rotate(-3deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  72% {
+    transform: rotate(1.2deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
