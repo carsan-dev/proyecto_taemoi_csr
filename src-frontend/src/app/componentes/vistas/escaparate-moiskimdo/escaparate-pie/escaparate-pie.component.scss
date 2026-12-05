@@ -53,6 +53,25 @@
     cursor: pointer;
   }
 }
+// Escudo y nombre en el titular de la primera columna. Con tres columnas, el escudo sube sobre el relleno del pie
+// (16 px = (56 − 24) / 2) para que el nombre quede en la misma línea que «Clases» y «Síguenos».
+.firma {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  + p {
+    margin-top: 12px;
+  }
+  @media (min-width: $bp-tablet) {
+    margin-top: -16px;
+  }
+}
+.escudo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
 .rejilla {
   display: grid;
   gap: 30px;

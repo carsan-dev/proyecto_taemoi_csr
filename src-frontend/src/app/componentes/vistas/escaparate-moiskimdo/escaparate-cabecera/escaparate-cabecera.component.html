@@ -4,10 +4,29 @@
   [class.con-menu]="abierto()"
   (keydown.escape)="alEscape()"
 >
+  <!-- El escudo es decorativo (su texto no se lee a 40 px): el nombre accesible es el texto de al lado. -->
   @if (marcaEnlace()) {
-    <a class="marca" routerLink="/">Moi's Kim Do</a>
+    <a class="marca" routerLink="/"
+      ><img
+        class="escudo"
+        src="assets/media/logo-moiskimdo-80.webp"
+        srcset="assets/media/logo-moiskimdo-80.webp 1x, assets/media/logo-moiskimdo-160.webp 2x"
+        alt=""
+        width="40"
+        height="40"
+      />Moi's Kim Do</a
+    >
   } @else {
-    <span class="marca">Moi's Kim Do</span>
+    <span class="marca"
+      ><img
+        class="escudo"
+        src="assets/media/logo-moiskimdo-80.webp"
+        srcset="assets/media/logo-moiskimdo-80.webp 1x, assets/media/logo-moiskimdo-160.webp 2x"
+        alt=""
+        width="40"
+        height="40"
+      />Moi's Kim Do</span
+    >
   }
   <nav class="menu" aria-label="Principal">
     <a routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page">Horarios</a>

@@ -19,4 +19,21 @@ describe('EscaparatePieComponent', () => {
     boton.click();
     expect(reabrir).toHaveBeenCalledTimes(1);
   });
+
+  it('la firma: escudo de 56 px decorativo y diferido delante del nombre en texto', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(EscaparatePieComponent);
+    fixture.detectChanges();
+
+    const firma = (fixture.nativeElement as HTMLElement).querySelector('h3.firma')!;
+    const escudo = firma.querySelector<HTMLImageElement>('img.escudo')!;
+    expect(firma.firstElementChild).toBe(escudo);
+    expect(escudo.getAttribute('alt')).toBe('');
+    expect(escudo.getAttribute('loading')).toBe('lazy');
+    expect([escudo.getAttribute('width'), escudo.getAttribute('height')]).toEqual(['56', '56']);
+    expect(escudo.getAttribute('srcset')).toBe(
+      'assets/media/logo-moiskimdo-112.webp 1x, assets/media/logo-moiskimdo-224.webp 2x'
+    );
+    expect(firma.textContent!.trim()).toBe("Moi's Kim Do");
+  });
 });

@@ -98,6 +98,31 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(panel().hidden).toBeTrue();
   });
 
+  describe('marca: escudo decorativo junto al nombre en texto', () => {
+    const marca = () => el().querySelector<HTMLElement>('.marca')!;
+    const escudo = () => marca().querySelector<HTMLImageElement>('img.escudo')!;
+
+    it('en la home: escudo con alt vacío, medidas fijas y 1x/2x; el nombre sigue en texto y no enlaza', () => {
+      expect(marca().tagName).toBe('SPAN');
+      expect(escudo().getAttribute('alt')).toBe('');
+      expect([escudo().getAttribute('width'), escudo().getAttribute('height')]).toEqual(['40', '40']);
+      expect(escudo().getAttribute('src')).toBe('assets/media/logo-moiskimdo-80.webp');
+      expect(escudo().getAttribute('srcset')).toBe(
+        'assets/media/logo-moiskimdo-80.webp 1x, assets/media/logo-moiskimdo-160.webp 2x'
+      );
+      expect(marca().textContent!.trim()).toBe("Moi's Kim Do");
+    });
+
+    it('en las interiores: la marca (escudo y nombre) enlaza a la home', () => {
+      fixture.componentRef.setInput('marcaEnlace', true);
+      fixture.detectChanges();
+      expect(marca().tagName).toBe('A');
+      expect(marca().getAttribute('href')).toBe('/');
+      expect(escudo().getAttribute('alt')).toBe('');
+      expect(marca().textContent!.trim()).toBe("Moi's Kim Do");
+    });
+  });
+
   it('«Clase gratis» de escritorio también va a la reserva', () => {
     el().querySelector<HTMLButtonElement>('.menu button.boton')!.click();
     expect(irAReserva).toHaveBeenCalledTimes(1);

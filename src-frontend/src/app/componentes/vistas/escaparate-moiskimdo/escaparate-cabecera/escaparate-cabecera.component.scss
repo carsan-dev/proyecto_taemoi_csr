@@ -33,18 +33,28 @@
 }
 
 .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #fff;
   font-family: $f-titulo;
   font-weight: 800;
   font-size: 1.25rem;
   letter-spacing: -0.02em;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
-}
-a.marca {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: #fff;
   text-decoration: none;
+}
+// El escudo: 40 px en una cabecera de 60, que no crece.
+.escudo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+// Sobre la foto de la puerta, la misma sombra que ya lleva el texto para que el borde oscuro del escudo no se pierda.
+.cabecera:not(.es-solida) .escudo {
+  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.5));
 }
 
 .menu {
