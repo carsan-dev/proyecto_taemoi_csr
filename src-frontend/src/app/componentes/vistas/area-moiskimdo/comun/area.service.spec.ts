@@ -396,7 +396,7 @@ describe('AreaService (estado común del área de familias)', () => {
     });
   });
 
-  describe('cambio de cuenta con el área abierta (cerrar sesión y entrar con otra desde otra pestaña)', () => {
+  describe('cambio de cuenta con el área abierta (la sesión de esta pestaña pasa a otra cuenta o se cierra)', () => {
     it('otra cuenta: vacía la caché (nada de la anterior a la vista) y vuelve a pedir las personas y el nombre', () => {
       const area = crear();
       http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
@@ -429,6 +429,17 @@ describe('AreaService (estado común del área de familias)', () => {
       http.expectOne(`${api}/auth/user/alumnos`).flush('x', { status: 401, statusText: 'Unauthorized' });
       expect(area.cargaPersonas().estado).toBe('error');
       expect(area.personas()).toEqual([]);
+    });
+
+    it('otra cuenta con el nombre de la anterior aún en camino: esa petición se cancela y el botón no lo enseña', () => {
+      const area = crear({}, 'pendiente');
+      const anterior = http.expectOne(`${api}/auth/user`);
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      correo.next('otra@x.es');
+      expect(anterior.cancelled).toBeTrue();
+      http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 12, nombre: 'Pablo' }]);
+      http.expectOne(`${api}/auth/user`).flush({ nombreCorto: 'Rosa' });
+      expect(area.nombreCuenta()).toBe('Rosa');
     });
 
     it('la misma cuenta (o el correo que aún no ha llegado) no vacía nada', () => {
@@ -525,14 +536,34 @@ describe('AreaService (estado común del área de familias)', () => {
       http.expectNone(`${api}/alumnos/3/reto-diario`);
     });
 
-    it('al destruirse (salir del área) quita el temporizador y el oyente: ni cambia el día ni pide nada', () => {
+    // Portátil suspendido con la pestaña visible: al despertar no hay `visibilitychange`, pero sí `focus` o `pageshow`.
+    for (const evento of ['focus', 'pageshow']) {
+      it(`al volver a la ventana (${evento}) tras un día dormida con la pestaña visible, se pone al día`, () => {
+        const area = areaConReto('2027-01-14T10:00:00Z');
+        jasmine.clock().mockDate(new Date('2027-01-16T08:00:00Z'));
+        window.dispatchEvent(new Event(evento));
+        expect(area.hoy()).toBe('2027-01-16');
+        http.expectOne(`${api}/alumnos/3/reto-diario`).flush(PENDIENTE);
+        http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
+        // El mismo día: volver a la ventana no pide nada.
+        window.dispatchEvent(new Event(evento));
+        http.expectNone(`${api}/alumnos/3/reto-diario`);
+      });
+    }
+
+    it('al destruirse (salir del área) quita el temporizador y los oyentes: ni cambia el día ni pide nada', () => {
       const area = areaConReto('2027-01-14T22:59:30Z');
       const quitar = spyOn(document, 'removeEventListener').and.callThrough();
+      const quitarDeLaVentana = spyOn(window, 'removeEventListener').and.callThrough();
       const controlador = http;
       TestBed.resetTestingModule();
       expect(quitar).toHaveBeenCalledWith('visibilitychange', jasmine.any(Function));
+      expect(quitarDeLaVentana).toHaveBeenCalledWith('focus', jasmine.any(Function));
+      expect(quitarDeLaVentana).toHaveBeenCalledWith('pageshow', jasmine.any(Function));
       jasmine.clock().tick(48 * 3_600_000);
       document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('pageshow'));
       expect(area.hoy()).toBe('2027-01-14');
       controlador.expectNone(`${api}/alumnos/3/reto-diario`);
       http = controlador;

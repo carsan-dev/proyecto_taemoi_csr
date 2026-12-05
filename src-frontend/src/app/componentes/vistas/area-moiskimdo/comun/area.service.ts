@@ -192,8 +192,8 @@ export class AreaService {
   private readonly hoyLeido = signal<string>(claveFechaReto(new Date()));
 
   /**
-   * El día del reto («2027-01-14», Europe/Madrid, `claveFechaReto`). Se renueva a la medianoche de Madrid y al volver la
-   * pestaña a ser visible; al cambiar, se vuelven a pedir el estado del reto y las clasificaciones de la persona
+   * El día del reto («2027-01-14», Europe/Madrid, `claveFechaReto`). Se renueva a la medianoche de Madrid y al volver a la
+   * pestaña o a la ventana; al cambiar, se vuelven a pedir el estado del reto y las clasificaciones de la persona
    * elegida (las de las demás, cuando se vuelvan a ver). Las pantallas lo leen para elegir el reto de hoy.
    */
   readonly hoy = this.hoyLeido.asReadonly();
@@ -270,8 +270,12 @@ export class AreaService {
     this.vigilarDia();
   }
 
+  /** La petición del nombre en curso: al cambiar de cuenta se cancela, para que su respuesta no pise la de la nueva. */
+  private peticionNombre: Subscription | null = null;
+
   private pedirNombreCuenta(): void {
-    this.http
+    this.peticionNombre?.unsubscribe();
+    this.peticionNombre = this.http
       .get<unknown>(`${this.api}/auth/user`, this.opciones())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (usuario) => this.nombreCuentaLeido.set(nombreDeLaCuenta(usuario)), error: () => undefined });
@@ -291,8 +295,11 @@ export class AreaService {
   }
 
   /**
-   * Otra cuenta con el área abierta (cerrar sesión y entrar con otra en otra pestaña): nada de la anterior se sirve. La
-   * identidad es el correo, como en `CatalogoService`; mientras la sesión está abierta sin correo aún, se espera.
+   * Si la sesión de ESTA pestaña cambia de cuenta (o se cierra) con el área abierta, nada de la anterior se sirve: se
+   * vacía la caché y se vuelven a pedir las personas y el nombre. La identidad es el correo, como en `CatalogoService`;
+   * mientras la sesión está abierta sin correo aún, se espera. Lo que pase en otra pestaña no llega aquí:
+   * `AuthenticationService` no escucha `storage` ni otro canal entre pestañas (como en el resto de la aplicación). En la
+   * misma pestaña, cerrar sesión ya saca del área y destruye este servicio; esto es la red por si no ocurre.
    */
   private vigilarCuenta(): void {
     let conocida: string | null | undefined;
@@ -332,16 +339,25 @@ export class AreaService {
     this.cargaInicial.reintentar();
   }
 
-  /** El día del reto: temporizador a la medianoche de Madrid y `visibilitychange`; los dos se quitan al destruirse. */
+  /**
+   * El día del reto: temporizador a la medianoche de Madrid, `visibilitychange` y, en la ventana, `focus` y `pageshow`
+   * (un portátil que despierta con la pestaña visible no lanza `visibilitychange`, y el temporizador puede llegar
+   * tarde). Todo se quita al destruirse.
+   */
   private vigilarDia(): void {
-    const alCambiarVisibilidad = () => {
+    const alVolver = () => {
       if (this.documento.visibilityState !== 'hidden') {
         this.comprobarDia();
       }
     };
-    this.documento.addEventListener('visibilitychange', alCambiarVisibilidad);
+    const ventana = this.documento.defaultView;
+    this.documento.addEventListener('visibilitychange', alVolver);
+    ventana?.addEventListener('focus', alVolver);
+    ventana?.addEventListener('pageshow', alVolver);
     this.destroyRef.onDestroy(() => {
-      this.documento.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      this.documento.removeEventListener('visibilitychange', alVolver);
+      ventana?.removeEventListener('focus', alVolver);
+      ventana?.removeEventListener('pageshow', alVolver);
       this.pararTemporizadorDia();
     });
     this.programarMedianoche();
