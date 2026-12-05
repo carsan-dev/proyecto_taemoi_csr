@@ -9,11 +9,10 @@ import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
 import { CATALOGO_PUBLICO_TAEMOI } from '../../../../features/catalogo/testing/catalogo.fixtures';
 import { PreinscripcionService } from '../../../../features/preinscripcion/preinscripcion.service';
-import { PreinscripcionComponent } from '../../preinscripcion/preinscripcion.component';
 import { PageScrollService } from '../../../../servicios/generales/page-scroll.service';
 import { AVISO_FALTAN, AVISO_SIN_NORMAS, EscaparatePreinscripcionComponent } from './escaparate-preinscripcion.component';
 
-/** Claves del cuerpo que envía hoy el formulario de siempre (`getRawValue()` + `firmaBase64`), en su orden. */
+/** Claves del cuerpo que enviaba el formulario anterior (`getRawValue()` + `firmaBase64`), en su orden. */
 const CLAVES_CUERPO = [
   'deporte',
   'turnoIds',
@@ -34,6 +33,52 @@ const CLAVES_CUERPO = [
   'firmanteNombre',
   'firmaBase64',
 ];
+
+/**
+ * Cuerpo que enviaba el formulario anterior (`vistas/preinscripcion`, ya retirado) con los datos de `rellenarAdulto()`:
+ * su `getRawValue()` más `firmaBase64`, copiado de su salida antes de retirarlo. Fija la paridad del cuerpo campo a
+ * campo; la firma se compara aparte porque es la imagen del lienzo.
+ */
+const CUERPO_ADULTO = {
+  deporte: 'PILATES',
+  turnoIds: [5],
+  nombre: 'Ana',
+  apellidos: 'Pérez',
+  dni: '12345678Z',
+  fechaNacimiento: '1990-01-01',
+  direccion: 'Calle Principal 1',
+  telefono: '612345678',
+  telefono2: '',
+  email: 'ana@example.com',
+  observaciones: '',
+  tutorNombre: '',
+  tutorDni: '',
+  tieneDiscapacidad: false,
+  consentimientoFotografico: false,
+  aceptacionNormas: true,
+  firmanteNombre: 'Ana Pérez',
+};
+
+/** Como {@link CUERPO_ADULTO}, con los datos de `rellenarMenor()` (menor sin DNI propio y con responsable legal). */
+const CUERPO_MENOR = {
+  deporte: 'TAEKWONDO',
+  turnoIds: [11, 12],
+  nombre: 'Lucía',
+  apellidos: 'Romero Díaz',
+  dni: '',
+  fechaNacimiento: '2016-03-14',
+  direccion: 'Calle Real 12, 41806 Umbrete',
+  telefono: '+34 612 345 678',
+  telefono2: '611234567',
+  email: 'familia.romero@ejemplo.es',
+  observaciones: 'Prefiere la tarde.',
+  tutorNombre: 'Ana Díaz Pérez',
+  tutorDni: '12345678Z',
+  tieneDiscapacidad: false,
+  consentimientoFotografico: true,
+  aceptacionNormas: true,
+  firmanteNombre: 'Ana Díaz Pérez',
+};
 
 const NORMAS_CORTAS = { deporte: 'PILATES', version: 1, contenido: { normas: ['Norma uno'], importes: 'Pago presencial' } };
 const NORMAS_LARGAS = {
@@ -177,20 +222,6 @@ describe('EscaparatePreinscripcionComponent', () => {
     marcar('#p-imagenes');
     escribir('p-firmante', 'Ana Díaz Pérez');
     firmar();
-  }
-
-  /** El formulario de siempre con los mismos valores: su `getRawValue()` es el cuerpo de hoy. */
-  function cuerpoDeHoy(valores: Record<string, unknown>) {
-    const api = { temporada: () => of({ temporada: '2026-2027' }) };
-    const route = { snapshot: { queryParamMap: { get: () => null } } };
-    const viejo = TestBed.runInInjectionContext(
-      () => new PreinscripcionComponent(api as never, route as never, scroll as never),
-    );
-    viejo.ngOnInit();
-    viejo.form.controls.fechaNacimiento.setValue(valores['fechaNacimiento'] as string);
-    viejo.form.controls.aceptacionNormas.enable();
-    viejo.form.patchValue(valores, { emitEvent: false });
-    return { ...viejo.form.getRawValue(), firmaBase64: valores['firmaBase64'] };
   }
 
   beforeEach(() => {
@@ -582,29 +613,7 @@ describe('EscaparatePreinscripcionComponent', () => {
       const cuerpo = peticion.request.body as Record<string, unknown>;
       expect(Object.keys(cuerpo)).toEqual(CLAVES_CUERPO);
       expect(cuerpo['firmaBase64']).toMatch(/^data:image\/png;base64,/);
-      const esperado = {
-        deporte: 'PILATES',
-        turnoIds: [5],
-        nombre: 'Ana',
-        apellidos: 'Pérez',
-        dni: '12345678Z',
-        fechaNacimiento: '1990-01-01',
-        direccion: 'Calle Principal 1',
-        telefono: '612345678',
-        telefono2: '',
-        email: 'ana@example.com',
-        observaciones: '',
-        tutorNombre: '',
-        tutorDni: '',
-        tieneDiscapacidad: false,
-        consentimientoFotografico: false,
-        aceptacionNormas: true,
-        firmanteNombre: 'Ana Pérez',
-        firmaBase64: cuerpo['firmaBase64'],
-      };
-      expect(cuerpo).toEqual(esperado);
-      expect(Object.keys(cuerpoDeHoy(esperado))).toEqual(CLAVES_CUERPO);
-      expect(cuerpoDeHoy(esperado)).toEqual(esperado);
+      expect(cuerpo).toEqual({ ...CUERPO_ADULTO, firmaBase64: cuerpo['firmaBase64'] });
       expect(peticion.request.headers.get('Idempotency-Key')).toMatch(/^[A-Za-z0-9-]+$/);
       expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
       peticion.flush({ referencia: 'PRE-1', plazaAsignada: true, tokenDocumento: 't' });
@@ -616,29 +625,9 @@ describe('EscaparatePreinscripcionComponent', () => {
       enviar();
       const peticion = post();
       const cuerpo = peticion.request.body as Record<string, unknown>;
-      const esperado = {
-        deporte: 'TAEKWONDO',
-        turnoIds: [11, 12],
-        nombre: 'Lucía',
-        apellidos: 'Romero Díaz',
-        dni: '',
-        fechaNacimiento: '2016-03-14',
-        direccion: 'Calle Real 12, 41806 Umbrete',
-        telefono: '+34 612 345 678',
-        telefono2: '611234567',
-        email: 'familia.romero@ejemplo.es',
-        observaciones: 'Prefiere la tarde.',
-        tutorNombre: 'Ana Díaz Pérez',
-        tutorDni: '12345678Z',
-        tieneDiscapacidad: false,
-        consentimientoFotografico: true,
-        aceptacionNormas: true,
-        firmanteNombre: 'Ana Díaz Pérez',
-        firmaBase64: cuerpo['firmaBase64'],
-      };
       expect(Object.keys(cuerpo)).toEqual(CLAVES_CUERPO);
-      expect(cuerpo).toEqual(esperado);
-      expect(cuerpoDeHoy(esperado)).toEqual(esperado);
+      expect(cuerpo['firmaBase64']).toMatch(/^data:image\/png;base64,/);
+      expect(cuerpo).toEqual({ ...CUERPO_MENOR, firmaBase64: cuerpo['firmaBase64'] });
       peticion.flush({ referencia: 'PRE-2', plazaAsignada: true, tokenDocumento: 't' });
     });
 

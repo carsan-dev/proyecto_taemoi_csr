@@ -249,7 +249,6 @@
     "src/app/componentes/vistas/vista-principal-user/turnos-usuario/turnos-usuario.component.spec.ts",
     "src/app/componentes/endpoints/listado-alumnos/herramientas-alumnos/herramientas-alumnos.dias.spec.ts",
     "src/app/utils/dias-semana.util.spec.ts",
-    "src/app/componentes/vistas/preinscripcion/preinscripcion.component.spec.ts",
     "src/app/componentes/vistas/layout/header/header.component.spec.ts",
     "src/app/componentes/vistas/layout/footer/footer.component.spec.ts",
     "src/app/componentes/vistas/vista-principal-user/materiales-examen-user/materiales-examen-user.component.spec.ts",

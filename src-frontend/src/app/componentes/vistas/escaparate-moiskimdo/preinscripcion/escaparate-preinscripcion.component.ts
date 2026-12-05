@@ -83,7 +83,7 @@ export const AVISO_SIN_NORMAS = 'No puedes enviar la solicitud hasta que se carg
 
 /**
  * Preinscripción pública de Moiskimdo en el marco de las páginas interiores (boceto «fase2-bloque4», variante A: una
- * página con cuatro hojas numeradas). La lógica es la del formulario de siempre (`vistas/preinscripcion`): mismos
+ * página con cuatro hojas numeradas). La lógica es la del formulario anterior (`vistas/preinscripcion`, retirado): mismos
  * controles y validadores, mismas llamadas, mismo cuerpo (`getRawValue()` + firma) y la misma `Idempotency-Key`.
  * Cambia solo la presentación: errores al tocar el campo o al intentar enviar, con foco en el primero; «Enviando…» en
  * el botón en lugar de la capa; el fallo, como aviso en la página; el resultado, en una hoja con el foco en su título.
