@@ -1,0 +1,26 @@
+<app-area-hoja-inferior [titulo]="info().titulo">
+  <p class="ayuda-volumen">{{ info().volumen }}</p>
+  <p class="ayuda-que">{{ info().objetivo }}</p>
+  <h3>Paso a paso</h3>
+  <ol class="ayuda-pasos">
+    @for (paso of pasos(); track $index) {
+      <li><span>{{ paso }}</span></li>
+    }
+  </ol>
+  <h3>Errores típicos</h3>
+  <ul class="ayuda-errores">
+    @for (error of info().erroresComunes; track $index) {
+      <li>
+        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+        <span>{{ error }}</span>
+      </li>
+    }
+  </ul>
+  <p class="ayuda-facil"><strong>Si te cuesta:</strong> {{ facil() }}</p>
+  <div class="ayuda-acciones">
+    <a class="boton-contorno" [href]="urlVideo()" target="_blank" rel="noopener noreferrer">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>Buscar un vídeo<span class="vh"> (se abre en otra pestaña)</span>
+    </a>
+    <button type="button" class="boton-negro" (click)="cerrar()">Entendido</button>
+  </div>
+</app-area-hoja-inferior>

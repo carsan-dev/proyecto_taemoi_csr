@@ -1,3 +1,420 @@
 @use '../comun/area' as *;
 
 @include pantalla;
+@include esqueletos;
+@include chips;
+
+// Metales de las medallas (boceto fase3-bloque3): disco y borde. Llevan el número negro encima: oro 9,2:1, plata
+// 11,8:1, bronce 6,6:1.
+$oro: #e3ad35;
+$oro-borde: #946510;
+$plata: #c9ced5;
+$plata-borde: #7b828b;
+$bronce: #cd8a52;
+$bronce-borde: #8a4f22;
+
+// Selección de texto con la paleta de la web (impeccable: las superficies del navegador también son diseño).
+::selection {
+  background: $amarillo;
+  color: $negro;
+}
+
+// Rejilla: una columna; desde 960 px, el reto a la izquierda (5/12) y la clasificación a la derecha (7/12).
+.rejilla-reto {
+  display: grid;
+  gap: 44px;
+  // La hoja de la web separa las hojas seguidas con margen; en la rejilla manda el hueco.
+  > app-escaparate-hoja {
+    margin-top: 0;
+  }
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 40px;
+    align-items: start;
+  }
+}
+
+// ───────── Hoja «Reto de hoy» (papel, una sola chincheta) ─────────
+.hoja-reto {
+  padding-top: 30px;
+  // La hoja de la web trae dos chinchetas; la del reto lleva solo la de la izquierda (boceto).
+  ::ng-deep > .chincheta.d {
+    display: none;
+  }
+  h2 {
+    margin: 0;
+    padding-right: 104px;
+  }
+  @media (min-width: $bp-tablet) {
+    h2 {
+      padding-right: 128px;
+    }
+  }
+}
+.maki-reto {
+  position: absolute;
+  right: 10px;
+  top: -34px;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  transform-origin: 50% 90%;
+  @include contorno-maki;
+  @media (min-width: $bp-tablet) {
+    width: 132px;
+    height: 132px;
+    top: -44px;
+    right: 16px;
+  }
+}
+// Nombre del ejercicio grande (como el grado en «Tu cinturón») y el volumen debajo.
+.reto-nombre {
+  margin: 18px 0 0;
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  font-size: clamp(2.5rem, 11vw, 3.5rem);
+  text-wrap: balance;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.reto-volumen {
+  margin: 8px 0 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.sin-reto-sub {
+  margin: 8px 0 0;
+  max-width: 32ch;
+}
+.enlace-ayuda {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $negro;
+  font: 700 1rem/1.2 $f-cuerpo;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  .icono {
+    width: 20px;
+    height: 20px;
+  }
+}
+.reto-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 18px;
+  .boton-negro {
+    min-width: 160px;
+  }
+  .boton-negro .icono {
+    width: 22px;
+    height: 22px;
+  }
+  // Vista previa del panel: no guarda. Se ve apagado y sin hundirse, pero sigue en el orden del teclado.
+  .boton-negro[aria-disabled='true'] {
+    background: #5c5c5c;
+    border-color: #5c5c5c;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+.reto-hecho {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: 0;
+  font-weight: 700;
+  color: $libre;
+  font-size: 1.25rem;
+  &:focus {
+    outline: none;
+  }
+  .icono {
+    width: 28px;
+    height: 28px;
+    stroke-width: 2.6;
+  }
+}
+.racha {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+// «Hecho» que no se ha guardado: aviso junto al botón; el botón sigue disponible.
+.aviso-fila {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: $lleno-fondo;
+  color: $lleno;
+  font-weight: 700;
+  line-height: 1.35;
+  .icono {
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+  }
+}
+
+// ───────── Hoja «Clasificación» ─────────
+#hoja-clasif h2 {
+  margin: 0;
+}
+.deporte-linea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 0;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+.filtros {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  .chips {
+    margin-top: 0;
+  }
+  // Sobre el blanco, el foco de los chips en azul (boceto: `.hoja .chip input:focus-visible + span`).
+  .chip input:focus-visible + span {
+    outline: 3px solid $azul;
+    outline-offset: 2px;
+  }
+}
+.que-cuenta {
+  margin: 10px 0 0;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+}
+.lista-clasif {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  > li + li {
+    border-top: 2px solid $papel;
+  }
+  // La fila propia lleva fondo: el separador de al lado se esconde detrás.
+  > li:has(.mia) + li,
+  > li:has(.mia) {
+    border-top-color: transparent;
+  }
+}
+.fila {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 64px;
+  padding: 8px 10px;
+  margin: 0 -10px;
+  border-radius: 12px;
+}
+.fila.mia {
+  background: $pocas-fondo;
+}
+.puesto {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  .num {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    small {
+      font-size: 0.875rem;
+      letter-spacing: 0;
+    }
+  }
+}
+.medalla {
+  display: block;
+  width: 44px;
+  height: 48px;
+  text {
+    font-family: $f-titulo;
+  }
+  &.oro circle {
+    fill: $oro;
+    stroke: $oro-borde;
+  }
+  &.plata circle {
+    fill: $plata;
+    stroke: $plata-borde;
+  }
+  &.bronce circle {
+    fill: $bronce;
+    stroke: $bronce-borde;
+  }
+}
+.quien {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.alias {
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.etiqueta-tu {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: $negro;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.cifra {
+  text-align: right;
+  white-space: nowrap;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  line-height: 1.1;
+  strong {
+    display: block;
+    color: $negro;
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.625rem;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+// Su puesto, fijo al final cuando no está entre los visibles.
+.mi-puesto {
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 2px solid $negro;
+  .fila {
+    margin-top: 6px;
+  }
+}
+.mi-puesto-titulo {
+  margin: 0;
+  font-weight: 700;
+}
+.animo {
+  margin: 14px 0 0;
+  font-family: $f-mano;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: $azul;
+  max-width: 32ch;
+}
+.contador {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 2px solid $papel;
+  text-align: center;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+}
+
+// ───────── Cargando: esqueletos con la forma real ─────────
+.esq.g {
+  height: 52px;
+  margin-top: 18px;
+}
+.esq.boton {
+  width: 160px;
+  height: 52px;
+  border-radius: 14px;
+  margin-top: 20px;
+}
+.hoja-reto .esq {
+  background-color: #e2e1db;
+}
+.esq-filas {
+  margin-top: 18px;
+}
+.esq-filas .esq-fila {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  min-height: 64px;
+  padding: 0;
+}
+.esq.disco {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.esq.cifra-e {
+  width: 44px;
+  height: 32px;
+}
+.esq.chips-e {
+  width: 240px;
+  max-width: 100%;
+  height: 48px;
+  border-radius: 999px;
+  margin-top: 18px;
+}
+
+// ───────── Movimiento ─────────
+// Las hojas al cambiar de persona y la lista al cambiar de pestaña o deporte aparecen; Maki salta una vez al marcar
+// «Hecho». Todo quieto con movimiento reducido (`sin-movimiento` de `pantalla`).
+.aparece {
+  animation: aparece 0.24s $e-entra;
+}
+.aparece-otra {
+  animation: aparece-otra 0.24s $e-entra;
+}
+@keyframes aparece {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes aparece-otra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .maki-reto.celebra {
+    animation: celebra 0.7s $e-entra 1;
+  }
+}
+@keyframes celebra {
+  30% {
+    transform: translateY(-14px) rotate(-6deg);
+  }
+  60% {
+    transform: translateY(0) rotate(4deg);
+  }
+  80% {
+    transform: translateY(-4px) rotate(0);
+  }
+}
