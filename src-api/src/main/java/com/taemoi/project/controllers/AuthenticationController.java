@@ -385,16 +385,23 @@ public class AuthenticationController {
 	 * Obtiene todos los alumnos que el usuario autenticado ve como familia en la escuela de la sesión
 	 * (p. ej. hermanos). Regla única de {@link AccesoFamiliaService}, para cualquier rol.
 	 *
+	 * <p>Área de familias (fase 3, H3 y H1): cada ficha lleva {@code genero} y la {@code relacion} de la cuenta con ella
+	 * (sus filas de {@code usuario_alumno} en la escuela activa); solo de las fichas que ya ve.
+	 *
 	 * @return Lista de DTOs con información de todos los alumnos.
 	 */
 	@GetMapping("/user/alumnos")
 	@PreAuthorize("hasRole('ROLE_MANAGER') || hasRole('ROLE_ADMIN') || hasRole('ROLE_USER')")
 	public ResponseEntity<List<AlumnoParaUsuarioDTO>> obtenerTodosLosAlumnosDelUsuario() {
-		List<Alumno> alumnos = accesoFamilia.alumnosAccesiblesEnOrganizacionActiva(usuarioAutenticado());
+		Usuario usuario = usuarioAutenticado();
+		List<Alumno> alumnos = accesoFamilia.alumnosAccesiblesEnOrganizacionActiva(usuario);
+		Map<Long, com.taemoi.project.entities.RelacionUsuarioAlumno> relaciones = alumnos.isEmpty()
+				? Map.of()
+				: vinculoFamilia.relacionesDeLaCuenta(usuario.getId(), TenantContext.get());
 
 		// Convertir a DTOs
 		List<AlumnoParaUsuarioDTO> alumnosDTO = alumnos.stream()
-				.map(AlumnoParaUsuarioDTO::deAlumno)
+				.map(alumno -> AlumnoParaUsuarioDTO.paraLaCuenta(alumno, relaciones.get(alumno.getId())))
 				.collect(java.util.stream.Collectors.toList());
 
 		return ResponseEntity.ok(alumnosDTO);

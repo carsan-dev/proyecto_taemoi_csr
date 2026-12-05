@@ -56,4 +56,14 @@ public interface VinculoFamiliaService {
 	 * @return vacío si falta la cuenta o la organización.
 	 */
 	List<Long> fichasPropiasDeLaCuenta(Long usuarioId, Long organizacionId);
+
+	/**
+	 * Relación ({@code PROPIO}/{@code TUTOR}) de la cuenta con cada ficha que tiene vinculada en la organización dada:
+	 * sus filas de {@code usuario_alumno}, por id de alumno (área de familias, fase 3). No dice si las ve: quien llama
+	 * lo comprueba.
+	 *
+	 * @return vacío si falta la cuenta o la organización.
+	 */
+	java.util.Map<Long, com.taemoi.project.entities.RelacionUsuarioAlumno> relacionesDeLaCuenta(Long usuarioId,
+			Long organizacionId);
 }
