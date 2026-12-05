@@ -1,5 +1,6 @@
 ﻿<div class="login-page" [attr.data-logo]="marca().tipo"
   [style.--marca-fondo]="colorMarca('primario')" [style.--marca-sobre]="colorMarca('sobrePrimario')">
+  <app-volver-acceso></app-volver-acceso>
   <div class="login-container">
     <div class="login-card">
       <!-- Left Section - Branding -->
@@ -43,10 +44,6 @@
 
       <!-- Right Section - Login & Register -->
       <div class="login-right">
-        <a href="/" class="mobile-back-link" aria-label="Volver al inicio">
-          <i class="bi bi-arrow-left"></i>
-          <span>Inicio</span>
-        </a>
         @if (marca().tipo === 'subido' || marca().tipo === 'ninguno') {
           <p class="marca-movil">
             @if (marca().tipo === 'subido') {
@@ -188,14 +185,6 @@
               <i class="bi bi-info-circle-fill"></i>
               <p><strong>S&oacute;lo alumnos inscritos:</strong> inicia sesi&oacute;n con Google usando el correo registrado en tu ficha.</p>
             </div>
-
-            <!-- Additional Links -->
-            <div class="form-footer">
-              <a href="/" class="footer-link">
-                <i class="bi bi-arrow-left-circle"></i>
-                Volver al inicio
-              </a>
-            </div>
           </form>
 
           <form
@@ -325,13 +314,6 @@
                 <i class="bi bi-person-plus-fill"></i>
                 <span>{{ registroEnviando ? 'Enviando...' : 'Solicitar registro' }}</span>
               </button>
-            </div>
-
-            <div class="form-footer">
-              <a href="/" class="footer-link">
-                <i class="bi bi-arrow-left-circle"></i>
-                Volver al inicio
-              </a>
             </div>
           </form>
         </div>

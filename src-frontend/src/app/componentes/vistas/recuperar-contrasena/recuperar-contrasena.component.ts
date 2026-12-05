@@ -5,11 +5,12 @@ import { Router } from '@angular/router';
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
 import { showErrorToast } from '../../../utils/toast.util';
 import Swal from 'sweetalert2';
+import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
 
 @Component({
   selector: 'app-recuperar-contrasena',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, VolverAccesoComponent],
   templateUrl: './recuperar-contrasena.component.html',
   styleUrls: ['./recuperar-contrasena.component.scss']
 })

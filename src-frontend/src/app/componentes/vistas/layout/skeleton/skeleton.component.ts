@@ -1,6 +1,6 @@
 import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, Router, Routes } from '@angular/router';
 import { Subject, catchError, filter, from, map, of, skip, switchMap, take } from 'rxjs';
 import { FooterComponent } from '../footer/footer.component';
 import { HeaderComponent } from '../header/header.component';
@@ -47,6 +47,17 @@ export function esRutaConocida(url: string): boolean {
     }
     return partes.every((p, i) => p.startsWith(':') || p === segmentos[i]);
   });
+}
+
+/**
+ * ¿La URL abre una ruta de primer nivel que trae su propia cabecera y su propio pie (`data.sinMarcoGlobal`, la home
+ * nueva de Moiskimdo)? Solo para la carga directa, antes de que acabe la primera navegación: así no asoman la cabecera y
+ * el pie globales mientras llega la página. Se ignoran las rutas con `canMatch` (la web por plantilla también es `''`).
+ * `config`: la del router (en la aplicación, `app.routes`).
+ */
+export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolean {
+  const ruta = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean).join('/');
+  return config.some((r) => r.path === ruta && !r.canMatch && r.data?.['sinMarcoGlobal'] === true);
 }
 
 /** Recordatorio global (sin cuenta ni email) de que la última sesión de este navegador era del panel nuevo. */
@@ -103,6 +114,18 @@ export class SkeletonComponent implements OnInit {
    */
   private readonly rutaPlantilla = signal(
     this.conMetaPlantilla && (!this.router.navigated || this.rutaMarcadaComoPlantilla())
+  );
+
+  /**
+   * ¿Ruta con su propia cabecera y pie (`data.sinMarcoGlobal`)? Entonces, en modo «hoy», sin la cabecera ni el pie
+   * globales; todo lo demás (aviso de cookies, GA4, botón de subir) sigue igual. Antes de la primera navegación se
+   * deduce de la URL; nunca con la meta de la web por plantilla.
+   */
+  readonly sinMarcoGlobal = signal(
+    !this.conMetaPlantilla &&
+      (this.router.navigated
+        ? this.rutaMarcadaSinMarcoGlobal()
+        : rutaSinMarcoGlobal(this.rutaInicial, this.router.config))
   );
 
   /** Aviso de cookies de Moiskimdo. Con la meta nunca se abre (tampoco desde «Configurar cookies»). */
@@ -210,8 +233,18 @@ export class SkeletonComponent implements OnInit {
     return ruta.data?.['webPlantilla'] === true;
   }
 
+  /** Una ruta que pinta su propia cabecera y su propio pie (`data.sinMarcoGlobal`). */
+  private rutaMarcadaSinMarcoGlobal(): boolean {
+    let ruta = this.router.routerState.snapshot.root;
+    while (ruta.firstChild) {
+      ruta = ruta.firstChild;
+    }
+    return ruta.data?.['sinMarcoGlobal'] === true;
+  }
+
   private alCambiarDeRuta(url: string): void {
     this.rutaPlantilla.set(this.conMetaPlantilla && this.rutaMarcadaComoPlantilla());
+    this.sinMarcoGlobal.set(!this.conMetaPlantilla && this.rutaMarcadaSinMarcoGlobal());
     this.rutaPanel.set(esRutaDelPanel(url) || this.rutaMarcadaComoPanel());
     if (this.rutaPanel()) {
       this.evaluarSesionPanel();
