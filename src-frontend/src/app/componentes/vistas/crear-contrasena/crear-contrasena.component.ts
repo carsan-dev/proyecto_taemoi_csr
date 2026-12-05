@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthenticationService, DatosInvitacion } from '../../../servicios/authentication/authentication.service';
 import { mensajeDeError } from '../../../servicios/endpoints/caja.service';
 import { showSuccessToast } from '../../../utils/toast.util';
+import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
 
 const RUTA = '/crear-contrasena';
 const ENLACE_NO_VALE = 'El enlace ha caducado o ya se usó. Pide que te lo reenvíen.';
@@ -23,7 +24,7 @@ type Estado = 'cargando' | 'listo' | 'caducado' | 'sinComprobar' | 'sinSesion';
 @Component({
   selector: 'app-crear-contrasena',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, VolverAccesoComponent],
   templateUrl: './crear-contrasena.component.html',
   styleUrls: ['../reset-password/reset-password.component.scss', './crear-contrasena.component.scss'],
 })

@@ -10,6 +10,7 @@ import { environment } from '../../../../environments/environment';
 import { showErrorToast, showSuccessToast } from '../../../utils/toast.util';
 import { Subscription } from 'rxjs';
 import { MARCA_LEGADO, MarcaEscuelaLoginService, MarcaLogin } from './marca-escuela-login.service';
+import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
 
 /** Si la marca de la escuela no llega en este tiempo, el login pinta la de siempre (SVG legado). */
 export const ESPERA_MARCA_MS = 3000;
@@ -17,7 +18,7 @@ export const ESPERA_MARCA_MS = 3000;
 @Component({
   selector: 'app-vista-login',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, VolverAccesoComponent],
   templateUrl: './vista-login.component.html',
   styleUrls: ['./vista-login.component.scss'],
 })

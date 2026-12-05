@@ -6,6 +6,7 @@ import { SeoService } from './servicios/generales/seo.service';
 import { RouteScrollCoordinator } from './servicios/generales/route-scroll-coordinator.service';
 import { ScrollLockService } from './servicios/generales/scroll-lock.service';
 import { CambioEscuelaPestanasService } from './core/cambio-escuela-pestanas';
+import { NavegacionPreviaService } from './servicios/generales/navegacion-previa.service';
 
 @Component({
   selector: 'app-root',
@@ -31,6 +32,8 @@ export class AppComponent {
     scrollLock.observeOverlays();
     // Tras cambiar de escuela en otra pestaña, esta se bloquea hasta recargar (selector de escuela, fase 4).
     inject(CambioEscuelaPestanasService).iniciar();
+    // «Volver» de las pantallas de acceso: la página anterior se cuenta desde la primera navegación.
+    inject(NavegacionPreviaService).iniciar();
   }
 
   @HostListener('document:keydown', ['$event'])

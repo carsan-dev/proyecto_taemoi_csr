@@ -244,11 +244,12 @@ describe('SkeletonComponent · web por plantilla', () => {
       });
     });
 
-    it('rutaSinMarcoGlobal: la home nueva y las páginas interiores nuevas de app.routes sí; el resto de rutas, no', () => {
+    it('rutaSinMarcoGlobal: la home nueva, las páginas interiores nuevas y las de acceso de app.routes sí; el resto de rutas, no', () => {
       expect(rutaSinMarcoGlobal('')).toBeTrue();
       expect(rutaSinMarcoGlobal('/')).toBeTrue();
       expect(rutaSinMarcoGlobal('/?utm_source=x')).toBeTrue();
-      expect(rutaSinMarcoGlobal('/login')).toBeFalse();
+      // Las pantallas de acceso también traen su propio marco (sin cabecera ni pie globales, con «Volver»).
+      expect(rutaSinMarcoGlobal('/login')).toBeTrue();
       expect(rutaSinMarcoGlobal('/horarios')).toBeTrue();
       expect(rutaSinMarcoGlobal('/tarifas')).toBeTrue();
       expect(rutaSinMarcoGlobal('/contacto')).toBeTrue();

@@ -3,13 +3,14 @@ import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
 import { showErrorToast, showSuccessToast } from '../../../utils/toast.util';
+import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
 
 const RUTA = '/registro-confirmar';
 
 @Component({
   selector: 'app-registro-confirmar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, VolverAccesoComponent],
   templateUrl: './registro-confirmar.component.html',
   styleUrls: ['./registro-confirmar.component.scss']
 })
