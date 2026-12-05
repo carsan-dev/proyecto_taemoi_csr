@@ -386,6 +386,20 @@ public interface AlumnoDeporteService {
 	java.util.function.Predicate<AlumnoDeporte> evaluadorCumpleTiempoEnGrado();
 
 	/**
+	 * Tiempo en el grado de una inscripción (área de familias, H5): si ya lleva los meses mínimos y cuántos meses
+	 * naturales le faltan, redondeados hacia arriba ({@code 0} exactamente cuando {@code cumple}).
+	 */
+	record TiempoEnGrado(boolean cumple, int mesesQueFaltan) {
+	}
+
+	/**
+	 * La regla de {@link #evaluadorCumpleTiempoEnGrado} con los meses que faltan: vacío donde no se puede medir
+	 * (disciplina sin grados, sin grado o sin fecha de grado, grado sin meses definidos), que es donde aquel da
+	 * {@code false} sin mirar fechas. Misma memoria por evaluador; un evaluador por uso.
+	 */
+	java.util.function.Function<AlumnoDeporte, java.util.Optional<TiempoEnGrado>> evaluadorTiempoEnGrado();
+
+	/**
 	 * Actualiza el estado de aptitud para examen de todos los deportes de un alumno
 	 *
 	 * @param alumnoId ID del alumno

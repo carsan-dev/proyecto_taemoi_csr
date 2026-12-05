@@ -19,12 +19,23 @@ public class AlumnoDeporteDTO {
 	private Boolean aptoParaExamen;
 	/**
 	 * «Cumple tiempo»: la inscripción activa lleva en su grado los meses requeridos (sea apta o no), con la misma regla
-	 * que el filtro {@code cumpleTiempo} del listado y los PDF. Aditivo y solo de salida: solo lo rellena el listado
-	 * paginado {@code GET /api/alumnos} (true o false); en las demás respuestas va nulo y no sale ({@code NON_NULL}).
+	 * que el filtro {@code cumpleTiempo} del listado y los PDF. Aditivo y solo de salida: lo rellenan el listado
+	 * paginado {@code GET /api/alumnos} (true o false) y {@code GET /api/alumnos/{id}/deportes} leído como familia
+	 * (área de familias, H5: solo en inscripciones activas donde se puede medir); en las demás respuestas va nulo y no
+	 * sale ({@code NON_NULL}).
 	 */
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
 	private Boolean cumpleTiempo;
+	/**
+	 * Área de familias (H5): meses naturales que le faltan para cumplir el tiempo en el grado, redondeados hacia arriba
+	 * ({@code 0} cuando {@code cumpleTiempo} es true). Solo de salida y solo en {@code GET /api/alumnos/{id}/deportes}
+	 * leído como familia, junto a {@code cumpleTiempo}; si no se puede medir (de baja, sin grado, grado sin meses,
+	 * disciplina sin grados), no sale ({@code NON_NULL}).
+	 */
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+	private Integer mesesParaCumplirTiempo;
 	// Rallas hacia el examen (V32_8): medias de 0 a 10 si se usan; null si no (disciplina apagada, sin grado, PUM o DAN)
 	private Integer mediasRallas;
 	private Boolean aplicaRallas;
@@ -230,6 +241,14 @@ public class AlumnoDeporteDTO {
 
 	public void setCumpleTiempo(Boolean cumpleTiempo) {
 		this.cumpleTiempo = cumpleTiempo;
+	}
+
+	public Integer getMesesParaCumplirTiempo() {
+		return mesesParaCumplirTiempo;
+	}
+
+	public void setMesesParaCumplirTiempo(Integer mesesParaCumplirTiempo) {
+		this.mesesParaCumplirTiempo = mesesParaCumplirTiempo;
 	}
 
 	public Boolean getActivo() {

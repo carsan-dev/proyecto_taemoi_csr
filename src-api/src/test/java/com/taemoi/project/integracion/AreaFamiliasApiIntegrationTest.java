@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -43,6 +44,9 @@ import jakarta.servlet.http.Cookie;
  * <li><b>H3 + H1</b>: {@code GET /api/auth/user/alumnos} trae {@code genero} y {@code relacion} (PROPIO/TUTOR, de la
  * fila de {@code usuario_alumno} de la cuenta en la escuela activa) de cada ficha que la cuenta ya ve; sin dato, la
  * clave no sale.</li>
+ * <li><b>H5</b>: {@code GET /api/alumnos/{id}/deportes} leído como familia trae {@code cumpleTiempo} y
+ * {@code mesesParaCumplirTiempo} de cada inscripción activa donde se puede medir (misma regla que el filtro «cumple
+ * tiempo» y los PDF); el panel, sin cambios.</li>
  * </ul>
  *
  * Escuelas sintéticas ({@link EscuelaConSedesDePrueba}): {@code e}, {@code otra} y {@code legado} (con
@@ -75,7 +79,7 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 	/** Cuenta familia de {@code legado} y una ficha que ve solo por el email (sin fila en usuario_alumno). */
 	long familiaLegado, fichaPorEmail;
 
-	String tFamilia, tFamiliaEnOtra, tOtraFamilia, tFamiliaLegado, tGestor;
+	String tFamilia, tFamiliaEnOtra, tOtraFamilia, tFamiliaLegado, tGestor, tRespA;
 
 	@BeforeAll
 	void preparar() {
@@ -112,6 +116,38 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 		tOtraFamilia = e.token(jwtService, usuarios, otraFamilia);
 		tFamiliaLegado = legado.token(jwtService, usuarios, familiaLegado);
 		tGestor = e.token(jwtService, usuarios, e.gestor);
+		tRespA = e.token(jwtService, usuarios, e.respA);
+
+		// H5: grados con meses (AMARILLO: menor 4, adulto 6; ROJO, sin meses) en taekwondo y kickboxing. Las fichas
+		// nacen en 2010 y la edad adulta es 14: adultas por año natural (6 meses).
+		jdbc.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, 'Sistema IT area', NULL)",
+				e.org);
+		long sistema = jdbc.queryForObject("SELECT MAX(id) FROM sistema_grados WHERE organizacion_id = ?", Long.class,
+				e.org);
+		jdbc.update("""
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a,
+				  meses_minimos_menor, meses_minimos_adulto)
+				VALUES (?, ?, 'AMARILLO', 'Amarillo IT', 1, '#FFFF00', NULL, 'TODOS', 4, 6),
+				       (?, ?, 'ROJO', 'Rojo IT', 2, '#FF0000', NULL, 'TODOS', NULL, NULL)""",
+				e.org, sistema, e.org, sistema);
+		jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", sistema, e.disciplina);
+		jdbc.update("""
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2)""", e.org, sistema);
+		long kickboxing = jdbc.queryForObject(
+				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
+		long amarillo = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'AMARILLO'",
+				Long.class, sistema);
+		long rojo = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'ROJO'",
+				Long.class, sistema);
+		LocalDate hoy = LocalDate.now();
+		// Con márgenes de días para que un desfase de zona no cambie los meses esperados.
+		inscribir(hijo, e.disciplina, amarillo, hoy.minusMonths(2).minusDays(10), true); // faltan 4
+		inscribir(hijo, kickboxing, amarillo, hoy.minusYears(3), false); // de baja: sin tiempo
+		inscribir(fichaPropia, e.disciplina, amarillo, hoy.minusMonths(7), true); // cumplido
+		inscribir(fichaAlta, e.disciplina, rojo, hoy.minusYears(3), true); // grado sin meses
+		inscribir(fichaOtraFamilia, e.disciplina, null, null, true); // sin grado
+		inscribir(e.propioA, e.disciplina, amarillo, hoy.minusMonths(2).minusDays(10), true); // faltan 4
 	}
 
 	@AfterEach
@@ -166,7 +202,71 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(Set.of("id", "nombre", "apellidos"), campos(alumno));
 	}
 
+	// ------------------------------------------------------------------ H5: tiempo en el grado
+
+	@Test
+	void deportesComoFamilia_traenElTiempoEnElGrado() throws Exception {
+		JsonNode taekwondo = deporte(leer(get("/api/alumnos/" + hijo + "/deportes"), tFamilia, 200), "TAEKWONDO");
+		assertFalse(taekwondo.get("cumpleTiempo").asBoolean(), taekwondo.toString());
+		assertEquals(4, taekwondo.get("mesesParaCumplirTiempo").asInt(), taekwondo.toString());
+
+		JsonNode cumplido = deporte(leer(get("/api/alumnos/" + fichaPropia + "/deportes"), tFamilia, 200), "TAEKWONDO");
+		assertTrue(cumplido.get("cumpleTiempo").asBoolean(), cumplido.toString());
+		assertEquals(0, cumplido.get("mesesParaCumplirTiempo").asInt());
+
+		// Cuenta familia + responsable de sede con su alumno propio fuera de sus sedes: lo lee como familia.
+		JsonNode propioResp = deporte(leer(get("/api/alumnos/" + e.propioA + "/deportes"), tRespA, 200), "TAEKWONDO");
+		assertFalse(propioResp.get("cumpleTiempo").asBoolean());
+		assertEquals(4, propioResp.get("mesesParaCumplirTiempo").asInt());
+	}
+
+	@Test
+	void deportesComoFamilia_sinPoderMedir_noSaleElTiempo() throws Exception {
+		JsonNode deBaja = deporte(leer(get("/api/alumnos/" + hijo + "/deportes"), tFamilia, 200), "KICKBOXING");
+		JsonNode sinMeses = deporte(leer(get("/api/alumnos/" + fichaAlta + "/deportes"), tFamilia, 200), "TAEKWONDO");
+		JsonNode sinGrado = deporte(leer(get("/api/alumnos/" + fichaOtraFamilia + "/deportes"), tOtraFamilia, 200),
+				"TAEKWONDO");
+		for (JsonNode d : new JsonNode[] { deBaja, sinMeses, sinGrado }) {
+			assertFalse(d.has("cumpleTiempo"), d.toString());
+			assertFalse(d.has("mesesParaCumplirTiempo"), d.toString());
+		}
+	}
+
+	@Test
+	void deportes_elPanelSigueIgual_yNadaAjeno() throws Exception {
+		JsonNode panel = leer(get("/api/alumnos/" + hijo + "/deportes"), tGestor, 200);
+		for (JsonNode d : panel) {
+			assertFalse(d.has("cumpleTiempo"), d.toString());
+			assertFalse(d.has("mesesParaCumplirTiempo"), d.toString());
+		}
+		// Otra familia de la escuela: 403, como siempre. La misma cuenta con la sesión de otra escuela: tampoco.
+		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tOtraFamilia));
+		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tFamiliaEnOtra));
+		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tFamiliaLegado));
+	}
+
 	// ------------------------------------------------------------------ utilidades
+
+	private void inscribir(long alumno, long disciplina, Long grado, LocalDate fechaGrado, boolean activo) {
+		jdbc.update("""
+				INSERT INTO alumno_deporte (activo, apto_para_examen, alumno_id, competidor, principal, tiene_licencia,
+				  organizacion_id, fecha_alta, fecha_alta_inicial, disciplina_id, grado_id, fecha_grado)
+				VALUES (?, FALSE, ?, 0, 0, 0, ?, '2023-09-01', '2023-09-01', ?, ?, ?)""", activo, alumno, e.org,
+				disciplina, grado, fechaGrado == null ? null : java.sql.Date.valueOf(fechaGrado));
+	}
+
+	private static JsonNode deporte(JsonNode deportes, String codigo) {
+		for (JsonNode d : deportes) {
+			if (codigo.equals(d.get("deporte").asText())) {
+				return d;
+			}
+		}
+		throw new AssertionError("Sin " + codigo + " en " + deportes);
+	}
+
+	private int estado(MockHttpServletRequestBuilder peticion, String token) throws Exception {
+		return peticion(peticion, token).getResponse().getStatus();
+	}
 
 	private void vincular(EscuelaConSedesDePrueba x, long cuenta, long alumno, String relacion) {
 		jdbc.update("""

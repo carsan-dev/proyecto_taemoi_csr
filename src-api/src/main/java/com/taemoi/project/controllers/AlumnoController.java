@@ -136,6 +136,8 @@ public class AlumnoController {
 	@Autowired private com.taemoi.project.services.PreinscripcionService preinscripcionService;
 	@Autowired private com.taemoi.project.services.CatalogoDisciplinasService catalogoDisciplinas;
 	@Autowired private com.taemoi.project.services.ProgresionGradosService progresionGrados;
+	/** Tiempo en el grado (área de familias, H5): quién lee los deportes como panel y quién solo como familia. */
+	@Autowired private com.taemoi.project.acceso.AccesoRecursos acceso;
 
 	/**
 	 * Obtiene una lista de alumnos paginada o filtrada según los parámetros
@@ -257,6 +259,29 @@ public class AlumnoController {
 			}
 			return dto;
 		};
+	}
+
+	/**
+	 * Área de familias (H5): {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada inscripción activa donde se
+	 * puede medir, con un evaluador para todas (la misma regla que el filtro y los PDF). {@code dtos} va en el mismo
+	 * orden que {@code inscripciones}.
+	 */
+	private void conTiempoEnGrado(List<com.taemoi.project.entities.AlumnoDeporte> inscripciones,
+			List<AlumnoDeporteDTO> dtos) {
+		java.util.function.Function<com.taemoi.project.entities.AlumnoDeporte,
+				java.util.Optional<AlumnoDeporteService.TiempoEnGrado>> evaluador =
+						alumnoDeporteService.evaluadorTiempoEnGrado();
+		for (int i = 0; i < dtos.size(); i++) {
+			com.taemoi.project.entities.AlumnoDeporte inscripcion = inscripciones.get(i);
+			if (!Boolean.TRUE.equals(inscripcion.getActivo())) {
+				continue;
+			}
+			AlumnoDeporteDTO dto = dtos.get(i);
+			evaluador.apply(inscripcion).ifPresent(tiempo -> {
+				dto.setCumpleTiempo(tiempo.cumple());
+				dto.setMesesParaCumplirTiempo(tiempo.mesesQueFaltan());
+			});
+		}
 	}
 
 	/**
@@ -980,6 +1005,11 @@ public class AlumnoController {
 	 *
 	 * <p>Rallas hacia el examen: {@code mediasRallas} y {@code aplicaRallas} salen igual para el panel y para la familia
 	 * de sus propios alumnos (fase 3 de la web de Moiskimdo, 05/12/2026, revierte la decisión 513 j).
+	 *
+	 * <p>Tiempo en el grado (área de familias, H5): quien lo lee solo como familia (no tiene el alumno en el panel,
+	 * {@code @acceso.alumnoEnSede}; también una cuenta familia + responsable con un alumno fuera de sus sedes) recibe
+	 * {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada inscripción activa donde se puede medir, con la regla
+	 * de {@link AlumnoDeporteService#evaluadorTiempoEnGrado}. El panel, sin cambios.
 	 */
 	@GetMapping("/{id}/deportes")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoComoFamiliaOSede(#id)")
@@ -993,6 +1023,9 @@ public class AlumnoController {
 			List<com.taemoi.project.dtos.AlumnoDeporteDTO> deportesDTO = deportes.stream()
 					.map(com.taemoi.project.dtos.AlumnoDeporteDTO::deAlumnoDeporte)
 					.collect(Collectors.toList());
+			if (!acceso.alumnoEnSede(id, "LEER")) {
+				conTiempoEnGrado(deportes, deportesDTO);
+			}
 			return ResponseEntity.ok(deportesDTO);
 		} catch (Exception e) {
 			logger.error("Error al obtener deportes del alumno {}: {}", id, e.getMessage(), e);
