@@ -273,6 +273,27 @@ describe('app.routes · grupo de la web por plantilla', () => {
       expect(router.url).toBe('/userpage?alumnoId=3');
     });
 
+    it('con la meta (Sierra Sur): las URL con la pantalla entre paréntesis también acaban en la clásica', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      const harness = await montar();
+      const router = TestBed.inject(Router);
+      const clasica = routes.find((r) => r.path === 'userpage' && r.canMatch?.includes(areaClasicaGuard))!;
+      for (const [url, destino] of [
+        ['/userpage/(clases)', '/userpage'],
+        ['/userpage/(reto)', '/userpage'],
+        ['/userpage/(examen)', '/userpage'],
+        ['/userpage/(documentos)', '/userpage'],
+        ['/userpage/(primary:clases)', '/userpage'],
+        ['/userpage/(clases)?alumnoId=3#x', '/userpage?alumnoId=3#x'],
+      ]) {
+        await harness.navigateByUrl('/');
+        await harness.navigateByUrl(url);
+        expect(entradaActiva()).withContext(url).toBe(clasica);
+        expect(router.url).withContext(url).toBe(destino);
+        expect(hoja().data['sinMarcoGlobal']).withContext(url).toBeUndefined();
+      }
+    });
+
     it('con la meta: las públicas solo de Moiskimdo van a su equivalente de la plantilla o a la 404 del tema', async () => {
       quitarMeta = ponerMetaWebPlantilla();
       const harness = await montar();

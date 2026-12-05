@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
-import { Route, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
+import { Route, Router, Routes, UrlMatchResult, UrlSegment, UrlSegmentGroup } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
-import { areaClasicaGuard } from './guards/area-clasica.guard';
+import { areaClasicaGuard, areaNuevaGuard } from './guards/area-clasica.guard';
 import { adminOnlyGuard } from './guards/admin-only.guard';
 import { sinLegadoTaemoiGuard } from './guards/sin-legado-taemoi.guard';
 import { plataformaGuard } from './guards/plataforma.guard';
@@ -57,7 +57,8 @@ function privateRouteData(
  * estado común, `AreaService`) y cada pantalla como hija perezosa. Al cambiar de pestaña solo cambia la hija: el marco y
  * su estado (personas y caché) siguen vivos. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy y en
  * `rutaCierreAreaMoiskimdo`, que van antes) y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales
- * (`rutaSinMarcoGlobal` también mira las hijas de esta ruta).
+ * (`rutaSinMarcoGlobal` también mira las hijas de esta ruta). `areaNuevaGuard` es la defensa en profundidad: si aun así
+ * se llegara aquí con el área clásica decidida, vuelve a `/userpage` en lugar de pintar el área.
  */
 function rutaAreaMoiskimdo(): Route {
   return {
@@ -65,7 +66,7 @@ function rutaAreaMoiskimdo(): Route {
     data: { ...privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'), sinMarcoGlobal: true },
     loadComponent: () =>
       import('./componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component').then(m => m.AreaMoiskimdoComponent),
-    canActivate: [roleGuard],
+    canActivate: [roleGuard, areaNuevaGuard],
     resolve: CATALOGO_RESOLVE,
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./componentes/vistas/area-moiskimdo/inicio/area-inicio.component').then(m => m.AreaInicioComponent) },
@@ -82,9 +83,15 @@ function rutaAreaMoiskimdo(): Route {
   };
 }
 
-/** `userpage/<lo que sea>` (uno o más segmentos, también uno vacío por la barra final): consume la URL entera. */
-export function casaBajoUserpage(segmentos: UrlSegment[]): UrlMatchResult | null {
-  return segmentos.length > 1 && segmentos[0].path === 'userpage' ? { consumed: segmentos } : null;
+/**
+ * `userpage/<lo que sea>` (uno o más segmentos, también uno vacío por la barra final): consume la URL entera. También
+ * `userpage/(clases)` y parecidas: con la pantalla entre paréntesis el grupo trae solo `userpage` en sus segmentos y la
+ * pantalla en un grupo hijo; sin mirar el grupo, esas URL se saltaban el cierre y llegaban al área nueva.
+ */
+export function casaBajoUserpage(segmentos: UrlSegment[], grupo: UrlSegmentGroup): UrlMatchResult | null {
+  return segmentos.length > 0 && segmentos[0].path === 'userpage' && (segmentos.length > 1 || grupo.hasChildren())
+    ? { consumed: segmentos }
+    : null;
 }
 
 /**

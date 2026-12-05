@@ -1,6 +1,6 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CanMatchFn, Router, UrlTree } from '@angular/router';
-import { NEVER, Observable, firstValueFrom, isObservable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 
 import { Catalogo } from '../features/catalogo/catalogo.models';
 import { CatalogoService } from '../features/catalogo/catalogo.service';
@@ -13,6 +13,8 @@ describe('areaClasicaGuard (área de usuario: clásica o la nueva de Moiskimdo)'
   let roles: string[];
   let alumnosPropios: jasmine.Spy<() => Observable<{ id: number }[]>>;
   let url: UrlTree | null;
+  /** Id de la navegación en curso (`Router.currentNavigation().id`); `null` fuera de una navegación. */
+  let idNavegacion: number | null;
   let quitarMeta: (() => void) | null = null;
 
   const ejecutar: CanMatchFn = (...parametros) => TestBed.runInInjectionContext(() => areaClasicaGuard(...parametros));
@@ -29,6 +31,7 @@ describe('areaClasicaGuard (área de usuario: clásica o la nueva de Moiskimdo)'
     roles = ['ROLE_USER'];
     alumnosPropios = jasmine.createSpy('obtenerTodosLosAlumnos').and.returnValue(of([{ id: 7 }]));
     url = null;
+    idNavegacion = null;
     TestBed.configureTestingModule({
       providers: [
         { provide: CatalogoService, useValue: { cargar } },
@@ -40,7 +43,13 @@ describe('areaClasicaGuard (área de usuario: clásica o la nueva de Moiskimdo)'
             obtenerTodosLosAlumnos: alumnosPropios,
           },
         },
-        { provide: Router, useValue: { currentNavigation: () => (url ? { extractedUrl: url, initialUrl: url } : null) } },
+        {
+          provide: Router,
+          useValue: {
+            currentNavigation: () =>
+              url || idNavegacion !== null ? { id: idNavegacion ?? undefined, extractedUrl: url, initialUrl: url } : null,
+          },
+        },
       ],
     });
   });
@@ -124,5 +133,61 @@ describe('areaClasicaGuard (área de usuario: clásica o la nueva de Moiskimdo)'
     cargar.and.returnValue(of(catalogo(true)));
     expect(await resultado()).toBeFalse();
     expect(alumnosPropios).not.toHaveBeenCalled();
+  });
+
+  describe('decisión compartida (una sola espera por navegación y por petición en curso)', () => {
+    /** Evalúa el guard y apunta su valor cuando llegue. */
+    function evaluar(): { valor: unknown } {
+      const salida: { valor: unknown } = { valor: 'pendiente' };
+      const r = ejecutar({ path: 'userpage' }, []);
+      if (isObservable(r)) {
+        r.subscribe((v) => (salida.valor = v));
+      } else {
+        salida.valor = r;
+      }
+      return salida;
+    }
+
+    it('con el catálogo colgado, dos evaluaciones sobre la misma petición esperan juntas: una sola espera máxima', fakeAsync(() => {
+      cargar.and.returnValue(new Subject<Catalogo>());
+      const primera = evaluar();
+      tick(ESPERA_MAXIMA_AREA_CLASICA_MS / 2);
+      const segunda = evaluar();
+      tick(ESPERA_MAXIMA_AREA_CLASICA_MS / 2 - 1);
+      expect(primera.valor).toBe('pendiente');
+      expect(segunda.valor).toBe('pendiente');
+      tick(1);
+      expect(primera.valor).toBeTrue();
+      expect(segunda.valor).toBeTrue();
+      // Mientras siga colgada la misma petición, no se vuelve a esperar.
+      expect(evaluar().valor).toBeTrue();
+    }));
+
+    it('en una misma navegación, una sola decisión: un error y después el catálogo de Moiskimdo no la cambian', () => {
+      idNavegacion = 1;
+      let llamadas = 0;
+      cargar.and.callFake(() => (++llamadas === 1 ? throwError(() => new Error('500')) : of(catalogo(true))));
+      expect(evaluar().valor).toBeTrue();
+      expect(evaluar().valor).toBeTrue();
+      // La navegación siguiente vuelve a decidir: el catálogo ya llega y es el de Moiskimdo.
+      idNavegacion = 2;
+      expect(evaluar().valor).toBeFalse();
+    });
+
+    it('tras cambiar de escuela o de sesión (otra petición, otra navegación) vuelve a decidir', fakeAsync(() => {
+      cargar.and.returnValue(new Subject<Catalogo>());
+      idNavegacion = 1;
+      const colgada = evaluar();
+      tick(ESPERA_MAXIMA_AREA_CLASICA_MS);
+      expect(colgada.valor).toBeTrue();
+      // El catálogo se invalidó (otra sesión): `cargar` devuelve otra petición, que ya contesta Moiskimdo.
+      idNavegacion = 2;
+      cargar.and.returnValue(of(catalogo(true)));
+      expect(evaluar().valor).toBeFalse();
+      // Y otra escuela en la navegación siguiente: el área clásica, sin arrastrar la decisión anterior.
+      idNavegacion = 3;
+      cargar.and.returnValue(of(catalogo(false)));
+      expect(evaluar().valor).toBeTrue();
+    }));
   });
 });
