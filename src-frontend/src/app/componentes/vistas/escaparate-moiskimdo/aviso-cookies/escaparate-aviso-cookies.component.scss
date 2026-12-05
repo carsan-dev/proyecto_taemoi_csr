@@ -19,7 +19,8 @@
 .aviso-cookies {
   --alto-barra: 0px;
   position: fixed;
-  // Encima de la barra de reserva (30) y del botón de subir del área de usuarios (1000); por debajo de los modales.
+  // Encima de la barra de reserva (30) y del botón de subir del área de usuarios (1000); por debajo del menú móvil
+  // abierto de la cabecera (1046, que así no queda tapado) y de los modales.
   z-index: 1045;
   left: 12px;
   right: 12px;
@@ -120,11 +121,14 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 10px;
-  margin-top: 6px;
+  // Los enlaces miden 44 px (objetivo táctil): los márgenes negativos compensan los 14 px de más y el boceto no se mueve.
+  margin: -1px 0 -7px;
   font-size: 0.9375rem;
   a {
-    display: inline-block;
-    padding: 8px 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
     color: $negro;
     font-weight: 600;
   }

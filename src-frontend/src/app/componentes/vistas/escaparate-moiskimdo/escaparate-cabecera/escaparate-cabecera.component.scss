@@ -109,9 +109,10 @@
     box-shadow: none;
   }
 }
-// Con el panel abierto, la cabecera (y el panel) quedan por encima de la barra fija inferior (z-index 30).
+// Con el panel abierto, la cabecera (y el panel) quedan por encima de la barra fija inferior (z-index 30) y del aviso
+// de cookies (1045), que si no taparía el pie del panel; por debajo de los modales (1050).
 .cabecera.con-menu {
-  z-index: 40;
+  z-index: 1046;
 }
 @keyframes panel-entra {
   from {
