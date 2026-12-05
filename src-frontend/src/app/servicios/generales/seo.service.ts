@@ -9,6 +9,11 @@ import {
   ClaveDisciplina,
   PREGUNTAS_DISCIPLINA,
 } from '../../componentes/vistas/escaparate-moiskimdo/disciplina/preguntas-disciplinas';
+import {
+  ClaveLocalidad,
+  PREGUNTAS_LOCALIDAD,
+  textoLlano,
+} from '../../componentes/vistas/escaparate-moiskimdo/localidad/preguntas-localidades';
 
 export interface BreadcrumbItem {
   name: string;
@@ -376,7 +381,7 @@ export class SeoService {
       type?: string;
       idSuffix?: string;
       mainEntityId?: string;
-      about?: JsonLdSchema[];
+      about?: JsonLdSchema | JsonLdSchema[];
     },
   ): JsonLdSchema {
     const seo = this.getSeoForPath(path);
@@ -396,21 +401,26 @@ export class SeoService {
       schema['isPartOf'] = { '@id': `${this.baseUrl}/#club` };
     }
 
-    if (config?.about?.length) {
+    if (config?.about && (!Array.isArray(config.about) || config.about.length)) {
       schema['about'] = config.about;
     }
 
     return schema;
   }
 
-  private buildLocationLandingSchema(path: string, areaName: string): JsonLdSchema {
-    return this.buildPageSchema(path, {
-      about: [
-        { '@type': 'Place', name: 'Umbrete' },
-        { '@type': 'AdministrativeArea', name: areaName },
-        { '@type': 'City', name: 'Sevilla' },
-      ],
-    });
+  /**
+   * Página de localidad: trata del único negocio (`#club` de `index.html`, en Umbrete); no se crea otro por página, que
+   * sería fingir una sede. Lleva sus preguntas visibles, palabra por palabra.
+   */
+  private buildLocationLandingSchemas(clave: ClaveLocalidad): JsonLdSchema[] {
+    const path = `/${clave}`;
+    return [
+      this.buildPageSchema(path, { about: { '@id': `${this.baseUrl}/#club` } }),
+      this.buildFaqSchema(
+        PREGUNTAS_LOCALIDAD[clave].map((p) => ({ question: p.pregunta, answer: textoLlano(p.respuesta) })),
+        path,
+      ),
+    ];
   }
 
   private getRouteSchemas(path: string): JsonLdSchema[] {
@@ -458,9 +468,9 @@ export class SeoService {
           ),
         ];
       case '/aljarafe':
-        return [this.buildLocationLandingSchema('/aljarafe', 'Aljarafe')];
+        return this.buildLocationLandingSchemas('aljarafe');
       case '/sevilla':
-        return [this.buildLocationLandingSchema('/sevilla', 'Sevilla')];
+        return this.buildLocationLandingSchemas('sevilla');
       case '/taekwondo':
         return [
           this.buildPageSchema('/taekwondo'),
@@ -597,11 +607,18 @@ export class SeoService {
   }
 
   private getAreaServed(): JsonLdSchema[] {
+    // Igual que el `areaServed` de `#club` en `index.html`; los pueblos, confirmados por el propietario (05/12/2026).
     return [
       { '@type': 'City', name: 'Umbrete' },
-      { '@type': 'AdministrativeArea', name: 'Aljarafe' },
       { '@type': 'City', name: 'Sevilla' },
-      { '@type': 'AdministrativeArea', name: 'Andalucia' },
+      { '@type': 'AdministrativeArea', name: 'Aljarafe' },
+      { '@type': 'AdministrativeArea', name: 'Provincia de Sevilla' },
+      { '@type': 'AdministrativeArea', name: 'Andalucía' },
+      { '@type': 'City', name: 'Bollullos de la Mitación' },
+      { '@type': 'City', name: 'Benacazón' },
+      { '@type': 'City', name: 'Espartinas' },
+      { '@type': 'City', name: 'Villanueva del Ariscal' },
+      { '@type': 'City', name: 'Sanlúcar la Mayor' },
     ];
   }
 

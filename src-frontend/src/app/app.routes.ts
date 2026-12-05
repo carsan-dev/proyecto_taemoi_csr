@@ -103,18 +103,22 @@ export const routes: Routes = [
   { path: 'inicio', redirectTo: '', pathMatch: 'full' },
   {
     path: 'aljarafe',
-    data: { seo: SEO_ROUTES.aljarafe, landingKey: 'aljarafe' },
+    // Página de localidad nueva (rediseño web, fase 2): una plantilla para las dos; trae la cabecera y el pie de la
+    // home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.aljarafe, sinMarcoGlobal: true, localidad: 'aljarafe' },
     loadComponent: () =>
-      import('./componentes/vistas/localidad-landing/localidad-landing.component').then(
-        (m) => m.LocalidadLandingComponent
+      import('./componentes/vistas/escaparate-moiskimdo/localidad/escaparate-localidad.component').then(
+        (m) => m.EscaparateLocalidadComponent
       ),
   },
   {
     path: 'sevilla',
-    data: { seo: SEO_ROUTES.sevilla, landingKey: 'sevilla' },
+    // Página de localidad nueva (rediseño web, fase 2): una plantilla para las dos; trae la cabecera y el pie de la
+    // home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.sevilla, sinMarcoGlobal: true, localidad: 'sevilla' },
     loadComponent: () =>
-      import('./componentes/vistas/localidad-landing/localidad-landing.component').then(
-        (m) => m.LocalidadLandingComponent
+      import('./componentes/vistas/escaparate-moiskimdo/localidad/escaparate-localidad.component').then(
+        (m) => m.EscaparateLocalidadComponent
       ),
   },
   {
