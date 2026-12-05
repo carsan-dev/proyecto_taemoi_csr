@@ -175,6 +175,7 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/eventos/escaparate-eventos.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/eventos/escaparate-evento.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/eventos/escaparate-evento-visor.component.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component.spec.ts",
     "src/app/componentes/vistas/layout/skeleton/skeleton.component.spec.ts",
     "src/app/app.routes.spec.ts",
     "src/app/app.config.locale.spec.ts",

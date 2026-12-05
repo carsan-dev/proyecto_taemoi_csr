@@ -1,7 +1,7 @@
 <app-escaparate-cabecera [solida]="true" [marcaEnlace]="true" />
 <main>
   <section class="pagina" [attr.aria-labelledby]="titulo() ? idTitulo() : idEtiqueta() || null">
-    <div class="cabeza" [class.con-foto]="conFoto()" [class.titulo-largo]="tituloLargo() === 'pagina'" [class.titulo-evento]="tituloLargo() === 'evento'">
+    <div class="cabeza" [class.con-foto]="conFoto()" [class.titulo-largo]="tituloLargo() === 'pagina'" [class.titulo-evento]="tituloLargo() === 'evento'" [class.titulo-medio]="tituloLargo() === 'largo'">
       <div class="envoltorio cabeza-rejilla">
         <div class="cabeza-texto">
           <ng-content select="[antesTitulo]" />
@@ -22,7 +22,9 @@
       </div>
     </div>
   </section>
-  <app-escaparate-cierre [enlaces]="enlacesCierre()" />
+  @if (conCierre()) {
+    <app-escaparate-cierre [enlaces]="enlacesCierre()" />
+  }
 </main>
 <app-escaparate-pie />
 @if (barraReserva()) {

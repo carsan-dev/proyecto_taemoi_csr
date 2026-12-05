@@ -209,18 +209,29 @@ export const routes: Routes = [
   },
   {
     path: 'politica-privacidad',
-    data: { seo: SEO_ROUTES.privacidad },
-    loadComponent: () => import('./componentes/vistas/legal/politica-privacidad/politica-privacidad.component').then(m => m.PoliticaPrivacidadComponent)
+    // Textos legales nuevos (rediseño web, fase 2): una plantilla para los tres; trae la cabecera y el pie de la home
+    // (sinMarcoGlobal). `legal` dice qué texto lleva.
+    data: { seo: SEO_ROUTES.privacidad, sinMarcoGlobal: true, legal: 'privacidad' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component').then(
+        (m) => m.EscaparateLegalComponent
+      ),
   },
   {
     path: 'politica-cookies',
-    data: { seo: SEO_ROUTES.cookies },
-    loadComponent: () => import('./componentes/vistas/legal/politica-cookies/politica-cookies.component').then(m => m.PoliticaCookiesComponent)
+    data: { seo: SEO_ROUTES.cookies, sinMarcoGlobal: true, legal: 'cookies' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component').then(
+        (m) => m.EscaparateLegalComponent
+      ),
   },
   {
     path: 'aviso-legal',
-    data: { seo: SEO_ROUTES.avisoLegal },
-    loadComponent: () => import('./componentes/vistas/legal/aviso-legal/aviso-legal.component').then(m => m.AvisoLegalComponent)
+    data: { seo: SEO_ROUTES.avisoLegal, sinMarcoGlobal: true, legal: 'aviso' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component').then(
+        (m) => m.EscaparateLegalComponent
+      ),
   },
   {
     path: 'tarifas',

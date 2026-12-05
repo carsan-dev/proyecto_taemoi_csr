@@ -75,6 +75,11 @@
     font-size: 1.1875rem;
   }
 }
+// Títulos de una palabra larga o de tres (boceto «fase2-bloque4»: legales, página no encontrada): un punto menos para
+// que quepan a 390 px; la entrada, la de siempre.
+.cabeza.titulo-medio h1 {
+  font-size: clamp(2.25rem, 9vw, 4.75rem);
+}
 .cabeza.titulo-evento h1 {
   font-size: clamp(2rem, 7.2vw, 3.6rem);
   max-width: 22ch;

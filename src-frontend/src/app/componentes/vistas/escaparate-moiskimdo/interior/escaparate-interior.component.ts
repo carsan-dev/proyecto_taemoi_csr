@@ -48,7 +48,7 @@ export const BARRA_DESDE_PX = 260;
 export class EscaparateInteriorComponent {
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly cierre = viewChild.required(EscaparateCierreComponent);
+  private readonly cierre = viewChild(EscaparateCierreComponent);
 
   /** El h1 visible (corto). */
   readonly titulo = input.required<string>();
@@ -69,9 +69,11 @@ export class EscaparateInteriorComponent {
    * Títulos largos (boceto «fase2-bloque3»): `pagina` para el h1 de Eventos y `evento` para el título de un evento,
    * más pequeños que el de las páginas de una palabra. Vacío, el tamaño de siempre.
    */
-  readonly tituloLargo = input<'' | 'pagina' | 'evento'>('');
+  readonly tituloLargo = input<'' | 'pagina' | 'evento' | 'largo'>('');
   /** Barra fija del móvil con «Pide tu clase gratis» (Contacto no la lleva). */
   readonly barraReserva = input(true);
+  /** Cierre con la clase gratis (los textos legales no lo llevan: tras el contenido va el pie). */
+  readonly conCierre = input(true);
 
   readonly barraVisible = signal(false);
 
@@ -102,12 +104,13 @@ export class EscaparateInteriorComponent {
     };
     this.zone.runOutsideAngular(() => {
       globalThis.addEventListener('scroll', alMover, { passive: true });
-      if (typeof IntersectionObserver !== 'undefined') {
+      const cierre = this.cierre();
+      if (cierre && typeof IntersectionObserver !== 'undefined') {
         const observador = new IntersectionObserver(([e]) => {
           this.cierreVisible = e.isIntersecting;
           medir();
         });
-        observador.observe(this.cierre().elemento.nativeElement);
+        observador.observe(cierre.elemento.nativeElement);
         this.destroyRef.onDestroy(() => observador.disconnect());
       }
     });

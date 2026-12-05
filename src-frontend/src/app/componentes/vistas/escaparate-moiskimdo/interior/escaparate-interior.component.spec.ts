@@ -18,6 +18,7 @@ import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.
       idTitulo="h1-prueba"
       [enlacesCierre]="[{ texto: 'Ver tarifas →', ruta: '/tarifas' }, { texto: 'Contactar →', ruta: '/contacto' }]"
       [barraReserva]="barra"
+      [conCierre]="cierre"
     >
       <p cabeza class="en-cabeza">Filtro</p>
       <app-escaparate-hoja><p class="dentro">Contenido</p></app-escaparate-hoja>
@@ -27,6 +28,7 @@ import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.
 })
 class PaginaInteriorComponent {
   barra = true;
+  cierre = true;
 }
 
 @Component({ standalone: true, template: '' })
@@ -99,6 +101,16 @@ describe('EscaparateInteriorComponent (marco de las páginas interiores)', () =>
     harness.fixture.componentRef.changeDetectorRef.markForCheck();
     harness.detectChanges();
     expect(el().querySelector('app-escaparate-barra-reserva')).toBeNull();
+  });
+
+  it('sin cierre cuando la página no lo quiere (legales): tras el contenido va el pie', () => {
+    const pagina = harness.routeDebugElement!.componentInstance as PaginaInteriorComponent;
+    pagina.cierre = false;
+    pagina.barra = false;
+    harness.fixture.componentRef.changeDetectorRef.markForCheck();
+    harness.detectChanges();
+    expect(el().querySelector('app-escaparate-cierre')).toBeNull();
+    expect(el().querySelector('app-escaparate-pie footer')).not.toBeNull();
   });
 
   it('«Clase gratis» de la cabecera navega a la reserva de la home', async () => {
