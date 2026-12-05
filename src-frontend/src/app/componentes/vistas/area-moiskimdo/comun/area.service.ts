@@ -1,8 +1,21 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
-import { DestroyRef, Injectable, Signal, WritableSignal, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, Signal, WritableSignal, computed, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription, catchError, map, of, switchMap, take, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  Subscription,
+  catchError,
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  of,
+  switchMap,
+  take,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
@@ -15,6 +28,7 @@ import { RetoDiarioRankingGeneral } from '../../../../interfaces/reto-diario-ran
 import { RetoDiarioRankingSemanal } from '../../../../interfaces/reto-diario-ranking-semanal';
 import { Turno } from '../../../../interfaces/turno';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
+import { claveFechaReto } from '../logica/reto-diario';
 
 /** Género de la ficha (`sexo` del alumno), para los textos con género («Apto/Apta»). */
 export type GeneroPersona = 'FEMENINO' | 'MASCULINO';
@@ -62,6 +76,12 @@ export function generoDe(persona: PersonaArea | null | undefined): GeneroPersona
 export function tituloPantalla(pantalla: PantallaArea, persona: PersonaArea | null | undefined): string {
   const titulo = TITULOS[pantalla];
   return persona && !esPersonaPropia(persona) ? titulo.de(persona.nombre) : titulo.propio;
+}
+
+/** `?alumnoId` de la URL como id válido (entero positivo) o `null`. */
+function alumnoIdDe(valor: string | null): number | null {
+  const id = Number(valor);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /** Nombre corto de la cuenta en la respuesta de `GET /api/auth/user`, si lo trae. */
@@ -121,6 +141,30 @@ interface Entrada {
   readonly estado: WritableSignal<EstadoCarga<unknown>>;
   readonly peticion: () => Observable<unknown>;
   suscripcion: Subscription | null;
+  /** Ha cambiado el día y no es de la persona elegida: se vuelve a pedir la próxima vez que una pantalla la pida. */
+  caducada: boolean;
+}
+
+/** Lo más que dura un día en Madrid (25 h, el del cambio de hora de invierno), con margen. */
+const TOPE_DIA_MS = 26 * 3_600_000;
+
+/**
+ * Milisegundos desde `ahora` (epoch) hasta que cambia el día del reto (`claveFechaReto`, medianoche de Europe/Madrid).
+ * Se busca el primer milisegundo con otra fecha, así que los días de 23 h y de 25 h del cambio de hora salen solos.
+ */
+export function msHastaCambioDeDia(ahora: number): number {
+  const hoy = claveFechaReto(new Date(ahora));
+  let mismoDia = ahora;
+  let otroDia = ahora + TOPE_DIA_MS;
+  while (otroDia - mismoDia > 1) {
+    const medio = Math.floor((mismoDia + otroDia) / 2);
+    if (claveFechaReto(new Date(medio)) === hoy) {
+      mismoDia = medio;
+    } else {
+      otroDia = medio;
+    }
+  }
+  return otroDia - ahora;
 }
 
 /**
@@ -140,8 +184,23 @@ export class AreaService {
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly documento = inject(DOCUMENT);
+  private readonly zona = inject(NgZone);
   private readonly api = environment.apiUrl;
   private readonly cache = new Map<string, Entrada>();
+
+  private readonly hoyLeido = signal<string>(claveFechaReto(new Date()));
+
+  /**
+   * El día del reto («2027-01-14», Europe/Madrid, `claveFechaReto`). Se renueva a la medianoche de Madrid y al volver la
+   * pestaña a ser visible; al cambiar, se vuelven a pedir el estado del reto y las clasificaciones de la persona
+   * elegida (las de las demás, cuando se vuelvan a ver). Las pantallas lo leen para elegir el reto de hoy.
+   */
+  readonly hoy = this.hoyLeido.asReadonly();
+
+  /** `alumnoId` con el que se pidió la última carga de personas (para seguir a la vista previa si cambia). */
+  private alumnoIdCargado: number | null = null;
+  private temporizadorDia: ReturnType<typeof setTimeout> | null = null;
 
   private readonly nombreCuentaLeido = signal<string | null>(null);
 
@@ -201,14 +260,134 @@ export class AreaService {
 
   constructor() {
     this.ruta.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((parametros) => {
-      const id = Number(parametros.get('alumnoId'));
-      this.pedida.set(Number.isInteger(id) && id > 0 ? id : null);
+      const id = alumnoIdDe(parametros.get('alumnoId'));
+      this.pedida.set(id);
+      this.seguirAlumnoDeLaUrl(id);
     });
     this.destroyRef.onDestroy(() => this.cache.forEach((e) => e.suscripcion?.unsubscribe()));
+    this.pedirNombreCuenta();
+    this.vigilarCuenta();
+    this.vigilarDia();
+  }
+
+  private pedirNombreCuenta(): void {
     this.http
       .get<unknown>(`${this.api}/auth/user`, this.opciones())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (usuario) => this.nombreCuentaLeido.set(nombreDeLaCuenta(usuario)), error: () => undefined });
+  }
+
+  /**
+   * Vista previa del panel: si `?alumnoId` cambia sin salir del área (o se quita), el área sigue al nuevo alumno. Si
+   * cambia mientras se cargan las personas, se vuelven a pedir con el nuevo. Fuera de la vista previa, elegir a otra
+   * persona (o un id ajeno) solo cambia la elegida: no se vuelve a pedir nada.
+   */
+  private seguirAlumnoDeLaUrl(id: number | null): void {
+    const carga = untracked(() => this.cargaInicial.estado());
+    const vistaPrevia = carga.estado === 'listo' ? carga.datos.vistaPrevia : null;
+    if ((vistaPrevia && vistaPrevia.alumnoId !== id) || (carga.estado === 'cargando' && id !== this.alumnoIdCargado)) {
+      this.cargaInicial.reintentar();
+    }
+  }
+
+  /**
+   * Otra cuenta con el área abierta (cerrar sesión y entrar con otra en otra pestaña): nada de la anterior se sirve. La
+   * identidad es el correo, como en `CatalogoService`; mientras la sesión está abierta sin correo aún, se espera.
+   */
+  private vigilarCuenta(): void {
+    let conocida: string | null | undefined;
+    combineLatest([this.auth.usuarioLogueadoCambio, this.auth.emailCambio])
+      .pipe(
+        map(([logueado, email]) => (logueado ? (email ?? '') : null)),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((cuenta) => {
+        if (cuenta === '' || cuenta === conocida) {
+          return;
+        }
+        const primera = conocida === undefined;
+        conocida = cuenta;
+        if (!primera) {
+          this.vaciarCache();
+        }
+      });
+  }
+
+  /**
+   * Vacía la caché: lo que tuviera una pantalla pasa a «cargando» (nunca los datos de la cuenta anterior) y lo que se
+   * vuelva a pedir sale de la API. Las personas y el nombre de la cuenta se piden otra vez.
+   */
+  private vaciarCache(): void {
+    for (const [clave, entrada] of this.cache) {
+      if (clave === 'personas') {
+        continue;
+      }
+      entrada.suscripcion?.unsubscribe();
+      entrada.estado.set({ estado: 'cargando' });
+      this.cache.delete(clave);
+    }
+    this.nombreCuentaLeido.set(null);
+    this.pedirNombreCuenta();
+    this.cargaInicial.reintentar();
+  }
+
+  /** El día del reto: temporizador a la medianoche de Madrid y `visibilitychange`; los dos se quitan al destruirse. */
+  private vigilarDia(): void {
+    const alCambiarVisibilidad = () => {
+      if (this.documento.visibilityState !== 'hidden') {
+        this.comprobarDia();
+      }
+    };
+    this.documento.addEventListener('visibilitychange', alCambiarVisibilidad);
+    this.destroyRef.onDestroy(() => {
+      this.documento.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      this.pararTemporizadorDia();
+    });
+    this.programarMedianoche();
+  }
+
+  private comprobarDia(): void {
+    const hoy = claveFechaReto(new Date());
+    if (hoy !== this.hoyLeido()) {
+      this.hoyLeido.set(hoy);
+      this.alCambiarDeDia();
+    }
+    this.programarMedianoche();
+  }
+
+  /** Fuera de la zona de Angular (un temporizador de horas no debe dejar la aplicación «inestable»); el aviso, dentro. */
+  private programarMedianoche(): void {
+    this.pararTemporizadorDia();
+    const espera = msHastaCambioDeDia(Date.now());
+    this.zona.runOutsideAngular(() => {
+      this.temporizadorDia = setTimeout(() => this.zona.run(() => this.comprobarDia()), espera);
+    });
+  }
+
+  private pararTemporizadorDia(): void {
+    if (this.temporizadorDia !== null) {
+      clearTimeout(this.temporizadorDia);
+      this.temporizadorDia = null;
+    }
+  }
+
+  /**
+   * Nuevo día: el estado del reto y las clasificaciones de la persona elegida se vuelven a pedir ya; los de las demás
+   * quedan caducados y se piden cuando una pantalla los vuelva a pedir.
+   */
+  private alCambiarDeDia(): void {
+    const id = untracked(() => this.elegida()?.id ?? null);
+    for (const [clave, entrada] of this.cache) {
+      if (!clave.startsWith('reto:') && !clave.startsWith('clasificacion:')) {
+        continue;
+      }
+      if (id !== null && (clave === `reto:${id}` || clave.startsWith(`clasificacion:${id}:`))) {
+        this.pedir(entrada);
+      } else {
+        entrada.caducada = true;
+      }
+    }
   }
 
   /** Título de una pantalla para la persona elegida («Las clases de Hugo» / «Tus clases»). Se puede leer en un `computed`. */
@@ -323,10 +502,7 @@ export class AreaService {
 
     return this.ruta.queryParamMap.pipe(
       take(1),
-      map((parametros) => {
-        const id = Number(parametros.get('alumnoId'));
-        return Number.isInteger(id) && id > 0 ? id : null;
-      }),
+      map((parametros) => (this.alumnoIdCargado = alumnoIdDe(parametros.get('alumnoId')))),
       switchMap((id) => {
         if (id === null) {
           return propias$.pipe(map(normal));
@@ -378,12 +554,17 @@ export class AreaService {
     return this.cache.get(clave);
   }
 
-  /** La carga de `clave`: la primera vez se pide; después, la misma (también si falló, hasta «Volver a intentar»). */
+  /**
+   * La carga de `clave`: la primera vez se pide; después, la misma (también si falló, hasta «Volver a intentar»). Si el
+   * día cambió desde que se pidió (`caducada`), se vuelve a pedir.
+   */
   private recurso<T>(clave: string, peticion: () => Observable<T>): Recurso<T> {
     let entrada = this.cache.get(clave);
     if (!entrada) {
-      entrada = { estado: signal<EstadoCarga<unknown>>({ estado: 'cargando' }), peticion, suscripcion: null };
+      entrada = { estado: signal<EstadoCarga<unknown>>({ estado: 'cargando' }), peticion, suscripcion: null, caducada: false };
       this.cache.set(clave, entrada);
+      this.pedir(entrada);
+    } else if (entrada.caducada) {
       this.pedir(entrada);
     }
     const fija = entrada;
@@ -394,6 +575,7 @@ export class AreaService {
   }
 
   private pedir(entrada: Entrada): void {
+    entrada.caducada = false;
     entrada.suscripcion?.unsubscribe();
     entrada.estado.set({ estado: 'cargando' });
     entrada.suscripcion = entrada.peticion().subscribe({

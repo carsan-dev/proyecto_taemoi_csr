@@ -371,6 +371,7 @@ describe('AreaMoiskimdoComponent · un marco y un AreaService vivos mientras se 
             tieneRolProfesor: () => false,
             marcarVistaPreferidaSegunRuta: () => undefined,
             usuarioLogueadoCambio: of(true),
+            emailCambio: of('m@x.es'),
           },
         },
         { provide: PermisosSesionService, useValue: { capacidades: () => of([]) } },

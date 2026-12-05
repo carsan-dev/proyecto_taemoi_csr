@@ -7,7 +7,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
-import { AreaService, esPersonaPropia, generoDe, tituloPantalla } from './area.service';
+import { AreaService, esPersonaPropia, generoDe, msHastaCambioDeDia, tituloPantalla } from './area.service';
 
 describe('AreaService (estado común del área de familias)', () => {
   const api = environment.apiUrl;
@@ -16,16 +16,25 @@ describe('AreaService (estado común del área de familias)', () => {
   let navigate: jasmine.Spy;
   let roles: string[];
   let resolverRoles: jasmine.Spy;
+  /** La sesión de `AuthenticationService`: abierta y con el correo de la cuenta (su identidad). */
+  let logueado: BehaviorSubject<boolean>;
+  let correo: BehaviorSubject<string | null>;
 
   /**
    * `cuenta`: respuesta de `GET /api/auth/user` (por defecto, sin nombre); `'pendiente'` la deja sin responder para que
    * el test la mire.
    */
-  function crear(parametros: Record<string, string> = {}, cuenta: object | 'pendiente' = { id: 1, email: 'm@x.es' }): AreaService {
+  function crear(
+    parametros: Record<string, string> = {},
+    cuenta: object | 'pendiente' = { id: 1, email: 'm@x.es' },
+    correoInicial: string | null = 'm@x.es'
+  ): AreaService {
     consulta = new BehaviorSubject(convertToParamMap(parametros));
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     roles ??= ['ROLE_USER'];
     resolverRoles = jasmine.createSpy('resolverRolesDisponibles').and.callFake(() => of(roles));
+    logueado = new BehaviorSubject(true);
+    correo = new BehaviorSubject<string | null>(correoInicial);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -38,6 +47,8 @@ describe('AreaService (estado común del área de familias)', () => {
           useValue: {
             resolverRolesDisponibles: resolverRoles,
             tieneAccesoAdmin: (r: string[]) => r.includes('ROLE_ADMIN') || r.includes('ROLE_MANAGER'),
+            usuarioLogueadoCambio: logueado,
+            emailCambio: correo,
           },
         },
       ],
@@ -341,6 +352,206 @@ describe('AreaService (estado común del área de familias)', () => {
       area.completarReto(3).subscribe();
       http.expectOne(`${api}/alumnos/3/reto-diario/completar`).flush({ racha: 1, completadoHoy: true, fechaCompletado: null });
     });
+
+    it('si cambia ?alumnoId sin salir del área, la vista previa sigue al nuevo alumno; sin él, vuelve a las personas propias', () => {
+      const area = abrirVistaPrevia();
+      consulta.next(convertToParamMap({ alumnoId: '98' }));
+      expect(area.cargaPersonas().estado).toBe('cargando');
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      http.expectOne(`${api}/alumnos/98`).flush({ id: 98, nombre: 'Lucía', apellidos: 'Sanz', genero: 'FEMENINO' });
+      expect(area.vistaPrevia()).toEqual({ alumnoId: 98, nombreCompleto: 'Lucía Sanz' });
+      expect(area.elegida()?.id).toBe(98);
+      // El mismo alumno (otro parámetro de la URL): nada que volver a pedir.
+      consulta.next(convertToParamMap({ alumnoId: '98', x: '1' }));
+      http.expectNone(`${api}/auth/user/alumnos`);
+      consulta.next(convertToParamMap({}));
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      http.expectNone(`${api}/alumnos/98`);
+      expect(area.vistaPrevia()).toBeNull();
+      expect(area.elegida()?.id).toBe(3);
+    });
+
+    it('fuera de la vista previa, cambiar ?alumnoId (elegir a otra persona o uno ajeno) no vuelve a pedir las personas', () => {
+      roles = ['ROLE_USER'];
+      const area = crear({ alumnoId: '3' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      consulta.next(convertToParamMap({ alumnoId: '7' }));
+      consulta.next(convertToParamMap({ alumnoId: '99' }));
+      http.expectNone(`${api}/auth/user/alumnos`);
+      http.expectNone(`${api}/alumnos/99`);
+      expect(area.elegida()?.id).toBe(3);
+    });
+
+    it('si ?alumnoId cambia mientras se cargan las personas, se vuelven a pedir con el nuevo', () => {
+      roles = ['ROLE_ADMIN'];
+      const area = crear({ alumnoId: '99' });
+      consulta.next(convertToParamMap({ alumnoId: '98' }));
+      const viejas = http.match(`${api}/auth/user/alumnos`);
+      expect(viejas.length).toBe(2);
+      expect(viejas[0].cancelled).toBeTrue();
+      viejas[1].flush(personas);
+      http.expectOne(`${api}/alumnos/98`).flush({ id: 98, nombre: 'Lucía' });
+      http.expectNone(`${api}/alumnos/99`);
+      expect(area.vistaPrevia()?.alumnoId).toBe(98);
+    });
+  });
+
+  describe('cambio de cuenta con el área abierta (cerrar sesión y entrar con otra desde otra pestaña)', () => {
+    it('otra cuenta: vacía la caché (nada de la anterior a la vista) y vuelve a pedir las personas y el nombre', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      const docs = area.documentos(3);
+      http.expectOne(`${api}/alumnos/3/documentos`).flush([{ id: 1, nombre: 'Ficha' }]);
+      expect(docs.estado().estado).toBe('listo');
+
+      correo.next('otra@x.es');
+      // Lo que tuviera una pantalla de la cuenta anterior ya no muestra sus datos.
+      expect(docs.estado().estado).toBe('cargando');
+      expect(area.cargaPersonas().estado).toBe('cargando');
+      expect(area.personas()).toEqual([]);
+      http.expectOne(`${api}/auth/user`).flush({ nombreCorto: 'Rosa' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 12, nombre: 'Pablo' }]);
+      expect(area.nombreCuenta()).toBe('Rosa');
+      expect(area.elegida()?.id).toBe(12);
+      // Y la caché empieza de cero: pedir de nuevo vuelve a la API.
+      area.documentos(3);
+      http.expectOne(`${api}/alumnos/3/documentos`).flush([]);
+    });
+
+    it('cerrar sesión: vacía la caché y las personas se vuelven a pedir (sin sesión darán error, nunca las de antes)', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      area.estadoReto(3);
+      http.expectOne(`${api}/alumnos/3/reto-diario`).flush({ racha: 1, completadoHoy: false, fechaCompletado: null });
+      logueado.next(false);
+      correo.next(null);
+      http.expectOne(`${api}/auth/user`).flush('x', { status: 401, statusText: 'Unauthorized' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush('x', { status: 401, statusText: 'Unauthorized' });
+      expect(area.cargaPersonas().estado).toBe('error');
+      expect(area.personas()).toEqual([]);
+    });
+
+    it('la misma cuenta (o el correo que aún no ha llegado) no vacía nada', () => {
+      const area = crear({}, { id: 1 }, '');
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      area.documentos(3);
+      http.expectOne(`${api}/alumnos/3/documentos`).flush([]);
+      correo.next('m@x.es');
+      logueado.next(true);
+      correo.next('m@x.es');
+      http.expectNone(`${api}/auth/user/alumnos`);
+      http.expectNone(`${api}/auth/user`);
+      expect(area.documentos(3).estado().estado).toBe('listo');
+    });
+  });
+
+  describe('el día del reto (Europe/Madrid) con el área abierta', () => {
+    const PENDIENTE = { racha: 4, completadoHoy: false, fechaCompletado: null };
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    /** Área con Lucía (3) elegida, su reto y su clasificación cargados, y el reto de Hugo (7) también en caché. */
+    function areaConReto(ahora: string): AreaService {
+      jasmine.clock().mockDate(new Date(ahora));
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      area.estadoReto(3);
+      http.expectOne(`${api}/alumnos/3/reto-diario`).flush(PENDIENTE);
+      area.clasificacion(3, 'semanal', 'TAEKWONDO');
+      http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
+      area.estadoReto(7);
+      http.expectOne(`${api}/alumnos/7/reto-diario`).flush(PENDIENTE);
+      return area;
+    }
+
+    it('hoy: la fecha de Madrid; a medianoche cambia y se vuelven a pedir el reto y las clasificaciones de la persona elegida', () => {
+      // 23:59:30 en Madrid (invierno, UTC+1).
+      const area = areaConReto('2027-01-14T22:59:30Z');
+      expect(area.hoy()).toBe('2027-01-14');
+      const reto = area.estadoReto(3);
+      jasmine.clock().tick(29_999);
+      expect(area.hoy()).toBe('2027-01-14');
+      http.expectNone(`${api}/alumnos/3/reto-diario`);
+      jasmine.clock().tick(1);
+      expect(area.hoy()).toBe('2027-01-15');
+      expect(reto.estado().estado).toBe('cargando');
+      http.expectOne(`${api}/alumnos/3/reto-diario`).flush({ ...PENDIENTE, racha: 0 });
+      http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
+      expect(reto.estado()).toEqual({ estado: 'listo', datos: { ...PENDIENTE, racha: 0 } });
+      // El de otra persona no se pide ahora, pero tampoco se sirve el de ayer: al volver a ella, se pide.
+      http.expectNone(`${api}/alumnos/7/reto-diario`);
+      area.estadoReto(7);
+      http.expectOne(`${api}/alumnos/7/reto-diario`).flush(PENDIENTE);
+      area.estadoReto(7);
+      http.expectNone(`${api}/alumnos/7/reto-diario`);
+    });
+
+    it('cambio de hora de verano (día de 23 h): la medianoche siguiente llega a su hora', () => {
+      // 28/03/2027 00:30 en Madrid (UTC+1); a las 02:00 se pasa a UTC+2: la próxima medianoche está a 22 h 30 min.
+      const area = areaConReto('2027-03-27T23:30:00Z');
+      expect(area.hoy()).toBe('2027-03-28');
+      jasmine.clock().tick(22.5 * 3_600_000 - 1);
+      expect(area.hoy()).toBe('2027-03-28');
+      jasmine.clock().tick(1);
+      expect(area.hoy()).toBe('2027-03-29');
+      http.expectOne(`${api}/alumnos/3/reto-diario`).flush(PENDIENTE);
+      http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
+    });
+
+    it('cambio de hora de invierno (día de 25 h): no cambia una hora antes', () => {
+      // 31/10/2027 00:30 en Madrid (UTC+2); a las 03:00 se vuelve a UTC+1: la próxima medianoche está a 24 h 30 min.
+      const area = areaConReto('2027-10-30T22:30:00Z');
+      expect(area.hoy()).toBe('2027-10-31');
+      jasmine.clock().tick(23.5 * 3_600_000);
+      expect(area.hoy()).toBe('2027-10-31');
+      http.expectNone(`${api}/alumnos/3/reto-diario`);
+      jasmine.clock().tick(3_600_000);
+      expect(area.hoy()).toBe('2027-11-01');
+      http.expectOne(`${api}/alumnos/3/reto-diario`).flush(PENDIENTE);
+      http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
+    });
+
+    it('al volver la pestaña a ser visible tras un día dormida (temporizador sin disparar), se pone al día', () => {
+      const area = areaConReto('2027-01-14T10:00:00Z');
+      // El reloj avanza sin que el temporizador corra (portátil suspendido).
+      jasmine.clock().mockDate(new Date('2027-01-16T08:00:00Z'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(area.hoy()).toBe('2027-01-16');
+      http.expectOne(`${api}/alumnos/3/reto-diario`).flush(PENDIENTE);
+      http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
+      // El mismo día: volver a la pestaña no pide nada.
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectNone(`${api}/alumnos/3/reto-diario`);
+    });
+
+    it('al destruirse (salir del área) quita el temporizador y el oyente: ni cambia el día ni pide nada', () => {
+      const area = areaConReto('2027-01-14T22:59:30Z');
+      const quitar = spyOn(document, 'removeEventListener').and.callThrough();
+      const controlador = http;
+      TestBed.resetTestingModule();
+      expect(quitar).toHaveBeenCalledWith('visibilitychange', jasmine.any(Function));
+      jasmine.clock().tick(48 * 3_600_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(area.hoy()).toBe('2027-01-14');
+      controlador.expectNone(`${api}/alumnos/3/reto-diario`);
+      http = controlador;
+    });
+  });
+});
+
+describe('msHastaCambioDeDia (medianoche de Europe/Madrid)', () => {
+  const H = 3_600_000;
+  it('un día normal: lo que falta hasta las 00:00 de Madrid, esté donde esté el navegador', () => {
+    expect(msHastaCambioDeDia(Date.parse('2027-01-14T22:59:30Z'))).toBe(30_000);
+    expect(msHastaCambioDeDia(Date.parse('2027-07-14T21:00:00Z'))).toBe(H); // 23:00 en verano (UTC+2)
+  });
+  it('justo a medianoche: el día entero siguiente', () => {
+    expect(msHastaCambioDeDia(Date.parse('2027-01-14T23:00:00Z'))).toBe(24 * H);
+  });
+  it('los días del cambio de hora: 23 h y 25 h', () => {
+    expect(msHastaCambioDeDia(Date.parse('2027-03-27T23:00:00Z'))).toBe(23 * H);
+    expect(msHastaCambioDeDia(Date.parse('2027-10-30T22:00:00Z'))).toBe(25 * H);
   });
 });
 
