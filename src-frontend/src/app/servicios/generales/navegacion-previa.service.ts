@@ -20,13 +20,31 @@ export interface EstadoNavegacion {
  */
 export type TipoNavegacion = 'empuja' | 'reemplaza' | 'historial';
 
+const PANTALLAS_DE_ACCESO = new Set([
+  'login',
+  'recuperar-contrasena',
+  'reset-password',
+  'crear-contrasena',
+  'registro-confirmar',
+  'elegir-escuela',
+  'cambiando-escuela',
+]);
+
+/** ¿La URL es una pantalla del flujo de acceso? Mira el primer segmento, sin query, hash ni barra final. */
+export function esPantallaDeAcceso(url: string): boolean {
+  const ruta = url.split(/[?#]/)[0];
+  const primero = ruta.split('/').filter((segmento) => segmento.length > 0)[0] ?? '';
+  return PANTALLAS_DE_ACCESO.has(primero);
+}
+
 /**
- * Regla de «Volver» en las pantallas de acceso: atrás en el historial solo si la página anterior es de esta aplicación
- * y pública. Sin anterior (entrada directa, recarga o desde otra web) o si era privada (se llegó al acceso echado por
- * sesión caducada: volver allí devolvería al acceso), al inicio.
+ * Regla de «Volver» en las pantallas de acceso: atrás en el historial solo si la página anterior es de esta aplicación,
+ * pública y no es otra pantalla del flujo de acceso (volver a «recuperar contraseña» desde el login, o a «nueva
+ * contraseña» sin token, no es salir). Sin anterior (entrada directa, recarga o desde otra web) o si era privada (se
+ * llegó al acceso echado por sesión caducada: volver allí devolvería al acceso), al inicio.
  */
 export function volverAtras(anterior: PaginaVisitada | null): boolean {
-  return !!anterior && !anterior.privada;
+  return !!anterior && !anterior.privada && !esPantallaDeAcceso(anterior.url);
 }
 
 /** Cuál es la página anterior tras una navegación. Con atrás o adelante del navegador no se sabe: se olvida. */
