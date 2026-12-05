@@ -30,7 +30,12 @@ describe('EscaparateQuienComponent', () => {
     expect(notas().length).toBe(5);
     expect(visibles().length).toBe(5);
     expect(verTodas()).toBeUndefined();
-    expect(raiz.textContent).toContain('Foto de kickboxing pendiente');
+    expect(raiz.textContent).not.toContain('Foto de kickboxing pendiente');
+    const kick = notas()[2].querySelector<HTMLImageElement>('.foto-nota img')!;
+    expect(kick.getAttribute('src')).toBe('assets/media/kickboxing_quien_viene.webp');
+    expect(kick.getAttribute('width')).toBe('1280');
+    expect(kick.getAttribute('height')).toBe('960');
+    expect(kick.alt).toContain('kickboxing');
   });
 
   it('«Para mi hijo o hija» deja infantil, taekwondo y kickboxing y avisa al formulario', () => {

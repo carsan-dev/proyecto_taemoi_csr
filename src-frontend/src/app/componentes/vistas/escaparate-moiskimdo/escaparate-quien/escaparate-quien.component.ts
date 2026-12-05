@@ -55,7 +55,12 @@ const NOTAS: readonly NotaClase[] = [
     edad: 'desde 12 años',
     linea: 'Técnica y cardio, con contacto ligero.',
     para: ['yo', 'peque'],
-    imagen: null,
+    imagen: {
+      src: 'assets/media/kickboxing_quien_viene.webp',
+      alt: 'Clase de kickboxing en el tatami: dos chicos con guantes trabajan en pareja y, al fondo, otros alumnos golpean manoplas',
+      ancho: 1280,
+      alto: 960,
+    },
     maki: false,
     saberMas: '/kickboxing',
   },
