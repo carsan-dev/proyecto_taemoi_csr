@@ -328,6 +328,8 @@ public class AuthenticationController {
 			usuarioDTO.setId(usuario.getId());
 			usuarioDTO.setEmail(usuario.getEmail());
 			usuarioDTO.setAlumnoDTO(obtenerAlumnoVisibleParaUsuario(usuario, autoridadesDeSesion(authentication)));
+			// Área de familias (H2): solo el de la propia cuenta de la sesión.
+			usuarioDTO.setNombreCorto(UsuarioConAlumnoAsociadoDTO.nombreCortoDe(usuario));
 
 			return usuarioDTO;
 		} else {

@@ -47,6 +47,8 @@ import jakarta.servlet.http.Cookie;
  * <li><b>H5</b>: {@code GET /api/alumnos/{id}/deportes} leído como familia trae {@code cumpleTiempo} y
  * {@code mesesParaCumplirTiempo} de cada inscripción activa donde se puede medir (misma regla que el filtro «cumple
  * tiempo» y los PDF); el panel, sin cambios.</li>
+ * <li><b>H2</b>: {@code GET /api/auth/user} trae {@code nombreCorto} de la cuenta de la sesión
+ * ({@code nombre_preferido} y, si no, {@code nombre}).</li>
  * </ul>
  *
  * Escuelas sintéticas ({@link EscuelaConSedesDePrueba}): {@code e}, {@code otra} y {@code legado} (con
@@ -243,6 +245,26 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tOtraFamilia));
 		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tFamiliaEnOtra));
 		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tFamiliaLegado));
+	}
+
+	// ------------------------------------------------------------------ H2: nombre corto de la cuenta
+
+	@Test
+	void user_traeElNombreCortoDeLaPropiaCuenta() throws Exception {
+		jdbc.update("UPDATE usuario SET nombre = 'Marta Luisa', nombre_preferido = 'Marta' WHERE id = ?", familia);
+		jdbc.update("UPDATE usuario SET nombre = '  Rocío ', nombre_preferido = NULL WHERE id = ?", otraFamilia);
+
+		JsonNode propia = leer(get("/api/auth/user"), tFamilia, 200);
+		assertEquals(Set.of("id", "email", "alumnoDTO", "nombreCorto"), campos(propia));
+		assertEquals("Marta", propia.get("nombreCorto").asText(), "el preferido primero");
+		assertEquals(familia, propia.get("id").asLong());
+
+		JsonNode otraCuenta = leer(get("/api/auth/user"), tOtraFamilia, 200);
+		assertEquals("Rocío", otraCuenta.get("nombreCorto").asText(), "sin preferido, el nombre");
+		assertEquals(otraFamilia, otraCuenta.get("id").asLong());
+
+		// La misma cuenta con la sesión de otra escuela: el suyo (la cuenta es una).
+		assertEquals("Marta", leer(get("/api/auth/user"), tFamiliaEnOtra, 200).get("nombreCorto").asText());
 	}
 
 	// ------------------------------------------------------------------ utilidades
