@@ -46,8 +46,12 @@ export class EscaparateLegalComponent {
   /**
    * Salto dentro de la página (índice y «Volver arriba»): sin pasar por el router (el `href` con `#` iría a la home por
    * el `<base href="/">`). Desplaza, deja el foco en el destino y cierra el índice del móvil.
+   * Un clic con ctrl/cmd/mayús/alt o con otro botón que el principal se deja al navegador (abrir en otra pestaña).
    */
   irA(evento: Event, id: string): void {
+    if (evento instanceof MouseEvent && (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey || evento.button !== 0)) {
+      return;
+    }
     evento.preventDefault();
     const destino = this.document.getElementById(id);
     if (!destino) {

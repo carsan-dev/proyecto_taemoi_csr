@@ -97,6 +97,32 @@ describe('EscaparateLegalComponent (textos legales)', () => {
     expect(TestBed.inject(Router).url).toBe('/aviso-legal');
   });
 
+  it('un clic con modificador o botón no principal no se intercepta (abre en pestaña nueva)', async () => {
+    await abrir('/aviso-legal');
+    const desplazar = spyOn(Element.prototype, 'scrollIntoView');
+    const enlace = el().querySelector<HTMLAnchorElement>('ol.indice a')!;
+    // El oyente del documento anota si el componente ya canceló el clic y lo cancela él para que Karma no navegue.
+    let canceladoPorElComponente = false;
+    const anotar = (e: Event) => {
+      canceladoPorElComponente = e.defaultPrevented;
+      e.preventDefault();
+    };
+    document.addEventListener('click', anotar);
+    try {
+      const variantes: MouseEventInit[] = [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }];
+      for (const init of variantes) {
+        canceladoPorElComponente = false;
+        enlace.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+        expect(canceladoPorElComponente).withContext(JSON.stringify(init)).toBeFalse();
+      }
+      enlace.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(canceladoPorElComponente).withContext('clic normal').toBeTrue();
+    } finally {
+      document.removeEventListener('click', anotar);
+    }
+    expect(desplazar).toHaveBeenCalledTimes(1);
+  });
+
   it('«Volver arriba» deja el foco en el h1', async () => {
     await abrir('/politica-privacidad');
     const h1 = el().querySelector<HTMLElement>('h1')!;
