@@ -256,9 +256,17 @@ describe('SkeletonComponent · web por plantilla', () => {
       expect(rutaSinMarcoGlobal('/sevilla')).toBeTrue();
       expect(rutaSinMarcoGlobal('/eventos')).toBeTrue();
       expect(rutaSinMarcoGlobal('/eventos/39')).toBeTrue();
-      expect(rutaSinMarcoGlobal('/eventos/39/otra')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/politica-privacidad')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/politica-cookies')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/aviso-legal')).toBeTrue();
+      // Una URL que solo casa con el comodín acaba en la página no encontrada nueva, que también trae su marco.
+      expect(rutaSinMarcoGlobal('/eventos/39/otra')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/no-existe')).toBeTrue();
       expect(rutaSinMarcoGlobal('/alumnosEditar/5')).toBeFalse();
       expect(rutaSinMarcoGlobal('/adminpage')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/userpage/turnos')).toBeFalse();
+      // Con un comodín sin la marca, una URL desconocida no.
+      expect(rutaSinMarcoGlobal('/no-existe', [{ path: '**', component: PaginaHoyComponent }])).toBeFalse();
       // Con la config que se le pase (la del router): sin la marca, o con canMatch (la plantilla), no.
       expect(rutaSinMarcoGlobal('/', [{ path: '', component: PaginaHoyComponent }])).toBeFalse();
       expect(

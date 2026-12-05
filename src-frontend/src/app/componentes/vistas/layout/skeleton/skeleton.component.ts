@@ -32,12 +32,12 @@ export function esRutaDelPanel(url: string): boolean {
  * cualquiera) o, si la ruta tiene hijas, como prefijo. Si dice «conocida» de más, solo se pierde el hueco; nunca retrasa
  * la cabecera de una pública.
  */
-export function esRutaConocida(url: string): boolean {
+export function esRutaConocida(url: string, config: Routes = routes): boolean {
   const segmentos = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean);
   if (segmentos.length === 0) {
     return true;
   }
-  return routes.some((r) => {
+  return config.some((r) => {
     if (!r.path || r.path === '**') {
       return false;
     }
@@ -55,7 +55,8 @@ export function esRutaConocida(url: string): boolean {
  * nueva de Moiskimdo)? Solo para la carga directa, antes de que acabe la primera navegación: así no asoman la cabecera y
  * el pie globales mientras llega la página. Se ignoran las rutas con `canMatch` (la web por plantilla también es `''`).
  * `config`: la del router (en la aplicación, `app.routes`). Los segmentos `:param` casan con cualquier valor
- * (`eventos/:eventoId` con `/eventos/39`).
+ * (`eventos/:eventoId` con `/eventos/39`). Una URL que solo casa con el comodín sin `canMatch` (la página no encontrada
+ * de Moiskimdo) cuenta si ese comodín lleva la marca.
  */
 export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolean {
   const segmentos = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean);
@@ -63,8 +64,10 @@ export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolea
     const partes = path.split('/').filter(Boolean);
     return partes.length === segmentos.length && partes.every((p, i) => p.startsWith(':') || p === segmentos[i]);
   };
-  return config.some(
-    (r) => r.path !== undefined && casa(r.path) && !r.canMatch && r.data?.['sinMarcoGlobal'] === true
+  const comodin = config.find((r) => r.path === '**' && !r.canMatch);
+  return (
+    config.some((r) => r.path !== undefined && casa(r.path) && !r.canMatch && r.data?.['sinMarcoGlobal'] === true) ||
+    (comodin?.data?.['sinMarcoGlobal'] === true && !esRutaConocida(url, config))
   );
 }
 

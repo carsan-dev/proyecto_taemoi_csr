@@ -706,7 +706,13 @@ export const routes: Routes = [
       import('./web-plantilla/temas/linea-comarcal/no-encontrada/no-encontrada.component').then(m => m.NoEncontradaLineaComarcalComponent),
   },
   {
+    // Página no encontrada nueva de Moiskimdo (rediseño web, fase 2): trae la cabecera y el pie de la home
+    // (sinMarcoGlobal). El title y el noIndex los pone la página.
     path: '**',
-    loadComponent: () => import('./componentes/vistas/no-encontrado/no-encontrado').then(m => m.NoEncontrado)
+    data: { sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/no-encontrada/escaparate-no-encontrada.component').then(
+        (m) => m.EscaparateNoEncontradaComponent
+      ),
   }
 ];
