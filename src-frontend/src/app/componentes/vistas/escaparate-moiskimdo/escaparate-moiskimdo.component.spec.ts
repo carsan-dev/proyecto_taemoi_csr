@@ -82,6 +82,22 @@ describe('EscaparateMoiskimdoComponent', () => {
     expect(raiz.querySelectorAll('app-escaparate-cinturon').length).toBe(2);
   });
 
+  it('las reseñas llevan cuatro fotos clavadas con pie y ninguna se repite en la página', async () => {
+    const raiz: HTMLElement = (await montar()).nativeElement;
+    const fotos = Array.from(raiz.querySelectorAll('app-escaparate-resenas figure.foto'));
+    expect(fotos.map((f) => f.querySelector('figcaption')?.textContent?.trim())).toEqual([
+      'Cambio de cinturón',
+      'Día de competición',
+      'Defensa personal',
+      'Estiramientos',
+    ]);
+    const srcResenas = fotos.map((f) => f.querySelector('img')!.getAttribute('src'));
+    const todas = Array.from(raiz.querySelectorAll('img')).map((i) => i.getAttribute('src'));
+    for (const src of srcResenas) {
+      expect(todas.filter((s) => s === src).length).withContext(src!).toBe(1);
+    }
+  });
+
   it('la cabecera enlaza a rutas reales de la aplicación', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
     const esperadas = [

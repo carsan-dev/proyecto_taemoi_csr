@@ -76,14 +76,19 @@
   font-weight: 700;
 }
 
-.duo {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+// Cuatro fotos clavadas: de dos en dos en el móvil y en una sola fila en escritorio, con el giro alternado.
+.fotos-clavadas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 8%;
+  row-gap: 26px;
+  align-items: start;
   margin-top: 40px;
-  max-width: 620px;
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(4, 1fr);
+    column-gap: 40px;
+  }
   .foto {
-    width: 46%;
     padding: 7px 7px 0;
     img {
       aspect-ratio: 4 / 3;
@@ -101,6 +106,13 @@
       img {
         object-position: 50% 30%;
       }
+    }
+    &:nth-child(3) {
+      transform: rotate(-1.5deg);
+    }
+    &:nth-child(4) {
+      transform: rotate(2deg);
+      margin-top: 14px;
     }
   }
 }

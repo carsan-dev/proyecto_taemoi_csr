@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-/** «Lo que dicen quienes entrenan aquí»: valoración de Google, tres reseñas y dos fotos clavadas. */
+/** «Lo que dicen quienes entrenan aquí»: valoración de Google, tres reseñas y cuatro fotos clavadas. */
 @Component({
   selector: 'app-escaparate-resenas',
   standalone: true,
