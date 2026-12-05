@@ -30,6 +30,13 @@
       var ruta = location.pathname.replace(/\/+$/, '');
       if (/^(\/(aljarafe|sevilla|taekwondo|kickboxing|pilates|defensa-personal-femenina|horarios|eventos|eventos\/[^/]+|contacto|politica-privacidad|politica-cookies|aviso-legal|tarifas|preinscripcion))?$/.test(ruta)) {
         document.documentElement.classList.add('escaparate-carga');
+        // Red de seguridad: si el escaparate no llega a montarse (sesión iniciada que es redirigida al panel), la clase
+        // se quita sola al terminar de cargar la página, para que no quede en el panel toda la sesión.
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            document.documentElement.classList.remove('escaparate-carga');
+          }, 5000);
+        });
       }
     })();
   </script>

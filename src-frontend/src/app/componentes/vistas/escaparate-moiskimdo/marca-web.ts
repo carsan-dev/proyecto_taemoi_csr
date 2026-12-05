@@ -16,6 +16,8 @@ export function marcarWeb(): void {
   const body = inject(DOCUMENT).body;
   montadas++;
   body.classList.add(CLASE_WEB);
+  // La web ya tiene su propio azul: el de la primera carga (clase de index.html) ya no hace falta.
+  body.ownerDocument.documentElement.classList.remove('escaparate-carga');
   inject(DestroyRef).onDestroy(() => {
     montadas = Math.max(0, montadas - 1);
     if (montadas === 0) {

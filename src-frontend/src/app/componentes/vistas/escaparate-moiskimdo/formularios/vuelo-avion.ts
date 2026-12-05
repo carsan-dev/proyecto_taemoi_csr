@@ -32,6 +32,8 @@ export const RIZO_MS = 900;
 export const SALIDA_MS = 500;
 export const VUELTA_MS = 160;
 const ESCALA_MS = 160;
+/** Margen sobre un rizo y la salida antes de que el tope de seguridad entregue el resultado. */
+const TOPE_EXTRA_MS = 500;
 
 // Rizo de 9 px de radio con el centro 9 px a la izquierda del icono, en la línea media del botón y del texto: el avión
 // en reposo es su punto derecho, así que el rizo queda en el hueco del icono, centrado en vertical.
@@ -125,6 +127,7 @@ export class VueloAvion {
   private vueltas = 0;
   private pendiente: { ok: boolean; listo: () => void } | null = null;
   private raf = 0;
+  private tope: ReturnType<typeof setTimeout> | undefined;
   private curvaSalida: PuntoSalida[] = [];
   private salida = 0;
   private rayasSalida: Raya[] = [];
@@ -150,7 +153,7 @@ export class VueloAvion {
   /** Empieza a rizar desde el icono en reposo. Con movimiento reducido, el avión se queda quieto. */
   despegar(): void {
     this.reposo();
-    this.pendiente = null;
+    this.soltarAviso();
     this.vueltas = 0;
     if (this.reloj.reducido()) return;
     this.trazarSalida(this.medirSalida());
@@ -168,13 +171,43 @@ export class VueloAvion {
       listo();
       return;
     }
+    if (document.hidden) {
+      // Con la pestaña oculta los fotogramas se detienen: se entrega el resultado sin esperar a la animación.
+      this.pendiente = { ok, listo };
+      this.entregarYa();
+      return;
+    }
     this.pendiente = { ok, listo };
+    // Red de seguridad: si la animación no entrega el resultado (fotogramas parados), lo entrega el tope. Y si la
+    // pestaña se oculta en pleno vuelo, se entrega en el acto.
+    this.tope = setTimeout(() => this.entregarYa(), RIZO_MS + SALIDA_MS + TOPE_EXTRA_MS);
+    document.addEventListener('visibilitychange', this.alOcultar);
   }
 
   /** Corta el vuelo (el componente se destruye o el envío se da por acabado) sin avisar. */
   parar(): void {
-    this.pendiente = null;
+    this.soltarAviso();
     this.reposo();
+  }
+
+  private readonly alOcultar = (): void => {
+    if (document.hidden) this.entregarYa();
+  };
+
+  /** Quita el aviso pendiente, el temporizador de seguridad y el listener de visibilidad. */
+  private soltarAviso(): void {
+    this.pendiente = null;
+    clearTimeout(this.tope);
+    this.tope = undefined;
+    document.removeEventListener('visibilitychange', this.alOcultar);
+  }
+
+  /** Termina el vuelo sin animar (estado final limpio) y entrega el resultado una sola vez. */
+  private entregarYa(): void {
+    const listo = this.pendiente?.listo;
+    this.soltarAviso();
+    this.reposo();
+    listo?.();
   }
 
   private readonly bucle = (ahora: number): void => {
@@ -221,10 +254,7 @@ export class VueloAvion {
   }
 
   private acabar(): void {
-    const listo = this.pendiente?.listo;
-    this.pendiente = null;
-    this.reposo();
-    listo?.();
+    this.entregarYa();
   }
 
   private empezar(fase: Exclude<FaseVuelo, null>, ms: number, ahora: number): void {

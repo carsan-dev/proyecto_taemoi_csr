@@ -127,4 +127,58 @@ describe('VueloAvion (botón de enviar con avión, pieza 6)', () => {
     ancho.parar();
     hoja.remove();
   });
+
+  describe('con la pestaña en segundo plano', () => {
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('respuesta con la pestaña oculta: entrega al momento, sin esperar fotogramas', () => {
+      const listo = jasmine.createSpy('listo');
+      vuelo.despegar();
+      reloj.avanzar(100);
+      spyOnProperty(document, 'hidden').and.returnValue(true);
+      vuelo.aterrizar(false, listo);
+      expect(listo).toHaveBeenCalledTimes(1);
+      expect(vuelo.fase).toBeNull();
+      expect(avion.style.transform).toBe('');
+      expect(rayasEncendidas()).toBe(0);
+    });
+
+    it('la pestaña se oculta en pleno vuelo con la respuesta ya llegada: entrega en el acto', () => {
+      const listo = jasmine.createSpy('listo');
+      vuelo.despegar();
+      reloj.avanzar(100);
+      vuelo.aterrizar(true, listo);
+      expect(listo).not.toHaveBeenCalled();
+      spyOnProperty(document, 'hidden').and.returnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(listo).toHaveBeenCalledTimes(1);
+      expect(vuelo.fase).toBeNull();
+      expect(avion.style.transform).toBe('');
+    });
+
+    it('el tope de seguridad entrega una sola vez si los fotogramas no avanzan', () => {
+      const listo = jasmine.createSpy('listo');
+      vuelo.despegar();
+      vuelo.aterrizar(true, listo);
+      jasmine.clock().tick(RIZO_MS + SALIDA_MS + 400);
+      expect(listo).not.toHaveBeenCalled();
+      jasmine.clock().tick(200);
+      expect(listo).toHaveBeenCalledTimes(1);
+      // Si luego llegan fotogramas o el aviso de visibilidad, no hay segunda entrega.
+      reloj.avanzar(RIZO_MS + SALIDA_MS + 100);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(listo).toHaveBeenCalledTimes(1);
+    });
+
+    it('la animación que acaba antes del tope entrega una vez y el tope no repite', () => {
+      const listo = jasmine.createSpy('listo');
+      vuelo.despegar();
+      vuelo.aterrizar(false, listo);
+      reloj.avanzar(RIZO_MS + VUELTA_MS + 40);
+      expect(listo).toHaveBeenCalledTimes(1);
+      jasmine.clock().tick(5000);
+      expect(listo).toHaveBeenCalledTimes(1);
+    });
+  });
 });
