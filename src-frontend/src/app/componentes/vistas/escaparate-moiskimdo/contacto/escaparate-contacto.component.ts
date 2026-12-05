@@ -14,6 +14,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 
 import { MailService } from '../../../../servicios/contacto/mail.service';
+import { CORREO_ESCUELA, DIRECCION, MAPA_ESCUELA, NOMBRE_ESCUELA, TELEFONOS } from './datos-contacto';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
@@ -57,6 +58,11 @@ export class EscaparateContactoComponent {
   private readonly avisoEnviado = viewChild.required<ElementRef<HTMLElement>>('avisoEnviado');
 
   readonly deportes = DEPORTES_CONTACTO;
+  readonly nombreEscuela = NOMBRE_ESCUELA;
+  readonly direccion = DIRECCION;
+  readonly mapa = MAPA_ESCUELA;
+  readonly telefonos = TELEFONOS;
+  readonly correo = CORREO_ESCUELA;
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
     { texto: 'Ver tarifas →', ruta: '/tarifas' },

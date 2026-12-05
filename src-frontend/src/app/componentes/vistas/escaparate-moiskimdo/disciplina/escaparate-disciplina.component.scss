@@ -15,6 +15,7 @@
 @include hoja-contenido;
 @include preguntas;
 @include deportes-identidad;
+@include deporte-sello-banda;
 @include sin-movimiento;
 
 ul {
@@ -47,49 +48,6 @@ summary:focus-visible {
   }
   @media (min-width: $bp-escritorio) {
     transform: rotate(1.5deg);
-  }
-}
-
-// ───────── Sello y banda del deporte: color + icono + nombre, siempre juntos ─────────
-// El icono va en el color de texto de su deporte (--t): blanco o negro según el fondo.
-.sello {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--c);
-  color: var(--t);
-  box-shadow: inset 0 0 0 2px var(--b, transparent);
-  .icono {
-    width: 22px;
-    height: 22px;
-  }
-}
-.banda {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--c);
-  color: var(--t);
-  box-shadow: inset 0 0 0 2px var(--b, transparent);
-  .icono {
-    width: 32px;
-    height: 32px;
-  }
-  h2 {
-    font-family: $f-titulo;
-    font-weight: 800;
-    font-size: clamp(1.4rem, 5.5vw, 1.85rem);
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-  }
-  .edad {
-    font-weight: 700;
   }
 }
 

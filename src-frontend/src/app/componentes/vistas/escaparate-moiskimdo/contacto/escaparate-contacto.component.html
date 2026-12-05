@@ -22,12 +22,15 @@
             loading="lazy"
             decoding="async"
           />
-          <figcaption>Calle Parada de la Cigüeña 36</figcaption>
+          <figcaption>{{ direccion.calle }}</figcaption>
         </figure>
-        <p class="direccion"><strong>Moi's Kim Do</strong>Calle Parada de la Cigüeña 36<br />41806 Umbrete, Sevilla</p>
+        <p class="direccion">
+          <strong>{{ nombreEscuela }}</strong>{{ direccion.calle }}<br />{{ direccion.codigoPostal }} {{ direccion.localidad }},
+          {{ direccion.provincia }}
+        </p>
         <a
           class="boton-negro mapa"
-          href="https://www.google.com/maps/search/?api=1&query=37.3682568,-6.1607791"
+          [href]="mapa"
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -47,23 +50,19 @@
             </svg>
             <span class="via-texto"><b>WhatsApp</b><small>625 752 354</small></span>
           </a>
-          <a class="via" href="tel:+34625752354">
-            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5L16 14l4 1.5V19a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z" />
-            </svg>
-            <span class="via-texto"><b>Llamar</b><small>625 752 354</small></span>
-          </a>
-          <a class="via" href="tel:+34625753952">
-            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5L16 14l4 1.5V19a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z" />
-            </svg>
-            <span class="via-texto"><b>Llamar</b><small>625 753 952</small></span>
-          </a>
-          <a class="via" href="mailto:moiskimdotaekwondo@gmail.com">
+          @for (tel of telefonos; track tel.href) {
+            <a class="via" [href]="tel.href">
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5L16 14l4 1.5V19a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z" />
+              </svg>
+              <span class="via-texto"><b>Llamar</b><small>{{ tel.texto }}</small></span>
+            </a>
+          }
+          <a class="via" [href]="'mailto:' + correo">
             <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
             </svg>
-            <span class="via-texto"><b>Correo</b><small>moiskimdotaekwondo&#64;gmail.com</small></span>
+            <span class="via-texto"><b>Correo</b><small>{{ correo }}</small></span>
           </a>
         </div>
         <p class="sub horarios">Horarios de clase: <a routerLink="/horarios">ver horarios</a>.</p>
