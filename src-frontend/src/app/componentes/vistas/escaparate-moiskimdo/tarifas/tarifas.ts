@@ -64,7 +64,7 @@ export const TARIFAS: readonly Tarifa[] = [
 
 /** Descuentos, tal como los dice la página de Tarifas. */
 export const DESCUENTOS =
-  'Para familias (padres o madres con hijos o hijas), hermanos o hermanas y discapacidad. Solo en taekwondo, con horarios coordinados.';
+  'Para familias (padres o madres con hijos o hijas), hermanos o hermanas y discapacidad. Solo en taekwondo. A los hermanos de edad parecida procuramos ponerlos en la misma clase.';
 
 /** Descuentos: el texto que los acompaña en Tarifas. */
 export const DESCUENTOS_CONDICIONES = 'Te indicamos condiciones según disciplina y grupo.';
