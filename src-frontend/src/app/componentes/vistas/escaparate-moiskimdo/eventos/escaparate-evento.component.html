@@ -1,6 +1,7 @@
 <app-escaparate-interior
   [titulo]="estado() === 'listo' ? titulo() : ''"
   idTitulo="h1-evento"
+  idEtiqueta="h1-evento"
   tituloLargo="evento"
   [enlacesCierre]="enlacesCierre"
 >
@@ -10,6 +11,7 @@
 
   @if (estado() === 'cargando') {
     <div cabeza class="cabeza-carga">
+      <h1 class="vh" id="h1-evento">Detalles del evento</h1>
       <p class="vh" role="status">Cargando evento...</p>
       <span class="linea-carga gruesa"></span>
       <span class="linea-carga corta"></span>
@@ -51,10 +53,24 @@
     @case ('no-encontrado') {
       <app-escaparate-hoja class="aviso-hoja" role="alert">
         <svg class="icono icono-grande" appIconoEvento="aviso"></svg>
-        <h2 class="hoja-h2">No hemos podido obtener los detalles del evento.</h2>
+        <h1 class="hoja-h2" id="h1-evento">No hemos podido obtener los detalles del evento.</h1>
         <p>Puede que el evento ya no esté publicado.</p>
         <div class="acciones-aviso en-hoja">
           <a class="boton-negro" routerLink="/eventos"><svg class="icono" appIconoEvento="atras"></svg>Volver a eventos</a>
+        </div>
+      </app-escaparate-hoja>
+    }
+
+    @case ('error') {
+      <h1 class="vh" id="h1-evento">Detalles del evento</h1>
+      <app-escaparate-hoja class="aviso-hoja" role="alert">
+        <svg class="icono icono-grande" appIconoEvento="aviso"></svg>
+        <h2 class="hoja-h2">No hemos podido obtener los detalles del evento.</h2>
+        <p>Comprueba tu conexión y vuelve a intentarlo.</p>
+        <div class="acciones-aviso en-hoja">
+          <button type="button" class="boton-negro" (click)="reintentar()">
+            <svg class="icono" appIconoEvento="reintentar"></svg>Volver a intentarlo
+          </button>
         </div>
       </app-escaparate-hoja>
     }

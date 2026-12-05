@@ -148,6 +148,9 @@
                               ><span class="g-horas"><ng-container *ngTemplateOutlet="horas; context: { $implicit: l }" /></span
                             ></span>
                           }
+                          @if (g.nombre) {
+                            <span class="g-nombre">{{ g.nombre }}</span>
+                          }
                           <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
                           @if (g.turnoEspera) {
                             <a class="g-espera" routerLink="/preinscripcion" [queryParams]="esperaParams(g.turnoEspera)"

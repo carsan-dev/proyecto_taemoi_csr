@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
@@ -78,6 +79,8 @@ export class EscaparateEventoComponent implements OnDestroy {
   private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
   private carga?: Subscription;
+  private cargaFotos?: Subscription;
+  private readonly ruta = inject(ActivatedRoute);
 
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
@@ -85,8 +88,9 @@ export class EscaparateEventoComponent implements OnDestroy {
     { texto: 'Contactar →', ruta: '/contacto' },
   ];
 
-  readonly eventoId: number;
-  readonly estado = signal<'cargando' | 'listo' | 'no-encontrado'>('cargando');
+  /** El id de la ruta; cambia si el componente se reutiliza (`/eventos/1` → `/eventos/2`). */
+  eventoId = 0;
+  readonly estado = signal<'cargando' | 'listo' | 'no-encontrado' | 'error'>('cargando');
   readonly evento = signal<EventoVista | null>(null);
   readonly documentos = signal<DocumentoVista[]>([]);
   readonly fotos = signal<FotoEventoApi[]>([]);
@@ -115,12 +119,31 @@ export class EscaparateEventoComponent implements OnDestroy {
   );
 
   constructor() {
-    this.eventoId = Number(inject(ActivatedRoute).snapshot.paramMap.get('eventoId'));
-    this.cargar();
+    this.ruta.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.eventoId = Number(params.get('eventoId'));
+      this.limpiar();
+      this.cargar();
+    });
   }
 
   ngOnDestroy(): void {
     this.seo.removeEventSchema();
+  }
+
+  /** Olvida lo del evento anterior: estado, fotos, visor y JSON-LD. */
+  private limpiar(): void {
+    this.carga?.unsubscribe();
+    this.cargaFotos?.unsubscribe();
+    this.evento.set(null);
+    this.documentos.set([]);
+    this.fotos.set([]);
+    this.visor.set(null);
+    this.seo.removeEventSchema();
+  }
+
+  /** «Volver a intentarlo»: relanza la petición del detalle. */
+  reintentar(): void {
+    this.cargar();
   }
 
   cargar(): void {
@@ -135,7 +158,7 @@ export class EscaparateEventoComponent implements OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (evento) => this.mostrar(evento),
-        error: () => this.estado.set('no-encontrado'),
+        error: (error: unknown) => this.estado.set(error instanceof HttpErrorResponse && error.status === 404 ? 'no-encontrado' : 'error'),
       });
   }
 
@@ -238,7 +261,8 @@ export class EscaparateEventoComponent implements OnDestroy {
 
   /** La galería va aparte; si no hay fotos o falla, la sección no se pinta (como hoy). */
   private cargarFotos(): void {
-    this.fotosApi
+    this.cargaFotos?.unsubscribe();
+    this.cargaFotos = this.fotosApi
       .listar(this.eventoId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

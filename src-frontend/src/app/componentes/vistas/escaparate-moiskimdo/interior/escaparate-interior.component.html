@@ -1,6 +1,6 @@
 <app-escaparate-cabecera [solida]="true" [marcaEnlace]="true" />
 <main>
-  <section class="pagina" [attr.aria-labelledby]="titulo() ? idTitulo() : null">
+  <section class="pagina" [attr.aria-labelledby]="titulo() ? idTitulo() : idEtiqueta() || null">
     <div class="cabeza" [class.con-foto]="conFoto()" [class.titulo-largo]="tituloLargo() === 'pagina'" [class.titulo-evento]="tituloLargo() === 'evento'">
       <div class="envoltorio cabeza-rejilla">
         <div class="cabeza-texto">

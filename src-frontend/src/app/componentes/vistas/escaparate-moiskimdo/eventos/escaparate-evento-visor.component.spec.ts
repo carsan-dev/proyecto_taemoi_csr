@@ -67,6 +67,13 @@ describe('EscaparateEventoVisorComponent (visor de las páginas de eventos)', ()
     expect(indiceDestino(2, 1, 5)).toBe(3);
   });
 
+  it('el contador con aria-live existe una sola vez y el repetido del pie va oculto al lector', () => {
+    abrir(5);
+    expect(el().querySelectorAll('[aria-live]').length).toBe(1);
+    expect(q('.visor-barra .visor-contador')!.getAttribute('aria-live')).toBe('polite');
+    expect(q('.visor-pie .visor-contador')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('abre en la foto pedida, con el contador, el título y la URL de 1800 px', () => {
     abrir(12, 3);
     expect(q('[role="dialog"]')!.getAttribute('aria-label')).toBe('Fotos del evento Copa de Andalucía');

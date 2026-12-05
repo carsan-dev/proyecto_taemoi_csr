@@ -8,6 +8,7 @@
 
 @include base;
 @include icono;
+@include vh;
 
 .visor {
   position: fixed;
@@ -93,8 +94,9 @@
     text-align: center;
   }
 }
+// En el móvil el contador visible es el del pie (aria-hidden): este queda solo para el lector (aria-live).
 .visor-barra .visor-contador {
-  display: none;
+  @extend .vh;
 }
 @media (min-width: $bp-tablet) {
   .visor-escenario {
@@ -114,6 +116,11 @@
     }
   }
   .visor-barra .visor-contador {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
     display: inline;
   }
   .visor-titulo {

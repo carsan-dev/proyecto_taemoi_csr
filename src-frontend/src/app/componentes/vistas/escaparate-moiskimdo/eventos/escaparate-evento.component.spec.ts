@@ -1,8 +1,8 @@
-import { HttpContext, provideHttpClient } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
@@ -35,6 +35,7 @@ describe('EscaparateEventoComponent (detalle de un evento)', () => {
   let respuestaFotos: () => Observable<FotoEventoApi[]>;
   let seo: jasmine.SpyObj<SeoService>;
   let endpoints: jasmine.SpyObj<EndpointsService>;
+  let params: BehaviorSubject<ParamMap>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const todos = (sel: string) => Array.from(el().querySelectorAll<HTMLElement>(sel));
@@ -42,6 +43,7 @@ describe('EscaparateEventoComponent (detalle de un evento)', () => {
   const texto = (sel: string) => limpio(el().querySelector(sel));
 
   function crear(id = '39'): void {
+    params = new BehaviorSubject<ParamMap>(convertToParamMap({ eventoId: id }));
     seo = jasmine.createSpyObj<SeoService>('SeoService', ['updateDynamicSeo', 'setEventSchema', 'removeEventSchema']);
     endpoints = jasmine.createSpyObj<EndpointsService>('EndpointsService', [
       'descargarDocumentoEvento',
@@ -51,7 +53,7 @@ describe('EscaparateEventoComponent (detalle de un evento)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ eventoId: id }) } } },
+        { provide: ActivatedRoute, useValue: { paramMap: params } },
         { provide: EventosPublicosService, useValue: { evento: () => respuesta() } },
         { provide: EventoFotosApiService, useValue: { listar: () => respuestaFotos() } },
         { provide: EndpointsService, useValue: endpoints },
@@ -201,23 +203,86 @@ describe('EscaparateEventoComponent (detalle de un evento)', () => {
     expect(seo.removeEventSchema).toHaveBeenCalled();
   });
 
-  it('cargando: huecos y aviso para el lector de pantalla, sin h1', () => {
+  it('cargando: huecos y aviso para el lector de pantalla, con un h1 oculto «Detalles del evento»', () => {
     respuesta = () => new Subject<EventoApi>();
     crear();
     expect(texto('[role="status"]')).toBe('Cargando evento...');
-    expect(el().querySelector('h1')).toBeNull();
+    const h1 = el().querySelectorAll('h1');
+    expect(h1.length).toBe(1);
+    expect(limpio(h1[0])).toBe('Detalles del evento');
+    expect(h1[0].classList.contains('vh')).toBeTrue();
+    expect(el().querySelector('section.pagina')!.getAttribute('aria-labelledby')).toBe(h1[0].id);
     expect(el().querySelector('.migas a')).not.toBeNull();
   });
 
   it('no encontrado o no publicado: aviso en la página con vuelta al listado', () => {
-    respuesta = () => throwError(() => new Error('404'));
+    respuesta = () => throwError(() => new HttpErrorResponse({ status: 404 }));
     crear();
     const aviso = el().querySelector('.aviso-hoja')!;
     expect(aviso.getAttribute('role')).toBe('alert');
-    expect(limpio(aviso.querySelector('h2'))).toBe('No hemos podido obtener los detalles del evento.');
+    expect(el().querySelectorAll('h1').length).withContext('el mensaje principal es el h1').toBe(1);
+    expect(limpio(aviso.querySelector('h1'))).toBe('No hemos podido obtener los detalles del evento.');
+    expect(aviso.querySelector('h1')!.classList.contains('hoja-h2')).toBeTrue();
+    expect(el().querySelector('section.pagina')!.getAttribute('aria-labelledby')).toBe(aviso.querySelector('h1')!.id);
     expect(limpio(aviso.querySelector('p'))).toBe('Puede que el evento ya no esté publicado.');
     expect(aviso.querySelector('a')!.getAttribute('href')).toBe('/eventos');
     expect(seo.setEventSchema).not.toHaveBeenCalled();
+  });
+
+  describe('error que no es un 404 (red, 500)', () => {
+    it('muestra el aviso del listado con «Volver a intentarlo», no «ya no esté publicado»', () => {
+      respuesta = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+      crear();
+      const aviso = el().querySelector('.aviso-hoja')!;
+      expect(aviso.getAttribute('role')).toBe('alert');
+      expect(limpio(aviso.querySelector('h2'))).toBe('No hemos podido obtener los detalles del evento.');
+      expect(limpio(aviso.querySelector('p'))).toBe('Comprueba tu conexión y vuelve a intentarlo.');
+      expect(limpio(aviso.querySelector('button'))).toBe('Volver a intentarlo');
+      expect(el().textContent).not.toContain('ya no esté publicado');
+      const h1 = el().querySelectorAll('h1');
+      expect(h1.length).toBe(1);
+      expect(limpio(h1[0])).toBe('Detalles del evento');
+      expect(h1[0].classList.contains('vh')).toBeTrue();
+      expect(el().querySelector('section.pagina')!.getAttribute('aria-labelledby')).toBe(h1[0].id);
+    });
+
+    it('«Volver a intentarlo» relanza la petición y, si sale bien, pinta el evento', () => {
+      let intento = 0;
+      respuesta = () => (++intento === 1 ? throwError(() => new HttpErrorResponse({ status: 0 })) : of(EVENTO));
+      crear();
+      el().querySelector<HTMLButtonElement>('.aviso-hoja button')!.click();
+      fixture.detectChanges();
+      expect(intento).toBe(2);
+      expect(el().querySelector('.aviso-hoja')).toBeNull();
+      expect(texto('h1')).toBe('ENTRENAMIENTO ABIERTO COMBATE');
+    });
+  });
+
+  it('el id cambia con el componente reutilizado: recarga y limpia fotos, visor y JSON-LD del anterior', () => {
+    const pedidos: number[] = [];
+    respuesta = () => of(EVENTO);
+    respuestaFotos = () => of(fotos(3));
+    crear();
+    const api = TestBed.inject(EventosPublicosService);
+    spyOn(api, 'evento').and.callFake((id: number) => {
+      pedidos.push(id);
+      return of({ ...EVENTO, id, titulo: 'OTRO EVENTO' });
+    });
+    el().querySelector<HTMLButtonElement>('.boton-cartel')!.click();
+    fixture.detectChanges();
+    expect(el().querySelector('[role="dialog"]')).not.toBeNull();
+    seo.removeEventSchema.calls.reset();
+    respuestaFotos = () => of([]);
+
+    params.next(convertToParamMap({ eventoId: '40' }));
+    fixture.detectChanges();
+
+    expect(pedidos).toEqual([40]);
+    expect(texto('h1')).toBe('OTRO EVENTO');
+    expect(el().querySelector('[role="dialog"]')).toBeNull();
+    expect(el().querySelector('.fotos')).toBeNull();
+    expect(seo.removeEventSchema).toHaveBeenCalled();
+    expect(seo.setEventSchema).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'OTRO EVENTO', url: '/eventos/40' }));
   });
 
   it('un id que no es número: no encontrado sin pedir nada', () => {

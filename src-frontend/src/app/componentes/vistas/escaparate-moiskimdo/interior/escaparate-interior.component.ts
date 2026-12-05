@@ -56,6 +56,8 @@ export class EscaparateInteriorComponent {
   readonly entrada = input('');
   /** Id del h1 (la sección se etiqueta con él). */
   readonly idTitulo = input('titulo-pagina');
+  /** Id del `h1` que etiqueta la página cuando `titulo` va vacío (el `h1` va proyectado, p. ej. oculto). */
+  readonly idEtiqueta = input('');
   /** Enlaces secundarios del cierre. */
   readonly enlacesCierre = input<readonly EnlaceCierre[]>([]);
   /**

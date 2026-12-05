@@ -240,6 +240,45 @@ describe('agruparPorGrupo (vista «Por clase»: una fila por grupo)', () => {
     expect(lleno[0].turnoEspera?.id).toBe(2);
   });
 
+  it('mismo estado y ocupaciones distintas: la cifra es la de la ocupación más alta', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: 5, ocupacionEfectiva: 28 }),
+          turno({ id: 2, diaSemana: 'Miércoles', grupoId: 5, ocupacionEfectiva: 33 }),
+          turno({ id: 3, diaSemana: 'Viernes', grupoId: 5, ocupacionEfectiva: 30 }),
+        ],
+        36
+      )
+    );
+    expect(grupos[0].estado).toBe('pocas');
+    expect(grupos[0].ocupacion).toBe(33);
+  });
+
+  it('dos grupos del mismo deporte con los mismos días y horas: llevan su nombre; sin empate, no', () => {
+    const empate = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: 1, tipoGrupo: 'Taekwondo Grupo A' }),
+          turno({ id: 2, diaSemana: 'Lunes', grupoId: 2, tipoGrupo: 'Taekwondo Grupo B' }),
+        ],
+        36
+      )
+    );
+    expect(empate.map((g) => g.nombre)).toEqual(['Taekwondo Grupo A', 'Taekwondo Grupo B']);
+
+    const sinEmpate = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: 1, tipoGrupo: 'Taekwondo Grupo A' }),
+          turno({ id: 2, diaSemana: 'Lunes', grupoId: 2, horaInicio: '18:00', horaFin: '19:00', tipoGrupo: 'Taekwondo Grupo B' }),
+        ],
+        36
+      )
+    );
+    expect(sinEmpate.map((g) => g.nombre)).toEqual([null, null]);
+  });
+
   it('la competición queda fuera aunque comparta grupo', () => {
     const grupos = agruparPorGrupo(
       prepararTurnos(

@@ -145,6 +145,8 @@ export interface GrupoHorario {
   readonly aforo: number;
   /** Turno al que apunta «Apúntate a la lista de espera»: el primero completo; `null` si no hay ninguno. */
   readonly turnoEspera: TurnoHorario | null;
+  /** Nombre del grupo; solo si otro grupo del mismo deporte tiene exactamente los mismos días y horas, para distinguirlos. */
+  readonly nombre: string | null;
 }
 
 const ORDEN_DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
@@ -181,7 +183,10 @@ export function agruparPorGrupo(lista: readonly TurnoHorario[]): GrupoHorario[] 
         franjas.push({ inicio: t.inicio, fin: t.fin, dias: [t.dia] });
       }
     }
-    const peor = turnos.reduce((a, b) => (GRAVEDAD[b.estado] > GRAVEDAD[a.estado] ? b : a));
+    const peor = turnos.reduce((a, b) => {
+      if (GRAVEDAD[b.estado] !== GRAVEDAD[a.estado]) return GRAVEDAD[b.estado] > GRAVEDAD[a.estado] ? b : a;
+      return b.ocupacion > a.ocupacion ? b : a;
+    });
     const grupo: GrupoHorario = {
       clave: turnos[0].clave,
       lineas: franjas.map((f, i) => ({ dias: unirDias(f.dias, i === 0), inicio: f.inicio, fin: f.fin, y: i > 0 })),
@@ -189,10 +194,15 @@ export function agruparPorGrupo(lista: readonly TurnoHorario[]): GrupoHorario[] 
       ocupacion: peor.ocupacion,
       aforo: peor.aforo,
       turnoEspera: turnos.find((t) => t.estado === 'lleno') ?? null,
+      nombre: null,
     };
-    return { grupo, primero: turnos[0] };
+    const firma = `${grupo.clave}|${franjas.map((f) => `${f.dias.join(',')}@${f.inicio}-${f.fin}`).join(';')}`;
+    return { grupo, primero: turnos[0], firma };
   });
+  const repeticiones = new Map<string, number>();
+  grupos.forEach((g) => repeticiones.set(g.firma, (repeticiones.get(g.firma) ?? 0) + 1));
   return grupos
+    .map((g) => (repeticiones.get(g.firma)! > 1 ? { ...g, grupo: { ...g.grupo, nombre: g.primero.grupo || null } } : g))
     .sort((a, b) => ordenDia(a.primero) - ordenDia(b.primero) || a.primero.inicio.localeCompare(b.primero.inicio))
     .map((g) => g.grupo);
 }
