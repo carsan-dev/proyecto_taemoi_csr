@@ -63,6 +63,7 @@ import {
   fechaDeApi,
   masAntigua,
   textoAntiguedadDeporte,
+  textoEnDeporte,
   textoEnLaEscuela,
 } from './inicio-vista';
 
@@ -266,12 +267,12 @@ export class AreaInicioComponent {
     const medias = mediasVisibles(d);
     const meses = d.mesesParaCumplirTiempo ?? (d.cumpleTiempo === true ? 0 : null);
     const desdeGrado = fechaCorta(fechaDeApi(d.fechaGrado));
-    const enLaEscuela = textoEnLaEscuela(
-      masAntigua(this.deportes().map((x) => x?.fechaAltaInicial ?? x?.fechaAlta)),
-      this.ahora(),
-      genero
-    );
-    const secundario = [desdeGrado ? `Cinturón desde el ${desdeGrado}` : null, enLaEscuela].filter(Boolean).join(' · ');
+    // El principal (el primero de los chips) cuenta la escuela; los demás, su propio alta (boceto: «1 año en Kickboxing Light»).
+    const antiguedad =
+      d === this.deportesActivos()[0]
+        ? textoEnLaEscuela(masAntigua(this.deportes().map((x) => x?.fechaAltaInicial ?? x?.fechaAlta)), this.ahora(), genero)
+        : textoEnDeporte(fechaDeApi(d.fechaAltaInicial ?? d.fechaAlta), this.ahora(), genero, nombreDeporte);
+    const secundario = [desdeGrado ? `Cinturón desde el ${desdeGrado}` : null, antiguedad].filter(Boolean).join(' · ');
     return {
       tipo: 'cinturon',
       codigo: d.deporte,

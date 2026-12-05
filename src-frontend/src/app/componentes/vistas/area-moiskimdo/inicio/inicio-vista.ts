@@ -57,16 +57,36 @@ function tiempoDesde(desde: Date, ahora: Date): { anios: number; meses: number }
 const anios = (n: number) => `${n} ${segunNumero(n, 'año', 'años')}`;
 const meses = (n: number) => `${n} ${segunNumero(n, 'mes', 'meses')}`;
 
-/**
- * «2 años en la escuela», «1 año en la escuela». Con menos de un año, «3 meses en la escuela»; con menos de un mes,
- * «Recién llegado/llegada a la escuela» (el boceto lo escribe para Daniel, alta de hace 4 días).
- */
-export function textoEnLaEscuela(desde: Date | null, ahora: Date, genero: string | null | undefined): string | null {
+/** «2 años en <lugar>», «3 meses en <lugar>» o «Recién llegado/llegada a <lugar>»; `null` sin fecha o con una futura. */
+function textoEn(lugar: string, desde: Date | null, ahora: Date, genero: string | null | undefined): string | null {
   const t = desde ? tiempoDesde(desde, ahora) : null;
   if (!t) return null;
-  if (t.anios >= 1) return `${anios(t.anios)} en la escuela`;
-  if (t.meses >= 1) return `${meses(t.meses)} en la escuela`;
-  return `Recién ${segunGenero(genero, 'llegado', 'llegada')} a la escuela`;
+  if (t.anios >= 1) return `${anios(t.anios)} en ${lugar}`;
+  if (t.meses >= 1) return `${meses(t.meses)} en ${lugar}`;
+  return `Recién ${segunGenero(genero, 'llegado', 'llegada')} a ${lugar}`;
+}
+
+/**
+ * «2 años en la escuela», «1 año en la escuela». Con menos de un año, «3 meses en la escuela»; con menos de un mes,
+ * «Recién llegado/llegada a la escuela» (el boceto lo escribe para Daniel, alta de hace 4 días). Va en el deporte
+ * principal, contando desde el alta más antigua.
+ */
+export function textoEnLaEscuela(desde: Date | null, ahora: Date, genero: string | null | undefined): string | null {
+  return textoEn('la escuela', desde, ahora, genero);
+}
+
+/**
+ * Antigüedad en un deporte que no es el principal, desde el alta en ESE deporte y con su nombre (boceto: «1 año en
+ * Kickboxing Light»): «2 años en Taekwondo», «6 meses en Pilates Balance», «Recién llegada a Pilates Balance».
+ * `null` sin fecha, con una fecha futura o sin nombre.
+ */
+export function textoEnDeporte(
+  desde: Date | null,
+  ahora: Date,
+  genero: string | null | undefined,
+  nombreDeporte: string
+): string | null {
+  return nombreDeporte ? textoEn(nombreDeporte, desde, ahora, genero) : null;
 }
 
 /** Antigüedad en un deporte sin grados (`p.antiguedad` de Pilates): «1 año y 3 meses», «2 años», «6 meses». */

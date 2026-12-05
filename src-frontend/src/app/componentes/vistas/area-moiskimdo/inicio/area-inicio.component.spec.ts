@@ -348,6 +348,8 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(hay('.bloque-rallitas')).toBeFalse();
     expect(hay('.cuenta-rallitas, .animo')).toBeFalse();
     expect(textos('.indicador')).toEqual(['Tiempo en el grado: te faltan 3 meses']);
+    // Antigüedad desde su alta en Kickboxing (01/01/2026), no la de la escuela (boceto: «1 año en Kickboxing Light»)
+    expect(texto('.secundario')).toBe('Cinturón desde el 01/10/2026 · 1 año en Kickboxing Light');
 
     // Examen: la primera por fecha, sin hora; la otra en «+1 más»
     expect(texto('#h2-examen')).toBe('Examen');
@@ -513,6 +515,28 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     pintar();
     expect(texto('.grado')).toBe('Amarillo');
     expect(hay('.bloque-rallitas, .indicadores, .secundario')).toBeFalse();
+  });
+
+  it('otro deporte sin fecha de alta: no pinta su antigüedad (ni la de la escuela)', () => {
+    area.personasListas([HUGO]);
+    alumno(
+      1,
+      [
+        inscripcion('TAEKWONDO', 'AMARILLO', { fechaAltaInicial: '2025-01-01' }),
+        inscripcion('KICKBOXING', 'BLANCO_AMARILLO', { principal: false, fechaGrado: '2026-10-01', fechaAltaInicial: null, fechaAlta: null }),
+      ],
+      [TURNO_TKD, TURNO_KB],
+      [],
+      PENDIENTE()
+    );
+    pintar();
+    expect(texto('.secundario')).toBe('Cinturón desde el 14/06/2026 · 2 años en la escuela');
+
+    const kb = radio('Kickboxing Light')!;
+    kb.checked = true;
+    kb.dispatchEvent(new Event('change'));
+    pintar();
+    expect(texto('.secundario')).toBe('Cinturón desde el 01/10/2026');
   });
 
   it('reto-hecho: «Hecho hoy» sin botón y la racha', () => {

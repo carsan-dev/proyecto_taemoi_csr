@@ -5,6 +5,7 @@ import {
   fechaDeApi,
   masAntigua,
   textoAntiguedadDeporte,
+  textoEnDeporte,
   textoEnLaEscuela,
 } from './inicio-vista';
 
@@ -53,6 +54,27 @@ describe('inicio-vista (lógica de la pantalla Inicio)', () => {
     it('sin fecha o con una fecha futura, null', () => {
       expect(textoEnLaEscuela(null, AHORA, 'MASCULINO')).toBeNull();
       expect(textoEnLaEscuela(new Date(2027, 5, 1), AHORA, 'MASCULINO')).toBeNull();
+    });
+  });
+
+  describe('textoEnDeporte («1 año en Kickboxing Light»: los deportes que no son el principal)', () => {
+    it('años o meses enteros desde el alta en ese deporte, con su nombre', () => {
+      expect(textoEnDeporte(new Date(2026, 0, 1), AHORA, 'FEMENINO', 'Kickboxing Light')).toBe('1 año en Kickboxing Light');
+      expect(textoEnDeporte(new Date(2025, 0, 11), AHORA, 'MASCULINO', 'Taekwondo')).toBe('2 años en Taekwondo');
+      expect(textoEnDeporte(new Date(2026, 6, 2), AHORA, 'FEMENINO', 'Pilates Balance')).toBe('6 meses en Pilates Balance');
+      expect(textoEnDeporte(new Date(2026, 11, 11), AHORA, 'MASCULINO', 'Kickboxing Light')).toBe('1 mes en Kickboxing Light');
+    });
+
+    it('menos de un mes: «Recién llegado/llegada a …»; sin género, masculino', () => {
+      expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, 'MASCULINO', 'Pilates Balance')).toBe('Recién llegado a Pilates Balance');
+      expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, 'FEMENINO', 'Pilates Balance')).toBe('Recién llegada a Pilates Balance');
+      expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, null, 'Pilates Balance')).toBe('Recién llegado a Pilates Balance');
+    });
+
+    it('sin fecha, con una fecha futura o sin nombre, null', () => {
+      expect(textoEnDeporte(null, AHORA, 'MASCULINO', 'Taekwondo')).toBeNull();
+      expect(textoEnDeporte(new Date(2027, 5, 1), AHORA, 'MASCULINO', 'Taekwondo')).toBeNull();
+      expect(textoEnDeporte(new Date(2025, 0, 11), AHORA, 'MASCULINO', '')).toBeNull();
     });
   });
 
