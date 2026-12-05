@@ -1,4 +1,5 @@
 import { ConvocatoriaDTO } from '../../../../interfaces/convocatoria-dto';
+import { nombreGradoEnFrase } from './nombre-grado';
 import { segunNumero } from './numero';
 import { diasNaturalesHasta, NOMBRES_DIA } from './proxima-clase';
 
@@ -74,6 +75,6 @@ export function textoMas(demas: number): string {
 
 /** Lo que va en negrita tras «Te examinas de:»: «cinturón naranja» (nombre del grado siguiente del catálogo). */
 export function textoTeExaminasDe(nombreSiguienteGrado: string | null | undefined): string | null {
-  const nombre = (nombreSiguienteGrado ?? '').trim();
-  return nombre ? `cinturón ${nombre.charAt(0).toLowerCase()}${nombre.slice(1)}` : null;
+  const nombre = nombreGradoEnFrase(nombreSiguienteGrado);
+  return nombre ? `cinturón ${nombre}` : null;
 }

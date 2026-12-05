@@ -40,6 +40,7 @@ import {
   textoTeExaminasDe,
 } from '../logica/convocatorias';
 import { nombreDeporteArea } from '../logica/nombre-deporte';
+import { nombreGradoArea } from '../logica/nombre-grado';
 import { segunGenero } from '../logica/numero';
 import { otrasClasesPorDeporte, proximaClase, textoCuandoClase } from '../logica/proxima-clase';
 import {
@@ -277,7 +278,7 @@ export class AreaInicioComponent {
       tipo: 'cinturon',
       codigo: d.deporte,
       nombreDeporte,
-      grado: { codigo: d.grado, nombre: g?.nombre ?? d.grado, color1: g?.color1 ?? null, color2: g?.color2 ?? null },
+      grado: { codigo: d.grado, nombre: g?.nombre ? nombreGradoArea(g.nombre) : d.grado, color1: g?.color1 ?? null, color2: g?.color2 ?? null },
       medias,
       piezas: medias === null ? [] : piezasRallitas(medias),
       llevas: textoLlevas(medias),

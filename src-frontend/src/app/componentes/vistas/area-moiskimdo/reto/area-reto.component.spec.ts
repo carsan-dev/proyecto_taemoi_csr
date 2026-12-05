@@ -192,7 +192,7 @@ describe('AreaRetoComponent (Reto y clasificación, boceto fase3-bloque3)', () =
         {
           provide: CatalogoService,
           useValue: {
-            etiquetaDisciplina: (c: string) => ({ TAEKWONDO: 'Taekwondo', KICKBOXING: 'Kickboxing Light' })[c] ?? c,
+            etiquetaDisciplina: (c: string) => ({ TAEKWONDO: 'Taekwondo', KICKBOXING: 'Kickboxing' })[c] ?? c,
           },
         },
         { provide: ScrollLockService, useValue: { lock: () => () => undefined } },

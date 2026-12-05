@@ -19,14 +19,15 @@ import { AreaExamenComponent } from './area-examen.component';
  * (adulto 1.º DAN). Fecha fija: lunes 11/01/2027.
  */
 
+// Nombres en MAYÚSCULAS, como los da hoy el catálogo de Moiskimdo.
 const GRADOS: Record<string, { nombre: string; color1: string; color2: string | null }> = {
-  BLANCO: { nombre: 'Blanco', color1: '#FFFFFF', color2: null },
-  BLANCO_AMARILLO: { nombre: 'Blanco-amarillo', color1: '#FFFFFF', color2: '#FFFF00' },
-  AMARILLO: { nombre: 'Amarillo', color1: '#FFFF00', color2: null },
-  AMARILLO_NARANJA: { nombre: 'Amarillo-naranja', color1: '#FFFF00', color2: '#FFA500' },
-  NARANJA: { nombre: 'Naranja', color1: '#FFA500', color2: null },
-  NEGRO_1_DAN: { nombre: 'Negro 1.º DAN', color1: '#000000', color2: null },
-  NEGRO_2_DAN: { nombre: 'Negro 2.º DAN', color1: '#000000', color2: null },
+  BLANCO: { nombre: 'BLANCO', color1: '#FFFFFF', color2: null },
+  BLANCO_AMARILLO: { nombre: 'BLANCO-AMARILLO', color1: '#FFFFFF', color2: '#FFFF00' },
+  AMARILLO: { nombre: 'AMARILLO', color1: '#FFFF00', color2: null },
+  AMARILLO_NARANJA: { nombre: 'AMARILLO-NARANJA', color1: '#FFFF00', color2: '#FFA500' },
+  NARANJA: { nombre: 'NARANJA', color1: '#FFA500', color2: null },
+  NEGRO_1_DAN: { nombre: 'NEGRO 1.º DAN', color1: '#000000', color2: null },
+  NEGRO_2_DAN: { nombre: 'NEGRO 2.º DAN', color1: '#000000', color2: null },
 };
 const DISCIPLINAS: Record<string, { nombre: string; material: boolean }> = {
   TAEKWONDO: { nombre: 'Taekwondo', material: true },
@@ -174,7 +175,8 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     };
     const catalogo = {
       tieneMaterialExamen: (c: string) => DISCIPLINAS[c]?.material === true,
-      etiquetaDisciplina: (c: string) => DISCIPLINAS[c]?.nombre ?? c,
+      // Etiqueta del catálogo («Kickboxing»): el área pinta su propio nombre («Kickboxing Light»).
+      etiquetaDisciplina: (c: string) => ({ TAEKWONDO: 'Taekwondo', KICKBOXING: 'Kickboxing', PILATES: 'Pilates' })[c] ?? c,
       grado: (_d: string, c: string) => (GRADOS[c] ? { codigo: c, ...GRADOS[c] } : undefined),
     };
     const endpoints = {

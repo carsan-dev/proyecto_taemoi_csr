@@ -33,6 +33,8 @@ import { AreaVerMasComponent } from '../comun/ver-mas.component';
 import { proximasConvocatorias, textoDiaMes } from '../logica/convocatorias';
 import { TOPE_FILAS, filasVisibles } from '../logica/documentos';
 import { FilaMaterial, filasMaterial, gruposMaterial } from '../logica/material';
+import { nombreDeporteArea } from '../logica/nombre-deporte';
+import { nombreGradoArea } from '../logica/nombre-grado';
 import { segunGenero } from '../logica/numero';
 import { mediasVisibles, textoAnimoRallitas } from '../logica/rallitas';
 import { ArchivosMaterialService } from './archivos-material.service';
@@ -221,7 +223,7 @@ export class AreaExamenComponent {
     const apto = d.aptoParaExamen === true;
     return {
       deporte: d.deporte,
-      nombreDeporte: this.catalogo.etiquetaDisciplina(d.deporte),
+      nombreDeporte: nombreDeporteArea(d.deporte),
       actual: this.gradoPintado(d.deporte, codigoActual),
       medias,
       siguiente: siguienteGrado,
@@ -357,8 +359,9 @@ export class AreaExamenComponent {
     this.falloEnVisor.set(false);
   }
 
+  /** Chips del deporte con el nombre del área («Kickboxing Light»), como Inicio y Clases (boceto 4). */
   nombreDeporte(codigo: string): string {
-    return this.catalogo.etiquetaDisciplina(codigo);
+    return nombreDeporteArea(codigo);
   }
 
   reintentarDeportes(): void {
@@ -396,7 +399,7 @@ export class AreaExamenComponent {
 
   private gradoPintado(deporte: string, codigo: string): GradoPintado {
     const g = this.catalogo.grado(deporte, codigo);
-    return { codigo, nombre: g?.nombre ?? codigo, color1: g?.color1 ?? null, color2: g?.color2 ?? null };
+    return { codigo, nombre: g?.nombre ? nombreGradoArea(g.nombre) : codigo, color1: g?.color1 ?? null, color2: g?.color2 ?? null };
   }
 
   private fechaExamen(deporte: string): string | null {

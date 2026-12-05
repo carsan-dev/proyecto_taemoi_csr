@@ -193,6 +193,7 @@
     "src/app/componentes/vistas/area-moiskimdo/logica/material.spec.ts",
     "src/app/componentes/vistas/area-moiskimdo/logica/clasificacion.spec.ts",
     "src/app/componentes/vistas/area-moiskimdo/logica/nombre-deporte.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/logica/nombre-grado.spec.ts",
     "src/app/componentes/vistas/area-moiskimdo/reto/ayuda-reto.component.spec.ts",
     "src/app/componentes/vistas/area-moiskimdo/reto/area-reto.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/horarios/escaparate-horarios.component.spec.ts",

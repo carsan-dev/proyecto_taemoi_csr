@@ -12,10 +12,14 @@ import { NOMBRES_DIA } from '../logica/proxima-clase';
  */
 
 /**
- * Fecha de la API como día local: «2026-06-14» (con o sin hora detrás), `[2026, 6, 14]` o un `Date`. `null` sin dato o
- * con una fecha imposible.
+ * Fecha de la API como día local: «2026-06-14» (con o sin hora detrás), `[2026, 6, 14]`, un `Date` o milisegundos
+ * (los `java.util.Date` de `GET /api/alumnos/{id}/deportes`: `fechaGrado`, `fechaAlta`…). `null` sin dato o con una
+ * fecha imposible.
  */
 export function fechaDeApi(valor: unknown): Date | null {
+  if (typeof valor === 'number') {
+    return Number.isFinite(valor) ? fechaDeApi(new Date(valor)) : null;
+  }
   if (valor instanceof Date) {
     if (Number.isNaN(valor.getTime())) return null;
     return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());

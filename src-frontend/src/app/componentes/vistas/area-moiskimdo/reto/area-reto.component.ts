@@ -28,6 +28,7 @@ import { AreaDeporteIconoComponent } from '../comun/deporte-icono.component';
 import { AreaCargandoComponent } from '../comun/esqueletos.component';
 import { AreaSelectorPersonaComponent } from '../comun/selector-persona.component';
 import { PeriodoClasificacion, VistaClasificacion, vistaClasificacion } from '../logica/clasificacion';
+import { nombreDeporteArea } from '../logica/nombre-deporte';
 import { textoRacha } from '../logica/rallitas';
 import { tituloYVolumenReto } from '../logica/reto-diario';
 import { AreaAyudaRetoComponent } from './ayuda-reto.component';
@@ -206,7 +207,8 @@ export class AreaRetoComponent {
     return elegido && activos.includes(elegido) ? elegido : (activos[0] ?? null);
   });
 
-  readonly nombreDeporte = (codigo: string): string => this.catalogo.etiquetaDisciplina(codigo);
+  /** Chips y título del deporte con el nombre del área («Kickboxing Light»), como Inicio y Clases (boceto 3). */
+  readonly nombreDeporte = nombreDeporteArea;
 
   /** Las dos clasificaciones del deporte se piden a la vez (como hoy): cambiar de pestaña no espera. */
   private readonly cargasClasif = computed(() => {

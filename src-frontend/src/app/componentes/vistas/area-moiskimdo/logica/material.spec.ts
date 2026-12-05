@@ -121,6 +121,8 @@ describe('Área de Moiskimdo · material de examen', () => {
   it('cinturón máximo (sin siguiente grado): «Temario»', () => {
     expect(tituloTemario(null)).toBe('Temario');
     expect(tituloTemario('Negro 2.º DAN')).toBe('Temario para cinturón negro 2.º DAN');
+    expect(tituloTemario('AMARILLO-NARANJA')).toBe('Temario para cinturón amarillo-naranja');
+    expect(tituloTemario('MARRÓN-NEGRO 3º PUM')).toBe('Temario para cinturón marrón-negro 3º PUM');
   });
 
   it('sin material, ninguna fila', () => {

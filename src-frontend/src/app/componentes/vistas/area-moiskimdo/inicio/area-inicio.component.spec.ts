@@ -114,23 +114,24 @@ function g(
 ): CatalogoGrado {
   return { codigo, nombre, orden, aplicaA, color1, color2, requiereExamen: true };
 }
+// Nombres en MAYÚSCULAS, como los da hoy el catálogo de Moiskimdo («AMARILLO», «NEGRO 1º DAN»).
 const GRADOS: Record<string, CatalogoGrado[]> = {
   TAEKWONDO: [
-    g('BLANCO', 'Blanco', 1, '#FFFFFF'),
-    g('BLANCO_AMARILLO', 'Blanco-amarillo', 2, '#FFFFFF', '#FFFF00', 'MENORES'),
-    g('AMARILLO', 'Amarillo', 3, '#FFFF00'),
-    g('AMARILLO_NARANJA', 'Amarillo-naranja', 4, '#FFFF00', '#FFA500', 'MENORES'),
-    g('NARANJA', 'Naranja', 5, '#FFA500'),
-    g('NARANJA_VERDE', 'Naranja-verde', 6, '#FFA500', '#008000', 'MENORES'),
-    g('VERDE', 'Verde', 7, '#008000'),
-    g('ROJO', 'Rojo', 15, '#FF0000'),
-    g('ROJO_NEGRO_1_PUM', 'Rojo-negro 1.º PUM', 16, '#FF0000', '#000000', 'MENORES'),
-    g('NEGRO_1_DAN', 'Negro 1.º DAN', 20, '#000000', null, 'ADULTOS'),
+    g('BLANCO', 'BLANCO', 1, '#FFFFFF'),
+    g('BLANCO_AMARILLO', 'BLANCO-AMARILLO', 2, '#FFFFFF', '#FFFF00', 'MENORES'),
+    g('AMARILLO', 'AMARILLO', 3, '#FFFF00'),
+    g('AMARILLO_NARANJA', 'AMARILLO-NARANJA', 4, '#FFFF00', '#FFA500', 'MENORES'),
+    g('NARANJA', 'NARANJA', 5, '#FFA500'),
+    g('NARANJA_VERDE', 'NARANJA-VERDE', 6, '#FFA500', '#008000', 'MENORES'),
+    g('VERDE', 'VERDE', 7, '#008000'),
+    g('ROJO', 'ROJO', 15, '#FF0000'),
+    g('ROJO_NEGRO_1_PUM', 'ROJO-NEGRO 1.º PUM', 16, '#FF0000', '#000000', 'MENORES'),
+    g('NEGRO_1_DAN', 'NEGRO 1.º DAN', 20, '#000000', null, 'ADULTOS'),
   ],
   KICKBOXING: [
-    g('BLANCO', 'Blanco', 1, '#FFFFFF'),
-    g('BLANCO_AMARILLO', 'Blanco-amarillo', 2, '#FFFFFF', '#FFFF00', 'MENORES'),
-    g('AMARILLO', 'Amarillo', 3, '#FFFF00'),
+    g('BLANCO', 'BLANCO', 1, '#FFFFFF'),
+    g('BLANCO_AMARILLO', 'BLANCO-AMARILLO', 2, '#FFFFFF', '#FFFF00', 'MENORES'),
+    g('AMARILLO', 'AMARILLO', 3, '#FFFF00'),
   ],
 };
 const catalogoFalso = {
@@ -147,8 +148,12 @@ const DANIEL: PersonaArea = { id: 3, nombre: 'Daniel', genero: 'MASCULINO', rela
 const JAVIER: PersonaArea = { id: 4, nombre: 'Javier', genero: 'MASCULINO', relacion: 'PROPIO' };
 const CARMEN: PersonaArea = { id: 5, nombre: 'Carmen', genero: 'FEMENINO', relacion: 'PROPIO' };
 
+// Fechas como las da la API (`java.util.Date` en milisegundos), medianoche de Madrid.
+const EPOCH_2025_01_01 = new Date(2025, 0, 1).getTime();
+const EPOCH_2026_06_14 = new Date(2026, 5, 14).getTime();
+
 function inscripcion(deporte: string, grado: string | null, extra: Record<string, unknown> = {}) {
-  return { id: 1, deporte, grado, activo: true, principal: true, aptoParaExamen: false, fechaAlta: '2025-01-01', fechaAltaInicial: '2025-01-01', fechaGrado: '2026-06-14', ...extra };
+  return { id: 1, deporte, grado, activo: true, principal: true, aptoParaExamen: false, fechaAlta: EPOCH_2025_01_01, fechaAltaInicial: EPOCH_2025_01_01, fechaGrado: EPOCH_2026_06_14, ...extra };
 }
 const tkdHugo = (extra: Record<string, unknown> = {}) =>
   inscripcion('TAEKWONDO', 'AMARILLO', { aplicaRallas: true, mediasRallas: 7, mesesParaCumplirTiempo: 2, cumpleTiempo: false, ...extra });

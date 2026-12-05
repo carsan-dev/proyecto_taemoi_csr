@@ -19,6 +19,8 @@ describe('inicio-vista (lógica de la pantalla Inicio)', () => {
       expect(fechaCorta(fechaDeApi('2025-10-02T00:00:00'))).toBe('02/10/2025');
       expect(fechaCorta(fechaDeApi([2026, 9, 20]))).toBe('20/09/2026');
       expect(fechaCorta(fechaDeApi(new Date(2026, 0, 3, 18)))).toBe('03/01/2026');
+      // `java.util.Date` de la API llega en milisegundos (`GET /api/alumnos/{id}/deportes`).
+      expect(fechaCorta(fechaDeApi(new Date(2022, 11, 14).getTime()))).toBe('14/12/2022');
     });
 
     it('sin dato o con una fecha imposible, null', () => {
@@ -26,6 +28,7 @@ describe('inicio-vista (lógica de la pantalla Inicio)', () => {
       expect(fechaDeApi('')).toBeNull();
       expect(fechaDeApi('ayer')).toBeNull();
       expect(fechaDeApi('2026-02-31')).toBeNull();
+      expect(fechaDeApi(Number.NaN)).toBeNull();
       expect(fechaCorta(null)).toBeNull();
     });
 

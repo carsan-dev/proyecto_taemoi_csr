@@ -4,6 +4,7 @@ import {
   MaterialExamenVideoDTO,
 } from '../../../../interfaces/material-examen';
 import { tipoLegible } from './documentos';
+import { nombreGradoEnFrase } from './nombre-grado';
 
 /**
  * Hoja «Material para preparar» de la pestaña Examen (boceto fase3-bloque4, `filasDe` y `pintarMaterial`): una lista de
@@ -66,12 +67,12 @@ export function esDocumentoPrincipal(documento: MaterialExamenDocumentoDTO | nul
 }
 
 /**
- * «Temario para cinturón amarillo-naranja» con el nombre del grado siguiente del catálogo, con la inicial en minúscula
- * como el boceto («negro 2.º DAN»; la vista vieja lo capitalizaba: «Amarillo-Naranja»). Sin grado siguiente, «Temario».
+ * «Temario para cinturón amarillo-naranja» con el nombre del grado siguiente del catálogo, en minúscula como el boceto
+ * («negro 2.º DAN»; la vista vieja lo capitalizaba: «Amarillo-Naranja»). Sin grado siguiente, «Temario».
  */
 export function tituloTemario(nombreSiguienteGrado: string | null | undefined): string {
-  const nombre = (nombreSiguienteGrado ?? '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
-  return nombre ? `Temario para cinturón ${nombre.charAt(0).toLowerCase()}${nombre.slice(1)}` : 'Temario';
+  const nombre = nombreGradoEnFrase(nombreSiguienteGrado);
+  return nombre ? `Temario para cinturón ${nombre}` : 'Temario';
 }
 
 /** Título de un documento sin `title`: el nombre del fichero sin extensión ni número de orden (`generarTituloDesdeArchivo`). */

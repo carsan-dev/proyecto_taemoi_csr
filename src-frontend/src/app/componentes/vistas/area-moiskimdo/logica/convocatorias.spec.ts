@@ -47,6 +47,9 @@ describe('Área de Moiskimdo · convocatorias', () => {
     expect(textoMas(1)).toBe('+1 más');
     expect(textoTeExaminasDe('Naranja')).toBe('cinturón naranja');
     expect(textoTeExaminasDe('Amarillo-naranja')).toBe('cinturón amarillo-naranja');
+    // El catálogo de Moiskimdo los da en MAYÚSCULAS: «cinturón verde», no «cinturón vERDE».
+    expect(textoTeExaminasDe('VERDE')).toBe('cinturón verde');
+    expect(textoTeExaminasDe('NEGRO 1º DAN')).toBe('cinturón negro 1º DAN');
     expect(textoTeExaminasDe(null)).toBeNull();
   });
 
