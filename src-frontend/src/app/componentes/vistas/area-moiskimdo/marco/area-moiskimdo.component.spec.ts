@@ -292,7 +292,7 @@ describe('AreaMoiskimdoComponent · un marco y un AreaService vivos mientras se 
   it('de Inicio a Clases, Reto y Documentos: el mismo marco, el mismo AreaService y las personas una sola vez', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/userpage');
-    http.expectOne(`${api}/auth/user`).flush({ id: 1, email: 'm@x.es', nombre: 'Marta' });
+    http.expectOne(`${api}/auth/user`).flush({ id: 1, email: 'm@x.es', nombreCorto: 'Marta' });
     http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 3, nombre: 'Lucía' }, { id: 7, nombre: 'Hugo' }]);
     const marco = marcoDe(harness).componentInstance;
     const servicio = servicioDe(harness);

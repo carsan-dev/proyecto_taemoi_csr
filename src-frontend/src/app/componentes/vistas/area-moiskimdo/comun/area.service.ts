@@ -65,7 +65,7 @@ export function tituloPantalla(pantalla: PantallaArea, persona: PersonaArea | nu
 
 /** Nombre corto de la cuenta en la respuesta de `GET /api/auth/user`, si lo trae. */
 function nombreDeLaCuenta(usuario: unknown): string | null {
-  const nombre = (usuario as { nombre?: unknown } | null)?.nombre;
+  const nombre = (usuario as { nombreCorto?: unknown } | null)?.nombreCorto;
   return typeof nombre === 'string' && nombre.trim() ? nombre.trim() : null;
 }
 
@@ -120,7 +120,7 @@ export class AreaService {
   private readonly nombreCuentaLeido = signal<string | null>(null);
 
   /**
-   * Nombre corto de la cuenta para el botón «Cuenta» («Marta»), de `GET /api/auth/user` (`nombre`). Si no llega (o la
+   * Nombre corto de la cuenta para el botón «Cuenta» («Marta»), de `GET /api/auth/user` (`nombreCorto`). Si no llega (o la
    * petición falla), `null` y el botón dice solo «Cuenta». No se usa la parte del correo antes de la @.
    */
   readonly nombreCuenta = this.nombreCuentaLeido.asReadonly();

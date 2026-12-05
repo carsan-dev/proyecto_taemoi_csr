@@ -176,12 +176,12 @@ describe('AreaService (estado común del área de familias)', () => {
     const cuenta = http.expectOne(`${api}/auth/user`);
     expect(cuenta.request.withCredentials).toBeTrue();
     expect(cuenta.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
-    cuenta.flush({ id: 1, email: 'm@x.es', nombre: ' Marta ' });
+    cuenta.flush({ id: 1, email: 'm@x.es', nombreCorto: ' Marta ' });
     expect(area.nombreCuenta()).toBe('Marta');
   });
 
   it('sin nombre en la respuesta, vacío o con error: null (el botón dice «Cuenta»); nunca el correo', () => {
-    for (const respuesta of [{ id: 1, email: 'marta@x.es' }, { nombre: '  ' }, { nombre: 5 }]) {
+    for (const respuesta of [{ id: 1, email: 'marta@x.es' }, { nombreCorto: '  ' }, { nombreCorto: 5 }, { nombre: 'Marta' }]) {
       TestBed.resetTestingModule();
       const area = crear({}, respuesta);
       http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
