@@ -367,6 +367,7 @@
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-grupos/horarios-grupos.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-grupos/escaparate-grupos.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-equipo/cinturon-danes.component.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-equipo/escaparate-equipo.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-intro/escaparate-intro.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-puerta/escaparate-puerta.animacion.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-puerta/escaparate-puerta.component.spec.ts",

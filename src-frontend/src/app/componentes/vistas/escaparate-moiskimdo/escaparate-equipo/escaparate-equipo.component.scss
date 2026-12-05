@@ -20,9 +20,7 @@
   display: grid;
   gap: 48px;
   @media (min-width: $bp-escritorio) {
-    grid-template-columns: 6fr 6fr;
-    gap: 72px;
-    align-items: center;
+    gap: 64px;
   }
 }
 .titulo-equipo {
@@ -43,15 +41,44 @@
     object-position: 45% 60%;
   }
 }
+// Tarjetas: 2 columnas en el móvil (2 + 2 + 1, la última centrada), 3 en tableta (3 + 2, centradas) y las cinco en
+// fila en escritorio. Cada tarjeta ocupa dos pistas de una rejilla doble para poder centrar la fila incompleta. El
+// hueco entre columnas deja sitio a la punta corta del cinturón (sale del marco el 31 % del ancho del dibujo, hasta
+// 37 px con el tope de 120 px) para que no pise la tarjeta vecina.
 .huecos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-top: 34px;
-  max-width: 560px;
-  // En escritorio el cinturón mide 80 px y su punta corta sale unos 25 px del marco: con más hueco no pisa al vecino.
+  grid-template-columns: repeat(4, 1fr);
+  gap: 44px 40px;
+  margin-top: 8px;
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 48px;
+    // La última tarjeta de cada fila también saca su punta: sitio para que no se corte en el borde de la página.
+    padding-right: 24px;
+  }
   @media (min-width: $bp-escritorio) {
-    gap: 34px;
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+.hueco {
+  grid-column: span 2;
+  &:last-child:nth-child(odd) {
+    grid-column: 2 / span 2;
+  }
+  @media (min-width: $bp-tablet) {
+    &:last-child:nth-child(odd) {
+      grid-column: span 2;
+    }
+    &:nth-child(4):nth-last-child(2) {
+      grid-column: 2 / span 2;
+    }
+  }
+  @media (min-width: $bp-escritorio) {
+    &,
+    &:last-child:nth-child(odd),
+    &:nth-child(4):nth-last-child(2) {
+      grid-column: auto;
+    }
   }
 }
 .hueco {
@@ -61,15 +88,24 @@
   box-shadow:
     0 8px 18px rgba(8, 26, 64, 0.36),
     0 1px 3px rgba(8, 26, 64, 0.25);
+  // Giros alternos, como las notas de «¿Quién viene?»; las pares bajan un poco.
   &:nth-child(1) {
     transform: rotate(-2deg);
   }
   &:nth-child(2) {
     transform: rotate(1.4deg);
-    margin-top: 12px;
   }
   &:nth-child(3) {
-    transform: rotate(-1deg);
+    transform: rotate(-1.2deg);
+  }
+  &:nth-child(4) {
+    transform: rotate(1.6deg);
+  }
+  &:nth-child(5) {
+    transform: rotate(-1.4deg);
+  }
+  &:nth-child(even) {
+    margin-top: 12px;
   }
   figcaption {
     color: #1a1a1a;
@@ -79,10 +115,14 @@
     padding: 6px 2px 9px;
   }
 }
-// Marco con cinturón: el dibujo se mide con el marco (unidades de contenedor) y queda por encima del vecino.
+// Marco con cinturón: el dibujo se mide con el marco (unidades de contenedor) y queda por encima del vecino. El pie
+// deja libre el trozo del marco que tapa la punta larga (6 de las 62 u del dibujo, con su mismo tope).
 .hueco.con-cinturon {
   container-type: inline-size;
   z-index: 2;
+  figcaption {
+    padding-right: calc(min(62cqi, 120px) * 6 / 62);
+  }
 }
 .retrato {
   aspect-ratio: 3 / 4;

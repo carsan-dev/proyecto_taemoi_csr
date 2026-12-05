@@ -1,16 +1,23 @@
 @use '../estilos/comun' as *;
 
 // El dibujo mide 62 u de ancho y la esquina del marco cae en (40, 14): --w es su ancho, el 62 % del marco con tope
-// de 80 px (unidades de contenedor del marco).
+// de 120 px (unidades de contenedor del marco).
 :host {
-  --w: min(62cqi, 80px);
+  --w: min(62cqi, 120px);
   position: absolute;
   z-index: 4;
   right: calc(var(--w) * -22 / 62);
   top: calc(var(--w) * -14 / 62);
   width: var(--w);
   pointer-events: none;
-  filter: drop-shadow(0 3px 4px rgba(8, 26, 64, 0.4));
+  // La banda nace en el canto de arriba del marco, como si viniera de detrás: nada se pinta por encima de esa línea
+  // (y = 14 del dibujo, que es justo el borde del papel). El cuarto de píxel deja intacto el píxel suavizado del canto.
+  clip-path: polygon(
+    -100% calc(var(--w) * 14 / 62 + 0.25px),
+    200% calc(var(--w) * 14 / 62 + 0.25px),
+    200% 200%,
+    -100% 200%
+  );
 }
 
 svg {
@@ -26,7 +33,8 @@ svg {
   stroke-width: 0.8;
   stroke-linejoin: round;
 }
-// La banda sobre la esquina: sin trazo en los cantos del marco (ahí se esconde tras el papel); solo sus lados.
+// La banda sobre la esquina: recortada en los cantos del papel (ahí se esconde detrás); solo se perfilan sus lados.
+// La sombra va dentro del SVG (no en el host) para que no asome por encima del canto.
 .banda {
   fill: $negro;
 }
@@ -35,12 +43,6 @@ svg {
   stroke: #2c2c2c;
   stroke-width: 0.8;
   stroke-linecap: round;
-}
-// El borde del papel, encima del arranque de la banda.
-.borde-papel {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.4;
 }
 .pespunte {
   fill: none;

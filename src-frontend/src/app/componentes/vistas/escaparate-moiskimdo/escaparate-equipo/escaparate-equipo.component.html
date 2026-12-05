@@ -3,36 +3,25 @@
     <div>
       <h2 class="titulo titulo-equipo">Conoce a quienes te van a enseñar</h2>
       <p class="lead">Más de 15 años enseñando en Umbrete.</p>
-      <div class="huecos">
-        <figure class="hueco con-cinturon">
+    </div>
+    <div class="huecos">
+      @for (profesor of profesores; track profesor.nombre; let i = $index) {
+        <figure class="hueco" [class.con-cinturon]="profesor.danes">
           <span class="chincheta" aria-hidden="true"></span>
-          <div class="retrato">Retrato pendiente</div>
-          <app-escaparate-cinturon-danes [danes]="6" />
+          @if (profesor.foto; as foto) {
+            <img class="retrato retrato-foto" [src]="foto.src" [alt]="foto.alt" width="240" height="320" loading="lazy" />
+          } @else {
+            <div class="retrato">Retrato pendiente</div>
+          }
+          @if (profesor.danes; as danes) {
+            <app-escaparate-cinturon-danes [danes]="danes" [retardo]="i * retardo" />
+          }
           <figcaption>
-            Moisés Sánchez<span class="vh"> Fajardo</span>&nbsp;· Director<span class="vh">. Cinturón negro 6.º DAN</span>
+            {{ profesor.nombre }}&nbsp;· {{ profesor.cargo
+            }}@if (profesor.danes; as danes) {<span class="vh">. Cinturón negro {{ danes }}.º DAN</span>}
           </figcaption>
         </figure>
-        <figure class="hueco con-cinturon">
-          <span class="chincheta" aria-hidden="true"></span>
-          <img
-            class="retrato retrato-foto"
-            src="assets/media/profesora_podio.webp"
-            alt="Lola Román Ruíz, presidenta del club, con dobok, cinturón negro y medalla en el podio"
-            width="240"
-            height="320"
-            loading="lazy"
-          />
-          <app-escaparate-cinturon-danes [danes]="2" [retardo]="140" />
-          <figcaption>
-            Lola Román<span class="vh"> Ruíz</span>&nbsp;· Presidenta<span class="vh"> del club. Cinturón negro 2.º DAN</span>
-          </figcaption>
-        </figure>
-        <figure class="hueco">
-          <span class="chincheta" aria-hidden="true"></span>
-          <div class="retrato">Retrato pendiente</div>
-          <figcaption>Nombre · grado · grupo</figcaption>
-        </figure>
-      </div>
+      }
     </div>
     <figure class="foto foto-equipo">
       <span class="chincheta" aria-hidden="true"></span>
