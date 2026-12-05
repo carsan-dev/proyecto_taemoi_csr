@@ -15,8 +15,8 @@ import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cooki
 /** Marca de la sesión: la introducción ya se vio y no se repite hasta cerrar la pestaña. */
 export const CLAVE_INTRO_VISTA = 'moiskimdo.escaparate.intro-vista';
 
-/** Lo que dura la introducción entera (la hoja de estilos lleva los mismos tiempos: el telón acaba a los 1720 ms). */
-export const DURACION_INTRO_MS = 1800;
+/** Lo que dura la introducción entera (la hoja de estilos lleva los mismos tiempos: el telón acaba a los 2520 ms). */
+export const DURACION_INTRO_MS = 2600;
 
 /** Con menos movimiento: la escena final, quieta, se funde en este tiempo (sin movimiento). */
 export const DURACION_INTRO_REDUCIDA_MS = 300;
@@ -69,8 +69,8 @@ function paginaDesplazada(): boolean {
  * pantalla completa en la que Maki entra con un rebote suave y saluda («¡Hola!»), «Moi's Kim Do» sale letra a letra por
  * una máscara y se asienta con un golpe corto, y un cinturón negro se tiende desde los dos bordes hasta el centro, donde
  * se forma el nudo y caen las puntas con un balanceo que se apaga; «Umbrete» se escribe debajo. El cinturón es el corte:
- * el azul se abre hacia arriba y hacia abajo y deja ver la portada, que se ha cargado debajo desde el principio. Dura
- * 1,8 s, se salta con cualquier gesto y se retira del DOM al acabar. Con menos movimiento es un fundido de 300 ms de la
+ * el azul se abre hacia arriba y hacia abajo y deja ver la portada, que se ha cargado debajo desde el principio. Se queda
+ * quieta 800 ms con la escena completa antes de abrirse y dura 2,6 s, se salta con cualquier gesto y se retira del DOM al acabar. Con menos movimiento es un fundido de 300 ms de la
  * escena final, quieta. No se muestra con ahorro de datos ni si se llega con la página ya desplazada. Es decorativa:
  * oculta a los lectores de pantalla y sin nada enfocable. Mientras está en pantalla retiene el aviso de cookies, que sale
  * al retirarse (sola o saltada).

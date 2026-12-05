@@ -119,6 +119,27 @@ describe('EscaparateIntroComponent', () => {
     fixture.destroy();
   }));
 
+  it('la salida (fundido del cinturón y telón) espera 800 ms tras la escena completa', fakeAsync(() => {
+    const { fixture, raiz } = montar();
+    const intro = capa(raiz)!;
+    expect(getComputedStyle(intro.querySelector('.cinturon-intro')!).animationDelay).toBe('2.04s');
+    expect(getComputedStyle(intro.querySelector('.mitad.arriba')!).animationDelay).toBe('2.06s');
+    expect(getComputedStyle(intro.querySelector('.mitad.abajo')!).animationDelay).toBe('2.06s');
+    expect(getComputedStyle(intro.querySelector('.lugar .escribe')!).animationDelay).withContext('las entradas no cambian').toBe('0.92s');
+    fixture.destroy();
+  }));
+
+  it('un gesto durante la pausa la salta igual', fakeAsync(() => {
+    const { fixture, raiz } = montar();
+    tick(1600);
+    globalThis.dispatchEvent(new Event('pointerdown'));
+    fixture.detectChanges();
+    expect(capa(raiz)?.classList).toContain('saltando');
+    tick(DURACION_SALTO_MS);
+    fixture.detectChanges();
+    expect(capa(raiz)).toBeNull();
+  }));
+
   it('no se muestra con ahorro de datos', fakeAsync(() => {
     spyOnProperty(navigator as Navigator & { connection?: unknown }, 'connection').and.returnValue({ saveData: true });
     const { raiz } = montar();
@@ -147,8 +168,8 @@ describe('EscaparateIntroComponent', () => {
     expect(capa(raiz)).toBeNull();
   }));
 
-  it(`se retira sola al acabar (${DURACION_INTRO_MS} ms, no más de 1,8 s) y no deja nodos`, fakeAsync(() => {
-    expect(DURACION_INTRO_MS).toBeLessThanOrEqual(1800);
+  it(`se retira sola al acabar (${DURACION_INTRO_MS} ms, con la pausa de 800 ms) y no deja nodos`, fakeAsync(() => {
+    expect(DURACION_INTRO_MS).toBe(2600);
     const { fixture, raiz } = montar();
     tick(DURACION_INTRO_MS - 1);
     fixture.detectChanges();

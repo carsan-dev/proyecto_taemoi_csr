@@ -6,17 +6,19 @@
 
 @include base;
 
-// Tiempos de la intro A · Cinturón (boceto «fase2-texto-animado»; DURACION_INTRO_MS = 1800, el telón acaba a los 1720):
+// Tiempos de la intro A · Cinturón (boceto «fase2-texto-animado»; DURACION_INTRO_MS = 2600, el telón acaba a los 2520):
 //   Maki entra 40–560 ms y saluda 560–940 · el nombre sale letra a letra 180–850 (420 ms cada una, 28 ms entre letras)
 //   y da el golpe (kiai) 830–990 · la banda se tiende desde los dos bordes hasta el centro 120–620 · el nudo se forma
 //   620–780 · las puntas caen con un balanceo amortiguado 720–1120 (la derecha, 20 ms después) · «¡Hola!» se escribe 620–920 y «Umbrete» 920–1200
-//   · el cinturón se funde 1240–1320 · el telón se abre arriba y abajo 1260–1720.
+//   · la escena completa se queda quieta 1200–2000 (pausa de 800 ms para leerla) · el cinturón se funde 2040–2120 ·
+//   el telón se abre arriba y abajo 2060–2520. Solo la salida se retrasa; las entradas no cambian.
 // Nada del nudo ni de las puntas se ve antes de que la banda llegue al centro. Solo transform, opacity y clip-path.
 // El estado sin animar es la escena final compuesta: con menos movimiento se ve quieta y se funde en 300 ms.
 $salida-suave: cubic-bezier(0.22, 1, 0.36, 1);
 $salida-telon: cubic-bezier(0.33, 1, 0.68, 1);
 $escribe: cubic-bezier(0.4, 0, 0.3, 1);
-$abre-telon: 1260ms;
+$pausa: 800ms;
+$abre-telon: 1260ms + $pausa;
 $dura-telon: 460ms;
 
 // Encima de todo (cabecera 20/40, barra de reserva 30). La portada se pinta debajo desde el principio.
@@ -231,7 +233,7 @@ $dura-telon: 460ms;
   margin-top: calc(var(--b) / -2);
   transform: rotate(-1.5deg);
   z-index: 2;
-  animation: fundir 80ms linear 1240ms both;
+  animation: fundir 80ms linear (1240ms + $pausa) both;
 }
 @keyframes fundir {
   to {
