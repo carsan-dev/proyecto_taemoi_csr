@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -40,7 +41,7 @@ type EstadoClasif = 'cargando' | 'error' | 'listo';
 
 type DatosClasif = RetoDiarioRankingSemanal | RetoDiarioRankingGeneral;
 
-/** Algo atado a una persona: al elegir a otra se olvida solo (el fallo al guardar, el salto de Maki). */
+/** Algo atado a una persona (el fallo al guardar, el salto de Maki): se olvida al elegir a otra y al cambiar de día. */
 interface DePersona<T> {
   readonly alumnoId: number;
   readonly valor: T;
@@ -142,13 +143,16 @@ export class AreaRetoComponent {
     return estado?.estado === 'listo' ? estado.datos : null;
   });
 
-  /** Texto del reto de hoy, elegido siempre con el id del alumno y con sus deportes ya cargados. */
+  /**
+   * Texto del reto de hoy, elegido siempre con el id del alumno, sus deportes ya cargados y el día del área
+   * (`AreaService.hoy`): a medianoche de Madrid cambia solo, aunque la pantalla siga abierta.
+   */
   readonly textoReto = computed<string | null>(() => {
     const id = this.alumnoId();
     if (id === null || this.vista() !== 'listo') {
       return null;
     }
-    return this.retoDeHoy(id, this.deportes()) || null;
+    return this.retoDeHoy(id, this.deportes(), this.area.hoy()) || null;
   });
 
   readonly partes = computed(() => {
@@ -170,7 +174,10 @@ export class AreaRetoComponent {
     return activo ? this.catalogo.etiquetaDisciplina(activo) : null;
   });
 
-  private readonly guardando = signal(false);
+  /** Alumnos con «Hecho» en vuelo: el segundo clic de esa persona se ignora; el de otra persona guarda. */
+  private readonly guardando = new Set<number>();
+  /** Tras salir de la pantalla el guardado sigue, pero ya no se programa nada sobre la vista. */
+  private destruido = false;
   private readonly fallo = signal<DePersona<true> | null>(null);
   private readonly celebracion = signal<DePersona<true> | null>(null);
 
@@ -269,6 +276,7 @@ export class AreaRetoComponent {
   readonly animarLista = signal<'' | 'a' | 'b'>('');
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destruido = true));
     let anterior: number | null = null;
     effect(() => {
       const id = this.alumnoId();
@@ -278,10 +286,25 @@ export class AreaRetoComponent {
           this.deporteElegido.set(null);
           this.animarHojas.update((v) => (v === 'a' ? 'b' : 'a'));
           this.animarLista.set('');
+          // El fallo al guardar y el salto de Maki son de la persona de antes: al volver a ella no reaparecen.
+          this.fallo.set(null);
+          this.celebracion.set(null);
         }
         if (id !== null) {
           anterior = id;
         }
+      });
+    });
+    // Nuevo día (medianoche de Madrid): el fallo y el salto de ayer tampoco siguen.
+    let diaAnterior: string | null = null;
+    effect(() => {
+      const dia = this.area.hoy();
+      untracked(() => {
+        if (diaAnterior !== null && dia !== diaAnterior) {
+          this.fallo.set(null);
+          this.celebracion.set(null);
+        }
+        diaAnterior = dia;
       });
     });
   }
@@ -306,22 +329,28 @@ export class AreaRetoComponent {
    */
   marcarHecho(): void {
     const id = this.alumnoId();
-    if (id === null || this.area.soloLectura() || this.guardando()) {
+    if (id === null || this.area.soloLectura() || this.guardando.has(id)) {
       return;
     }
-    this.guardando.set(true);
+    this.guardando.add(id);
     this.fallo.set(null);
+    // Sin cancelar al salir de la pantalla: el guardado debe llegar igualmente.
     this.area.completarReto(id).subscribe({
       next: () => {
-        this.guardando.set(false);
+        this.guardando.delete(id);
+        if (this.destruido || this.alumnoId() !== id) {
+          return; // otra persona a la vista (o ya fuera): ni salto ni foco
+        }
         this.celebracion.set({ alumnoId: id, valor: true });
         afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.reto-hecho')?.focus(), {
           injector: this.injector,
         });
       },
       error: () => {
-        this.guardando.set(false);
-        this.fallo.set({ alumnoId: id, valor: true });
+        this.guardando.delete(id);
+        if (!this.destruido) {
+          this.fallo.set({ alumnoId: id, valor: true });
+        }
       },
     });
   }

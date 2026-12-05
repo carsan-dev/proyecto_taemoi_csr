@@ -1,7 +1,7 @@
-import { WritableSignal, computed, signal } from '@angular/core';
+import { ApplicationRef, WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, config, of, throwError } from 'rxjs';
 
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
 import { RetoDiarioEstado } from '../../../../interfaces/reto-diario-estado';
@@ -17,6 +17,7 @@ import {
   generoDe,
   tituloPantalla,
 } from '../comun/area.service';
+import { retoDiarioSegunFecha } from '../logica/reto-diario';
 import { AreaRetoComponent } from './area-reto.component';
 import { RETO_DE_HOY } from './reto-de-hoy';
 
@@ -27,6 +28,8 @@ class AreaFalsa {
   readonly cargaPersonasS = signal<EstadoCarga<PersonaArea[]>>({ estado: 'cargando' });
   readonly pedida = signal<number | null>(null);
   readonly soloLectura = signal(false);
+  /** El día del reto (`AreaService.hoy`): el jueves 14/01/2027 del boceto. */
+  readonly hoy = signal('2027-01-14');
   readonly cargaPersonas = computed(() => this.cargaPersonasS());
   readonly personas = computed<readonly PersonaArea[]>(() => {
     const c = this.cargaPersonasS();
@@ -441,7 +444,8 @@ describe('AreaRetoComponent (Reto y clasificación, boceto fase3-bloque3)', () =
     area.poner('clasificacion:4:general:TAEKWONDO', general([['Alba Ortega', 1, 41]], ['Javier Morales', 14, 9, 2]));
     pintar();
     expect(texto('h1')).toBe('Tu reto');
-    expect(raiz().querySelector('h1')!.classList).not.toContain('largo');
+    // El boceto lleva siempre la variante larga en el título del reto, también sin nombre.
+    expect(raiz().querySelector('h1')!.classList).toContain('largo');
     expect(texto('.fila.mia .etiqueta-tu')).toBe('Tú');
     radio('Mejor racha')!.click();
     pintar();
@@ -497,14 +501,184 @@ describe('AreaRetoComponent (Reto y clasificación, boceto fase3-bloque3)', () =
     expect(boton('¿Cómo se hace?')).toBeNull();
   });
 
-  it('el reto se elige siempre con el id del alumno y sus deportes', () => {
+  it('el reto se elige siempre con el id del alumno, sus deportes y el día de hoy del área', () => {
     hugoPendiente();
     pintar();
     expect(elegirReto).toHaveBeenCalled();
-    for (const [id, deportes] of elegirReto.calls.allArgs()) {
+    for (const [id, deportes, dia] of elegirReto.calls.allArgs()) {
       expect(id).toBe(1);
       expect(deportes).toEqual(TKD);
+      expect(dia).toBe('2027-01-14');
     }
+  });
+
+  it('cambio de día con la pantalla abierta: el reto de hoy, «Hecho» otra vez y sin el salto ni el fallo de ayer', () => {
+    elegirReto.and.callFake((_id: number, _d: unknown, dia: string) => (dia === '2027-01-14' ? 'Burpees: 2 series de 8' : 'Plancha: 3 series de 30 s'));
+    hugoPendiente();
+    area.poner('reto:1', HECHO);
+    pintar();
+    expect(texto('.reto-nombre')).toBe('Burpees');
+    expect(texto('.reto-hecho')).toBe('Hecho hoy');
+
+    // Medianoche: AreaService cambia el día y vuelve a pedir el estado del reto.
+    area.hoy.set('2027-01-15');
+    area.poner('reto:1', 'cargando');
+    pintar();
+    expect(raiz().querySelector('app-area-cargando')).not.toBeNull();
+    area.poner('reto:1', { racha: 6, completadoHoy: false, fechaCompletado: '2027-01-14' });
+    pintar();
+    expect(texto('.reto-nombre')).toBe('Plancha');
+    expect(texto('.reto-volumen')).toBe('3 series de 30 s');
+    expect(raiz().querySelector('.reto-hecho')).toBeNull();
+    expect(boton('Hecho')).not.toBeNull();
+    expect(raiz().querySelector('img.maki-reto')!.classList).not.toContain('celebra');
+  });
+
+  it('doble clic en «Hecho»: una sola petición', () => {
+    hugoPendiente();
+    area.completarReto.and.returnValue(new Subject<RetoDiarioEstado>().asObservable());
+    pintar();
+    const b = boton('Hecho')!;
+    b.click();
+    b.click();
+    expect(area.completarReto).toHaveBeenCalledTimes(1);
+  });
+
+  describe('con un guardado en vuelo', () => {
+    let respuestas: Map<number, Subject<RetoDiarioEstado>>;
+
+    beforeEach(() => {
+      respuestas = new Map();
+      area.completarReto.and.callFake((id: number) => {
+        const r = new Subject<RetoDiarioEstado>();
+        respuestas.set(id, r);
+        return r.asObservable();
+      });
+      area.personasListas([HUGO, LUCIA]);
+      for (const id of [1, 2]) {
+        area.poner(`deportes:${id}`, TKD);
+        area.poner(`reto:${id}`, PENDIENTE);
+        area.poner(`clasificacion:${id}:semanal:TAEKWONDO`, SEMANA_HUGO);
+        area.poner(`clasificacion:${id}:general:TAEKWONDO`, GENERAL_HUGO);
+      }
+    });
+
+    it('cambiar de persona: «Hecho» de la otra guarda; el de la primera sigue sin repetirse', () => {
+      pintar();
+      boton('Hecho')!.click();
+      expect(area.completarReto).toHaveBeenCalledOnceWith(1);
+      radio('Lucía')!.click();
+      pintar();
+      boton('Hecho')!.click();
+      expect(area.completarReto).toHaveBeenCalledWith(2);
+      expect(area.completarReto).toHaveBeenCalledTimes(2);
+      radio('Hugo')!.click();
+      pintar();
+      boton('Hecho')!.click();
+      expect(area.completarReto).toHaveBeenCalledTimes(2);
+      // Cuando llega, Hugo ya puede volver a intentarlo si hiciera falta.
+      respuestas.get(1)!.error(new Error('sin red'));
+      pintar();
+      expect(raiz().querySelector('.aviso-fila')).not.toBeNull();
+      boton('Hecho')!.click();
+      expect(area.completarReto).toHaveBeenCalledTimes(3);
+    });
+
+    it('la respuesta de otra persona no salta ni lleva el foco en la que se ve', async () => {
+      fixture.autoDetectChanges(true);
+      pintar();
+      document.body.appendChild(raiz());
+      boton('Hecho')!.click();
+      radio('Lucía')!.click();
+      pintar();
+      area.poner('reto:1', HECHO);
+      respuestas.get(1)!.next(HECHO);
+      respuestas.get(1)!.complete();
+      pintar();
+      await fixture.whenStable();
+      expect(texto('h1')).toBe('El reto de Lucía');
+      expect(raiz().querySelector('img.maki-reto')!.classList).not.toContain('celebra');
+      expect(document.activeElement).not.toBe(raiz().querySelector('.reto-hecho'));
+      raiz().remove();
+    });
+
+    it('salir de la pantalla con el guardado en vuelo: el guardado sigue y no hay error al llegar (NG0911)', () => {
+      const errores: unknown[] = [];
+      const previo = config.onUnhandledError;
+      config.onUnhandledError = (e) => errores.push(e);
+      try {
+        pintar();
+        boton('Hecho')!.click();
+        fixture.destroy();
+        const respuesta = respuestas.get(1)!;
+        expect(respuesta.observed).withContext('el guardado no se cancela').toBeTrue();
+        respuesta.next(HECHO);
+        respuesta.complete();
+        TestBed.inject(ApplicationRef).tick();
+      } finally {
+        config.onUnhandledError = previo;
+      }
+      expect(errores).toEqual([]);
+    });
+  });
+
+  it('el fallo y el salto de Maki se olvidan al cambiar de persona (no reaparecen al volver)', () => {
+    area.personasListas([HUGO, LUCIA]);
+    for (const id of [1, 2]) {
+      area.poner(`deportes:${id}`, TKD);
+      area.poner(`reto:${id}`, PENDIENTE);
+      area.poner(`clasificacion:${id}:semanal:TAEKWONDO`, SEMANA_HUGO);
+      area.poner(`clasificacion:${id}:general:TAEKWONDO`, GENERAL_HUGO);
+    }
+    area.completarReto.and.returnValue(throwError(() => new Error('sin red')));
+    pintar();
+    boton('Hecho')!.click();
+    pintar();
+    expect(raiz().querySelector('.aviso-fila')).not.toBeNull();
+    radio('Lucía')!.click();
+    pintar();
+    radio('Hugo')!.click();
+    pintar();
+    expect(raiz().querySelector('.aviso-fila')).toBeNull();
+
+    area.completarReto.and.returnValue(of(HECHO) as Observable<RetoDiarioEstado>);
+    boton('Hecho')!.click();
+    area.poner('reto:1', HECHO);
+    pintar();
+    expect(raiz().querySelector('img.maki-reto')!.classList).toContain('celebra');
+    radio('Lucía')!.click();
+    pintar();
+    radio('Hugo')!.click();
+    pintar();
+    expect(raiz().querySelector('img.maki-reto')!.classList).not.toContain('celebra');
+  });
+
+  it('error general (personas, deportes o estado): aviso con Maki y «Volver a intentar» repite solo lo que falló', () => {
+    area.personasListas([HUGO]);
+    area.poner('deportes:1', 'error');
+    area.poner('reto:1', PENDIENTE);
+    pintar();
+    const aviso = raiz().querySelector('app-area-aviso-maki')!;
+    expect(limpio(aviso.querySelector('.aviso-titulo')!.textContent)).toBe('No hemos podido cargar el reto y la clasificación.');
+    expect(raiz().querySelector('#h2-reto')).toBeNull();
+    boton('Volver a intentar')!.click();
+    expect(area.recursos.get('deportes:1')!.reintentar).toHaveBeenCalled();
+    expect(area.recursos.get('reto:1')!.reintentar).not.toHaveBeenCalled();
+    expect(area.reintentarPersonas).not.toHaveBeenCalled();
+
+    area.cargaPersonasS.set({ estado: 'error' });
+    pintar();
+    boton('Volver a intentar')!.click();
+    expect(area.reintentarPersonas).toHaveBeenCalled();
+  });
+
+  it('cuenta sin persona vinculada: el aviso del bloque 1, sin hojas ni «Hecho»', () => {
+    area.personasListas([]);
+    pintar();
+    expect(texto('app-area-aviso-maki .aviso-titulo')).toBe('Tu cuenta todavía no está vinculada a ningún alumno.');
+    expect(raiz().querySelector('#h2-reto')).toBeNull();
+    expect(boton('Hecho')).toBeNull();
+    expect(texto('h1')).toBe('Tu reto');
   });
 
   it('clasificación vacía: Maki espera con los textos del boceto; en «Mejor racha» sin la frase de «esta semana»', () => {
@@ -587,5 +761,17 @@ describe('AreaRetoComponent (Reto y clasificación, boceto fase3-bloque3)', () =
     area.soloLectura.set(true);
     pintar();
     expect(texto('.reto-hecho')).toBe('Hecho hoy');
+  });
+});
+
+describe('RETO_DE_HOY (el reto de la app para un día de Madrid)', () => {
+  it('con día: el reto de ese día, sea la hora que sea; sin día, el de ahora', () => {
+    const elegir = TestBed.inject(RETO_DE_HOY);
+    for (const dia of ['2027-01-14', '2027-03-28', '2027-10-31', '2027-12-31']) {
+      // Primera y última hora del día en Madrid dan el mismo reto que el elegido con la fecha.
+      const primera = retoDiarioSegunFecha(new Date(`${dia}T00:00:00+01:00`), 7, TKD, true);
+      expect(elegir(7, TKD, dia)).withContext(dia).toBe(primera);
+    }
+    expect(elegir(7, TKD)).toBe(retoDiarioSegunFecha(new Date(), 7, TKD, true));
   });
 });
