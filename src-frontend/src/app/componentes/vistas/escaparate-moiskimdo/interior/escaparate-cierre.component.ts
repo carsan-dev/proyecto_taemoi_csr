@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from './escaparate-reserva-interior.service';
@@ -22,11 +22,17 @@ export interface EnlaceCierre {
   styleUrl: './escaparate-cierre.component.scss',
 })
 export class EscaparateCierreComponent {
-  /** El marco lo observa para esconder la barra fija del móvil al llegar aquí. */
-  readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
-
   readonly enlaces = input<readonly EnlaceCierre[]>([]);
 
   readonly rutaReserva = RUTA_RESERVA;
   readonly fragmentoReserva = FRAGMENTO_RESERVA;
+
+  /** «Ver tarifas →» → «Ver tarifas»: la flecha va en su propio span, que avanza al pasar el ratón (pieza 3). */
+  sinFlecha(texto: string): string {
+    return texto.replace(/\s*→\s*$/, '');
+  }
+
+  conFlecha(texto: string): boolean {
+    return /→\s*$/.test(texto);
+  }
 }

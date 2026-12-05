@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, OutputEmitterRef, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { CLASE_WEB } from '../marca-web';
+
+/**
+ * En la web (boceto «fase2-movimiento», pieza 8) el aviso sale por donde entró: baja y se desvanece en 160 ms (100 con
+ * movimiento reducido) y entonces avisa de la elección. Fuera de la web, al instante, como siempre.
+ */
+export const MS_SALIDA_AVISO = 160;
+export const MS_SALIDA_AVISO_REDUCIDO = 100;
+
+/** Solo la primera vez que sale en la carga espera 400 ms; al reabrirlo desde «Configurar cookies», no. */
+let yaHaSalido = false;
 
 /**
  * Aviso de cookies con el estilo de la web de Moiskimdo (boceto «fase2-bloque4», pestaña «Aviso de cookies»): una nota
@@ -13,7 +26,14 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="cookie-consent" class="aviso-cookies" role="region" aria-label="Aviso de cookies">
+    <section
+      id="cookie-consent"
+      class="aviso-cookies"
+      [class.con-retraso]="conRetraso"
+      [class.saliendo]="saliendo()"
+      role="region"
+      aria-label="Aviso de cookies"
+    >
       <span class="chincheta" aria-hidden="true"></span>
       <img class="maki-aviso" src="assets/media/escaparate/maki-invitar-3d.webp" alt="" width="512" height="512" />
       <p class="mano-aviso">Un momento…</p>
@@ -27,8 +47,8 @@ import { RouterLink } from '@angular/router';
         <a routerLink="/politica-cookies">Política de cookies</a>
       </p>
       <div class="acciones-aviso-cookies">
-        <button id="cookie-consent-reject" type="button" class="boton-contorno" (click)="rechazar.emit()">Rechazar</button>
-        <button id="cookie-consent-accept" type="button" class="boton-negro" (click)="aceptar.emit()">
+        <button id="cookie-consent-reject" type="button" class="boton-contorno" (click)="elegir(rechazar)">Rechazar</button>
+        <button id="cookie-consent-accept" type="button" class="boton-negro" (click)="elegir(aceptar)">
           Aceptar analíticas
         </button>
       </div>
@@ -37,6 +57,33 @@ import { RouterLink } from '@angular/router';
   styleUrl: './escaparate-aviso-cookies.component.scss',
 })
 export class EscaparateAvisoCookiesComponent {
+  private readonly body = inject(DOCUMENT).body;
+  private reloj?: ReturnType<typeof setTimeout>;
+
   readonly rechazar = output<void>();
   readonly aceptar = output<void>();
+
+  /** Primera aparición en esta carga: en la web entra 400 ms después (pieza 8). */
+  readonly conRetraso = !yaHaSalido;
+  /** Se está yendo tras elegir (solo en la web). */
+  readonly saliendo = signal(false);
+
+  constructor() {
+    yaHaSalido = true;
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.reloj));
+  }
+
+  /** Avisa de la elección; en la web, después de salir (un segundo toque mientras sale no cuenta dos veces). */
+  elegir(eleccion: OutputEmitterRef<void>): void {
+    if (this.saliendo()) {
+      return;
+    }
+    if (!this.body.classList.contains(CLASE_WEB)) {
+      eleccion.emit();
+      return;
+    }
+    this.saliendo.set(true);
+    const reducido = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.reloj = setTimeout(() => eleccion.emit(), reducido ? MS_SALIDA_AVISO_REDUCIDO : MS_SALIDA_AVISO);
+  }
 }

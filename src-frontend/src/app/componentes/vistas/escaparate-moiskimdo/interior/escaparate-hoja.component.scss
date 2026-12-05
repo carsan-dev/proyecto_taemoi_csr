@@ -38,4 +38,58 @@
 .d {
   right: 22px;
 }
+
+// ───────── Movimiento (boceto «fase2-movimiento») ─────────
+// Pieza 1: las tres primeras hojas de la página caen 16 px girando de −1° a 0° desde su borde de arriba (donde están
+// las chinchetas), 280 ms y 60 ms entre una y otra; cada chincheta se clava (1,35 → 1) en 160 ms al acabar su hoja.
+// Pieza 2: las que quedan por debajo de la pantalla suben 16 px con un fundido en 280 ms la primera vez que asoman
+// (transición, no animación). Con movimiento reducido, solo un fundido de 100 ms y chinchetas quietas.
+@keyframes hoja-cae {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) rotate(-1deg);
+  }
+}
+@keyframes clavar {
+  from {
+    transform: scale(1.35);
+  }
+}
+@keyframes fundido {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host(.cuelga) {
+    transform-origin: 50% 0;
+    animation: hoja-cae 280ms $e-entra calc(var(--i, 0) * 60ms) both;
+  }
+  :host(.cuelga) > .chincheta {
+    animation: clavar 160ms $e-entra calc(var(--i, 0) * 60ms + 280ms) both;
+  }
+  :host(.revela) {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 280ms $e-entra,
+      transform 280ms $e-entra;
+  }
+  :host(.revela.visto) {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(.cuelga) {
+    animation: fundido 100ms linear both;
+  }
+  :host(.revela) {
+    opacity: 0;
+    transition: opacity 100ms linear;
+  }
+  :host(.revela.visto) {
+    opacity: 1;
+  }
+}
   

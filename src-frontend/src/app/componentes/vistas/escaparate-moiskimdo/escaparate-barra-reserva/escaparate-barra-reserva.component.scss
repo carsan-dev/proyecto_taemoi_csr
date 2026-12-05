@@ -17,15 +17,18 @@
   padding: 10px 16px 12px;
   background: $negro;
   box-shadow: 0 -6px 16px rgba(8, 16, 40, 0.35);
+  // Entra desde abajo en 200 ms y se esconde por donde vino en 160 ms (boceto «fase2-movimiento», pieza 8).
   transform: translateY(110%);
   visibility: hidden;
   transition:
-    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 0s linear 0.32s;
+    transform 160ms $e-sale,
+    visibility 0s linear 160ms;
   &.es-visible {
     transform: none;
     visibility: visible;
-    transition-delay: 0s;
+    transition:
+      transform 200ms $e-entra,
+      visibility 0s;
   }
   .boton {
     width: 100%;
@@ -34,5 +37,22 @@
   }
   @media (min-width: $bp-escritorio) {
     display: none;
+  }
+}
+
+// Con movimiento reducido no se desplaza: aparece y se va con un fundido de 100 ms (más específico que `sin-movimiento`).
+@media (prefers-reduced-motion: reduce) {
+  .barra {
+    transform: none;
+    opacity: 0;
+    transition:
+      opacity 100ms linear,
+      visibility 0s linear 100ms !important;
+    &.es-visible {
+      opacity: 1;
+      transition:
+        opacity 100ms linear,
+        visibility 0s !important;
+    }
   }
 }

@@ -90,3 +90,26 @@
 .contenido {
   padding-bottom: 72px;
 }
+
+// Cambio de página (boceto «fase2-movimiento», pieza 1, variante A): la franja de la cabeza (título, entrada y lo que
+// lleve debajo) sube 12 px con un fundido en 220 ms; las hojas se cuelgan en `escaparate-hoja`. La cabecera y el fondo
+// azul no se mueven; la página anterior se va al instante. Con movimiento reducido, un fundido de 100 ms.
+@keyframes sube-12 {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes fundido {
+  from {
+    opacity: 0;
+  }
+}
+.cabeza > .envoltorio {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: sube-12 220ms $e-entra both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: fundido 100ms linear both;
+  }
+}

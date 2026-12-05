@@ -1,10 +1,12 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { EscaparateHojaComponent } from './escaparate-hoja.component';
+import { CLASE_WEB } from '../marca-web';
 import { EscaparateInteriorComponent } from './escaparate-interior.component';
 import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
 
@@ -77,13 +79,36 @@ describe('EscaparateInteriorComponent (marco de las páginas interiores)', () =>
     expect(hojas[1].classList).toContain('papel');
   });
 
+  it('las hojas que llegan con la página se cuelgan por orden; las que llegan después, no (pieza 1)', () => {
+    const hojas = Array.from(el().querySelectorAll<HTMLElement>('app-escaparate-hoja'));
+    expect(hojas.map((h) => h.style.getPropertyValue('--i'))).toEqual(['0', '1']);
+    // Cada una se cuelga o, si quedó por debajo de la pantalla, espera a que se baje (pieza 2).
+    expect(hojas.every((h) => h.classList.contains('cuelga') || h.classList.contains('revela'))).toBeTrue();
+    const interior = harness.routeDebugElement!.query(By.directive(EscaparateInteriorComponent))
+      .componentInstance as EscaparateInteriorComponent;
+    expect(interior.turnoDeHoja()).withContext('ya pintada la página').toBeNull();
+  });
+
+  it('marca el body como web mientras se ve (el aviso de cookies lo lee) y lo desmarca al irse', async () => {
+    expect(document.body.classList).toContain(CLASE_WEB);
+    await harness.navigateByUrl('/tarifas');
+    expect(document.body.classList).not.toContain(CLASE_WEB);
+  });
+
   it('cierre: cartel, «Pide tu clase gratis» a la reserva de la home y los enlaces de la página', () => {
     const cierre = el().querySelector('app-escaparate-cierre')!;
     expect(cierre.querySelector('h2')!.textContent).toBe('La primera clase es gratis para todos.');
     expect(cierre.querySelector('a.boton')!.getAttribute('href')).toBe('/#reserva');
+    expect(cierre.querySelector('a.boton')!.classList).withContext('botón principal: sube al pasar el ratón').toContain('eleva');
     expect(Array.from(cierre.querySelectorAll('.otros a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Ver tarifas →', '/tarifas'],
       ['Contactar →', '/contacto'],
+    ]);
+    // La flecha va aparte (avanza al pasar el ratón) y no se lee.
+    const flechas = Array.from(cierre.querySelectorAll('.otros a > .flecha-t'));
+    expect(flechas.map((f) => [f.textContent, f.getAttribute('aria-hidden')])).toEqual([
+      ['→', 'true'],
+      ['→', 'true'],
     ]);
     expect(cierre.querySelector('img.maki')!.getAttribute('src')).toContain('maki-invitar');
   });

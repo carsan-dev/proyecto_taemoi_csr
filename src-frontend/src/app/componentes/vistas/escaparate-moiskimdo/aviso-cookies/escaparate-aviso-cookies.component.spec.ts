@@ -1,9 +1,10 @@
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { EscaparateAvisoCookiesComponent } from './escaparate-aviso-cookies.component';
+import { CLASE_WEB } from '../marca-web';
+import { EscaparateAvisoCookiesComponent, MS_SALIDA_AVISO } from './escaparate-aviso-cookies.component';
 
 @Component({
   standalone: true,
@@ -89,5 +90,21 @@ describe('EscaparateAvisoCookiesComponent (aviso de cookies de la web de Moiskim
     aviso().querySelector<HTMLButtonElement>('#cookie-consent-accept')!.click();
     expect(anfitrion().aceptados).toBe(1);
     expect(aviso().querySelectorAll('button').length).toBe(2);
+  });
+
+  describe('en la web (pieza 8 del boceto de movimiento)', () => {
+    beforeEach(() => document.body.classList.add(CLASE_WEB));
+    afterEach(() => document.body.classList.remove(CLASE_WEB));
+
+    it('al elegir sale por donde entró y avisa al acabar, una sola vez', fakeAsync(() => {
+      aviso().querySelector<HTMLButtonElement>('#cookie-consent-accept')!.click();
+      harness.detectChanges();
+      expect(aviso().classList).toContain('saliendo');
+      expect(anfitrion().aceptados).withContext('mientras sale').toBe(0);
+      aviso().querySelector<HTMLButtonElement>('#cookie-consent-reject')!.click();
+      tick(MS_SALIDA_AVISO);
+      expect(anfitrion().aceptados).toBe(1);
+      expect(anfitrion().rechazos).withContext('el segundo toque no cuenta').toBe(0);
+    }));
   });
 });

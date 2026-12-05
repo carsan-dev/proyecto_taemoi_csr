@@ -27,6 +27,7 @@ import { EscaparateQuienComponent } from './escaparate-quien/escaparate-quien.co
 import { EscaparateReservaComponent } from './escaparate-reserva/escaparate-reserva.component';
 import { EscaparateReservaService, PARAMETRO_CLASE, claseDeParametro } from './escaparate-reserva.service';
 import { FRAGMENTO_RESERVA } from './interior/escaparate-reserva-interior.service';
+import { marcarWeb } from './marca-web';
 import { EscaparateResenasComponent } from './escaparate-resenas/escaparate-resenas.component';
 
 /**
@@ -83,6 +84,7 @@ export class EscaparateMoiskimdoComponent {
   private readonly verWeb: boolean;
 
   constructor() {
+    marcarWeb();
     // Quien ya tiene sesión va a su panel, igual que en la home de hoy (misma lógica compartida).
     this.verWeb = this.redireccion.visitaDesdeVerWeb();
     this.usuarioLogueado = this.authService.comprobarLogueado();

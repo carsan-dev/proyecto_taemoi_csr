@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   NgZone,
   afterNextRender,
   inject,
@@ -14,11 +15,12 @@ import { EscaparateBarraReservaComponent } from '../escaparate-barra-reserva/esc
 import { EscaparateCabeceraComponent } from '../escaparate-cabecera/escaparate-cabecera.component';
 import { EscaparatePieComponent } from '../escaparate-pie/escaparate-pie.component';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
+import { marcarWeb } from '../marca-web';
 import { EnlaceCierre, EscaparateCierreComponent } from './escaparate-cierre.component';
 import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
 
-/** La barra fija del móvil sale pasada la cabeza de la página (como en el boceto). */
-export const BARRA_DESDE_PX = 260;
+/** Hojas que se cuelgan al llegar a la página (boceto «fase2-movimiento», pieza 1): el resto aparece sin más. */
+export const HOJAS_QUE_SE_CUELGAN = 3;
 
 /**
  * Marco común de las páginas interiores de la web de Moiskimdo (Horarios, Tarifas, Contacto): la cabecera de la home
@@ -48,7 +50,6 @@ export const BARRA_DESDE_PX = 260;
 export class EscaparateInteriorComponent {
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly cierre = viewChild(EscaparateCierreComponent);
 
   /** El h1 visible (corto). */
   readonly titulo = input.required<string>();
@@ -77,17 +78,38 @@ export class EscaparateInteriorComponent {
 
   readonly barraVisible = signal(false);
 
-  private cierreVisible = false;
+  private readonly pie = viewChild(EscaparatePieComponent, { read: ElementRef });
+  private pieVisible = false;
   private pendiente = false;
+  private hojasColgadas = 0;
+  private recienLlegada = true;
 
   constructor() {
-    afterNextRender(() => this.vigilarBarra());
+    marcarWeb();
+    afterNextRender(() => {
+      this.recienLlegada = false;
+      this.vigilarBarra();
+    });
   }
 
-  /** Fuera de la zona: solo se vuelve a ella cuando la barra cambia. */
+  /**
+   * Turno de una hoja que se pinta con la página para colgarse (pieza 1): 0, 1 y 2 para las tres primeras; `null` para
+   * las demás y para las que llegan después (al filtrar o al enviar un formulario no se cuelga nada).
+   */
+  turnoDeHoja(): number | null {
+    if (!this.recienLlegada || this.hojasColgadas >= HOJAS_QUE_SE_CUELGAN) {
+      return null;
+    }
+    return this.hojasColgadas++;
+  }
+
+  /**
+   * Barra fija del móvil (pieza 8): sale cuando ya se ha bajado una pantalla y se aparta al llegar al pie. Fuera de la
+   * zona: solo se vuelve a ella cuando la barra cambia.
+   */
   private vigilarBarra(): void {
     const medir = () => {
-      const ver = !this.cierreVisible && (globalThis.scrollY ?? 0) > BARRA_DESDE_PX;
+      const ver = !this.pieVisible && (globalThis.scrollY ?? 0) > (globalThis.innerHeight ?? 0);
       if (ver !== this.barraVisible()) {
         this.zone.run(() => this.barraVisible.set(ver));
       }
@@ -104,13 +126,13 @@ export class EscaparateInteriorComponent {
     };
     this.zone.runOutsideAngular(() => {
       globalThis.addEventListener('scroll', alMover, { passive: true });
-      const cierre = this.cierre();
-      if (cierre && typeof IntersectionObserver !== 'undefined') {
+      const pie = this.pie();
+      if (pie && typeof IntersectionObserver !== 'undefined') {
         const observador = new IntersectionObserver(([e]) => {
-          this.cierreVisible = e.isIntersecting;
+          this.pieVisible = e.isIntersecting;
           medir();
         });
-        observador.observe(cierre.elemento.nativeElement);
+        observador.observe(pie.nativeElement);
         this.destroyRef.onDestroy(() => observador.disconnect());
       }
     });

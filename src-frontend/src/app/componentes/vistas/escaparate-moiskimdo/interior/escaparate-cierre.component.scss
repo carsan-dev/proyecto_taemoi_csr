@@ -8,8 +8,12 @@
 @include envoltorio;
 @include titulo;
 @include boton;
+@include boton-eleva;
+@include flecha-t;
 @include suelo-tatami;
 @include sin-movimiento;
+// «Ver tarifas →» y compañía (pieza 3): una línea, así que el subrayado crece al pasar el ratón.
+@include subrayado-crece('.otros a');
 
 .boton {
   text-decoration: none;

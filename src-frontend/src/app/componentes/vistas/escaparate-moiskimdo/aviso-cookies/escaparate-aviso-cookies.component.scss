@@ -6,7 +6,9 @@
 @include fuentes;
 @include base;
 @include chincheta;
-@include hoja-contenido;
+// Fuera de la web (acceso, área de usuarios) los botones se pulsan como siempre; en la web, como en sus hojas.
+@include hoja-contenido($movimiento: false);
+@include botones-hoja-pulsar(':host-context(.escaparate-web)');
 @include sin-movimiento;
 
 :host {
@@ -53,6 +55,66 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+// ───────── En la web (boceto «fase2-movimiento», pieza 8) ─────────
+// Lo que se fija abajo entra desde abajo y sale por donde entró: la primera vez espera 400 ms para no competir con la
+// página y sube 24 px con un fundido en 280 ms; al elegir baja y se desvanece en 160 ms. Con la barra «Pide tu clase
+// gratis» a la vista sube 74 px con `translate` en 200 ms (ya no se anima `bottom`). Con movimiento reducido, solo
+// fundidos de 100 ms. Fuera de la web (acceso, área de usuarios) todo sigue como arriba.
+@keyframes aviso-sube {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    visibility: hidden;
+  }
+}
+@keyframes aviso-funde {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+:host-context(.escaparate-web) .aviso-cookies {
+  --alto-barra: 0px;
+  animation: aviso-sube 280ms $e-entra backwards;
+  transition:
+    opacity 160ms $e-sale,
+    transform 160ms $e-sale,
+    translate 200ms $e-entra;
+  &.con-retraso {
+    animation-delay: 400ms;
+  }
+  &.saliendo {
+    animation: none;
+    opacity: 0;
+    transform: translateY(24px);
+    pointer-events: none;
+  }
+}
+@media (max-width: ($bp-escritorio - 0.02px)) {
+  :host-context(.con-barra-reserva.escaparate-web) .aviso-cookies {
+    --alto-barra: 0px;
+    translate: 0 -74px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host-context(.escaparate-web) .aviso-cookies {
+    animation: aviso-funde 100ms linear backwards !important;
+    transition: opacity 100ms linear !important;
+    &.con-retraso {
+      animation-delay: 400ms !important;
+    }
+    &.saliendo {
+      animation: none !important;
+      transform: none;
+    }
+  }
+  // Los botones no se hunden (la regla de siempre lo hacía al instante).
+  :host-context(.escaparate-web) .boton-negro:active,
+  :host-context(.escaparate-web) .boton-contorno:active {
+    transform: none;
   }
 }
 

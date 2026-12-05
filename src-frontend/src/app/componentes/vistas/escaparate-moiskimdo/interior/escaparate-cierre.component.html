@@ -12,11 +12,15 @@
         />
         <h2 class="titulo">La primera clase es gratis para todos.</h2>
         <p class="linea">Sin permanencia y sin compromiso.</p>
-        <a class="boton" [routerLink]="rutaReserva" [fragment]="fragmentoReserva">Pide tu clase gratis</a>
+        <a class="boton eleva" [routerLink]="rutaReserva" [fragment]="fragmentoReserva">Pide tu clase gratis</a>
         @if (enlaces().length) {
           <p class="otros">
             @for (enlace of enlaces(); track enlace.ruta) {
-              <a [routerLink]="enlace.ruta">{{ enlace.texto }}</a>
+              @if (conFlecha(enlace.texto)) {
+                <a [routerLink]="enlace.ruta">{{ sinFlecha(enlace.texto) }} <span class="flecha-t" aria-hidden="true">→</span></a>
+              } @else {
+                <a [routerLink]="enlace.ruta">{{ enlace.texto }}</a>
+              }
             }
           </p>
         }
