@@ -71,6 +71,7 @@ import com.taemoi.project.services.AuthenticationService;
 import com.taemoi.project.services.InvitacionService;
 import com.taemoi.project.services.MembresiaService;
 import com.taemoi.project.services.PasswordResetService;
+import com.taemoi.project.services.RecordatorioRachaService;
 import com.taemoi.project.services.RegistroService;
 import com.taemoi.project.services.UsuarioService;
 import com.taemoi.project.services.VinculoFamiliaService;
@@ -134,6 +135,9 @@ public class AuthenticationController {
 
 	@Autowired
 	private InvitacionService invitacionService;
+
+	@Autowired
+	private RecordatorioRachaService recordatorioRacha;
 
 	/**
 	 * Registra un nuevo usuario en el sistema.
@@ -361,10 +365,18 @@ public class AuthenticationController {
 		Usuario usuario = usuarioService.encontrarPorEmail(email)
 				.orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con el email: " + email));
 
-		boolean habilitado = Boolean.TRUE.equals(usuario.getRecordatorioRachaEmailHabilitado());
+		// La escuela con comportamiento heredado no lo ofrece (ni lo envía): allí se lee apagado aunque la cuenta, que es
+		// una para todas sus escuelas, lo tenga guardado para otra.
+		boolean habilitado = recordatorioRacha.disponibleEnLaEscuelaActiva()
+				&& Boolean.TRUE.equals(usuario.getRecordatorioRachaEmailHabilitado());
 		return ResponseEntity.ok(new RecordatorioRachaEmailResponse(habilitado));
 	}
 
+	/**
+	 * Activa o apaga el recordatorio del reto por correo de la cuenta. En la escuela con comportamiento heredado
+	 * (Moiskimdo) activarlo da 409 {@code {"mensaje"}} sin tocar nada ({@link RecordatorioRachaService
+	 * #NO_DISPONIBLE_EN_ESTA_ESCUELA}); apagarlo sí se puede.
+	 */
 	@PutMapping("/user/recordatorios-racha-email")
 	@PreAuthorize("hasRole('ROLE_MANAGER') || hasRole('ROLE_ADMIN') || hasRole('ROLE_USER')")
 	public ResponseEntity<RecordatorioRachaEmailResponse> actualizarRecordatorioRachaEmail(
@@ -375,6 +387,9 @@ public class AuthenticationController {
 				.orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con el email: " + email));
 
 		boolean habilitado = Boolean.TRUE.equals(request.getHabilitado());
+		if (habilitado && !recordatorioRacha.disponibleEnLaEscuelaActiva()) {
+			throw new IllegalStateException(RecordatorioRachaService.NO_DISPONIBLE_EN_ESTA_ESCUELA);
+		}
 		usuario.setRecordatorioRachaEmailHabilitado(habilitado);
 		if (!habilitado) {
 			usuario.setUltimoRecordatorioRachaReset(null);

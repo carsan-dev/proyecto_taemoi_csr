@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -33,6 +35,7 @@ import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.JwtService;
+import com.taemoi.project.services.RecordatorioRachaService;
 
 import jakarta.servlet.http.Cookie;
 
@@ -49,6 +52,8 @@ import jakarta.servlet.http.Cookie;
  * tiempo» y los PDF); el panel, sin cambios.</li>
  * <li><b>H2</b>: {@code GET /api/auth/user} trae {@code nombreCorto} de la cuenta de la sesión
  * ({@code nombre_preferido} y, si no, {@code nombre}).</li>
+ * <li><b>Recordatorio del reto por correo</b>: en la escuela con comportamiento heredado (Moiskimdo) no se ofrece: se
+ * lee apagado y activarlo da 409 sin tocar lo guardado (apagarlo, sí); en las demás, como antes.</li>
  * </ul>
  *
  * Escuelas sintéticas ({@link EscuelaConSedesDePrueba}): {@code e}, {@code otra} y {@code legado} (con
@@ -265,6 +270,49 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 
 		// La misma cuenta con la sesión de otra escuela: el suyo (la cuenta es una).
 		assertEquals("Marta", leer(get("/api/auth/user"), tFamiliaEnOtra, 200).get("nombreCorto").asText());
+	}
+
+	// ------------------------------------------------------------------ recordatorio del reto por correo
+
+	@Test
+	void recordatorio_enLaEscuelaConComportamientoHeredado_niSeActivaNiSeVeActivo() throws Exception {
+		// La preferencia es de la cuenta (una para todas sus escuelas): aunque la tenga guardada, allí se ve apagada.
+		jdbc.update("UPDATE usuario SET recordatorio_racha_email_habilitado = TRUE WHERE id = ?", familiaLegado);
+		assertFalse(leer(get(RECORDATORIO), tFamiliaLegado, 200).get("habilitado").asBoolean());
+
+		MvcResult activar = peticion(cuerpo(put(RECORDATORIO), true), tFamiliaLegado);
+		assertEquals(409, activar.getResponse().getStatus(), activar.getResponse().getContentAsString());
+		assertEquals(RecordatorioRachaService.NO_DISPONIBLE_EN_ESTA_ESCUELA,
+				json.readTree(activar.getResponse().getContentAsString()).get("mensaje").asText());
+		assertTrue(habilitado(familiaLegado), "el rechazo no toca lo guardado");
+
+		// Apagarlo sí se puede (como siempre).
+		assertFalse(leer(cuerpo(put(RECORDATORIO), false), tFamiliaLegado, 200).get("habilitado").asBoolean());
+		assertFalse(habilitado(familiaLegado));
+		assertEquals(409, peticion(cuerpo(put(RECORDATORIO), true), tFamiliaLegado).getResponse().getStatus());
+		assertFalse(habilitado(familiaLegado));
+	}
+
+	@Test
+	void recordatorio_enLasDemasEscuelas_igualQueAntes() throws Exception {
+		jdbc.update("UPDATE usuario SET recordatorio_racha_email_habilitado = FALSE WHERE id = ?", otraFamilia);
+		assertFalse(leer(get(RECORDATORIO), tOtraFamilia, 200).get("habilitado").asBoolean());
+		assertTrue(leer(cuerpo(put(RECORDATORIO), true), tOtraFamilia, 200).get("habilitado").asBoolean());
+		assertTrue(habilitado(otraFamilia));
+		assertTrue(leer(get(RECORDATORIO), tOtraFamilia, 200).get("habilitado").asBoolean());
+		assertFalse(leer(cuerpo(put(RECORDATORIO), false), tOtraFamilia, 200).get("habilitado").asBoolean());
+		assertFalse(habilitado(otraFamilia));
+	}
+
+	private static final String RECORDATORIO = "/api/auth/user/recordatorios-racha-email";
+
+	private static MockHttpServletRequestBuilder cuerpo(MockHttpServletRequestBuilder peticion, boolean habilitado) {
+		return peticion.contentType(MediaType.APPLICATION_JSON).content("{\"habilitado\":" + habilitado + "}");
+	}
+
+	private boolean habilitado(long cuenta) {
+		return Boolean.TRUE.equals(jdbc.queryForObject(
+				"SELECT recordatorio_racha_email_habilitado FROM usuario WHERE id = ?", Boolean.class, cuenta));
 	}
 
 	// ------------------------------------------------------------------ utilidades
