@@ -1,0 +1,34 @@
+@use '../comun/area' as *;
+
+:host {
+  display: block;
+}
+// El sitio del documento o del vídeo (boceto: marco gris de 56 % del alto en el móvil, 62 % desde 760 px).
+.marco-visor {
+  width: 100%;
+  height: 56vh;
+  height: 56dvh;
+  margin-top: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  background: #e7e6e1;
+  color: $negro;
+  @media (min-width: $bp-tablet) {
+    height: 62vh;
+    height: 62dvh;
+  }
+}
+.marco-visor.es-video {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: $negro;
+}
+video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: $negro;
+}

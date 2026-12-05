@@ -5,10 +5,253 @@
       [elegida]="area.elegida()?.id ?? null"
       (elegir)="area.elegir($event)"
     />
+    @if (vista() === 'listo' && deportes().length > 1) {
+      <fieldset class="selector-deporte" [class.tras-persona]="area.personas().length > 1">
+        <legend class="vh">Deporte</legend>
+        <div class="chips">
+          @for (d of deportes(); track d.deporte) {
+            <label class="chip chip-dep">
+              <input
+                type="radio"
+                [name]="idDeporte"
+                [value]="d.deporte"
+                [checked]="d.deporte === deporte()?.deporte"
+                (change)="elegirDeporte(d.deporte)"
+              />
+              <span><app-area-deporte-icono [codigo]="d.deporte" />{{ nombreDeporte(d.deporte) }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    }
   </app-area-cabeza>
+
   <div class="contenido">
     <div class="envoltorio">
-      <app-escaparate-hoja />
+      @switch (vista()) {
+        @case ('cargando') {
+          <app-area-cargando class="rejilla-examen" texto="Cargando el material de examen…">
+            <app-escaparate-hoja aria-hidden="true">
+              <span class="esq t"></span>
+              <div class="esq-par"><span class="esq cint"></span><span class="esq flecha-e"></span><span class="esq cint"></span></div>
+              <span class="esq l corta separada"></span>
+              <span class="esq g"></span>
+            </app-escaparate-hoja>
+            <app-escaparate-hoja aria-hidden="true">
+              <span class="esq t"></span>
+              <div class="esq-lista">
+                @for (n of [1, 2, 3, 4]; track n) {
+                  <div class="esq-fila"><span class="esq cuadro"></span><span class="esq l"></span><span class="esq l corta"></span></div>
+                }
+              </div>
+            </app-escaparate-hoja>
+          </app-area-cargando>
+        }
+        @case ('error-personas') {
+          <app-area-aviso-maki
+            pose="dudar"
+            titulo="No hemos podido cargar el material de examen."
+            texto="Comprueba tu conexión."
+            textoReintentar="Volver a intentar"
+            (reintentar)="area.reintentarPersonas()"
+          />
+        }
+        @case ('error-deportes') {
+          <app-area-aviso-maki
+            pose="dudar"
+            titulo="No hemos podido cargar el material de examen."
+            texto="Comprueba tu conexión."
+            textoReintentar="Volver a intentar"
+            (reintentar)="reintentarDeportes()"
+          />
+        }
+        @case ('sin-deportes') {
+          <div class="rejilla-examen solo-material">
+            <app-escaparate-hoja id="hoja-material" role="region" aria-labelledby="h2-material">
+              <h2 class="hoja-h2" id="h2-material">Material para preparar</h2>
+              <ng-container [ngTemplateOutlet]="vacio" />
+            </app-escaparate-hoja>
+          </div>
+        }
+        @default {
+          <div class="rejilla-examen">
+            @if (cinturon(); as c) {
+              <app-escaparate-hoja id="hoja-cinturon" role="region" aria-labelledby="h2-cinturon">
+                <h2 class="hoja-h2" id="h2-cinturon">{{ c.siguiente ? 'Para tu próximo cinturón' : 'Tu cinturón' }}</h2>
+                <p class="deporte-linea"><app-area-deporte-icono [codigo]="c.deporte" /><span>{{ c.nombreDeporte }}</span></p>
+                @if (c.siguiente; as s) {
+                  <div class="par-cinturones">
+                    <app-area-cinturon [color1]="c.actual.color1" [color2]="c.actual.color2" [codigoGrado]="c.actual.codigo" [medias]="c.medias" />
+                    <span class="flecha-paso" aria-hidden="true">
+                      <svg class="icono" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </span>
+                    <app-area-cinturon [color1]="s.color1" [color2]="s.color2" [codigoGrado]="s.codigo" />
+                    <p class="paso-nombre"><span class="cual">Ahora</span><span class="nombre-grado">{{ c.actual.nombre }}</span></p>
+                    <span aria-hidden="true"></span>
+                    <p class="paso-nombre"><span class="cual">El siguiente</span><span class="nombre-grado">{{ s.nombre }}</span></p>
+                  </div>
+                } @else {
+                  <div class="cint-solo">
+                    <app-area-cinturon [color1]="c.actual.color1" [color2]="c.actual.color2" [codigoGrado]="c.actual.codigo" [medias]="c.medias" />
+                  </div>
+                  <p class="grado">{{ c.actual.nombre }}</p>
+                  @if (c.siguiente === null) {
+                    <p class="sin-dato">No hay otro cinturón después de este.</p>
+                  }
+                }
+                @if (c.fechaExamen || c.apto || c.animo) {
+                  <div class="bloque-examen">
+                    @if (c.fechaExamen) {
+                      <p class="cuando">{{ c.fechaExamen }}</p>
+                    }
+                    @if (c.apto) {
+                      <ul class="indicadores">
+                        <li class="indicador bien">
+                          <span class="marca-ind" aria-hidden="true">
+                            <svg class="icono" viewBox="0 0 24 24"><circle cx="12" cy="14" r="5.5" /><path d="M8.5 9.5 6 3h4l2 4 2-4h4l-2.5 6.5" /><path d="m10 14 1.5 1.5 2.5-3" /></svg>
+                          </span>
+                          <span>Examen: <span class="pastilla bien"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{{ c.apto }}</span></span>
+                        </li>
+                      </ul>
+                    } @else if (c.animo) {
+                      <p class="animo">{{ c.animo }}</p>
+                      <a class="enlace-flecha" routerLink="/userpage" [queryParams]="area.consulta()">
+                        Ver mis rallitas
+                        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                      </a>
+                    }
+                  </div>
+                }
+              </app-escaparate-hoja>
+            }
+
+            <app-escaparate-hoja id="hoja-material" role="region" aria-labelledby="h2-material">
+              <h2 class="hoja-h2" id="h2-material">Material para preparar</h2>
+              @if (cargaMaterial()?.estado === 'error') {
+                <div role="alert">
+                  <app-area-aviso-maki
+                    pose="dudar"
+                    [enHoja]="true"
+                    encabezado="p"
+                    titulo="No hemos podido cargar el material de examen."
+                    texto="Comprueba tu conexión."
+                    textoReintentar="Volver a intentar"
+                    (reintentar)="reintentarMaterial()"
+                  />
+                </div>
+              } @else if (filas().length === 0) {
+                <ng-container [ngTemplateOutlet]="vacio" />
+              } @else {
+                @for (g of grupos(); track g.titulo + $index) {
+                  <section class="grupo-material" [attr.aria-labelledby]="'grupo-material-' + $index">
+                    <h3 [id]="'grupo-material-' + $index">{{ g.titulo }}</h3>
+                    <ul class="documentos">
+                      @for (f of g.filas; track f.indice) {
+                        <li
+                          [id]="'fila-material-' + f.indice"
+                          tabindex="-1"
+                          [class.aparece]="f.indice >= topeFilas"
+                        >
+                          <span class="doc-icono" aria-hidden="true">
+                            @switch (f.fila.tipo) {
+                              @case ('video') {
+                                <svg class="icono" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m10.5 9.4 4.2 2.6-4.2 2.6z" /></svg>
+                              }
+                              @case ('apoyo') {
+                                <svg class="icono" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 12h6M10 15h6M10 18h3" /></svg>
+                              }
+                              @default {
+                                <svg class="icono" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h4" /></svg>
+                              }
+                            }
+                          </span>
+                          <div>
+                            <p class="doc-nombre">{{ f.fila.titulo }}</p>
+                            <p class="doc-tipo">{{ f.fila.tipoTexto }}</p>
+                          </div>
+                          @if (f.fila.acciones.length > 0) {
+                            <div class="doc-acciones">
+                              @if (incluye(f.fila, 'ver')) {
+                                <button
+                                  #botonVer
+                                  type="button"
+                                  class="boton-contorno"
+                                  [attr.data-fila]="f.indice"
+                                  aria-haspopup="dialog"
+                                  [attr.aria-label]="'Ver ' + f.fila.titulo"
+                                  [attr.aria-busy]="abriendo() === f.indice ? 'true' : null"
+                                  (click)="ver(f.fila, f.indice, botonVer)"
+                                >
+                                  <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>Ver
+                                </button>
+                              }
+                              @if (incluye(f.fila, 'descargar')) {
+                                <button
+                                  type="button"
+                                  class="boton-contorno"
+                                  [attr.data-fila]="f.indice"
+                                  [attr.aria-label]="'Descargar ' + f.fila.titulo"
+                                  (click)="descargar(f.fila, f.indice, false)"
+                                >
+                                  <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5" /><path d="M5 19.5h14" /></svg>Descargar
+                                </button>
+                              }
+                            </div>
+                          }
+                          @if (fallo() === f.indice) {
+                            <p class="aviso-fila" role="alert">
+                              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+                              <span>No se ha podido abrir. Inténtalo otra vez.</span>
+                            </p>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
+                <app-area-ver-mas [visibles]="visibles()" [total]="filas().length" texto="Ver más material" (verMas)="verMas()" />
+              }
+            </app-escaparate-hoja>
+          </div>
+        }
+      }
     </div>
   </div>
+
+  <!-- Visor del material: fuera de las hojas (una hoja con transform atraparía la capa fija). -->
+  <app-area-hoja-inferior #hojaVisor [titulo]="visor()?.fila?.titulo ?? ''" [visor]="true" (cerrada)="alCerrarVisor()">
+    <img cabezaHoja class="maki-visor" [src]="makiVisor" alt="" aria-hidden="true" width="512" height="512" />
+    @if (visor(); as v) {
+      <p class="ayuda-volumen">{{ v.fila.tipoTexto }}</p>
+      @defer (on immediate) {
+        <app-area-visor-material [fila]="v.fila" [blob]="v.blob" (falloVideo)="alFallarVideo()" />
+      } @placeholder {
+        <div class="marco-visor-espera" [class.es-video]="v.fila.tipo === 'video'" aria-hidden="true"></div>
+      }
+      @if (v.fila.tipo === 'temario' && v.fila.urlDescargar) {
+        <div class="ayuda-acciones">
+          <button type="button" class="boton-contorno" (click)="descargar(v.fila, v.indice, true)">
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5" /><path d="M5 19.5h14" /></svg>Descargar
+          </button>
+        </div>
+      }
+      @if (falloEnVisor()) {
+        <p class="aviso-fila en-visor" role="alert">
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+          <span>No se ha podido abrir. Inténtalo otra vez.</span>
+        </p>
+      }
+    }
+  </app-area-hoja-inferior>
 </section>
+
+<!-- Vacío (Maki «esperar»): grado sin material o persona sin deportes con material (Pilates, Defensa personal). -->
+<ng-template #vacio>
+  <app-area-aviso-maki
+    pose="esperar"
+    [enHoja]="true"
+    encabezado="p"
+    titulo="Aún no hay material para tu cinturón."
+    texto="Tu profesor te lo dará en clase."
+  />
+</ng-template>
