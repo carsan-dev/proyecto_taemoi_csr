@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -23,9 +24,13 @@ import { AreaAvisoMakiComponent } from '../comun/aviso-maki.component';
 import { AreaDeporteIconoComponent } from '../comun/deporte-icono.component';
 import { AreaCargandoComponent } from '../comun/esqueletos.component';
 import { AreaSelectorPersonaComponent } from '../comun/selector-persona.component';
+import { AreaVerMasComponent } from '../comun/ver-mas.component';
 import { nombreDeporteArea } from '../logica/nombre-deporte';
 import { DiaClasesSemana, semanaDeClases } from '../logica/turnos-semana';
 import { FechaClases, proximasFechas } from './fechas-clases';
+
+/** Fechas que se ven de entrada en «Próximas fechas»; el resto, tras «Ver más fechas». */
+export const FECHAS_POR_TANDA = 5;
 
 /** Lo que pinta la pantalla: esqueletos, aviso de error, vacío o las hojas. */
 type VistaClases =
@@ -41,6 +46,7 @@ type VistaClases =
  *   en la siguiente desde ahora (la misma que «Tu próxima clase» de Inicio) y el icono, el deporte y el grupo.
  * - «Próximas fechas»: exámenes del alumno y eventos de la escuela; la hoja no sale si no hay fechas. Es secundaria: si
  *   sus datos fallan o tardan, la pantalla no se bloquea (sale lo que haya llegado; el boceto no dibuja error ahí).
+ *   Enseña las 5 más cercanas y, si hay más, el contador y «Ver más fechas» (`AreaVerMasComponent`, como Documentos).
  * - Estados: cargando (esqueletos con `aria-busy`), vacío (Maki «descansar») y error (Maki «dudar» + «Volver a
  *   intentar»). Nunca avisos emergentes. No hay acciones sobre turnos (el boceto no dibuja ninguna).
  */
@@ -53,6 +59,7 @@ type VistaClases =
     AreaAvisoMakiComponent,
     AreaCargandoComponent,
     AreaDeporteIconoComponent,
+    AreaVerMasComponent,
     EscaparateHojaComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -105,6 +112,17 @@ export class AreaClasesComponent {
     return proximasFechas(convocatorias, this.eventos(), this.ahora);
   });
 
+  /** «Ver más fechas» pulsado; vuelve a la primera tanda al cambiar de persona. */
+  private readonly todasLasFechas = linkedSignal<number | undefined, boolean>({
+    source: () => this.area.elegida()?.id,
+    computation: () => false,
+  });
+
+  readonly tandaFechas = FECHAS_POR_TANDA;
+  readonly fechasVisibles = computed(() =>
+    this.todasLasFechas() ? this.fechas().length : Math.min(this.fechas().length, FECHAS_POR_TANDA)
+  );
+
   readonly dias = computed<readonly DiaClasesSemana[]>(() => {
     const vista = this.vista();
     return vista.estado === 'listo' ? vista.dias : [];
@@ -113,6 +131,7 @@ export class AreaClasesComponent {
   readonly nombreDeporte = nombreDeporteArea;
 
   private readonly rejilla = viewChild<ElementRef<HTMLElement>>('rejilla');
+  private readonly injector = inject(Injector);
 
   constructor() {
     // Al cambiar de persona, las hojas visibles vuelven a entrar (`aparece` del boceto: 0,24 s, sube 6 px). Solo al
@@ -145,6 +164,16 @@ export class AreaClasesComponent {
         easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
       });
     }
+  }
+
+  /** «Ver más fechas»: enseña el resto y lleva el foco a la primera fecha nueva (el botón desaparece). */
+  verMasFechas(): void {
+    const primeraNueva = this.fechasVisibles();
+    this.todasLasFechas.set(true);
+    afterNextRender(
+      () => this.raiz.nativeElement.querySelectorAll<HTMLElement>('ul.fechas > li')[primeraNueva]?.focus(),
+      { injector: this.injector }
+    );
   }
 
   /**

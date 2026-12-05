@@ -73,8 +73,8 @@
                 <section aria-labelledby="h2-fechas">
                   <h2 class="hoja-h2" id="h2-fechas">Próximas fechas</h2>
                   <ul class="fechas">
-                    @for (f of fechas(); track f.clave) {
-                      <li>
+                    @for (f of fechas().slice(0, fechasVisibles()); track f.clave) {
+                      <li tabindex="-1">
                         <span class="fecha-ev" aria-hidden="true">
                           <span class="dia">{{ f.dia }}</span><span class="mes">{{ f.mes }}</span>
                         </span>
@@ -85,6 +85,13 @@
                       </li>
                     }
                   </ul>
+                  <app-area-ver-mas
+                    [visibles]="fechasVisibles()"
+                    [total]="fechas().length"
+                    [tanda]="tandaFechas"
+                    texto="Ver más fechas"
+                    (verMas)="verMasFechas()"
+                  />
                 </section>
               </app-escaparate-hoja>
             }

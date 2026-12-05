@@ -335,4 +335,54 @@ describe('AreaClasesComponent', () => {
       expect(area.reintentarPersonas).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('«Próximas fechas» larga: las 5 más cercanas y «Ver más fechas»', () => {
+    /** `n` eventos de la escuela, uno por día desde el 20/01/2027, desordenados en la respuesta. */
+    const eventosSeguidos = (n: number): EventoApi[] =>
+      Array.from({ length: n }, (_, i) => ({
+        id: 100 + i,
+        titulo: `Evento ${i + 1}`,
+        descripcion: '',
+        fechaEvento: `2027-01-${String(20 + i).padStart(2, '0')}`,
+      })).reverse();
+
+    it('con 5 fechas, todas y sin contador ni «Ver más»', () => {
+      eventos = () => of(eventosSeguidos(5));
+      montar([HUGO]);
+      expect(textos('.fechas .que-es')).toEqual(['Evento 1', 'Evento 2', 'Evento 3', 'Evento 4', 'Evento 5']);
+      expect(raiz.querySelector('.docs-mas')).toBeNull();
+    });
+
+    it('con 7, se ven las 5 más cercanas; «Ver más fechas» enseña las 7 en orden y lleva el foco a la primera nueva', () => {
+      eventos = () => of(eventosSeguidos(7));
+      montar([HUGO]);
+      expect(textos('.fechas .que-es')).toEqual(['Evento 1', 'Evento 2', 'Evento 3', 'Evento 4', 'Evento 5']);
+      const contador = raiz.querySelector('.docs-mas .contador');
+      expect(contador?.getAttribute('role')).toBe('status');
+      expect(texto('.docs-mas .contador')).toBe('Viendo 5 de 7');
+      const boton = raiz.querySelector<HTMLButtonElement>('.docs-mas button')!;
+      expect(boton.textContent?.trim()).toBe('Ver más fechas');
+
+      boton.click();
+      fixture.detectChanges();
+
+      expect(textos('.fechas .que-es')).toEqual(['Evento 1', 'Evento 2', 'Evento 3', 'Evento 4', 'Evento 5', 'Evento 6', 'Evento 7']);
+      expect(texto('.docs-mas .contador')).toBe('Viendo 7 de 7');
+      expect(raiz.querySelector('.docs-mas button')).toBeNull();
+      expect(document.activeElement).toBe(raiz.querySelectorAll('.fechas > li')[5]);
+    });
+
+    it('al cambiar de persona vuelve a enseñar solo las 5 primeras', () => {
+      eventos = () => of(eventosSeguidos(7));
+      montar([HUGO, LUCIA]);
+      raiz.querySelector<HTMLButtonElement>('.docs-mas button')!.click();
+      fixture.detectChanges();
+      expect(textos('.fechas .que-es').length).toBe(7);
+
+      area.elegir(LUCIA.id);
+      fixture.detectChanges();
+      expect(textos('.fechas .que-es').length).toBe(5);
+      expect(texto('.docs-mas .contador')).toBe(`Viendo 5 de ${7 + CONVOCATORIAS[2].length}`);
+    });
+  });
 });

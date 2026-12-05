@@ -105,6 +105,10 @@ ul {
     align-items: center;
     gap: 16px;
     padding: 12px 0;
+    // Recibe el foco tras «Ver más fechas» (como las filas sin botones de Examen).
+    &:focus {
+      outline: none;
+    }
   }
   li + li {
     border-top: 2px solid $papel;
