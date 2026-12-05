@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
-import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import { Observable, catchError, isObservable, map, of, shareReplay, take, timeout } from 'rxjs';
 
 import { Catalogo } from '../features/catalogo/catalogo.models';
@@ -84,13 +84,14 @@ function decidirAreaClasica(): true | Observable<boolean> {
 export const areaClasicaGuard: CanMatchFn = () => decidirAreaClasica();
 
 /**
- * Defensa en profundidad del área nueva (`canActivate` de su ruta padre): si `areaClasicaGuard` decide «área clásica»,
+ * Defensa en profundidad del área nueva (`canActivate` y `canActivateChild` de su ruta padre; el segundo, para que
+ * también actúe al cambiar de pestaña sin salir del marco, donde el `canActivate` del padre no vuelve a correr): si `areaClasicaGuard` decide «área clásica»,
  * no se pinta el área nueva, se vuelve a `/userpage` con la consulta y el fragmento. Normalmente no actúa (las rutas
  * clásicas y el cierre ya casan antes); está por si una URL rara se cuela por un hueco del emparejado. Sin bucles: con
  * «área clásica», `/userpage` casa antes con la ruta clásica y no llega aquí; en la misma navegación la decisión es la
  * misma que la del `canMatch`.
  */
-export const areaNuevaGuard: CanActivateFn = (ruta) => {
+export const areaNuevaGuard: CanActivateFn & CanActivateChildFn = (ruta) => {
   const router = inject(Router);
   const aLaClasica = () =>
     router.createUrlTree(['/userpage'], { queryParams: ruta.queryParams, fragment: ruta.fragment ?? undefined });

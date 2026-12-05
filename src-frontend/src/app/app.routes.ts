@@ -67,6 +67,8 @@ function rutaAreaMoiskimdo(): Route {
     loadComponent: () =>
       import('./componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component').then(m => m.AreaMoiskimdoComponent),
     canActivate: [roleGuard, areaNuevaGuard],
+    // También al cambiar de pestaña: el canActivate del padre solo corre al entrar en el área.
+    canActivateChild: [areaNuevaGuard],
     resolve: CATALOGO_RESOLVE,
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./componentes/vistas/area-moiskimdo/inicio/area-inicio.component').then(m => m.AreaInicioComponent) },

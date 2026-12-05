@@ -515,6 +515,7 @@ describe('app routes · área de usuario clásica y área nueva de Moiskimdo', (
     expect(ruta.data?.['portalContext']).toBe('user');
     expect(ruta.data?.['requiredRoles']).toEqual(['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_USER']);
     expect(ruta.canActivate).toEqual([roleGuard, areaNuevaGuard]);
+    expect(ruta.canActivateChild).toEqual([areaNuevaGuard]);
     expect(ruta.resolve?.['catalogo']).toBe(catalogoResolver);
     expect(await ruta.loadComponent!()).toBe(AreaMoiskimdoComponent);
   });
@@ -574,7 +575,7 @@ describe('app routes · área de usuario clásica y área nueva de Moiskimdo', (
     interface OpcionesTabla {
       /** Con el cierre del área (la ruta con matcher); sin él, solo queda la defensa del área nueva. */
       readonly cierre?: boolean;
-      /** Con los `canActivate` del área nueva (sin `roleGuard`): la defensa en profundidad. */
+      /** Con los `canActivate` y `canActivateChild` del área nueva (sin `roleGuard`): la defensa en profundidad. */
       readonly defensa?: boolean;
       /** `areaClasicaGuard` de verdad en lugar del falso (decide el catálogo falso de `cargar`). */
       readonly guardReal?: boolean;
@@ -599,7 +600,8 @@ describe('app routes · área de usuario clásica y área nueva de Moiskimdo', (
           }
           const hijas = r.children!.map((h) => (h.redirectTo !== undefined ? { ...h } : { path: h.path, pathMatch: h.pathMatch, component: Nueva }));
           const canActivate = defensa ? r.canActivate?.filter((g) => g !== roleGuard) : undefined;
-          return { ...base, component: Marco, children: hijas, canActivate };
+          const canActivateChild = defensa ? r.canActivateChild : undefined;
+          return { ...base, component: Marco, children: hijas, canActivate, canActivateChild };
         });
       TestBed.configureTestingModule({
         providers: [
@@ -715,6 +717,20 @@ describe('app routes · área de usuario clásica y área nueva de Moiskimdo', (
         expect(texto(harness)).withContext(url).toBe('clásica');
         expect(router.url).withContext(url).toBe(destino);
       }
+    });
+
+    it('defensa del área nueva al cambiar de pestaña (sin el cierre): si la decisión pasa a clásica dentro del área, la hija siguiente vuelve a /userpage', async () => {
+      esClasica = false;
+      const harness = await montar({ cierre: false, defensa: true });
+      const router = TestBed.inject(Router);
+      await harness.navigateByUrl('/userpage/clases?alumnoId=3');
+      expect(texto(harness)).toBe('nueva');
+
+      // Sin salir del marco: el canActivate del padre no vuelve a correr, solo el de las hijas.
+      esClasica = true;
+      await harness.navigateByUrl('/userpage/reto?alumnoId=3#hoy');
+      expect(router.url).toBe('/userpage?alumnoId=3#hoy');
+      expect(texto(harness)).toBe('clásica');
     });
 
     it('defensa del área nueva con Moiskimdo: deja pasar; y con la tabla entera, sin bucles en ningún caso', async () => {
