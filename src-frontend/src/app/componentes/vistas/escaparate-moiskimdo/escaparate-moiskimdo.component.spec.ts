@@ -84,7 +84,16 @@ describe('EscaparateMoiskimdoComponent', () => {
 
   it('la cabecera enlaza a rutas reales de la aplicación', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
-    const esperadas = ['/horarios', '/tarifas', '/contacto', '/login'];
+    const esperadas = [
+      '/taekwondo',
+      '/kickboxing',
+      '/pilates',
+      '/defensa-personal-femenina',
+      '/horarios',
+      '/tarifas',
+      '/contacto',
+      '/login',
+    ];
     const hrefs = (selector: string) =>
       Array.from(raiz.querySelectorAll(`app-escaparate-cabecera ${selector} a`)).map((a) => a.getAttribute('href'));
     expect(hrefs('nav.menu')).toEqual(esperadas);
@@ -98,6 +107,18 @@ describe('EscaparateMoiskimdoComponent', () => {
     expect(hueco).not.toBeNull();
     expect(hueco!.querySelector('app-escaparate-reserva-formulario form')).not.toBeNull();
     expect(raiz.querySelectorAll('form').length).toBe(1);
+  });
+
+  it('bajo la tarjeta del formulario, la vía directa: «¿Ya nos conoces? Inscríbete directamente →»', async () => {
+    const raiz: HTMLElement = (await montar()).nativeElement;
+    const linea = raiz.querySelector<HTMLElement>('#reserva-formulario > .ya-conoces')!;
+    expect(linea).not.toBeNull();
+    expect(linea.previousElementSibling!.tagName).toBe('APP-ESCAPARATE-RESERVA-FORMULARIO');
+    expect(linea.textContent!.replace(/\s+/g, ' ').trim()).toBe('¿Ya nos conoces? Inscríbete directamente →');
+    const enlace = linea.querySelector('a')!;
+    expect(enlace.getAttribute('href')).toBe('/preinscripcion');
+    expect(enlace.querySelector('.flecha-t')!.getAttribute('aria-hidden')).toBe('true');
+    expect(enlace.classList).not.toContain('boton');
   });
 
   it('«Pide tu clase gratis», «Clase gratis» y la barra llevan al panel de reserva', async () => {

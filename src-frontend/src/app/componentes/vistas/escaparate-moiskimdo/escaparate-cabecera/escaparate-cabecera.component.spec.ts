@@ -24,7 +24,12 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     irAReserva = jasmine.createSpy('irAReserva');
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'horarios', component: PaginaFalsaComponent }]),
+        provideRouter(
+          ['horarios', 'taekwondo', 'kickboxing', 'pilates', 'defensa-personal-femenina'].map((path) => ({
+            path,
+            component: PaginaFalsaComponent,
+          }))
+        ),
         { provide: EscaparateReservaService, useValue: { irAReserva } },
       ],
     });
@@ -62,7 +67,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(panel().classList).toContain('abierto');
     expect(cabecera().classList).toContain('es-solida');
     expect(cabecera().classList).toContain('con-menu');
-    const enlaces = Array.from(panel().querySelectorAll('a')).map((a) => a.textContent!.trim());
+    const enlaces = Array.from(panel().querySelectorAll(':scope > a')).map((a) => a.textContent!.trim());
     expect(enlaces).toEqual(['Horarios', 'Tarifas', 'Contacto', 'Acceder']);
     expect(panel().lastElementChild!.textContent!.trim()).toBe('Clase gratis');
 
@@ -93,21 +98,23 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(panel().classList).toContain('abierto');
   }));
 
-  it('los enlaces del panel llevan su orden para entrar escalonados', () => {
+  it('los enlaces del panel llevan su orden para entrar escalonados («Clases» el primero)', () => {
     expect(Array.from(panel().children).map((h) => (h as HTMLElement).style.getPropertyValue('--i').trim())).toEqual([
       '0',
       '1',
       '2',
       '3',
       '4',
+      '5',
     ]);
   });
 
   it('Escape cierra el panel y devuelve el foco al botón', () => {
     botonMenu().click();
     fixture.detectChanges();
-    panel().querySelector('a')!.focus();
-    panel().querySelector('a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const horarios = panel().querySelector<HTMLAnchorElement>(':scope > a')!;
+    horarios.focus();
+    horarios.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(recogiendose()).toBeTrue();
     expect(document.activeElement).toBe(botonMenu());
@@ -116,7 +123,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
   it('pulsar un enlace cierra el panel', () => {
     botonMenu().click();
     fixture.detectChanges();
-    panel().querySelector<HTMLAnchorElement>('a')!.click();
+    panel().querySelector<HTMLAnchorElement>(':scope > a')!.click();
     fixture.detectChanges();
     expect(recogiendose()).toBeTrue();
   });
@@ -166,5 +173,187 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
   it('«Clase gratis» de escritorio también va a la reserva', () => {
     el().querySelector<HTMLButtonElement>('.menu button.boton')!.click();
     expect(irAReserva).toHaveBeenCalledTimes(1);
+  });
+
+  const RUTAS_DEPORTES = ['/taekwondo', '/kickboxing', '/pilates', '/defensa-personal-femenina'];
+  const NOMBRES_DEPORTES = ['Taekwondo', 'Kickboxing Light', 'Pilates Balance', 'Defensa personal femenina'];
+  const SELLOS_DEPORTES = ['d-tkd', 'd-kick', 'd-pilates', 'd-dpf'];
+
+  describe('«Clases» en el menú de escritorio', () => {
+    const menu = () => el().querySelector<HTMLElement>('nav.menu')!;
+    const boton = () => el().querySelector<HTMLButtonElement>('.clases-boton')!;
+    const lista = () => el().querySelector<HTMLElement>('#clases-lista')!;
+    const enlaces = () => Array.from(lista().querySelectorAll<HTMLAnchorElement>('a'));
+    const tecla = (destino: Element, key: string) => {
+      destino.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    // En Karma la ventana es estrecha: se fuerza el menú de escritorio a la vista para poder darle el foco.
+    beforeEach(() => (menu().style.display = 'flex'));
+
+    it('es la primera entrada, antes de Horarios: botón plegado que controla la lista oculta', () => {
+      expect(menu().firstElementChild!.contains(boton())).toBeTrue();
+      expect(boton().textContent!.trim()).toBe('Clases');
+      expect(boton().getAttribute('type')).toBe('button');
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+      expect(boton().getAttribute('aria-controls')).toBe('clases-lista');
+      expect(lista().hidden).toBeTrue();
+      const resto = Array.from(menu().querySelectorAll(':scope > a')).map((a) => a.textContent!.trim());
+      expect(resto).toEqual(['Horarios', 'Tarifas', 'Contacto', 'Acceder']);
+    });
+
+    it('un clic lo abre con los cuatro deportes (sello e icono, nombre y su página); otro lo recoge', fakeAsync(() => {
+      boton().click();
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-expanded')).toBe('true');
+      expect(lista().hidden).toBeFalse();
+      expect(lista().classList).toContain('abierto');
+      expect(enlaces().map((a) => a.getAttribute('href'))).toEqual(RUTAS_DEPORTES);
+      expect(enlaces().map((a) => a.querySelector('.nombre')!.textContent!.trim())).toEqual(NOMBRES_DEPORTES);
+      enlaces().forEach((a, i) => {
+        const sello = a.querySelector('.sello')!;
+        expect(sello.classList).toContain(SELLOS_DEPORTES[i]);
+        expect(sello.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+      });
+      expect(
+        Array.from(lista().children).map((li) => (li as HTMLElement).style.getPropertyValue('--i').trim())
+      ).toEqual(['0', '1', '2', '3']);
+
+      boton().click();
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+      expect(lista().classList).not.toContain('abierto');
+      expect(lista().hidden).withContext('mientras se recoge').toBeFalse();
+      tick(MS_CIERRE_MENU);
+      fixture.detectChanges();
+      expect(lista().hidden).toBeTrue();
+    }));
+
+    it('Escape lo cierra y devuelve el foco a «Clases»', () => {
+      boton().click();
+      fixture.detectChanges();
+      enlaces()[1].focus();
+      tecla(enlaces()[1], 'Escape');
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(boton());
+    });
+
+    it('↓ sobre «Clases» lo abre y entra en el primero; ↓ ↑ recorren la lista; Inicio y Fin van a los extremos', () => {
+      tecla(boton(), 'ArrowDown');
+      expect(boton().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(enlaces()[0]);
+      tecla(enlaces()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(enlaces()[1]);
+      tecla(enlaces()[1], 'ArrowUp');
+      expect(document.activeElement).toBe(enlaces()[0]);
+      tecla(enlaces()[0], 'ArrowUp');
+      expect(document.activeElement).withContext('↑ en el primero da la vuelta').toBe(enlaces()[3]);
+      tecla(enlaces()[3], 'Home');
+      expect(document.activeElement).toBe(enlaces()[0]);
+      tecla(enlaces()[0], 'End');
+      expect(document.activeElement).toBe(enlaces()[3]);
+    });
+
+    it('↑ sobre «Clases» lo abre y entra en el último', () => {
+      tecla(boton(), 'ArrowUp');
+      expect(boton().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(enlaces()[3]);
+    });
+
+    it('un clic fuera lo cierra; dentro, no', () => {
+      boton().click();
+      fixture.detectChanges();
+      lista().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-expanded')).toBe('true');
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).not.toBe(boton());
+    });
+
+    it('salir con Tab (el foco a Horarios) lo cierra', () => {
+      tecla(boton(), 'ArrowDown');
+      menu().querySelector<HTMLAnchorElement>(':scope > a')!.focus();
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('elegir un deporte lo cierra', () => {
+      boton().click();
+      fixture.detectChanges();
+      enlaces()[2].click();
+      fixture.detectChanges();
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('en una página de deporte, «Clases» lleva la barra de «estás aquí» y su deporte sale marcado', async () => {
+      expect(boton().classList).not.toContain('es-actual');
+      await TestBed.inject(Router).navigateByUrl('/kickboxing');
+      fixture.detectChanges();
+      expect(boton().classList).toContain('es-actual');
+      expect(enlaces().map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
+      await TestBed.inject(Router).navigateByUrl('/horarios');
+      fixture.detectChanges();
+      expect(boton().classList).not.toContain('es-actual');
+    });
+  });
+
+  describe('«Clases» en el menú del móvil', () => {
+    const fila = () => panel().querySelector<HTMLButtonElement>('.clases-fila')!;
+    const sub = () => panel().querySelector<HTMLElement>('#clases-sub')!;
+
+    beforeEach(() => {
+      botonMenu().click();
+      fixture.detectChanges();
+    });
+
+    it('es la primera fila del panel y empieza plegada', () => {
+      expect(panel().firstElementChild!.contains(fila())).toBeTrue();
+      expect(fila().textContent!.trim()).toBe('Clases');
+      expect(fila().getAttribute('aria-expanded')).toBe('false');
+      expect(fila().getAttribute('aria-controls')).toBe('clases-sub');
+      expect(sub().hidden).toBeTrue();
+    });
+
+    it('se despliega en el sitio con los cuatro deportes y se vuelve a plegar', () => {
+      fila().click();
+      fixture.detectChanges();
+      expect(fila().getAttribute('aria-expanded')).toBe('true');
+      expect(sub().hidden).toBeFalse();
+      expect(sub().classList).toContain('abierto');
+      const enlaces = Array.from(sub().querySelectorAll<HTMLAnchorElement>('a'));
+      expect(enlaces.map((a) => a.getAttribute('href'))).toEqual(RUTAS_DEPORTES);
+      expect(enlaces.map((a) => a.querySelector('.nombre')!.textContent!.trim())).toEqual(NOMBRES_DEPORTES);
+      expect(enlaces.map((a) => SELLOS_DEPORTES.find((c) => a.querySelector('.sello')!.classList.contains(c)))).toEqual(
+        SELLOS_DEPORTES
+      );
+
+      fila().click();
+      fixture.detectChanges();
+      expect(fila().getAttribute('aria-expanded')).toBe('false');
+      expect(sub().hidden).toBeTrue();
+    });
+
+    it('al cerrar el menú «Clases» se pliega: al volver a abrirlo empieza plegada', fakeAsync(() => {
+      fila().click();
+      fixture.detectChanges();
+      botonMenu().click();
+      fixture.detectChanges();
+      tick(MS_CIERRE_MENU);
+      botonMenu().click();
+      fixture.detectChanges();
+      expect(fila().getAttribute('aria-expanded')).toBe('false');
+      expect(sub().hidden).toBeTrue();
+    }));
+
+    it('elegir un deporte cierra el panel', () => {
+      fila().click();
+      fixture.detectChanges();
+      sub().querySelector<HTMLAnchorElement>('a')!.click();
+      fixture.detectChanges();
+      expect(recogiendose()).toBeTrue();
+    });
   });
 });

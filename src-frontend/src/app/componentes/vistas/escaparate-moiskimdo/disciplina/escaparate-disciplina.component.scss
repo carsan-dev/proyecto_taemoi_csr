@@ -16,6 +16,7 @@
 @include preguntas;
 @include deportes-identidad;
 @include deporte-sello-banda;
+@include flecha-t;
 @include sin-movimiento;
 
 ul {
@@ -276,6 +277,19 @@ summary:focus-visible {
     .boton,
     .boton-contorno {
       flex: 0 1 auto;
+    }
+  }
+  // «¿Ya nos conoces? Inscríbete directamente →»: bajo los dos botones, a lo ancho; peso de enlace, nunca de botón
+  // (pregunta en gris y enlace en negro, en negrita y subrayado, como «Ver tarifas»). Zona pulsable de 44 px.
+  .ya-conoces {
+    flex: 1 1 100%;
+    margin-top: -4px;
+    color: $tinta-2;
+    a {
+      display: inline-block;
+      padding: 10px 0;
+      color: $negro;
+      font-weight: 700;
     }
   }
 }

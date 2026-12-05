@@ -7,6 +7,7 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
@@ -19,7 +20,7 @@ import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formu
 @Component({
   selector: 'app-escaparate-reserva',
   standalone: true,
-  imports: [EscaparateReservaFormularioComponent],
+  imports: [RouterLink, EscaparateReservaFormularioComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-reserva.component.html',
   styleUrl: './escaparate-reserva.component.scss',

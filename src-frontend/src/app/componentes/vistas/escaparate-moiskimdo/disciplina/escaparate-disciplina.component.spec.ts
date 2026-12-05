@@ -133,6 +133,22 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(enlace('Ver horarios y plazas libres').getAttribute('href')).toBe('/horarios?deporte=defensa');
     });
 
+    it('bajo los dos botones, la vía directa a la preinscripción, con peso de enlace', () => {
+      crear('pilates');
+      const hijos = Array.from(el().querySelector('.acciones')!.children);
+      expect(hijos.map(limpio)).toEqual([
+        'Pide tu clase gratis',
+        'Ver horarios y plazas libres',
+        '¿Ya nos conoces? Inscríbete directamente →',
+      ]);
+      const linea = hijos[2];
+      expect(linea.tagName).toBe('P');
+      expect(linea.classList).toContain('ya-conoces');
+      const a = linea.querySelector('a')!;
+      expect(a.getAttribute('href')).toBe('/preinscripcion');
+      expect(a.querySelector('.flecha-t')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('el naranja solo en «Pide tu clase gratis»', () => {
       crear('kickboxing');
       // En las hojas de la página (la cabecera y el cierre son del marco).

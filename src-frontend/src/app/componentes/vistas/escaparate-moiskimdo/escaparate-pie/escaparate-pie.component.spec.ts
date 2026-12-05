@@ -20,6 +20,27 @@ describe('EscaparatePieComponent', () => {
     expect(reabrir).toHaveBeenCalledTimes(1);
   });
 
+  it('«Clases»: los cuatro deportes, Horarios, Tarifas, Preinscripción y Eventos', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(EscaparatePieComponent);
+    fixture.detectChanges();
+
+    const columna = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h3')).find(
+      (h) => h.textContent!.trim() === 'Clases'
+    )!.parentElement!;
+    const enlaces = Array.from(columna.querySelectorAll('a'));
+    expect(enlaces.map((a) => [a.textContent!.trim(), a.getAttribute('href')])).toEqual([
+      ['Taekwondo', '/taekwondo'],
+      ['Kickboxing Light', '/kickboxing'],
+      ['Pilates Balance', '/pilates'],
+      ['Defensa personal femenina', '/defensa-personal-femenina'],
+      ['Horarios', '/horarios'],
+      ['Tarifas', '/tarifas'],
+      ['Preinscripción', '/preinscripcion'],
+      ['Eventos', '/eventos'],
+    ]);
+  });
+
   it('la firma: escudo de 56 px decorativo y diferido delante del nombre en texto', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(EscaparatePieComponent);

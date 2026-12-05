@@ -8,6 +8,7 @@
 @include envoltorio;
 @include titulo;
 @include suelo-tatami;
+@include flecha-t;
 @include sin-movimiento;
 
 .reserva {
@@ -68,6 +69,18 @@
     font-weight: 700;
     display: inline-block;
     padding: 8px 0;
+  }
+}
+// «¿Ya nos conoces? Inscríbete directamente →»: peso de enlace, nunca de botón (pregunta en gris claro y enlace en
+// blanco, en negrita y subrayado, como «Cómo llegar →»). Zona pulsable de 44 px con el relleno vertical del enlace.
+.ya-conoces {
+  margin-top: 18px;
+  color: #e8e8e8;
+  a {
+    display: inline-block;
+    padding: 10px 0;
+    color: #fff;
+    font-weight: 700;
   }
 }
 .whatsapp {
