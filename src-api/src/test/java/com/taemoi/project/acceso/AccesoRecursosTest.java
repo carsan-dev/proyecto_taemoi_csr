@@ -356,6 +356,65 @@ class AccesoRecursosTest {
 		verify(consulta, never()).alumnoEnGrupos(anyLong(), anySet());
 	}
 
+	// ------------------------------------------------------------------ alumnoVinculadoALaCuenta (reto diario)
+
+	@ParameterizedTest
+	@ValueSource(strings = { "ROLE_ADMIN", "ROLE_MANAGER" })
+	void vinculado_gestionSinVinculo_denegadoPeseAlAlcanceTotal(String autoridad) {
+		Authentication gestion = escuela(AlcanceSesion.TOTAL, autoridad);
+		sesion(gestion);
+		when(consulta.familiaVeAlumno(gestion, 7L)).thenReturn(false);
+
+		assertFalse(acceso.alumnoVinculadoALaCuenta(7L), "el alcance total no concede");
+		verify(consulta).familiaVeAlumno(gestion, 7L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "ROLE_ADMIN", "ROLE_MANAGER" })
+	void vinculado_gestionConVinculo_permitido(String autoridad) {
+		Authentication gestion = escuela(AlcanceSesion.TOTAL, autoridad);
+		sesion(gestion);
+		when(consulta.familiaVeAlumno(gestion, 7L)).thenReturn(true);
+		when(consulta.familiaVeAlumno(gestion, 8L)).thenReturn(false);
+
+		assertTrue(acceso.alumnoVinculadoALaCuenta(7L), "sus propios hijos, sí");
+		assertFalse(acceso.alumnoVinculadoALaCuenta(8L));
+	}
+
+	@Test
+	void vinculado_familiaIgualQueLaReglaDeFamilia() {
+		Authentication familia = token("ROLE_USER");
+		sesion(familia);
+		when(consulta.familiaVeAlumno(familia, 7L)).thenReturn(true);
+		when(consulta.familiaVeAlumno(familia, 8L)).thenReturn(false);
+
+		assertTrue(acceso.alumnoVinculadoALaCuenta(7L));
+		assertFalse(acceso.alumnoVinculadoALaCuenta(8L));
+	}
+
+	@Test
+	void vinculado_responsableYProfesor_nuncaPorSedeNiPorGrupo() {
+		AutenticacionEscuela responsable = escuela(AlcanceSesion.limitado(SEDES, GRUPOS), "ROLE_RESPONSABLE_SEDE",
+				"ROLE_PROFESOR");
+		sesion(responsable);
+		when(consulta.familiaVeAlumno(responsable, 7L)).thenReturn(false);
+
+		assertFalse(acceso.alumnoVinculadoALaCuenta(7L));
+		verify(consulta, never()).alumnoEnSedes(anyLong(), anySet());
+		verify(consulta, never()).alumnoEnGrupos(anyLong(), anySet());
+	}
+
+	@Test
+	void vinculado_sinSesionAnonimaOIdNulo_denegadoSinConsultar() {
+		assertFalse(acceso.alumnoVinculadoALaCuenta(7L));
+		sesion(new AnonymousAuthenticationToken("clave", "anonymousUser",
+				List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+		assertFalse(acceso.alumnoVinculadoALaCuenta(7L));
+		sesion(escuela(AlcanceSesion.TOTAL, "ROLE_ADMIN"));
+		assertFalse(acceso.alumnoVinculadoALaCuenta(null));
+		verifyNoInteractions(consulta);
+	}
+
 	// ------------------------------------------------------------------ métodos solo por sede (entrega 6, §2.1)
 
 	@ParameterizedTest

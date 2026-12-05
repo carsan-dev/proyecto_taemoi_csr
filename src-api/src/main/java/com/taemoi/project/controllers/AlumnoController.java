@@ -807,8 +807,12 @@ public class AlumnoController {
 		return ResponseEntity.ok(alumnoService.obtenerEstadoRetoDiario(alumnoId));
 	}
 
+	/**
+	 * Marca hecho el reto de hoy. Solo una cuenta vinculada a la ficha (la del propio alumno o la de su tutor): la gestión
+	 * sin vínculo recibe 403 aunque tenga alcance total; las lecturas del reto siguen abiertas a la gestión.
+	 */
 	@PutMapping("/{alumnoId}/reto-diario/completar")
-	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER') and @acceso.alumnoComoFamilia(#alumnoId)")
+	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER') and @acceso.alumnoVinculadoALaCuenta(#alumnoId)")
 	public ResponseEntity<RetoDiarioEstadoDTO> completarRetoDiario(@PathVariable Long alumnoId) {
 		return ResponseEntity.ok(alumnoService.completarRetoDiario(alumnoId));
 	}
