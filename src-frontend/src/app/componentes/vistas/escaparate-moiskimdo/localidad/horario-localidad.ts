@@ -1,4 +1,5 @@
 import { ClaveDeporte } from '../deportes/deportes';
+import { porDia as agruparPorDia } from '../disciplina/semana-disciplina';
 import { TurnoHorario } from '../horarios/turnos-horario';
 
 /** Orden de la semana para saber si unos días van seguidos. */
@@ -14,14 +15,7 @@ interface DiaTurnos {
 
 /** Turnos de esos deportes (ya preparados con `prepararTurnos`: sin competición y en orden), agrupados por día. */
 function porDia(turnos: readonly TurnoHorario[], claves: readonly ClaveDeporte[]): DiaTurnos[] {
-  const dias: { dia: string; turnos: TurnoHorario[] }[] = [];
-  for (const t of turnos) {
-    if (!claves.includes(t.clave)) continue;
-    const ultimo = dias.at(-1);
-    if (ultimo?.dia === t.dia) ultimo.turnos.push(t);
-    else dias.push({ dia: t.dia, turnos: [t] });
-  }
-  return dias;
+  return agruparPorDia(turnos.filter((t) => claves.includes(t.clave)));
 }
 
 function seguidos(dias: readonly string[]): boolean {

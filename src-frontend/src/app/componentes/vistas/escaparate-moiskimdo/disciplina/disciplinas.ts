@@ -38,8 +38,8 @@ export interface Disciplina {
   /** Línea de cada fila de «Para quién». */
   readonly lineas: Readonly<Partial<Record<ClaveDeporte, string>>>;
   readonly notaPara: string;
-  /** «Cuánto» lleva los descuentos de Tarifas (solo taekwondo los tiene). */
-  readonly conDescuentos: boolean;
+  /** Nota de «Cuánto» tras «Sin permanencia.»; vacía si no hay (solo taekwondo lleva los descuentos). */
+  readonly notaCuanto: string;
   readonly como: readonly ApartadoDisciplina[];
   /** Fotos clavadas en el tablón; vacía, no se pinta la tira. */
   readonly fotos: readonly FotoDisciplina[];
@@ -75,7 +75,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       tkd: 'Para empezar de cero o retomar. Nunca es tarde.',
     },
     notaPara: 'Desde iniciación hasta avanzado.',
-    conDescuentos: true,
+    notaCuanto: 'Descuentos para familias, hermanos o hermanas y discapacidad (solo en taekwondo).',
     como: [
       {
         titulo: '¿Por qué entrenar taekwondo en Umbrete?',
@@ -131,7 +131,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     },
     lineas: { kick: 'Técnica y cardio, con contacto ligero.' },
     notaPara: 'No necesitas experiencia previa: empezamos desde cero y adaptamos la intensidad a tu nivel.',
-    conDescuentos: false,
+    notaCuanto: '',
     como: [
       {
         titulo: '¿Por qué kickboxing light en Umbrete?',
@@ -188,7 +188,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     },
     lineas: { pilates: 'Fuerza y espalda, a tu ritmo.' },
     notaPara: 'Principiantes o con experiencia: adaptamos los ejercicios para avanzar sin prisas.',
-    conDescuentos: false,
+    notaCuanto: '',
     como: [
       {
         titulo: '¿Por qué Pilates Balance?',
@@ -236,7 +236,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     },
     lineas: { dpf: 'Técnicas sencillas para sentirte segura.' },
     notaPara: 'Para mujeres de cualquier nivel: no necesitas experiencia previa para empezar.',
-    conDescuentos: false,
+    notaCuanto: '',
     como: [
       {
         titulo: '¿Por qué defensa personal femenina en Umbrete?',

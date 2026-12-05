@@ -21,7 +21,8 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
-import { DESCUENTOS, Tarifa, precioTexto, tarifaDe } from '../tarifas/tarifas';
+import { Tarifa, precioTexto, tarifaDe } from '../tarifas/tarifas';
+import { TELEFONOS } from '../contacto/datos-contacto';
 import { DISCIPLINAS, Disciplina, ORDEN_DISCIPLINAS, esClaveDisciplina } from './disciplinas';
 import { SemanaDeporte, semanaDeDisciplina } from './semana-disciplina';
 
@@ -68,7 +69,7 @@ export class EscaparateDisciplinaComponent {
   /** Las edades de sus filas, para la banda («4 a 12 años · desde 13 años»). */
   readonly edades: string;
   readonly otras: readonly OtraDisciplina[];
-  readonly descuentos = DESCUENTOS;
+  readonly telefono = TELEFONOS[0];
 
   readonly rutaReserva = RUTA_RESERVA;
   readonly fragmentoReserva = FRAGMENTO_RESERVA;

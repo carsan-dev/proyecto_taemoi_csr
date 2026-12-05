@@ -17,6 +17,7 @@ import { disciplinaDeEtiquetaHorario } from '../../../../features/catalogo/legad
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { ClaveDeporte, DEPORTES, Deporte, IconoDeporte, deporte } from '../deportes/deportes';
 import { IconoDeporteComponent } from '../deportes/icono-deporte.component';
+import { TELEFONOS } from '../contacto/datos-contacto';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
@@ -72,6 +73,7 @@ export class EscaparateHorariosComponent {
   private carga?: Subscription;
   private readonly resultado = viewChild<ElementRef<HTMLElement>>('resultado');
 
+  readonly telefono = TELEFONOS[0];
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver tarifas →', ruta: '/tarifas' },
     { texto: 'Contactar →', ruta: '/contacto' },

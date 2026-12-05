@@ -72,7 +72,7 @@ describe('Datos de las páginas de disciplina', () => {
   });
 
   it('solo Taekwondo lleva los descuentos y no elige clase en la reserva', () => {
-    expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].conDescuentos)).toEqual(['taekwondo']);
+    expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].notaCuanto)).toEqual(['taekwondo']);
     expect(ORDEN_DISCIPLINAS.map((c) => DISCIPLINAS[c].claseReserva)).toEqual([null, 'kick', 'pilates', 'dpf']);
   });
 

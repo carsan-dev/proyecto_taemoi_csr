@@ -135,7 +135,7 @@
               </p>
               <div class="acciones">
                 <button type="button" class="boton-negro" (click)="reintentar()">Volver a intentar</button>
-                <span>o llama al <a href="tel:+34625752354">625 752 354</a></span>
+                <span>o llama al <a [href]="telefono.href">{{ telefono.texto }}</a></span>
               </div>
             </div>
           }
@@ -143,7 +143,7 @@
             @if (vacio()) {
               <div class="vacio">
                 <p>Ahora mismo no hay clases publicadas.</p>
-                <p>Llama al <a href="tel:+34625752354">625 752 354</a> y te contamos.</p>
+                <p>Llama al <a [href]="telefono.href">{{ telefono.texto }}</a> y te contamos.</p>
               </div>
             } @else if (vista() === 'clase') {
               <div class="por-clase">

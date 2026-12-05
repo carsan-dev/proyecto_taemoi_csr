@@ -60,7 +60,7 @@
                 </p>
                 <div class="fallo-acciones">
                   <button type="button" class="boton-negro" (click)="reintentar()">Volver a intentar</button>
-                  <span>o llama al <a href="tel:+34625752354">625 752 354</a></span>
+                  <span>o llama al <a [href]="telefono.href">{{ telefono.texto }}</a></span>
                 </div>
               </div>
             }
@@ -91,7 +91,7 @@
               } @empty {
                 <div class="vacio">
                   <p>Ahora mismo no hay clases publicadas.</p>
-                  <p>Llama al <a href="tel:+34625752354">625 752 354</a> y te contamos.</p>
+                  <p>Llama al <a [href]="telefono.href">{{ telefono.texto }}</a> y te contamos.</p>
                 </div>
               }
             }
@@ -116,9 +116,7 @@
           </ul>
           <p class="nota-vistazo">
             Sin permanencia.
-            @if (d.conDescuentos) {
-              <b>Descuentos.</b> {{ descuentos }}
-            }
+            {{ d.notaCuanto }}
             <a routerLink="/tarifas">Ver tarifas</a>
           </p>
         </div>

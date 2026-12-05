@@ -12,7 +12,7 @@ export interface SemanaDeporte {
   readonly dias: readonly DiaConTurnos[];
 }
 
-function porDia(turnos: readonly TurnoHorario[]): DiaConTurnos[] {
+export function porDia(turnos: readonly TurnoHorario[]): DiaConTurnos[] {
   const dias: DiaConTurnos[] = [];
   for (const t of turnos) {
     const ultimo = dias.at(-1);

@@ -102,13 +102,13 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(el().textContent).not.toContain('Competición');
     });
 
-    it('taekwondo: dos filas de precio, de la misma fuente que Tarifas, y los descuentos de Tarifas', () => {
+    it('taekwondo: dos filas de precio, de la misma fuente que Tarifas, y la nota de descuentos del boceto', () => {
       crear('taekwondo');
       expect(
         todos('.cuanto li').map((li) => `${limpio(li.querySelector('.quien'))}: ${limpio(li.querySelector('.importe'))}`)
       ).toEqual(['4 a 12 años: desde 30 €/mes', 'Desde 13 años: desde 32 €/mes']);
       expect(texto('.cuanto + .nota-vistazo')).toBe(
-        'Sin permanencia. Descuentos. Para familias (padres o madres con hijos o hijas), hermanos o hermanas y discapacidad. Solo en taekwondo, con horarios coordinados. Ver tarifas'
+        'Sin permanencia. Descuentos para familias, hermanos o hermanas y discapacidad (solo en taekwondo). Ver tarifas'
       );
       expect(todos('.para .sello').map((s) => s.classList.contains('d-tkd-inf') || s.classList.contains('d-tkd'))).toEqual([
         true,
