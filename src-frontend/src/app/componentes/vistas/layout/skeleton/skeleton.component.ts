@@ -15,6 +15,7 @@ import { esperarEstilos } from '../../../../panel-nuevo/esperar-estilos';
 import { CabeceraPanelComponent } from '../../../../panel-nuevo/navegacion/cabecera-panel.component';
 import { hayMetaWebPlantilla } from '../../../../guards/web-plantilla.guard';
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
+import { EscaparateAvisoCookiesComponent } from '../../escaparate-moiskimdo/aviso-cookies/escaparate-aviso-cookies.component';
 
 /** Rutas del panel sin `portalContext: 'admin'` que una sesión de gestión abre desde su menú (Mi caja, Mis grupos, plataforma). */
 const RUTAS_PANEL = ['/mi-caja', '/mis-grupos', '/plataformaErrores', '/plataformaLogos', '/plataformaNuevaEscuela', '/plataformaImportarAlumnos'];
@@ -98,6 +99,7 @@ type ModoCabecera = 'hoy' | 'hueco' | 'nuevo' | 'plantilla';
     BotonscrollComponent,
     CommonModule,
     CabeceraPanelComponent,
+    EscaparateAvisoCookiesComponent,
   ],
   templateUrl: './skeleton.component.html',
   styleUrl: './skeleton.component.scss',
@@ -151,6 +153,12 @@ export class SkeletonComponent implements OnInit {
   readonly avisoEnEspera = computed(
     () => this.avisoCookiesService.enEspera() || (this.sinMarcoGlobal() && !this.primeraNavegacionHecha())
   );
+
+  /**
+   * ¿Aviso con el estilo de la web de Moiskimdo? En todas sus rutas (también el acceso y el área de usuarios); en las
+   * del panel de gestión, el aviso de siempre. Solo cambia cómo se pinta: lo que se guarda y la analítica, igual.
+   */
+  readonly avisoEscaparate = computed(() => !this.rutaPanel());
 
   /** Aviso de cookies de Moiskimdo. Con la meta nunca se abre (tampoco desde «Configurar cookies»). */
   get showCookieBanner(): boolean {

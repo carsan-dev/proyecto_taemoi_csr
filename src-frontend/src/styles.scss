@@ -333,13 +333,14 @@ main#content {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-#cookie-consent-reject {
+// Por id, solo dentro del aviso de siempre (panel): el de la web de Moiskimdo trae sus propios estilos.
+.cookie-consent #cookie-consent-reject {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.2);
   color: #0f172a;
 }
 
-#cookie-consent-accept {
+.cookie-consent #cookie-consent-accept {
   background: linear-gradient(135deg, #12383a, #1b4a4d);
   color: #ffffff;
   box-shadow: 0 8px 20px rgba(18, 56, 58, 0.35);

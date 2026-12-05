@@ -1,0 +1,152 @@
+@use '../estilos/comun' as *;
+@use '../estilos/fuentes' as *;
+@use '../estilos/interior' as *;
+
+// Va en el inicial (lo monta el skeleton): fuera del escaparate (acceso, área de usuarios) nadie más declara las fuentes.
+@include fuentes;
+@include base;
+@include chincheta;
+@include hoja-contenido;
+@include sin-movimiento;
+
+:host {
+  display: block;
+  font-family: $f-cuerpo;
+}
+
+// Nota de papel fija abajo, sin capa ni bloqueo. Con la barra «Pide tu clase gratis» a la vista (móvil y tableta) sube
+// justo encima de ella: 10 + 52 + 12 px.
+.aviso-cookies {
+  --alto-barra: 0px;
+  position: fixed;
+  // Encima de la barra de reserva (30) y del botón de subir del área de usuarios (1000); por debajo de los modales.
+  z-index: 1045;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + var(--alto-barra) + env(safe-area-inset-bottom, 0px));
+  padding: 22px 18px 18px;
+  background: $papel;
+  color: $negro;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  box-shadow:
+    0 10px 24px rgba(8, 26, 64, 0.38),
+    0 2px 4px rgba(8, 26, 64, 0.25);
+  animation: aviso-entra 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: bottom 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  @media (min-width: $bp-tablet) {
+    left: 24px;
+    right: auto;
+    bottom: calc(24px + var(--alto-barra) + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 48px);
+    max-width: 420px;
+    padding: 26px 24px 22px;
+  }
+}
+@media (max-width: ($bp-escritorio - 0.02px)) {
+  :host-context(.con-barra-reserva) .aviso-cookies {
+    --alto-barra: 74px;
+  }
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.chincheta {
+  left: 22px;
+  margin-left: 0;
+}
+
+// Maki asoma arriba a la derecha y saluda una vez, medio segundo después de entrar el aviso.
+.maki-aviso {
+  position: absolute;
+  right: 14px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+  transform-origin: 50% 90%;
+  animation: maki-saluda 0.6s ease-in-out 0.7s 1;
+  @media (min-width: $bp-tablet) {
+    top: -44px;
+    width: 88px;
+    height: 88px;
+  }
+}
+@keyframes maki-saluda {
+  40% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(-2deg);
+  }
+}
+
+.mano-aviso,
+h2 {
+  padding-right: 84px;
+  @media (min-width: $bp-tablet) {
+    padding-right: 100px;
+  }
+}
+.mano-aviso {
+  font-family: $f-mano;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  color: $azul;
+}
+h2 {
+  margin-top: 2px;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+  color: $negro;
+}
+.texto-aviso {
+  margin-top: 8px;
+  max-width: 60ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.enlaces-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin-top: 6px;
+  font-size: 0.9375rem;
+  a {
+    display: inline-block;
+    padding: 8px 0;
+    color: $negro;
+    font-weight: 600;
+  }
+}
+
+// Rechazar y aceptar pesan lo mismo: una fila a partes iguales, también en el móvil.
+.acciones-aviso-cookies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+  > button {
+    min-height: 48px;
+    padding: 6px 10px;
+    font-size: 1rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid $negro;
+  outline-offset: 3px;
+}

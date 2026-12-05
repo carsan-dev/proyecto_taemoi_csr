@@ -30,8 +30,12 @@
   <app-footer class="row" (configurarCookies)="showCookieBanner = true"></app-footer>
   }
 </div>
+<!-- Web de Moiskimdo (también acceso y área de usuarios): el aviso nuevo; en el panel, el de siempre. -->
+@if (showCookieBanner && !avisoEnEspera() && avisoEscaparate()) {
+<app-escaparate-aviso-cookies (rechazar)="rejectCookies()" (aceptar)="acceptCookies()"></app-escaparate-aviso-cookies>
+}
 <div
-  *ngIf="showCookieBanner && !avisoEnEspera()"
+  *ngIf="showCookieBanner && !avisoEnEspera() && !avisoEscaparate()"
   id="cookie-consent"
   class="cookie-consent"
   role="dialog"
