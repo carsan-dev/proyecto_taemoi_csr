@@ -94,6 +94,7 @@
                 id="p-fecha"
                 formControlName="fechaNacimiento"
                 autocomplete="bday"
+                [max]="hoy"
                 [attr.aria-describedby]="describir(null, 'fechaNacimiento', 'e-fecha')"
                 [attr.aria-invalid]="verError('fechaNacimiento')"
               />
@@ -386,7 +387,7 @@
           @if (!form.controls.deporte.value) {
             <div class="normas" role="status"><p class="normas-vacio">Selecciona una actividad para consultar sus normas.</p></div>
           } @else if (cargandoNormas) {
-            <div class="normas" role="status"><p class="normas-vacio">Cargando normas…</p></div>
+            <div class="normas" role="status" tabindex="-1"><p class="normas-vacio">Cargando normas…</p></div>
           } @else if (errorNormas) {
             <p class="error normas-error" role="alert"><ng-container *ngTemplateOutlet="iconoError" /><span>{{ errorNormas }}</span></p>
           } @else if (configuracion) {
@@ -508,7 +509,7 @@
                 @if (error) {
                   <p class="mensaje-servidor">{{ error }}</p>
                 }
-                <p>Vuelve a intentarlo o llama al <a href="tel:+34625752354">625 752 354</a>.</p>
+                <p>Vuelve a intentarlo o llama al <a [href]="telefonoEscuela.href">{{ telefonoEscuela.texto }}</a>.</p>
               </div>
             }
             <div class="ancho acciones-form">

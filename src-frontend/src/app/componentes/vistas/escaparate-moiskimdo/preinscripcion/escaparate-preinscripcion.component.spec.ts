@@ -8,6 +8,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
 import { CATALOGO_PUBLICO_TAEMOI } from '../../../../features/catalogo/testing/catalogo.fixtures';
+import { PreinscripcionService } from '../../../../features/preinscripcion/preinscripcion.service';
 import { PreinscripcionComponent } from '../../preinscripcion/preinscripcion.component';
 import { PageScrollService } from '../../../../servicios/generales/page-scroll.service';
 import { AVISO_FALTAN, AVISO_SIN_NORMAS, EscaparatePreinscripcionComponent } from './escaparate-preinscripcion.component';
@@ -265,6 +266,34 @@ describe('EscaparatePreinscripcionComponent', () => {
       expect(q('form a[href*="privacidad"]')).toBeNull();
       expect(q('.pendiente')).toBeNull();
     });
+
+    it('la fecha de nacimiento lleva el máximo del boceto (hoy) sin tocar su validación', () => {
+      const hoy = new Date();
+      const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+      expect(q('#p-fecha')!.getAttribute('max')).toBe(dia);
+      // Una fecha posterior sigue pasando en el cliente, como antes: la rechaza la API (@Past).
+      component.form.controls.fechaNacimiento.setValue('2999-01-01');
+      expect(component.form.controls.fechaNacimiento.valid).toBeTrue();
+    });
+
+    it('el lienzo de firma no supera el límite de la API (2400×1200) en el ancho máximo', () => {
+      const raiz = harness.fixture.nativeElement as HTMLElement;
+      raiz.style.display = 'block';
+      raiz.style.width = '4000px';
+      try {
+        (component as unknown as { prepararCanvas(): void }).prepararCanvas();
+        const lienzo = q<HTMLCanvasElement>('#p-firma')!;
+        // El envoltorio (1240 px) frena el ancho: la caja queda en su máximo, no en el de la ventana.
+        expect(lienzo.getBoundingClientRect().width).toBeGreaterThan(1000);
+        expect(lienzo.getBoundingClientRect().width).toBeLessThan(1240);
+        expect(lienzo.width).toBeLessThanOrEqual(2400);
+        expect(lienzo.height).toBeLessThanOrEqual(1200);
+        expect(lienzo.height).toBe(360);
+      } finally {
+        raiz.style.removeProperty('display');
+        raiz.style.removeProperty('width');
+      }
+    });
   });
 
   describe('errores', () => {
@@ -500,6 +529,16 @@ describe('EscaparatePreinscripcionComponent', () => {
       expect(casillas().map((c) => c.checked)).toEqual([false, true, true]);
     });
 
+    it('compara los días sin tildes ni mayúsculas', async () => {
+      await crear();
+      const normalizar = (dia: string) => (component as unknown as { normalizarDia(d: string): string }).normalizarDia(dia);
+      expect(normalizar('Miércoles')).toBe('miercoles');
+      expect(normalizar('SÁBADO')).toBe('sabado');
+      expect(normalizar('miércoles')).toBe('miercoles');
+      expect(normalizar('Lunes')).toBe('lunes');
+      expect(normalizar('')).toBe('');
+    });
+
     it('preselecciona solo el turno enlazado (?deporte=&turnoId=) tras conocer edad y grupos compatibles', async () => {
       await crear('/preinscripcion?deporte=TAEKWONDO&turnoId=12');
       expect(component.form.controls.deporte.value).toBe('TAEKWONDO');
@@ -630,6 +669,93 @@ describe('EscaparatePreinscripcionComponent', () => {
       http.expectNone((r) => r.method === 'POST');
       expect(texto(q('#e-normas'))).toBe('Tienes que aceptar las normas.');
       expect(document.activeElement).toBe(q('.normas-contenido'));
+    });
+
+    it('cambiar de deporte tras aceptar las normas vuelve a pedir la aceptación y bloquea el envío', async () => {
+      await crear();
+      await rellenarAdulto();
+      expect(component.form.controls.aceptacionNormas.value).toBeTrue();
+      elegirDeporte('TAEKWONDO');
+      responderDeporte(
+        'TAEKWONDO',
+        [
+          {
+            id: 3,
+            rangoEdadMin: 18,
+            rangoEdadMax: 99,
+            turnos: [{ id: 21, diaSemana: 'Jueves', horaInicio: '20:00', horaFin: '21:00', completo: false }],
+          },
+        ],
+        NORMAS_LARGAS,
+      );
+      marcar('input[name=turnos]');
+      await fotograma();
+      pintar();
+      const casilla = q<HTMLInputElement>('#p-normas-ok')!;
+      expect(casilla.checked).toBeFalse();
+      expect(casilla.disabled).toBeTrue();
+      expect(component.form.controls.aceptacionNormas.value).toBeFalse();
+      enviar();
+      http.expectNone((r) => r.method === 'POST');
+      expect(texto(q('#e-normas'))).toBe('Tienes que aceptar las normas.');
+      expect(document.activeElement).toBe(q('.normas-contenido'));
+    });
+
+    it('con las normas aún cargando, el foco va a su caja y no se pierde', async () => {
+      await crear();
+      await rellenarAdulto();
+      elegirDeporte('TAEKWONDO');
+      enviar();
+      http.expectNone((r) => r.method === 'POST');
+      const caja = q('.normas')!;
+      expect(texto(caja)).toBe('Cargando normas…');
+      expect(document.activeElement).toBe(caja);
+      responderDeporte('TAEKWONDO', []);
+    });
+
+    it('Enter (envío implícito) sale por «Enviar», una sola vez y con las mismas guardas', async () => {
+      await crear();
+      const formulario = q<HTMLFormElement>('form')!;
+      const botonEnviar = q<HTMLButtonElement>('button[type=submit]')!;
+      // Enter en un campo pulsa el primer botón de envío del formulario: debe ser «Enviar», no «Borrar firma».
+      expect(formulario.querySelector('button:not([type=button])')).toBe(botonEnviar);
+      formulario.requestSubmit(botonEnviar);
+      pintar();
+      http.expectNone((r) => r.method === 'POST');
+      expect(texto(q('.aviso-faltan'))).toBe(AVISO_FALTAN);
+      await rellenarAdulto();
+      formulario.requestSubmit(botonEnviar);
+      pintar();
+      formulario.requestSubmit(botonEnviar);
+      pintar();
+      post().flush({ referencia: 'PRE-1', plazaAsignada: true, tokenDocumento: 't' });
+    });
+
+    it('un intento inválido tras un fallo quita el aviso del fallo', async () => {
+      await crear();
+      await rellenarAdulto();
+      enviar();
+      post().flush({ mensaje: 'Turno sin plaza.' }, { status: 400, statusText: 'Bad Request' });
+      pintar();
+      expect(q('.fallo')).not.toBeNull();
+      component.limpiarFirma();
+      pintar();
+      enviar();
+      http.expectNone((r) => r.method === 'POST');
+      expect(q('.fallo')).toBeNull();
+      expect(q('.mensaje-servidor')).toBeNull();
+      expect(texto(q('.aviso-faltan'))).toBe(AVISO_FALTAN);
+      expect(texto(q('#e-firma'))).toBe('Falta la firma.');
+    });
+
+    it('el servicio sin contexto deja el error al aviso global (otros llamadores, sin cambios)', async () => {
+      await crear();
+      TestBed.inject(PreinscripcionService).crear({ nombre: 'Ana' }, 'clave-1').subscribe();
+      const peticion = post();
+      expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeFalse();
+      expect(peticion.request.headers.get('Idempotency-Key')).toBe('clave-1');
+      expect(peticion.request.body).toEqual({ nombre: 'Ana' });
+      peticion.flush({});
     });
 
     it('enviando: botón deshabilitado con aria-busy y línea de estado; sin capa', async () => {

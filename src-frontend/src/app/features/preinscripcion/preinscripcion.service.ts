@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
 export interface ContenidoPreinscripcion {
@@ -31,7 +31,8 @@ export class PreinscripcionService {
  grupos(deporte:string,conSedesInactivas=false){return this.http.get<any[]>(`${this.base}/public/grupos/${deporte}`,{params:this.paramSedesInactivas(conSedesInactivas)});}
  /** Como {@link grupos}: el editor «Cambiar la asignación» del panel pide también las sedes inactivas. */
  turnos(deporte:string,conSedesInactivas=false){return this.http.get<any[]>(`${this.base}/public/turnos/${deporte}`,{params:this.paramSedesInactivas(conSedesInactivas)});}
- crear(data:any,idempotencyKey?:string){const headers=idempotencyKey?new HttpHeaders({'Idempotency-Key':idempotencyKey}):undefined;return this.http.post<any>(this.base,data,{headers});}
+ /** `context`: lo pasa quien pinta el fallo en su página (`ERROR_HANDLED_LOCALLY`); sin él, el aviso global de siempre. */
+ crear(data:any,idempotencyKey?:string,context?:HttpContext){const headers=idempotencyKey?new HttpHeaders({'Idempotency-Key':idempotencyKey}):undefined;return this.http.post<any>(this.base,data,{headers,context});}
  listar(filtros:Record<string,string>={},page=0,size=25){let params=new HttpParams().set('page',page).set('size',size);Object.entries(filtros).filter(([,v])=>v).forEach(([k,v])=>params=params.set(k,v));return this.http.get<{content:any[];page:number;size:number;totalElements:number;totalPages:number;first:boolean;last:boolean}>(this.base,{params});}
  /** `motivo` vacío o en blanco: el backend aplica {@link MOTIVO_CANCELACION_POR_DEFECTO}. */
  cancelar(ref:string,motivo=''){return this.http.post<void>(`${this.base}/${ref}/cancelar`,{motivo});}

@@ -1,18 +1,8 @@
-import {
-  AfterViewInit,
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  Injectable,
-  OnInit,
-  ViewChild,
-  inject,
-} from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpClient, HttpContext, HttpHandler } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
 
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
@@ -25,19 +15,7 @@ import { PageScrollService } from '../../../../servicios/generales/page-scroll.s
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
-
-/**
- * `HttpClient` del formulario: el envío (`POST`) lleva `ERROR_HANDLED_LOCALLY`, así que su fallo se pinta en la página
- * y no sale el diálogo global del interceptor. Las demás llamadas, como siempre. El servicio no cambia: se crea para
- * esta página con este cliente.
- */
-@Injectable()
-export class HttpConErrorEnPagina extends HttpClient {
-  override post(url: string, body: any, options?: any): Observable<any> {
-    const context: HttpContext = options?.context ?? new HttpContext();
-    return super.post(url, body, { ...options, context: context.set(ERROR_HANDLED_LOCALLY, true) });
-  }
-}
+import { TELEFONOS } from '../contacto/datos-contacto';
 
 /** Campos en el orden de la página: el foco va al primero que falle. */
 type Campo =
@@ -114,12 +92,6 @@ export const AVISO_SIN_NORMAS = 'No puedes enviar la solicitud hasta que se carg
   selector: 'app-escaparate-preinscripcion',
   standalone: true,
   imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent],
-  providers: [
-    {
-      provide: PreinscripcionService,
-      useFactory: () => new PreinscripcionService(new HttpConErrorEnPagina(inject(HttpHandler))),
-    },
-  ],
   templateUrl: './escaparate-preinscripcion.component.html',
   styleUrl: './escaparate-preinscripcion.component.scss',
 })
@@ -133,6 +105,11 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
 
   @ViewChild('firma') canvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('tituloResultado') tituloResultado?: ElementRef<HTMLElement>;
+
+  /** Teléfono del aviso de fallo: el primero de los datos de contacto de la escuela. */
+  readonly telefonoEscuela = TELEFONOS[0];
+  /** Máximo del selector de fecha de nacimiento (boceto): hoy, en hora local. Solo el atributo; la API exige @Past. */
+  readonly hoy = EscaparatePreinscripcionComponent.diaLocal(new Date());
 
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
@@ -398,7 +375,7 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
   private normalizarDia(dia: string): string {
     return (dia || '')
       .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
   }
 
@@ -444,6 +421,9 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
     ) {
       this.form.markAllAsTouched();
       this.intentado = true;
+      // El aviso de un fallo anterior no convive con los errores de este intento.
+      this.fallo = false;
+      this.error = '';
       this.mostrarAvisoFaltan();
       this.enfocarPrimerError();
       return;
@@ -453,7 +433,9 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
     this.error = '';
     this.enviando = true;
     const firmaBase64 = this.canvas!.nativeElement.toDataURL('image/png');
-    this.api.crear({ ...this.form.getRawValue(), firmaBase64 }, this.idempotencyKey).subscribe({
+    // El fallo del envío se pinta en la página: sin el diálogo global del interceptor. Las demás llamadas, como siempre.
+    const context = new HttpContext().set(ERROR_HANDLED_LOCALLY, true);
+    this.api.crear({ ...this.form.getRawValue(), firmaBase64 }, this.idempotencyKey, context).subscribe({
       next: (r) => {
         this.resultado = r;
         this.enviando = false;
@@ -610,6 +592,11 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
       ctx.lineCap = 'round';
       ctx.strokeStyle = '#172126';
     }
+  }
+
+  /** `AAAA-MM-DD` del día local (el `max` de un `input[type=date]`). */
+  private static diaLocal(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   private nuevaClaveIdempotencia(): string {
