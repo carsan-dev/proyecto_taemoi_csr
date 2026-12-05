@@ -247,7 +247,11 @@ h1:focus-visible { outline: 3px solid var(--pn-acento-borde); outline-offset: 2p
   .flot__op { transition: background-color var(--pn-transicion), border-color var(--pn-transicion); }
   .ver-caso { transition: background-color var(--pn-transicion), color var(--pn-transicion), border-color var(--pn-transicion); }
   .ver-caso .ver-caso__flecha { transition: transform var(--pn-transicion); }
-  .esq-vista i { animation: pulso 1.6s ease-in-out infinite; }
+}
+// La referencia al @keyframes va fuera de @media: Angular no la renombra dentro y la animación no correría.
+.esq-vista i { animation: pulso 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .esq-vista i { animation: none; }
 }
 @keyframes pulso { 50% { opacity: 0.55; } }
 
