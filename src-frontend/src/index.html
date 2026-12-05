@@ -19,6 +19,26 @@
   <title>Moi's Kim Do Umbrete | Taekwondo, Kickboxing, Pilates y Defensa Personal</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Primera carga de la web de Moiskimdo (boceto «fase2-movimiento», pieza 9): el fondo es azul desde el primer
+       pintado, sin el destello claro antes de que llegue la página. Solo en las rutas de la web (las que llevan
+       data.sinMarcoGlobal en app.routes.ts, menos el comodín); el panel, el acceso y el área de usuarios no casan y
+       quedan como siempre. La web por plantilla usa index-plantilla.html. El azul deja de aplicarse solo en cuanto se
+       pinta cualquier página: main#content ya tiene algo más que el router-outlet (la web trae su propio azul). Sin
+       soporte de :has la regla no vale y todo queda como antes. -->
+  <script>
+    (function () {
+      var ruta = location.pathname.replace(/\/+$/, '');
+      if (/^(\/(aljarafe|sevilla|taekwondo|kickboxing|pilates|defensa-personal-femenina|horarios|eventos|eventos\/[^/]+|contacto|politica-privacidad|politica-cookies|aviso-legal|tarifas|preinscripcion))?$/.test(ruta)) {
+        document.documentElement.classList.add('escaparate-carga');
+      }
+    })();
+  </script>
+  <style>
+    html.escaparate-carga:not(:has(#content > :not(router-outlet))),
+    html.escaparate-carga:not(:has(#content > :not(router-outlet))) body {
+      background: #1f5fbf;
+    }
+  </style>
   <meta name="description"
     content="Moi's Kim Do es tu escuela de artes marciales en Umbrete. Clases de taekwondo, kickboxing, pilates y defensa personal para ni&ntilde;os, j&oacute;venes y adultos.">
   <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1">
