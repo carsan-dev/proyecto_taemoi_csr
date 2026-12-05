@@ -15,14 +15,29 @@ import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cooki
 /** Marca de la sesión: la introducción ya se vio y no se repite hasta cerrar la pestaña. */
 export const CLAVE_INTRO_VISTA = 'moiskimdo.escaparate.intro-vista';
 
-/** Lo que dura la introducción entera (la hoja de estilos lleva los mismos tiempos). */
-export const DURACION_INTRO_MS = 1400;
+/** Lo que dura la introducción entera (la hoja de estilos lleva los mismos tiempos: el telón acaba a los 1720 ms). */
+export const DURACION_INTRO_MS = 1800;
+
+/** Con menos movimiento: la escena final, quieta, se funde en este tiempo (sin movimiento). */
+export const DURACION_INTRO_REDUCIDA_MS = 300;
 
 /** Lo que tarda en irse cuando se salta (toque, tecla, rueda o gesto). */
 export const DURACION_SALTO_MS = 120;
 
 /** Gestos que la saltan: cualquiera que diga «ya quiero ver la página». */
 const GESTOS_SALTAR = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+
+/** Una letra del nombre y su orden (escalona su salida por la máscara). */
+export interface LetraIntro {
+  readonly c: string;
+  readonly i: number;
+}
+
+/** «Moi's Kim Do», palabra a palabra y letra a letra, con el orden de cada letra en todo el nombre. */
+function letrasPorPalabra(nombre: string): readonly (readonly LetraIntro[])[] {
+  let i = 0;
+  return nombre.split(' ').map((p) => [...p].map((c) => ({ c, i: i++ })));
+}
 
 /** `navigator.connection` (Network Information API) aún no está en los tipos de TypeScript. */
 type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
@@ -50,12 +65,15 @@ function paginaDesplazada(): boolean {
 }
 
 /**
- * «Maki te recibe»: la primera vez en la sesión, una capa azul a pantalla completa en la que Maki entra con un rebote
- * suave y saluda sobre «Moi's Kim Do · Umbrete»; después el azul se abre como un telón y deja ver la portada, que se ha
- * cargado debajo desde el principio (la intro no retrasa la fachada). Dura 1,4 s, se salta con cualquier gesto y se
- * retira del DOM al acabar. No se muestra con menos movimiento, con ahorro de datos ni si se llega con la página ya
- * desplazada. Es decorativa: oculta a los lectores de pantalla y sin nada enfocable. Mientras está en pantalla retiene el
- * aviso de cookies, que sale al retirarse (sola o saltada).
+ * «Maki te recibe», variante A · Cinturón (boceto «fase2-texto-animado»): la primera vez en la sesión, una capa azul a
+ * pantalla completa en la que Maki entra con un rebote suave y saluda («¡Hola!»), «Moi's Kim Do» sale letra a letra por
+ * una máscara y se asienta con un golpe corto, y un cinturón negro se tiende desde los dos bordes hasta el centro, donde
+ * se forma el nudo y caen las puntas con un balanceo que se apaga; «Umbrete» se escribe debajo. El cinturón es el corte:
+ * el azul se abre hacia arriba y hacia abajo y deja ver la portada, que se ha cargado debajo desde el principio. Dura
+ * 1,8 s, se salta con cualquier gesto y se retira del DOM al acabar. Con menos movimiento es un fundido de 300 ms de la
+ * escena final, quieta. No se muestra con ahorro de datos ni si se llega con la página ya desplazada. Es decorativa:
+ * oculta a los lectores de pantalla y sin nada enfocable. Mientras está en pantalla retiene el aviso de cookies, que sale
+ * al retirarse (sola o saltada).
  */
 @Component({
   selector: 'app-escaparate-intro',
@@ -68,6 +86,11 @@ export class EscaparateIntroComponent implements OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly avisoCookies = inject(AvisoCookiesService);
 
+  /** El nombre, letra a letra. */
+  readonly palabras = letrasPorPalabra("Moi's Kim Do");
+  /** Con menos movimiento: fundido corto de la escena final, sin movimiento. */
+  readonly reducida: boolean;
+
   /** La capa está en el DOM. */
   readonly visible = signal(false);
   /** Se ha saltado: se desvanece en DURACION_SALTO_MS y deja pasar los toques. */
@@ -79,6 +102,7 @@ export class EscaparateIntroComponent implements OnDestroy {
 
   constructor() {
     const navegador = isPlatformBrowser(inject(PLATFORM_ID)) && typeof window !== 'undefined';
+    this.reducida = navegador && (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
     if (!navegador || !this.debeMostrarse()) {
       return;
     }
@@ -93,9 +117,8 @@ export class EscaparateIntroComponent implements OnDestroy {
   }
 
   private debeMostrarse(): boolean {
-    const consulta = (q: string) => globalThis.matchMedia?.(q).matches ?? false;
     const ahorroDatos = (globalThis.navigator as NavegadorConConexion | undefined)?.connection?.saveData === true;
-    return !consulta('(prefers-reduced-motion: reduce)') && !ahorroDatos && !paginaDesplazada() && !yaVista();
+    return !ahorroDatos && !paginaDesplazada() && !yaVista();
   }
 
   /** Ya pintada: arranca el reloj y escucha los gestos que la saltan (pasivos, fuera de la zona). */
@@ -109,7 +132,7 @@ export class EscaparateIntroComponent implements OnDestroy {
       }
     });
     this.escuchando = true;
-    this.temporizador = setTimeout(() => this.retirar(), DURACION_INTRO_MS);
+    this.temporizador = setTimeout(() => this.retirar(), this.reducida ? DURACION_INTRO_REDUCIDA_MS : DURACION_INTRO_MS);
   }
 
   private saltar(): void {

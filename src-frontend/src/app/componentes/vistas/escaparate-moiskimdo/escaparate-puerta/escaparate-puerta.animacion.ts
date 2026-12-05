@@ -502,8 +502,11 @@ export function capaEn(escena: Escena, f: Fotograma, x: number, y: number): 'fac
 
 /** Valores del texto del héroe para un progreso dado. */
 export interface EstadoTexto {
-  /** «Pasa al tatami.»: se desvanece subiendo (px). */
-  titular: { opacidad: number; desplazamiento: number };
+  /**
+   * «Pasa al tatami.»: se desvanece subiendo (px). Antes, al empezar a bajar, sus letras separadas se juntan (`junta`,
+   * 0 separadas → 1 juntas) y crece hasta `escala` (boceto «fase2-texto-animado», scroll de la home).
+   */
+  titular: { opacidad: number; desplazamiento: number; junta: number; escala: number };
   /** «Baja para entrar ↓». */
   aviso: { opacidad: number };
   /** El nombre de la escuela y el lugar, al final. */
@@ -520,12 +523,19 @@ export function tramo(p: number, a: number, b: number): number {
   return suavizar(recortar((p - a) / (b - a)));
 }
 
+/** Progreso en el que las letras del titular ya están juntas (el titular se va del todo a los 0,15). */
+export const FIN_JUNTA_TITULAR = 0.1;
+/** Lo que crece el titular al juntarse. */
+export const CRECE_TITULAR = 0.12;
+
 export function estadoTexto(progreso: number): EstadoTexto {
   const p = recortar(progreso);
   const salida = tramo(p, 0, 0.15);
+  // Va pegado al scroll, lineal: si se para, se para; si se sube, deshace.
+  const junta = recortar(p / FIN_JUNTA_TITULAR);
   const nombre = tramo(p, 0.82, 1);
   return {
-    titular: { opacidad: 1 - salida, desplazamiento: -24 * salida || 0 },
+    titular: { opacidad: 1 - salida, desplazamiento: -24 * salida || 0, junta, escala: 1 + CRECE_TITULAR * junta },
     aviso: { opacidad: 1 - salida },
     nombre: { opacidad: nombre, escala: 1 + 0.06 * (1 - nombre) },
   };

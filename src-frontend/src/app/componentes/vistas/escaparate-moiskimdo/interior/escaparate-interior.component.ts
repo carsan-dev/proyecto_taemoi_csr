@@ -5,6 +5,7 @@ import {
   ElementRef,
   NgZone,
   afterNextRender,
+  computed,
   inject,
   input,
   signal,
@@ -15,6 +16,7 @@ import { EscaparateBarraReservaComponent } from '../escaparate-barra-reserva/esc
 import { EscaparateCabeceraComponent } from '../escaparate-cabecera/escaparate-cabecera.component';
 import { EscaparatePieComponent } from '../escaparate-pie/escaparate-pie.component';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
+import { AlVerDirective } from '../texto-animado/al-ver';
 import { marcarWeb } from '../marca-web';
 import { EnlaceCierre, EscaparateCierreComponent } from './escaparate-cierre.component';
 import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
@@ -41,7 +43,13 @@ export const HOJAS_QUE_SE_CUELGAN = 3;
 @Component({
   selector: 'app-escaparate-interior',
   standalone: true,
-  imports: [EscaparateCabeceraComponent, EscaparateCierreComponent, EscaparatePieComponent, EscaparateBarraReservaComponent],
+  imports: [
+    EscaparateCabeceraComponent,
+    EscaparateCierreComponent,
+    EscaparatePieComponent,
+    EscaparateBarraReservaComponent,
+    AlVerDirective,
+  ],
   providers: [{ provide: EscaparateReservaService, useClass: EscaparateReservaInteriorService }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-interior.component.html',
@@ -75,6 +83,9 @@ export class EscaparateInteriorComponent {
   readonly barraReserva = input(true);
   /** Cierre con la clase gratis (los textos legales no lo llevan: tras el contenido va el pie). */
   readonly conCierre = input(true);
+
+  /** Las palabras del h1, cada una en su máscara (el texto entero va en `aria-label`). */
+  readonly palabrasTitulo = computed(() => this.titulo().trim().split(/\s+/).filter(Boolean));
 
   readonly barraVisible = signal(false);
 

@@ -1,10 +1,31 @@
 @if (visible()) {
-  <div class="intro" [class.saltando]="saltando()" aria-hidden="true">
-    <div class="telon izquierda"></div>
-    <div class="telon derecha"></div>
-    <div class="contenido">
-      <div class="maki"><img src="assets/media/escaparate/maki-saludar-3d.webp" alt="" width="512" height="512" /></div>
-      <p class="lema">Moi's Kim Do · Umbrete</p>
+  <div class="intro" [class.saltando]="saltando()" [class.reducida]="reducida" aria-hidden="true">
+    <!-- Las dos mitades del azul, separadas por el cinturón. Todo lo de arriba viaja con la mitad de arriba. -->
+    <div class="mitad arriba">
+      <div class="grupo-arriba">
+        <div class="maki-hola">
+          <div class="maki"><img src="assets/media/escaparate/maki-saludar-3d.webp" alt="" width="512" height="512" /></div>
+          <p class="hola"><span class="escribe">¡Hola!</span></p>
+        </div>
+        <p class="nombre-intro">
+          @for (palabra of palabras; track $index) {<span class="palabra-l">@for (l of palabra; track l.i) {<span class="mascara"><span class="letra" [style.--i]="l.i">{{ l.c }}</span></span>}</span>@if (!$last) {{{ ' ' }}}}
+        </p>
+      </div>
+    </div>
+    <div class="mitad abajo">
+      <div class="grupo-abajo">
+        <p class="lugar"><span class="escribe">Umbrete</span></p>
+      </div>
+    </div>
+    <!-- El cinturón negro: la banda se tiende desde los dos bordes hasta el centro, allí se forma el nudo y caen las puntas. -->
+    <div class="cinturon-intro">
+      <div class="banda-intro izq"></div>
+      <div class="banda-intro der"></div>
+      <svg class="nudo-intro" viewBox="40 8 104 118" focusable="false">
+        <polygon class="punta izq" points="66,50 96,50 74,124 44,118" />
+        <polygon class="punta der" points="84,50 114,50 140,118 110,124" />
+        <g class="lazada"><rect class="nudo" x="62" y="8" width="56" height="52" rx="9" /><path class="diagonal" d="M70 14 110 54" /></g>
+      </svg>
     </div>
   </div>
 }

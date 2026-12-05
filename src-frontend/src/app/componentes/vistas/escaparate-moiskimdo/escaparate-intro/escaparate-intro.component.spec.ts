@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import {
   CLAVE_INTRO_VISTA,
   DURACION_INTRO_MS,
+  DURACION_INTRO_REDUCIDA_MS,
   DURACION_SALTO_MS,
   EscaparateIntroComponent,
 } from './escaparate-intro.component';
@@ -45,7 +46,7 @@ describe('EscaparateIntroComponent', () => {
     }
   });
 
-  it('se muestra en la primera visita: capa oculta a lectores, Maki decorativo y «Moi\'s Kim Do · Umbrete»', fakeAsync(() => {
+  it('se muestra en la primera visita: capa oculta a lectores, Maki decorativo, «¡Hola!», el nombre y «Umbrete»', fakeAsync(() => {
     const { fixture, raiz } = montar();
     const intro = capa(raiz);
     expect(intro).not.toBeNull();
@@ -53,7 +54,9 @@ describe('EscaparateIntroComponent', () => {
     const maki = intro!.querySelector('img') as HTMLImageElement;
     expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-saludar-3d.webp');
     expect(maki.getAttribute('alt')).toBe('');
-    expect(intro!.textContent?.trim()).toBe("Moi's Kim Do · Umbrete");
+    expect(intro!.querySelector('.hola')!.textContent!.trim()).toBe('¡Hola!');
+    expect(intro!.querySelector('.nombre-intro')!.textContent!.trim()).toBe("Moi's Kim Do");
+    expect(intro!.querySelector('.lugar')!.textContent!.trim()).toBe('Umbrete');
     expect(intro!.querySelectorAll('button, a, [tabindex]').length).withContext('nada enfocable').toBe(0);
     expect(sessionStorage.getItem(CLAVE_INTRO_VISTA)).withContext('queda marcada como vista').toBe('1');
     fixture.destroy();
@@ -71,7 +74,7 @@ describe('EscaparateIntroComponent', () => {
     // Viewport sin barras de desplazamiento: es lo que cubre una capa fija con inset 0.
     expect(caja.width).withContext('ancho del viewport').toBe(document.documentElement.clientWidth);
     expect(caja.height).withContext('alto del viewport').toBe(document.documentElement.clientHeight);
-    const telon = intro.querySelector<HTMLElement>('.telon.izquierda')!;
+    const telon = intro.querySelector<HTMLElement>('.mitad.arriba')!;
     expect(getComputedStyle(telon).position).withContext('el telón azul también tiene sus estilos').toBe('absolute');
     fixture.destroy();
   }));
@@ -83,11 +86,37 @@ describe('EscaparateIntroComponent', () => {
     expect(raiz.querySelector('img')).withContext('ni siquiera pide a Maki').toBeNull();
   }));
 
-  it('no se muestra con menos movimiento', fakeAsync(() => {
+  it(`con menos movimiento es un fundido corto de la escena final, quieta (${DURACION_INTRO_REDUCIDA_MS} ms)`, fakeAsync(() => {
     menosMovimiento = true;
-    const { raiz } = montar();
+    const { fixture, raiz } = montar();
+    const intro = capa(raiz)!;
+    expect(intro).not.toBeNull();
+    expect(intro.classList).toContain('reducida');
+    const letra = intro.querySelector<HTMLElement>('.letra')!;
+    expect(getComputedStyle(letra).animationName).withContext('sin movimiento').toBe('none');
+    expect(getComputedStyle(intro).animationName).toContain('fundido-salida');
+    tick(DURACION_INTRO_REDUCIDA_MS - 1);
+    fixture.detectChanges();
+    expect(capa(raiz)).not.toBeNull();
+    tick(1);
+    fixture.detectChanges();
     expect(capa(raiz)).toBeNull();
-    expect(sessionStorage.getItem(CLAVE_INTRO_VISTA)).toBeNull();
+  }));
+
+  it('variante A · Cinturón: dos mitades del azul, la banda en dos mitades que se encuentran, nudo y dos puntas', fakeAsync(() => {
+    const { fixture, raiz } = montar();
+    const intro = capa(raiz)!;
+    expect(intro.querySelectorAll('.mitad').length).toBe(2);
+    expect(intro.querySelectorAll('.banda-intro.izq, .banda-intro.der').length).toBe(2);
+    expect(intro.querySelector('.nudo-intro .lazada')).not.toBeNull();
+    expect(intro.querySelectorAll('.nudo-intro .punta').length).toBe(2);
+    const letras = Array.from(intro.querySelectorAll<HTMLElement>('.letra'));
+    expect(letras.map((l) => l.textContent).join('')).toBe("Moi'sKimDo");
+    expect(letras.map((l) => l.style.getPropertyValue('--i'))).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    expect(getComputedStyle(intro.querySelector('.lazada')!).animationDelay)
+      .withContext('el nudo, cuando la banda llega al centro (120 + 500 ms)')
+      .toBe('0.62s');
+    fixture.destroy();
   }));
 
   it('no se muestra con ahorro de datos', fakeAsync(() => {
@@ -118,8 +147,8 @@ describe('EscaparateIntroComponent', () => {
     expect(capa(raiz)).toBeNull();
   }));
 
-  it(`se retira sola al acabar (${DURACION_INTRO_MS} ms, no más de 1,5 s) y no deja nodos`, fakeAsync(() => {
-    expect(DURACION_INTRO_MS).toBeLessThanOrEqual(1500);
+  it(`se retira sola al acabar (${DURACION_INTRO_MS} ms, no más de 1,8 s) y no deja nodos`, fakeAsync(() => {
+    expect(DURACION_INTRO_MS).toBeLessThanOrEqual(1800);
     const { fixture, raiz } = montar();
     tick(DURACION_INTRO_MS - 1);
     fixture.detectChanges();
@@ -177,13 +206,8 @@ describe('EscaparateIntroComponent', () => {
       expect(enEspera()).toBeFalse();
     }));
 
-    it('sin intro (segunda visita o menos movimiento) no lo retiene nunca', fakeAsync(() => {
+    it('sin intro (segunda visita) no lo retiene nunca', fakeAsync(() => {
       sessionStorage.setItem(CLAVE_INTRO_VISTA, '1');
-      montar();
-      expect(enEspera()).toBeFalse();
-      TestBed.resetTestingModule();
-      sessionStorage.removeItem(CLAVE_INTRO_VISTA);
-      menosMovimiento = true;
       montar();
       expect(enEspera()).toBeFalse();
     }));

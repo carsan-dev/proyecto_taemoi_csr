@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
+import { BarajarCifraDirective } from '../texto-animado/barajar-cifra';
 import { DESCUENTOS, DESCUENTOS_CONDICIONES, TARIFAS } from './tarifas';
 
 interface Pregunta {
@@ -51,7 +52,7 @@ export const PREGUNTAS: readonly Pregunta[] = [
 @Component({
   selector: 'app-escaparate-tarifas',
   standalone: true,
-  imports: [RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent],
+  imports: [RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent, BarajarCifraDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-tarifas.component.html',
   styleUrl: './escaparate-tarifas.component.scss',

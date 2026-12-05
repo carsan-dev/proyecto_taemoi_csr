@@ -228,10 +228,19 @@ $e-sale: cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
-// Subrayado que crece (pieza 3), solo en enlaces de una línea: `::after` es la barra de 2 px que crece desde la
-// izquierda en 160 ms al pasar el ratón y se recoge en 120 ms; con `$fino`, `::before` es el subrayado de 1 px de
-// siempre (en el menú no hay). Con `$actual`, el enlace de la página actual la lleva puesta. Con movimiento reducido la
-// barra aparece con un fundido de 100 ms.
+// Trazos a mano (boceto «fase2-texto-animado»): dos curvas que se alternan para que no todos los subrayados sean iguales.
+// Se pintan como máscara del color del texto (`currentColor`), con el grosor fijo en pantalla.
+@function _trazo-mano($d) {
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='#{$d}' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+$trazo-mano-a: _trazo-mano('M1 6.2 C 20 3.6, 52 7.6, 99 4.2');
+$trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
+
+// Subrayado a mano (boceto «fase2-texto-animado», cursor; sustituye a la barra recta de la pieza 3), solo en enlaces
+// de una línea: `::after` es un trazo a mano que se dibuja de izquierda a derecha en 220 ms (curva de entrada) al pasar
+// el ratón y se recoge en 140 ms (curva de salida); con `$fino`, `::before` es el subrayado de 1 px de siempre (en el
+// menú no hay). Con `$actual`, el enlace de la página actual lo lleva puesto. Con movimiento reducido aparece sin
+// dibujarse, con un fundido de 100 ms.
 @mixin subrayado-crece($selector, $fino: true, $actual: false) {
   #{$selector} {
     position: relative;
@@ -252,30 +261,35 @@ $e-sale: cubic-bezier(0.4, 0, 1, 1);
   #{$selector}::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 4px;
-    height: 2px;
+    left: -3px;
+    right: -3px;
+    bottom: 1px;
+    height: 9px;
     background: currentColor;
+    -webkit-mask: $trazo-mano-a 0 0 / 100% 100% no-repeat;
+    mask: $trazo-mano-a 0 0 / 100% 100% no-repeat;
     pointer-events: none;
-    transform: scaleX(0);
-    transform-origin: left center;
-    transition: transform 120ms $e-sale;
+    clip-path: inset(-6px 100% -6px 0);
+    transition: clip-path 140ms $e-sale;
+  }
+  #{$selector}:nth-child(even)::after {
+    -webkit-mask-image: $trazo-mano-b;
+    mask-image: $trazo-mano-b;
   }
   @media (hover: hover) and (pointer: fine) {
     #{$selector}:hover::after {
-      transform: scaleX(1);
-      transition: transform 160ms $e-entra;
+      clip-path: inset(-6px);
+      transition: clip-path 220ms $e-entra;
     }
   }
   @if $actual {
     #{$selector}[aria-current='page']::after {
-      transform: scaleX(1);
+      clip-path: inset(-6px);
     }
   }
   @media (prefers-reduced-motion: reduce) {
     #{$selector}::after {
-      transform: none;
+      clip-path: none;
       opacity: 0;
       transition: opacity 100ms linear !important;
     }
@@ -287,6 +301,74 @@ $e-sale: cubic-bezier(0.4, 0, 1, 1);
     @if $actual {
       #{$selector}[aria-current='page']::after {
         opacity: 1;
+      }
+    }
+  }
+}
+
+// Trazo a mano que se dibuja (boceto «fase2-texto-animado», manuscrita y trazos): los `path` llevan `pathLength="1"` y
+// el contenedor `escaparateAlVer` (que pone `espera` y luego `en-vista`). Se dibuja una vez con `stroke-dashoffset`. Sin
+// JS o con menos movimiento, el trazo se ve entero y quieto.
+@mixin trazo-dibuja($selector, $duracion, $retardo: 0ms) {
+  @keyframes trazo-dibuja {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  #{$selector} path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .espera #{$selector} path,
+    .espera#{$selector} path {
+      stroke-dashoffset: 1;
+    }
+    .en-vista #{$selector} path {
+      animation: trazo-dibuja $duracion cubic-bezier(0.45, 0, 0.2, 1) $retardo both;
+    }
+  }
+}
+
+// Texto que rueda en los botones «Clase gratis» y «Pide tu clase gratis» (boceto «fase2-texto-animado», cursor): al
+// pasar el ratón, el texto sube y sale y el mismo texto entra desde abajo en 260 ms; al salir, 180 ms. Marcado:
+// `<span class="rueda" data-rueda="Texto"><span class="rueda-a">Texto</span></span>`. La copia es contenido generado
+// con texto alternativo vacío: el botón se llama igual y su texto no cambia. Solo con ratón; con menos movimiento, quieto.
+@mixin rueda($boton: '.boton') {
+  .rueda {
+    display: inline-grid;
+    overflow: clip;
+    padding: 0.12em 0;
+    margin: -0.12em 0;
+  }
+  .rueda-a,
+  .rueda::after {
+    grid-area: 1 / 1;
+  }
+  .rueda::after {
+    content: attr(data-rueda);
+    content: attr(data-rueda) / '';
+    visibility: hidden;
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .rueda::after {
+      visibility: visible;
+      transform: translateY(125%);
+    }
+    .rueda-a,
+    .rueda::after {
+      transition: transform 180ms $e-sale;
+    }
+    #{$boton}:hover {
+      .rueda-a {
+        transform: translateY(-125%);
+      }
+      .rueda::after {
+        transform: translateY(0);
+      }
+      .rueda-a,
+      .rueda::after {
+        transition: transform 260ms $e-entra;
       }
     }
   }

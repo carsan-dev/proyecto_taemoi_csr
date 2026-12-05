@@ -91,6 +91,25 @@ dd {
   .mes {
     font-weight: 700;
   }
+  // Barajado (boceto «fase2-texto-animado»): la cifra falsa va encima de la real, que se vuelve transparente pero sigue
+  // en el árbol accesible. Cifras de ancho fijo: no se mueve nada.
+  .baraja {
+    position: relative;
+    display: inline-block;
+  }
+  .falsa {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+  .barajando {
+    .real {
+      color: transparent;
+    }
+    .falsa {
+      display: block;
+    }
+  }
 }
 // Rótulo a mano sobre cinta amarilla, como las notas de la home.
 .etiqueta-mano {

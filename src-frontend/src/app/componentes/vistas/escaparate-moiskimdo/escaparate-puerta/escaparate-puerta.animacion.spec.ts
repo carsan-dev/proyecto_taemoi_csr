@@ -483,7 +483,7 @@ describe('escaparate-puerta.animacion', () => {
 
   describe('estadoTexto', () => {
     it('el titular y la pista se van al empezar; el nombre llega al final', () => {
-      expect(estadoTexto(0).titular).toEqual({ opacidad: 1, desplazamiento: 0 });
+      expect(estadoTexto(0).titular).toEqual({ opacidad: 1, desplazamiento: 0, junta: 0, escala: 1 });
       expect(estadoTexto(0).aviso.opacidad).toBe(1);
       expect(estadoTexto(0).nombre.opacidad).toBe(0);
       expect(estadoTexto(0.15).titular.opacidad).toBe(0);
@@ -491,6 +491,16 @@ describe('escaparate-puerta.animacion', () => {
       expect(estadoTexto(0.8).nombre.opacidad).toBe(0);
       expect(estadoTexto(1).nombre).toEqual({ opacidad: 1, escala: 1 });
       expect(estadoTexto(2)).toEqual(estadoTexto(1));
+    });
+
+    it('«PASA AL TATAMI.» arranca con las letras separadas, se junta y crece un 12 % al empezar a bajar', () => {
+      expect(estadoTexto(0).titular.junta).toBe(0);
+      expect(estadoTexto(0.05).titular.junta).toBeGreaterThan(0);
+      expect(estadoTexto(0.05).titular.junta).toBeLessThan(1);
+      expect(estadoTexto(0.05).titular.opacidad).withContext('se lee mientras se junta').toBeGreaterThan(0.5);
+      expect(estadoTexto(0.1).titular.junta).toBe(1);
+      expect(estadoTexto(0.1).titular.escala).toBeCloseTo(1.12, 5);
+      expect(estadoTexto(1).titular).toEqual(jasmine.objectContaining({ junta: 1, escala: 1.12 }));
     });
 
     it('mientras se ve algo de la fachada, el nombre aún no aparece', () => {

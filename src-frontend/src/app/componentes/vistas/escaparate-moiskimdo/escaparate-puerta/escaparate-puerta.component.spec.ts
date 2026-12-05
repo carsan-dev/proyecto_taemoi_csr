@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
@@ -92,6 +93,20 @@ describe('EscaparatePuertaComponent', () => {
     expect(raiz.textContent).toContain('Pasa al tatami.');
     expect(raiz.querySelector('button')?.textContent?.trim()).toBe('Pide tu clase gratis');
     expect(raiz.textContent).toContain('Baja para entrar ↓');
+  });
+
+  it('el titular se lee entero (texto oculto) y sus letras sueltas, colocadas respecto al centro de su línea, son decorativas', () => {
+    const { raiz } = montar();
+    const a = capa(raiz, '.texto-a .a');
+    expect(a.querySelector('.vh')!.textContent).toBe('Pasa al tatami.');
+    const escala = a.querySelector<HTMLElement>('.a-escala')!;
+    expect(escala.getAttribute('aria-hidden')).toBe('true');
+    const letras = Array.from(escala.querySelectorAll<HTMLElement>('.letra-j'));
+    expect(letras.map((l) => l.textContent).join('')).toBe('Pasaaltatami.');
+    TestBed.inject(ApplicationRef).tick();
+    const d = letras.map((l) => Number(l.style.getPropertyValue('--d')));
+    expect(Math.min(...d)).toBe(-0.5);
+    expect(Math.max(...d)).toBe(0.5);
   });
 
   it('la fachada es un <picture> nítido y prioritario: fuentes de escritorio y de móvil con srcset y sizes', () => {
@@ -191,6 +206,9 @@ describe('EscaparatePuertaComponent', () => {
     componente.pintar(1);
     expect(capa(raiz, '.texto-a').style.opacity).toBe('0');
     expect(capa(raiz, '.texto-a').style.transform).toBe('translateY(-24px)');
+    // Las letras del titular, ya juntas y crecidas un 12 %.
+    expect(capa(raiz, '.a-escala').style.getPropertyValue('--j')).toBe('0');
+    expect(capa(raiz, '.a-escala').style.transform).toBe('scale(1.12)');
     expect(capa(raiz, '.aviso').style.opacity).toBe('0');
     expect(capa(raiz, '.fachada').style.opacity).toBe('0');
     expect(capa(raiz, '.umbral').style.opacity).toBe('0');

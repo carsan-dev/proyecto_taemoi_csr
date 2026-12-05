@@ -69,7 +69,15 @@
     <div class="vineta" aria-hidden="true"></div>
     <div class="velo-arriba" aria-hidden="true"></div>
     <div class="velo" aria-hidden="true"></div>
-    <div class="texto texto-a" #titular><p class="a">Pasa al tatami.</p></div>
+    <!-- «Pasa al tatami.»: se lee entero (texto oculto); las letras sueltas, que se juntan al bajar, son decorativas. -->
+    <div class="texto texto-a" #titular>
+      <p class="a">
+        <span class="vh">Pasa al tatami.</span
+        ><span class="a-escala" aria-hidden="true" #letrasTitular
+          >@for (palabra of palabrasTitular; track $index) {<span class="palabra-l">@for (c of palabra; track $index) {<span class="letra-j">{{ c }}</span>}</span>@if (!$last) {{{ ' ' }}}}</span
+        >
+      </p>
+    </div>
     <!-- El h1 de la página: siempre en el árbol accesible, aunque a la vista aparezca al final del recorrido. -->
     <div class="texto texto-b" #nombre>
       <h1 class="nombre">Moi's Kim Do</h1>
@@ -77,7 +85,7 @@
     </div>
     <div class="cta" #cta>
       <div class="entrada-cta">
-        <button type="button" class="boton" (click)="pedirClase()">Pide tu clase gratis</button>
+        <button type="button" class="boton" (click)="pedirClase()"><span class="rueda" data-rueda="Pide tu clase gratis"><span class="rueda-a">Pide tu clase gratis</span></span></button>
       </div>
       <p class="aviso" #aviso><span class="vaiven">Baja para entrar ↓</span></p>
     </div>

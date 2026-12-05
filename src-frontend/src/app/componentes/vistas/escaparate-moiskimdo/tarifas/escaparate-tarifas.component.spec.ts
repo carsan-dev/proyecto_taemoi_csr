@@ -39,6 +39,20 @@ describe('EscaparateTarifasComponent', () => {
     ]);
   });
 
+  it('las cifras barajan sin que el lector de pantalla oiga dígitos falsos: el importe real siempre en el DOM', () => {
+    const cifras = todos('.cifra');
+    expect(cifras.length).toBe(5);
+    for (const c of cifras) {
+      const caja = c.querySelector<HTMLElement>('[escaparateBarajarCifra]');
+      expect(caja).withContext('caja que baraja').not.toBeNull();
+      expect(caja!.querySelector('.real')!.textContent).toMatch(/^\d+$/);
+      const falsa = caja!.querySelector<HTMLElement>('.falsa')!;
+      expect(falsa.getAttribute('aria-hidden')).toBe('true');
+      expect(falsa.textContent).withContext('vacía fuera del barajado').toBe('');
+    }
+    expect(texto(cifras[0])).toBe('30 €');
+  });
+
   it('«Más popular» solo en taekwondo infantil', () => {
     const etiquetas = todos('.etiqueta-mano');
     expect(etiquetas.length).toBe(1);

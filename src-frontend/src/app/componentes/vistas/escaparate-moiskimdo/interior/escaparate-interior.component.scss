@@ -113,3 +113,34 @@
     animation: fundido 100ms linear both;
   }
 }
+
+// Revelado del h1 (boceto «fase2-texto-animado», títulos): cada palabra sale de debajo de su propia máscara en 560 ms
+// con la curva de entrada, 50 ms entre palabras (tope: 8 palabras, 350 ms). Una sola vez, cuando el título asoma un
+// 20 %. El estado oculto (`espera`) lo pone el script: sin JS o con menos movimiento, el título se ve quieto.
+// El relleno y el margen negativo de la máscara se compensan: la caja no cambia de tamaño y no mueve nada.
+.revela-palabras {
+  .mascara {
+    display: inline-block;
+    overflow: clip;
+    vertical-align: top;
+    padding: 0.12em 0.08em 0.22em;
+    margin: -0.12em -0.08em -0.22em;
+  }
+  .trozo {
+    display: inline-block;
+  }
+}
+@keyframes sale-de-mascara {
+  from {
+    transform: translateY(1.35em);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .revela-palabras.espera .trozo {
+    transform: translateY(1.35em);
+  }
+  .revela-palabras.en-vista .trozo {
+    animation: sale-de-mascara 560ms $e-entra both;
+    animation-delay: calc(min(var(--i, 0), 7) * 50ms);
+  }
+}

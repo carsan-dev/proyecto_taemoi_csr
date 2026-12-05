@@ -12,18 +12,20 @@
 @include icono;
 @include deportes-identidad;
 @include sin-movimiento;
+@include rueda;
 
-// Menú de escritorio (pieza 3): la barra de 2 px crece al pasar el ratón; la página actual la lleva puesta. «Clases»
-// la lleva también abierto y en una página de deporte; subraya la palabra, no la flecha.
+// Menú de escritorio (boceto «fase2-texto-animado», cursor): el trazo a mano se dibuja al pasar el ratón; la página
+// actual lo lleva puesto. «Clases» lo lleva también abierto y en una página de deporte; subraya la palabra, no la flecha.
 @media (min-width: $bp-escritorio) {
   @include subrayado-crece('.menu > a', $fino: false, $actual: true);
   @include subrayado-crece('.clases-boton', $fino: false);
   .clases-boton::after {
-    right: 24px;
+    right: 23px;
   }
   .clases-boton[aria-expanded='true']::after,
   .clases-boton.es-actual::after {
-    transform: scaleX(1);
+    clip-path: inset(-6px);
+    transition: clip-path 220ms $e-entra;
   }
   @media (prefers-reduced-motion: reduce) {
     .clases-boton[aria-expanded='true']::after,
@@ -263,6 +265,26 @@
   .icono {
     width: 20px;
     height: 20px;
+  }
+}
+
+// Sellos de «Clases» (boceto «fase2-texto-animado», cursor): al pasar el ratón por un deporte, su sello gira −16° y
+// vuelve en 360 ms (ease-in-out), una vez, sin quedarse girado. En táctil, mientras se pulsa, −10° en 100 ms. Con menos
+// movimiento, quieto.
+@keyframes giro-sello {
+  40% {
+    transform: rotate(-16deg);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .clases-lista a:hover .sello {
+    animation: giro-sello 360ms ease-in-out;
+  }
+}
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .clases-movil-lista a:active .sello {
+    transform: rotate(-10deg);
+    transition: transform 100ms $e-entra;
   }
 }
 

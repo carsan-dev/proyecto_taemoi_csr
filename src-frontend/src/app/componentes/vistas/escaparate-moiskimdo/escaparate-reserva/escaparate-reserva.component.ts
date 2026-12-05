@@ -10,6 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
+import { AlVerDirective } from '../texto-animado/al-ver';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
 
 /**
@@ -20,7 +21,7 @@ import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formu
 @Component({
   selector: 'app-escaparate-reserva',
   standalone: true,
-  imports: [RouterLink, EscaparateReservaFormularioComponent],
+  imports: [RouterLink, EscaparateReservaFormularioComponent, AlVerDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-reserva.component.html',
   styleUrl: './escaparate-reserva.component.scss',

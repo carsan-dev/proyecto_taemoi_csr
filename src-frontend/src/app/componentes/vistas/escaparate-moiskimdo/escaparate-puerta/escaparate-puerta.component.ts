@@ -40,6 +40,9 @@ const ESPERA_REPOSO_MS = 1500;
 export type PasoPuerta = keyof FotosListas;
 const PASOS: readonly PasoPuerta[] = ['umbral', 'tatami'];
 
+/** El titular, palabra a palabra y letra a letra (las letras se juntan al bajar). */
+const TITULAR = 'Pasa al tatami.';
+
 /** Redondeo para no escribir en el estilo decimales que no se ven. */
 const redondear = (v: number, decimales: number) => {
   const f = 10 ** decimales;
@@ -95,12 +98,18 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private readonly penumbra = viewChild.required<ElementRef<HTMLElement>>('penumbra');
   private readonly destello = viewChild.required<ElementRef<HTMLElement>>('destello');
   private readonly titular = viewChild.required<ElementRef<HTMLElement>>('titular');
+  private readonly letrasTitular = viewChild.required<ElementRef<HTMLElement>>('letrasTitular');
   private readonly nombre = viewChild.required<ElementRef<HTMLElement>>('nombre');
   private readonly aviso = viewChild.required<ElementRef<HTMLElement>>('aviso');
   private readonly cta = viewChild.required<ElementRef<HTMLElement>>('cta');
 
   /** Con menos movimiento o ahorro de datos: la fachada fija, sin recorrido ni fotos del interior. */
   readonly sinRecorrido: boolean;
+  /** Las letras de «Pasa al tatami.», por palabras. */
+  readonly palabrasTitular: readonly (readonly string[])[] = TITULAR.split(' ').map((p) => [...p]);
+  /** Ancho para el que se colocaron las letras del titular (si cambia, cambian las líneas). */
+  private anchoLetras = -1;
+
   /** Cuántas fotos del interior se han pedido ya (0–2, en orden: umbral, tatami). */
   readonly pedidas = signal(0);
   /** Las fotos del interior que ya han llegado. */
@@ -137,7 +146,12 @@ export class EscaparatePuertaComponent implements OnDestroy {
         this.pedidas.set(PASOS.length);
         afterNextRender(() => this.colocarInteriorFijo());
       } else {
-        afterNextRender(() => this.pedirFotosTrasCarga());
+        afterNextRender(() => {
+          this.colocarLetrasTitular();
+          // Con la letra buena las líneas pueden cambiar: se vuelven a colocar al cargar las fuentes.
+          globalThis.document?.fonts?.ready.then(() => !this.destruido && this.colocarLetrasTitular());
+          this.pedirFotosTrasCarga();
+        });
       }
     }
   }
@@ -245,6 +259,28 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.pintarPlano(this.tatami()?.nativeElement.style, f.tatami, SIN_BASE);
   }
 
+  /**
+   * Coloca cada letra del titular respecto al centro de SU línea (`--d`, de −0,5 a 0,5): arriba del todo están
+   * separadas hasta 0,8 em en los extremos y se juntan al bajar (boceto «fase2-texto-animado»). Primero lee, luego escribe.
+   */
+  private colocarLetrasTitular(): void {
+    const caja = this.letrasTitular().nativeElement;
+    const letras = Array.from(caja.querySelectorAll<HTMLElement>('.letra-j'));
+    for (const l of letras) {
+      l.style.removeProperty('--d');
+    }
+    const lineas = new Map<number, HTMLElement[]>();
+    for (const l of letras) {
+      const y = Math.round(l.offsetTop);
+      lineas.set(y, [...(lineas.get(y) ?? []), l]);
+    }
+    for (const fila of lineas.values()) {
+      const n = fila.length;
+      fila.forEach((l, i) => l.style.setProperty('--d', n > 1 ? (i / (n - 1) - 0.5).toFixed(3) : '0'));
+    }
+    this.anchoLetras = this.anchoEscenario;
+  }
+
   /** Tras la carga de la página (sin competir con la fachada), en el primer reposo del navegador. */
   private pedirFotosTrasCarga(): void {
     if (this.destruido) {
@@ -313,6 +349,9 @@ export class EscaparatePuertaComponent implements OnDestroy {
       return;
     }
     const escena = this.escenaActual();
+    if (this.anchoLetras !== this.anchoEscenario) {
+      this.colocarLetrasTitular();
+    }
     const f = fotograma(escena, p, this.listas);
     const texto = estadoTexto(p);
 
@@ -347,6 +386,9 @@ export class EscaparatePuertaComponent implements OnDestroy {
     const titular = this.titular().nativeElement.style;
     titular.opacity = `${redondear(texto.titular.opacidad, 3)}`;
     titular.transform = `translateY(${redondear(texto.titular.desplazamiento, 2)}px)`;
+    const letras = this.letrasTitular().nativeElement.style;
+    letras.setProperty('--j', `${redondear(1 - texto.titular.junta, 3)}`);
+    letras.transform = `scale(${redondear(texto.titular.escala, 4)})`;
     const nombre = this.nombre().nativeElement.style;
     nombre.opacity = `${redondear(texto.nombre.opacidad, 3)}`;
     nombre.transform = `scale(${redondear(texto.nombre.escala, 4)})`;

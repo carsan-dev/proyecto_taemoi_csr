@@ -175,6 +175,17 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(irAReserva).toHaveBeenCalledTimes(1);
   });
 
+  it('«Clase gratis» rueda al pasar el ratón: la copia es contenido generado, el texto del botón no cambia', () => {
+    const botones = Array.from(el().querySelectorAll<HTMLButtonElement>('button.boton'));
+    expect(botones.length).toBe(2);
+    for (const b of botones) {
+      expect(b.textContent!.trim()).toBe('Clase gratis');
+      const rueda = b.querySelector<HTMLElement>('.rueda')!;
+      expect(rueda.dataset['rueda']).toBe('Clase gratis');
+      expect(rueda.querySelector('.rueda-a')!.textContent).toBe('Clase gratis');
+    }
+  });
+
   const RUTAS_DEPORTES = ['/taekwondo', '/kickboxing', '/pilates', '/defensa-personal-femenina'];
   const NOMBRES_DEPORTES = ['Taekwondo', 'Kickboxing Light', 'Pilates Balance', 'Defensa personal femenina'];
   const SELLOS_DEPORTES = ['d-tkd', 'd-kick', 'd-pilates', 'd-dpf'];

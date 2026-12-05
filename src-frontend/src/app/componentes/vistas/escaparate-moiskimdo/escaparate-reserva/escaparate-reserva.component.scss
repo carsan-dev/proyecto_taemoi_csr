@@ -57,6 +57,27 @@
 .titulo-reserva {
   font-size: clamp(2.2rem, 9vw, 3.6rem);
 }
+// Subrayado amarillo a mano bajo «gratis»: se dibuja en 420 ms, 300 ms después de que el título se vea.
+.con-trazo {
+  position: relative;
+  display: inline-block;
+}
+.trazo-gratis {
+  position: absolute;
+  left: -2%;
+  width: 104%;
+  bottom: -0.14em;
+  height: 0.3em;
+  overflow: visible;
+  path {
+    fill: none;
+    stroke: $amarillo;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+@include trazo-dibuja('.trazo-gratis', 420ms, 300ms);
 .linea {
   margin-top: 12px;
   color: #e8e8e8;

@@ -7,6 +7,7 @@
 @include base;
 @include boton;
 @include sin-movimiento;
+@include rueda;
 
 // Llegadas seguras: desaceleración exponencial, sin rebotes de muelle.
 $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
@@ -188,6 +189,31 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   margin: 0 auto;
   animation: entrar 500ms $salida-suave 150ms both;
 }
+// El titular se lee entero desde este texto oculto; las letras sueltas van con aria-hidden.
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+// Ligado al scroll (boceto «fase2-texto-animado»): arriba del todo las letras están algo separadas (las de los extremos,
+// hasta 0,8 em; se lee igual) y al empezar a bajar se juntan y el titular crece un 12 %, como si se acercara al cruzar
+// la puerta. `--j` (1 separadas → 0 juntas) y la escala las escribe el componente con el progreso de la puerta, así que
+// funciona en todos los navegadores. Solo transform: nada cambia el tamaño de la caja. Sin recorrido, juntas y quietas.
+.a-escala {
+  --j: 1;
+  display: block;
+  transform-origin: 50% 100%;
+}
+.palabra-l,
+.letra-j {
+  display: inline-block;
+}
+.letra-j {
+  transform: translateX(calc(var(--d, 0) * 1.6em * var(--j)));
+}
 .texto-b {
   opacity: 0;
 }
@@ -258,6 +284,9 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
 @mixin sin-recorrido {
   .puerta {
     height: auto;
+  }
+  .letra-j {
+    transform: none;
   }
   .escenario {
     position: relative;

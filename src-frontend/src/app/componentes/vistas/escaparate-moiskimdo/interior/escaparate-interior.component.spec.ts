@@ -73,6 +73,15 @@ describe('EscaparateInteriorComponent (marco de las páginas interiores)', () =>
     expect(el().querySelector('.contenido app-escaparate-hoja .dentro')).not.toBeNull();
   });
 
+  it('el h1 se revela por palabras con máscara: texto entero en aria-label y cada trozo oculto a lectores', () => {
+    const h1 = el().querySelector('h1')!;
+    expect(h1.getAttribute('aria-label')).toBe('Prueba');
+    const mascaras = Array.from(h1.querySelectorAll('.mascara'));
+    expect(mascaras.length).toBe(1);
+    expect(mascaras.every((m) => m.getAttribute('aria-hidden') === 'true')).toBeTrue();
+    expect(h1.querySelector('.mascara > .trozo')!.textContent).toBe('Prueba');
+  });
+
   it('cada hoja lleva dos chinchetas decorativas; la de papel, su clase', () => {
     const hojas = el().querySelectorAll('app-escaparate-hoja');
     expect(hojas[0].querySelectorAll('.chincheta[aria-hidden=true]').length).toBe(2);

@@ -12,6 +12,7 @@
 @include flecha-t;
 @include suelo-tatami;
 @include sin-movimiento;
+@include rueda;
 // «Ver tarifas →» y compañía (pieza 3): una línea, así que el subrayado crece al pasar el ratón.
 @include subrayado-crece('.otros a');
 

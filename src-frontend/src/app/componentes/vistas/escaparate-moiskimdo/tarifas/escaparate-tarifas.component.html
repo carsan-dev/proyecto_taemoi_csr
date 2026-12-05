@@ -25,7 +25,12 @@
               } @else {
                 <span class="desde" aria-hidden="true">&nbsp;</span>
               }
-              <span class="cifra">{{ t.importe }}&nbsp;€</span><span class="mes">/mes</span>
+              <!-- Al asomar, la cifra baraja dígitos 420 ms encima del importe real, que nunca sale del árbol accesible. -->
+              <span class="cifra"
+                ><span class="baraja" escaparateBarajarCifra
+                  ><span class="real">{{ t.importe }}</span><span class="falsa" aria-hidden="true"></span></span
+                >&nbsp;€</span
+              ><span class="mes">/mes</span>
             </p>
           </li>
         }
