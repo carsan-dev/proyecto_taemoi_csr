@@ -26,8 +26,21 @@ svg {
   stroke-width: 0.8;
   stroke-linejoin: round;
 }
-.detras {
-  fill: #000;
+// La banda sobre la esquina: sin trazo en los cantos del marco (ahí se esconde tras el papel); solo sus lados.
+.banda {
+  fill: $negro;
+}
+.canto {
+  fill: none;
+  stroke: #2c2c2c;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+// El borde del papel, encima del arranque de la banda.
+.borde-papel {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.4;
 }
 .pespunte {
   fill: none;
