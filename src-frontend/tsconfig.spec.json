@@ -17,6 +17,8 @@
     "src/app/componentes/vistas/area-moiskimdo/comun/hoja-inferior.component.spec.ts",
     "src/app/componentes/vistas/area-moiskimdo/marco/menu-cuenta.spec.ts",
     "src/app/componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/clases/fechas-clases.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/clases/area-clases.component.spec.ts",
     "src/app/panel-nuevo/formato/formato-es.spec.ts",
     "src/app/panel-nuevo/cinturon/cinturon.component.spec.ts",
     "src/app/panel-nuevo/cinturon/rallas-textos.spec.ts",
