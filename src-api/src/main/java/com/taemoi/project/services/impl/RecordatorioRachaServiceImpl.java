@@ -21,6 +21,7 @@ import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.entities.Usuario;
 import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.AccesoFamiliaService;
+import com.taemoi.project.services.ComportamientoLegadoService;
 import com.taemoi.project.services.EmailService;
 import com.taemoi.project.services.MarcaEscuela;
 import com.taemoi.project.services.MarcaEscuelaService;
@@ -47,18 +48,28 @@ public class RecordatorioRachaServiceImpl implements RecordatorioRachaService {
 
 	private final UrlsEscuela urls;
 
+	/** Área de familias (fase 3): la escuela con comportamiento heredado no ofrece el recordatorio. */
+	private final ComportamientoLegadoService comportamientoLegado;
+
 	private Clock clock = Clock.system(RETO_DIARIO_ZONE_ID);
 
 	public RecordatorioRachaServiceImpl(UsuarioRepository usuarioRepository,
 			AccesoFamiliaService accesoFamilia,
 			EmailService emailService,
 			MarcaEscuelaService marcaEscuela,
-			UrlsEscuela urls) {
+			UrlsEscuela urls,
+			ComportamientoLegadoService comportamientoLegado) {
 		this.urls = urls;
 		this.usuarioRepository = usuarioRepository;
 		this.accesoFamilia = accesoFamilia;
 		this.emailService = emailService;
 		this.marcaEscuela = marcaEscuela;
+		this.comportamientoLegado = comportamientoLegado;
+	}
+
+	@Override
+	public boolean disponibleEnLaEscuelaActiva() {
+		return !comportamientoLegado.activo();
 	}
 
 	@Override
@@ -88,6 +99,10 @@ public class RecordatorioRachaServiceImpl implements RecordatorioRachaService {
 		Long organizacionId = TenantContext.get();
 		if (organizacionId == null) {
 			throw new IllegalStateException("El recordatorio de racha necesita una organización activa");
+		}
+		if (!disponibleEnLaEscuelaActiva()) {
+			logger.debug("Recordatorio de racha no disponible en la organización {}.", organizacionId);
+			return;
 		}
 		List<Usuario> usuarios = usuarioRepository.findConRecordatorioRachaYMembresiaActiva(organizacionId,
 				RolMembresia.FAMILIA);

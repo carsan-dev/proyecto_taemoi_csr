@@ -1,0 +1,106 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include chincheta;
+@include foto-clavada;
+@include sin-movimiento;
+
+.resenas {
+  padding: 24px 0 72px;
+}
+.titulo-resenas {
+  font-size: clamp(2.2rem, 8.5vw, 3.6rem);
+}
+.valoracion {
+  margin-top: 10px;
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+
+.tarjetas {
+  display: grid;
+  gap: 30px;
+  margin-top: 30px;
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+    align-items: start;
+  }
+}
+.tarjeta {
+  position: relative;
+  background: #fff;
+  color: #1a1a1a;
+  padding: 30px 20px 20px;
+  transform: rotate(-1.2deg);
+  box-shadow: 0 10px 22px rgba(8, 26, 64, 0.38);
+  &::before {
+    @include chincheta-pseudo;
+  }
+  &:nth-child(2) {
+    transform: rotate(1deg);
+    @media (min-width: $bp-escritorio) {
+      margin-top: 30px;
+    }
+  }
+  &:nth-child(3) {
+    transform: rotate(-0.6deg);
+  }
+  blockquote p {
+    font-family: $f-mano;
+    font-size: 1.4rem;
+    line-height: 1.28;
+    font-weight: 400;
+  }
+  footer {
+    margin-top: 14px;
+    font-weight: 700;
+  }
+}
+.quien {
+  font-weight: 400;
+  color: #3d4350;
+}
+
+.mas {
+  display: inline-block;
+  margin-top: 28px;
+  padding: 8px 0;
+  color: #fff;
+  font-weight: 700;
+}
+
+.duo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 40px;
+  max-width: 620px;
+  .foto {
+    width: 46%;
+    padding: 7px 7px 0;
+    img {
+      aspect-ratio: 4 / 3;
+    }
+    figcaption {
+      font-size: 1.05rem;
+      padding: 5px 2px 8px;
+    }
+    &:nth-child(1) {
+      transform: rotate(-2.5deg);
+    }
+    &:nth-child(2) {
+      transform: rotate(3deg);
+      margin-top: 14px;
+      img {
+        object-position: 50% 30%;
+      }
+    }
+  }
+}

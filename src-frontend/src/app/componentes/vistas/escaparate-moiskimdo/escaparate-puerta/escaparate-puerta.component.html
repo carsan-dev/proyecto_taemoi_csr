@@ -1,0 +1,85 @@
+<div class="puerta" id="puerta" #puerta>
+  <div class="escenario" #escenario>
+    <!-- La cámara: los tres planos del travelling. Al cargar está quieta en su encuadre; solo la mueve el scroll. -->
+    <div class="camara">
+      <!-- Con recorrido, las fotos del interior se piden en reposo tras la carga, una detrás de otra, para no competir con la fachada. Sin recorrido, se piden ya y quedan fijas tras el hueco. -->
+      <!-- Al fondo, el tatami: es el suelo que se ve siempre a través de los dos pasos. -->
+      <div class="plano tatami" #tatami aria-hidden="true">
+        @if (pedidas() >= 2) {
+          <picture>
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/tatami-movil-720.webp 720w, assets/media/escaparate/puerta/tatami-movil-1080.webp 1080w" sizes="max(192.6vw, 89vh)" width="1080" height="2093" />
+            <img
+              class="imagen"
+              srcset="assets/media/escaparate/puerta/tatami-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/tatami-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/tatami-escritorio-2560.webp 2560w"
+              sizes="max(150vw, 324.7vh)"
+              src="assets/media/escaparate/puerta/tatami-escritorio-1920.webp"
+              alt=""
+              width="1920"
+              height="1299"
+              decoding="async"
+              fetchpriority="low"
+              (load)="fotoTerminada('tatami', true)"
+              (error)="fotoTerminada('tatami', false)"
+            />
+          </picture>
+        }
+      </div>
+      <!-- El umbral: la puerta de cristal entera, con el paso al tatami recortado hasta el suelo; alrededor, la recepción se funde en penumbra. -->
+      <div class="plano umbral" #umbral aria-hidden="true">
+        @if (pedidas() >= 1) {
+          <picture>
+            <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/umbral-movil-720.webp 720w, assets/media/escaparate/puerta/umbral-movil-1080.webp 1080w" sizes="max(142.7vw, 65.9vh)" width="1080" height="2431" />
+            <img
+              class="imagen"
+              srcset="assets/media/escaparate/puerta/umbral-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/umbral-escritorio-2880.webp 2880w, assets/media/escaparate/puerta/umbral-escritorio-3848.webp 3848w"
+              sizes="max(164.6vw, 356.3vh)"
+              src="assets/media/escaparate/puerta/umbral-escritorio-2880.webp"
+              alt=""
+              width="2880"
+              height="3173"
+              decoding="async"
+              fetchpriority="low"
+              (load)="fotoTerminada('umbral', true)"
+              (error)="fotoTerminada('umbral', false)"
+            />
+          </picture>
+        }
+      </div>
+      <!-- Desde la calle soleada el interior se ve oscuro; se abre al cruzar. -->
+      <div class="luz penumbra" #penumbra aria-hidden="true"></div>
+      <!-- La fachada, con la hoja pequeña abierta (hueco transparente): lo primero que se ve (LCP). -->
+      <div class="plano fachada" #fachada>
+        <picture>
+          <source media="(max-width: 767px), (orientation: portrait)" srcset="assets/media/escaparate/puerta/fachada-movil-720.webp 720w, assets/media/escaparate/puerta/fachada-movil-1080.webp 1080w" sizes="max(124.3vw, 57.4vh)" width="1080" height="2133" />
+          <img
+            class="imagen"
+            srcset="assets/media/escaparate/puerta/fachada-escritorio-1280.webp 1280w, assets/media/escaparate/puerta/fachada-escritorio-1920.webp 1920w, assets/media/escaparate/puerta/fachada-escritorio-2560.webp 2560w"
+            sizes="max(109.2vw, 236.4vh)"
+            src="assets/media/escaparate/puerta/fachada-escritorio-1920.webp"
+            alt="Fachada de la escuela: cartel negro con el nombre Moi's Kim Do y puerta naranja"
+            width="1920"
+            height="936"
+            fetchpriority="high"
+          />
+        </picture>
+      </div>
+      <!-- Un destello cálido y breve al cruzar el umbral. -->
+      <div class="luz destello" #destello aria-hidden="true"></div>
+    </div>
+    <div class="vineta" aria-hidden="true"></div>
+    <div class="velo-arriba" aria-hidden="true"></div>
+    <div class="velo" aria-hidden="true"></div>
+    <div class="texto texto-a" #titular><p class="a">Pasa al tatami.</p></div>
+    <!-- El h1 de la página: siempre en el árbol accesible, aunque a la vista aparezca al final del recorrido. -->
+    <div class="texto texto-b" #nombre>
+      <h1 class="nombre">Moi's Kim Do</h1>
+      <p class="sub">Escuela de artes marciales en Umbrete</p>
+    </div>
+    <div class="cta" #cta>
+      <div class="entrada-cta">
+        <button type="button" class="boton" (click)="pedirClase()">Pide tu clase gratis</button>
+      </div>
+      <p class="aviso" #aviso><span class="vaiven">Baja para entrar ↓</span></p>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,10 @@
+@use 'area' as *;
+
+@include esqueletos;
+
+:host {
+  display: block;
+}
+.esq-fila.texto {
+  grid-template-columns: minmax(0, 1fr);
+}

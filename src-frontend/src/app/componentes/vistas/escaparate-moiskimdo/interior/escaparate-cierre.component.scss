@@ -1,0 +1,71 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include boton;
+@include boton-eleva;
+@include flecha-t;
+@include suelo-tatami;
+@include sin-movimiento;
+// «Ver tarifas →» y compañía (pieza 3): una línea, así que el subrayado crece al pasar el ratón.
+@include subrayado-crece('.otros a');
+
+.boton {
+  text-decoration: none;
+}
+
+.cierre {
+  padding: 96px 0 88px;
+}
+.cartel {
+  position: relative;
+  background: $negro;
+  color: #fff;
+  padding: 38px 20px 30px;
+  box-shadow: 0 12px 28px rgba(8, 16, 40, 0.45);
+  &::before {
+    @include franja;
+  }
+  h2 {
+    font-size: clamp(2.1rem, 8.5vw, 3.4rem);
+    max-width: 15ch;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: 54px 48px 46px;
+  }
+}
+.linea {
+  margin-top: 12px;
+  color: #e8e8e8;
+}
+.otros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 14px;
+  a {
+    display: inline-block;
+    padding: 10px 0;
+    color: #fff;
+    font-weight: 700;
+  }
+}
+.maki {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% - 14px);
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+  @media (min-width: $bp-escritorio) {
+    width: 168px;
+    height: 168px;
+    right: 44px;
+    bottom: calc(100% - 20px);
+  }
+}

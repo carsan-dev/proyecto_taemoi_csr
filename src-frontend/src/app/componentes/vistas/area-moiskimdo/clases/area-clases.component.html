@@ -1,0 +1,103 @@
+<section class="pagina" aria-labelledby="h1-clases">
+  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-clases" [largo]="false">
+    <app-area-selector-persona
+      [personas]="area.personas()"
+      [elegida]="area.elegida()?.id ?? null"
+      (elegir)="area.elegir($event)"
+    />
+  </app-area-cabeza>
+
+  <div class="contenido">
+    <div class="envoltorio">
+      @switch (vista().estado) {
+        @case ('cargando') {
+          <!-- Cargando: la forma de la lista de la semana (titular y dos días). -->
+          <app-area-cargando class="rejilla-clases" texto="Cargando tus clases…">
+            <app-escaparate-hoja aria-hidden="true">
+              <span class="esq t"></span>
+              <div class="esq-fila"><span class="esq dia"></span><span class="esq hora-e"></span><span class="esq l"></span></div>
+              <div class="esq-fila"><span class="esq dia"></span><span class="esq hora-e"></span><span class="esq l"></span></div>
+            </app-escaparate-hoja>
+          </app-area-cargando>
+        }
+        @case ('error') {
+          <app-area-aviso-maki
+            pose="dudar"
+            titulo="No hemos podido cargar tus clases."
+            texto="Comprueba tu conexión."
+            textoReintentar="Volver a intentar"
+            (reintentar)="reintentar()"
+          />
+        }
+        @case ('vacio') {
+          <app-area-aviso-maki pose="descansar" titulo="Aún no tienes clases asignadas." texto="Pregunta en recepción." />
+        }
+        @default {
+          <div class="rejilla-clases" #rejilla>
+            <app-escaparate-hoja>
+              <section aria-labelledby="h2-semana">
+                <h2 class="hoja-h2" id="h2-semana">Esta semana</h2>
+                <ul class="semana">
+                  @for (dia of dias(); track dia.numero) {
+                    <li>
+                      <h3 class="dia-nombre">{{ dia.nombre }}</h3>
+                      <ul class="clases-dia">
+                        @for (clase of dia.clases; track clase.turno.id) {
+                          <li class="clase-fila">
+                            <p class="hora">
+                              <span>{{ clase.inicio }} – {{ clase.fin }}</span>
+                              @if (clase.marca) {
+                                <span class="chip-proxima">{{ clase.marca }}</span>
+                              }
+                            </p>
+                            <p class="que">
+                              <app-area-deporte-icono [codigo]="clase.deporte" />
+                              <span>
+                                <strong>{{ clase.deporte ? nombreDeporte(clase.deporte) : clase.turno.tipoGrupo }}</strong>
+                                @if (clase.grupo) {
+                                  <span class="grupo"> · {{ clase.grupo }}</span>
+                                }
+                              </span>
+                            </p>
+                          </li>
+                        }
+                      </ul>
+                    </li>
+                  }
+                </ul>
+              </section>
+            </app-escaparate-hoja>
+
+            @if (fechas().length) {
+              <app-escaparate-hoja>
+                <section aria-labelledby="h2-fechas">
+                  <h2 class="hoja-h2" id="h2-fechas">Próximas fechas</h2>
+                  <ul class="fechas">
+                    @for (f of fechas().slice(0, fechasVisibles()); track f.clave) {
+                      <li tabindex="-1">
+                        <span class="fecha-ev" aria-hidden="true">
+                          <span class="dia">{{ f.dia }}</span><span class="mes">{{ f.mes }}</span>
+                        </span>
+                        <span>
+                          <span class="vh">{{ f.dia }} de {{ f.mesLargo }}. </span>
+                          <span class="que-es">{{ f.que }}</span>
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                  <app-area-ver-mas
+                    [visibles]="fechasVisibles()"
+                    [total]="fechas().length"
+                    [tanda]="tandaFechas"
+                    texto="Ver más fechas"
+                    (verMas)="verMasFechas()"
+                  />
+                </section>
+              </app-escaparate-hoja>
+            }
+          </div>
+        }
+      }
+    </div>
+  </div>
+</section>

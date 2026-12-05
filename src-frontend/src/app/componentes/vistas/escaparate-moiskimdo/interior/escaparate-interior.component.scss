@@ -1,0 +1,115 @@
+@use '../estilos/comun' as *;
+@use '../estilos/fuentes' as *;
+
+@include fuentes;
+// Antes que el :host: la base hereda la tipografía (`:host { font-family: inherit }`) y aquí se fija la del lienzo.
+@include base;
+
+// El lienzo de las páginas interiores: el mismo tablón azul de la home.
+:host {
+  display: block;
+  position: relative;
+  background: $azul;
+  color: #fff;
+  font-family: $f-cuerpo;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  caret-color: $naranja;
+  overflow-x: clip;
+}
+
+@include envoltorio;
+@include titulo;
+
+// La cabecera se monta 60 px sobre lo que sigue (en la home, sobre la puerta): aquí se le deja su hueco.
+.cabeza {
+  padding: calc(60px + 44px) 0 30px;
+  h1 {
+    font-size: clamp(2.75rem, 11vw, 4.75rem);
+  }
+  .entrada {
+    margin-top: 14px;
+    max-width: 44ch;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #fff;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: calc(60px + 64px) 0 40px;
+  }
+}
+// Con foto (páginas de disciplina, boceto «fase2-bloque2»): título más estrecho y la foto clavada al lado.
+.cabeza.con-foto {
+  padding-bottom: 34px;
+  h1 {
+    font-size: clamp(2.6rem, 10.5vw, 4.5rem);
+    max-width: 14ch;
+  }
+  .entrada {
+    margin-top: 16px;
+    max-width: 42ch;
+    font-size: 1.1875rem;
+  }
+  .cabeza-rejilla {
+    display: grid;
+    gap: 34px;
+    align-items: center;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding-bottom: 52px;
+    .cabeza-rejilla {
+      grid-template-columns: 7fr 5fr;
+      gap: 56px;
+    }
+  }
+}
+// Títulos largos (boceto «fase2-bloque3»): el h1 de Eventos y el título de cada evento.
+.cabeza.titulo-largo {
+  h1 {
+    font-size: clamp(2.3rem, 9vw, 4.25rem);
+    max-width: 18ch;
+  }
+  .entrada {
+    margin-top: 16px;
+    max-width: 46ch;
+    font-size: 1.1875rem;
+  }
+}
+// Títulos de una palabra larga o de tres (boceto «fase2-bloque4»: legales, página no encontrada): un punto menos para
+// que quepan a 390 px; la entrada, la de siempre.
+.cabeza.titulo-medio h1 {
+  font-size: clamp(2.25rem, 9vw, 4.75rem);
+}
+.cabeza.titulo-evento h1 {
+  font-size: clamp(2rem, 7.2vw, 3.6rem);
+  max-width: 22ch;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.contenido {
+  padding-bottom: 72px;
+}
+
+// Cambio de página (boceto «fase2-movimiento», pieza 1, variante A): la franja de la cabeza (título, entrada y lo que
+// lleve debajo) sube 12 px con un fundido en 220 ms; las hojas se cuelgan en `escaparate-hoja`. La cabecera y el fondo
+// azul no se mueven; la página anterior se va al instante. Con movimiento reducido, un fundido de 100 ms.
+@keyframes sube-12 {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes fundido {
+  from {
+    opacity: 0;
+  }
+}
+.cabeza > .envoltorio {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: sube-12 220ms $e-entra both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: fundido 100ms linear both;
+  }
+}

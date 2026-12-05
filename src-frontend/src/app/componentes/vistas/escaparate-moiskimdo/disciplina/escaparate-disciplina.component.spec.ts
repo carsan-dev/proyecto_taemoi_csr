@@ -1,0 +1,249 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
+
+import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
+import { TurnoApi } from '../horarios/turnos-horario';
+import { ClaveDisciplina, DISCIPLINAS } from './disciplinas';
+import { DATO_DISCIPLINA, EscaparateDisciplinaComponent } from './escaparate-disciplina.component';
+
+const t = (dia: string, inicio: string, fin: string, tipoGrupo: string): TurnoApi => ({
+  diaSemana: dia,
+  horaInicio: inicio,
+  horaFin: fin,
+  tipoGrupo,
+  rangoEdadMin: null,
+  rangoEdadMax: null,
+});
+
+const TURNOS: TurnoApi[] = [
+  t('Lunes', '17:00', '18:00', 'Taekwondo Primer Turno Lunes'),
+  t('Lunes', '18:00', '19:00', 'Taekwondo Segundo Turno Lunes'),
+  t('Lunes', '20:15', '21:15', 'Kickboxing Lunes'),
+  t('Martes', '10:00', '11:15', 'Pilates Martes'),
+  t('Miércoles', '20:00', '21:00', 'Kickboxing Miércoles'),
+  t('Jueves', '20:00', '21:30', 'Taekwondo Competición'),
+  t('Viernes', '18:30', '19:30', 'Defensa Personal Femenina Viernes'),
+];
+
+describe('EscaparateDisciplinaComponent', () => {
+  let fixture: ComponentFixture<EscaparateDisciplinaComponent>;
+  let turnos$: () => Observable<TurnoApi[]>;
+  let obtenerTurnosDTO: jasmine.Spy;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const todos = (sel: string) => Array.from(el().querySelectorAll<HTMLElement>(sel));
+  const limpio = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const texto = (sel: string) => limpio(el().querySelector(sel));
+  const enlace = (texto: string) => todos('a').find((a) => limpio(a) === texto) as HTMLAnchorElement;
+
+  function crear(clave: ClaveDisciplina | string): void {
+    obtenerTurnosDTO = jasmine.createSpy('obtenerTurnosDTO').and.callFake(() => turnos$());
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: EndpointsService, useValue: { obtenerTurnosDTO } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { [DATO_DISCIPLINA]: clave } } } },
+      ],
+    });
+    fixture = TestBed.createComponent(EscaparateDisciplinaComponent);
+    fixture.detectChanges();
+  }
+
+  /** Lo que se ve en «Cuándo»: «Día 17:00 – 18:00 …», una línea por día. */
+  const cuando = () =>
+    todos('.semana-corta li').map(
+      (li) =>
+        `${limpio(li.querySelector('.dia'))} ${Array.from(li.querySelectorAll('.horas > span > [aria-hidden]'))
+          .map(limpio)
+          .join(' ')}`
+    );
+
+  describe('con turnos', () => {
+    beforeEach(() => (turnos$ = () => of(TURNOS)));
+
+    it('pide los turnos frescos y en silencio (el error se pinta en la página)', () => {
+      crear('kickboxing');
+      expect(obtenerTurnosDTO).toHaveBeenCalledWith(true, true);
+    });
+
+    it('cabeza: h1, entrada y la foto con pie a mano, sin carga diferida', () => {
+      crear('kickboxing');
+      expect(todos('h1').length).toBe(1);
+      expect(texto('h1')).toBe('Kickboxing Light en Umbrete, Aljarafe');
+      expect(texto('.entrada')).toBe("Cardio y técnica. Entrena con seguridad en Club Moi's Kim Do.");
+      const img = el().querySelector<HTMLImageElement>('.foto-cabeza img')!;
+      expect(img.getAttribute('src')).toBe('assets/media/kickboxing_banner.webp');
+      expect(img.getAttribute('width')).toBe('3654');
+      expect(img.getAttribute('height')).toBe('2252');
+      expect(img.getAttribute('loading')).toBeNull();
+      expect(texto('.foto-cabeza figcaption')).toBe('Entrenamiento seguro y dinámico');
+    });
+
+    it('«De un vistazo»: banda, para quién, cuándo (sin competición) y cuánto', () => {
+      crear('kickboxing');
+      expect(texto('.banda h2')).toBe('Kickboxing Light');
+      expect(el().querySelector('.banda')!.classList).toContain('d-kick');
+      expect(texto('.banda .edad')).toBe('desde 12 años');
+      expect(todos('.para li').map((li) => [limpio(li.querySelector('b')), limpio(li.querySelector('.linea'))])).toEqual([
+        ['Kickboxing Light · desde 12 años', 'Técnica y cardio, con contacto ligero.'],
+      ]);
+      expect(cuando()).toEqual(['Lunes 20:15 – 21:15', 'Miércoles 20:00 – 21:00']);
+      expect(texto('.semana-corta .vh')).toBe('de 20:15 a 21:15');
+      expect(todos('.cuanto .importe').map(limpio)).toEqual(['32 €/mes']);
+      expect(texto('.cuanto + .nota-vistazo')).toBe('Sin permanencia. Ver tarifas');
+    });
+
+    it('taekwondo sin rango de edad: todos sus turnos juntos, sin separar ni hueco pendiente', () => {
+      crear('taekwondo');
+      expect(cuando()).toEqual(['Lunes 17:00 – 18:00 18:00 – 19:00']);
+      expect(el().querySelector('.cuando-fila')).toBeNull();
+      expect(el().textContent).not.toContain('PENDIENTE');
+      expect(el().textContent).not.toContain('Competición');
+    });
+
+    it('taekwondo: dos filas de precio, de la misma fuente que Tarifas, y la nota de descuentos del boceto', () => {
+      crear('taekwondo');
+      expect(
+        todos('.cuanto li').map((li) => `${limpio(li.querySelector('.quien'))}: ${limpio(li.querySelector('.importe'))}`)
+      ).toEqual(['4 a 12 años: desde 30 €/mes', 'Desde 13 años: desde 32 €/mes']);
+      expect(texto('.cuanto + .nota-vistazo')).toBe(
+        'Sin permanencia. Descuentos para familias, hermanos o hermanas y discapacidad (solo en taekwondo). Ver tarifas'
+      );
+      expect(todos('.para .sello').map((s) => s.classList.contains('d-tkd-inf') || s.classList.contains('d-tkd'))).toEqual([
+        true,
+        true,
+      ]);
+    });
+
+    it('«Pide tu clase gratis» lleva a la reserva de la home con la clase elegida', () => {
+      crear('pilates');
+      const boton = enlace('Pide tu clase gratis');
+      expect(boton.classList).toContain('boton');
+      expect(boton.getAttribute('href')).toBe('/?clase=pilates#reserva');
+    });
+
+    it('Taekwondo no elige clase en la reserva (distingue infantil y adulto)', () => {
+      crear('taekwondo');
+      expect(todos('.acciones a')[0].getAttribute('href')).toBe('/#reserva');
+    });
+
+    it('«Ver horarios y plazas libres» abre Horarios con el deporte filtrado', () => {
+      crear('defensa');
+      expect(enlace('Ver horarios y plazas libres').getAttribute('href')).toBe('/horarios?deporte=defensa');
+    });
+
+    it('bajo los dos botones, la vía directa a la preinscripción, con peso de enlace', () => {
+      crear('pilates');
+      const hijos = Array.from(el().querySelector('.acciones')!.children);
+      expect(hijos.map(limpio)).toEqual([
+        'Pide tu clase gratis',
+        'Ver horarios y plazas libres',
+        '¿Ya nos conoces? Inscríbete directamente →',
+      ]);
+      const linea = hijos[2];
+      expect(linea.tagName).toBe('P');
+      expect(linea.classList).toContain('ya-conoces');
+      const a = linea.querySelector('a')!;
+      expect(a.getAttribute('href')).toBe('/preinscripcion');
+      expect(a.querySelector('.flecha-t')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('el naranja solo en «Pide tu clase gratis»', () => {
+      crear('kickboxing');
+      // En las hojas de la página (la cabecera y el cierre son del marco).
+      expect(todos('app-escaparate-hoja .boton').map(limpio)).toEqual(['Pide tu clase gratis']);
+    });
+
+    it('cómo es: los tres apartados con sus claves', () => {
+      crear('defensa');
+      expect(todos('.como article h2').map(limpio)).toEqual([
+        '¿Por qué defensa personal femenina en Umbrete?',
+        'Nuestra formación',
+        '¿Y si nunca lo he hecho antes?',
+      ]);
+      expect(todos('.como article')[2].querySelectorAll('.claves li').length).toBe(2);
+    });
+
+    it('fotos del tablón con medidas, carga diferida y sin pie; Pilates sin tira', () => {
+      crear('defensa');
+      const fotos = todos('.tablon-fotos img') as HTMLImageElement[];
+      expect(fotos.length).toBe(3);
+      expect(fotos.every((f) => f.getAttribute('loading') === 'lazy' && !!f.getAttribute('width') && !!f.alt)).toBeTrue();
+      expect(el().querySelector('.tablon-fotos figcaption')).toBeNull();
+      TestBed.resetTestingModule();
+      crear('pilates');
+      expect(el().querySelector('.tablon-fotos')).toBeNull();
+    });
+
+    it('preguntas frecuentes visibles: las de la disciplina, en acordeón nativo cerrado que se abre', () => {
+      crear('pilates');
+      const detalles = todos('.preguntas details') as HTMLDetailsElement[];
+      expect(detalles.map((d) => limpio(d.querySelector('summary')))).toEqual(
+        DISCIPLINAS.pilates.preguntas.map((p) => p.pregunta)
+      );
+      expect(detalles.every((d) => !d.open)).toBeTrue();
+      detalles[0].querySelector('summary')!.click();
+      expect(detalles[0].open).toBeTrue();
+      expect(limpio(detalles[0].querySelector('p'))).toBe(DISCIPLINAS.pilates.preguntas[0].respuesta);
+    });
+
+    it('«También ofrecemos»: las otras tres con su identidad, edades y precio', () => {
+      crear('kickboxing');
+      const otras = todos('.otras a');
+      expect(otras.map((a) => a.getAttribute('href'))).toEqual(['/taekwondo', '/pilates', '/defensa-personal-femenina']);
+      expect(otras.map((a) => limpio(a.querySelector('small')))).toEqual([
+        '4 a 12 años · desde 13 años · desde 30 €/mes',
+        'adultos · desde 30 €/mes',
+        'adultas · 25 €/mes',
+      ]);
+      expect(otras[0].querySelector('.sello')!.classList).toContain('d-tkd');
+    });
+
+    it('cierre con horarios, tarifas y contacto', () => {
+      crear('kickboxing');
+      expect(todos('.otros a').map(limpio)).toEqual(['Ver horarios →', 'Ver tarifas →', 'Contactar →']);
+    });
+
+    it('una disciplina desconocida cae en Taekwondo', () => {
+      crear('karate');
+      expect(texto('h1')).toBe('Taekwondo en Umbrete para niños y adultos');
+    });
+  });
+
+  it('cargando: el esqueleto se anuncia con rol de estado', () => {
+    turnos$ = () => new Subject<TurnoApi[]>();
+    crear('kickboxing');
+    expect(el().querySelector('.esqueleto[role=status][aria-label="Cargando el horario"]')).not.toBeNull();
+  });
+
+  it('error: el texto de Horarios y «Volver a intentar» recarga y deja el foco en «Cuándo»', () => {
+    let falla = true;
+    turnos$ = () => (falla ? throwError(() => new Error('red')) : of(TURNOS));
+    crear('kickboxing');
+    expect(texto('.fallo[role=alert] p')).toBe('No hemos podido obtener el horario.');
+    expect(el().querySelector('.fallo a[href="tel:+34625752354"]')).not.toBeNull();
+    falla = false;
+    el().querySelector<HTMLButtonElement>('.fallo .boton-negro')!.click();
+    fixture.detectChanges();
+    expect(obtenerTurnosDTO).toHaveBeenCalledTimes(2);
+    expect(el().querySelector('.fallo')).toBeNull();
+    expect(cuando()).toEqual(['Lunes 20:15 – 21:15', 'Miércoles 20:00 – 21:00']);
+    expect(document.activeElement).toBe(el().querySelector('.col-cuando'));
+  });
+
+  it('sin turnos de ese deporte: lo dice como Horarios', () => {
+    turnos$ = () => of([TURNOS[0]]);
+    crear('pilates');
+    expect(todos('.vacio p').map(limpio)).toEqual(['Ahora mismo no hay clases publicadas.', 'Llama al 625 752 354 y te contamos.']);
+  });
+
+  it('el enlace de Horarios lleva al deporte aunque se navegue con el router', async () => {
+    turnos$ = () => of(TURNOS);
+    crear('kickboxing');
+    const router = TestBed.inject(Router);
+    const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    enlace('Ver horarios y plazas libres').click();
+    expect(router.serializeUrl(navegar.calls.mostRecent().args[0] as never)).toBe('/horarios?deporte=kickboxing');
+  });
+});

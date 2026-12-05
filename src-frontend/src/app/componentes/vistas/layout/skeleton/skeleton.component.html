@@ -6,7 +6,8 @@
 <ng-container [ngTemplateOutlet]="contenido"></ng-container>
 } @else {
 <div class="p-0 d-flex flex-column container-fluid" [class.marco-panel]="modo() !== 'hoy'"
-  [class.admin-ui]="modo() !== 'hoy'">
+  [class.admin-ui]="modo() !== 'hoy'"
+  [class.sin-marco-global]="modo() === 'hoy' && sinMarcoGlobal()">
   <div class="row flex-grow-1">
     <div class="content-container p-0 d-flex flex-column w-100">
       <!-- data.sinMarcoGlobal (home nueva de Moiskimdo): la página trae su propia cabecera y su pie. -->
@@ -30,8 +31,12 @@
   <app-footer class="row" (configurarCookies)="showCookieBanner = true"></app-footer>
   }
 </div>
+<!-- Web de Moiskimdo (también acceso y área de usuarios): el aviso nuevo; en el panel, el de siempre. -->
+@if (showCookieBanner && !avisoEnEspera() && avisoEscaparate()) {
+<app-escaparate-aviso-cookies (rechazar)="rejectCookies()" (aceptar)="acceptCookies()"></app-escaparate-aviso-cookies>
+}
 <div
-  *ngIf="showCookieBanner"
+  *ngIf="showCookieBanner && !avisoEnEspera() && !avisoEscaparate()"
   id="cookie-consent"
   class="cookie-consent"
   role="dialog"

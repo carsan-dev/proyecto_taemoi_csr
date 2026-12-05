@@ -1,0 +1,182 @@
+<app-escaparate-interior
+  [titulo]="estado() === 'listo' ? titulo() : ''"
+  idTitulo="h1-evento"
+  idEtiqueta="h1-evento"
+  tituloLargo="evento"
+  [enlacesCierre]="enlacesCierre"
+>
+  <div antesTitulo class="migas">
+    <a class="volver" routerLink="/eventos"><svg class="icono" appIconoEvento="atras"></svg>Volver a eventos</a>
+  </div>
+
+  @if (estado() === 'cargando') {
+    <div cabeza class="cabeza-carga">
+      <h1 class="vh" id="h1-evento">Detalles del evento</h1>
+      <p class="vh" role="status">Cargando evento...</p>
+      <span class="linea-carga gruesa"></span>
+      <span class="linea-carga corta"></span>
+    </div>
+  }
+
+  @if (estado() === 'listo' && evento(); as e) {
+    <div cabeza class="datos-cabeza">
+      @if (e.fecha; as f) {
+        <span class="chip"><svg class="icono" appIconoEvento="calendario"></svg>{{ f.etiqueta }} · {{ f.corta }}</span>
+      }
+      @if (numDocumentos()) {
+        <span class="chip"><svg class="icono" appIconoEvento="clip"></svg>{{ textoAdjuntos() }}</span>
+      }
+      @if (textoTotalFotos(); as t) {
+        <span class="chip"><svg class="icono" appIconoEvento="fotos"></svg>{{ t }}</span>
+      }
+    </div>
+  }
+
+  @switch (estado()) {
+    @case ('cargando') {
+      <div class="ficha" aria-hidden="true">
+        <div class="cartel-evento">
+          <span class="chincheta c"></span>
+          <div class="hueco-carga cartel-hueco"></div>
+        </div>
+        <div class="hoja">
+          <span class="chincheta i"></span><span class="chincheta d"></span>
+          <span class="linea-carga gruesa corta"></span>
+          <span class="linea-carga primera"></span>
+          <span class="linea-carga"></span>
+          <span class="linea-carga"></span>
+          <span class="linea-carga corta"></span>
+        </div>
+      </div>
+    }
+
+    @case ('no-encontrado') {
+      <app-escaparate-hoja class="aviso-hoja" role="alert">
+        <svg class="icono icono-grande" appIconoEvento="aviso"></svg>
+        <h1 class="hoja-h2" id="h1-evento">No hemos podido obtener los detalles del evento.</h1>
+        <p>Puede que el evento ya no esté publicado.</p>
+        <div class="acciones-aviso en-hoja">
+          <a class="boton-negro" routerLink="/eventos"><svg class="icono" appIconoEvento="atras"></svg>Volver a eventos</a>
+        </div>
+      </app-escaparate-hoja>
+    }
+
+    @case ('error') {
+      <h1 class="vh" id="h1-evento">Detalles del evento</h1>
+      <app-escaparate-hoja class="aviso-hoja" role="alert">
+        <svg class="icono icono-grande" appIconoEvento="aviso"></svg>
+        <h2 class="hoja-h2">No hemos podido obtener los detalles del evento.</h2>
+        <p>Comprueba tu conexión y vuelve a intentarlo.</p>
+        <div class="acciones-aviso en-hoja">
+          <button type="button" class="boton-negro" (click)="reintentar()">
+            <svg class="icono" appIconoEvento="reintentar"></svg>Volver a intentarlo
+          </button>
+        </div>
+      </app-escaparate-hoja>
+    }
+
+    @default {
+      @if (evento(); as e) {
+        <div class="ficha">
+          <figure class="cartel-evento entero">
+            <span class="chincheta c" aria-hidden="true"></span>
+            @if (e.cartel) {
+              <button
+                type="button"
+                class="boton-cartel"
+                [attr.aria-label]="'Ampliar el cartel: ' + e.titulo"
+                (click)="ampliarCartel($event)"
+              >
+                <img [src]="e.cartel" [alt]="e.titulo" width="1080" height="1528" decoding="async" fetchpriority="high" />
+              </button>
+              <span class="ampliar" aria-hidden="true"><svg class="icono" appIconoEvento="lupa"></svg>Ampliar</span>
+            } @else {
+              <span class="sin-imagen"><svg class="icono" appIconoEvento="imagen"></svg></span>
+            }
+          </figure>
+
+          <app-escaparate-hoja>
+            <div class="en-hoja">
+              <h2 class="hoja-h2">Detalles del evento</h2>
+              @if (e.fecha; as f) {
+                <dl class="dato-fecha">
+                  <dt>Fecha del evento</dt>
+                  <dd><time [attr.datetime]="f.iso">{{ f.larga }}</time></dd>
+                </dl>
+              }
+              <p class="descripcion">{{ e.descripcion }}</p>
+
+              @if (documentos().length) {
+                <h3 class="adjuntos-titulo"><svg class="icono" appIconoEvento="clip"></svg>Documentos adjuntos</h3>
+                <ul class="adjuntos">
+                  @for (d of documentos(); track d.doc.id) {
+                    <li>
+                      <span class="tipo" aria-hidden="true">{{ d.tipo }}</span>
+                      <span class="nombre">{{ d.doc.nombre }}</span>
+                      <span class="botones">
+                        @if (d.previsualizable) {
+                          <button type="button" class="boton-contorno" (click)="previsualizar(d.doc)">
+                            <svg class="icono" appIconoEvento="ojo"></svg>Previsualizar<span class="vh"> {{ d.doc.nombre }}</span>
+                          </button>
+                        }
+                        <button type="button" class="boton-negro" (click)="descargar(d.doc)">
+                          <svg class="icono" appIconoEvento="bajar"></svg>Descargar<span class="vh"> {{ d.doc.nombre }}</span>
+                        </button>
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+
+              <div class="acciones">
+                <a class="boton-contorno" routerLink="/eventos"><svg class="icono" appIconoEvento="atras"></svg>Volver a eventos</a>
+              </div>
+            </div>
+          </app-escaparate-hoja>
+        </div>
+
+        @if (totalFotos()) {
+          <section class="fotos" aria-labelledby="h2-fotos">
+            <div class="fotos-cabeza">
+              <h2 id="h2-fotos">Fotos del evento</h2>
+              <span class="total">{{ textoTotalFotos() }}</span>
+            </div>
+            <div class="mosaico">
+              @for (m of miniaturas(); track m.indice) {
+                <button
+                  type="button"
+                  [class]="'polaroid c' + m.columnas + ' f' + m.filas + (m.ancha ? ' ancha' : '')"
+                  [attr.aria-label]="m.etiqueta"
+                  (click)="abrirGaleria(m.indice, $event)"
+                >
+                  <img [src]="m.src" alt="" loading="lazy" decoding="async" />
+                  @if (m.resto) {
+                    <span class="resto" aria-hidden="true">+{{ m.resto }}</span>
+                  }
+                </button>
+              }
+            </div>
+            @if (totalFotos() > 1) {
+              <div class="accion">
+                <button type="button" class="boton-contorno" (click)="abrirGaleria(0, $event)">
+                  <svg class="icono" appIconoEvento="fotos"></svg>Ver las {{ totalFotos() }} fotos
+                </button>
+              </div>
+            }
+          </section>
+        }
+      }
+    }
+  }
+</app-escaparate-interior>
+
+@if (visor(); as v) {
+  <app-escaparate-evento-visor
+    [fotos]="v.fotos"
+    [titulo]="titulo()"
+    [etiqueta]="v.etiqueta"
+    [indiceInicial]="v.indice"
+    [retornoFoco]="v.retorno"
+    (cerrar)="cerrarVisor()"
+  />
+}

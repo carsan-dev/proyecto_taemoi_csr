@@ -1,0 +1,32 @@
+<app-escaparate-cabecera [solida]="true" [marcaEnlace]="true" />
+<main>
+  <section class="pagina" [attr.aria-labelledby]="titulo() ? idTitulo() : idEtiqueta() || null">
+    <div class="cabeza" [class.con-foto]="conFoto()" [class.titulo-largo]="tituloLargo() === 'pagina'" [class.titulo-evento]="tituloLargo() === 'evento'" [class.titulo-medio]="tituloLargo() === 'largo'">
+      <div class="envoltorio cabeza-rejilla">
+        <div class="cabeza-texto">
+          <ng-content select="[antesTitulo]" />
+          @if (titulo()) {
+            <h1 class="titulo" [id]="idTitulo()">{{ titulo() }}</h1>
+          }
+          @if (entrada()) {
+            <p class="entrada">{{ entrada() }}</p>
+          }
+          <ng-content select="[cabeza]" />
+        </div>
+        <ng-content select="[cabezaFoto]" />
+      </div>
+    </div>
+    <div class="contenido">
+      <div class="envoltorio">
+        <ng-content />
+      </div>
+    </div>
+  </section>
+  @if (conCierre()) {
+    <app-escaparate-cierre [enlaces]="enlacesCierre()" />
+  }
+</main>
+<app-escaparate-pie />
+@if (barraReserva()) {
+  <app-escaparate-barra-reserva [visible]="barraVisible()" />
+}

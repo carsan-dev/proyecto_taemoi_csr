@@ -1,0 +1,134 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+
+// Tiempos de la introducción (1,4 s en total, DURACION_INTRO_MS): Maki entra y saluda, y a los 900 ms el telón se abre
+// en 500 ms mientras Maki y el lema se van subiendo. Solo transform y opacity; curvas de salida, sin rebotes de muelle.
+$salida-suave: cubic-bezier(0.22, 1, 0.36, 1);
+// El telón, con una salida algo más tendida: se ve abrirse, no saltar.
+$salida-telon: cubic-bezier(0.33, 1, 0.68, 1);
+$abre-telon: 900ms;
+$dura-telon: 500ms;
+
+// Encima de todo (cabecera 20/40, barra de reserva 30). La portada se pinta debajo desde el principio.
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transition: opacity 120ms ease-out;
+}
+// Saltada: se desvanece en DURACION_SALTO_MS y deja pasar los toques a la página.
+.saltando {
+  opacity: 0;
+  pointer-events: none;
+}
+
+// Las dos mitades del azul, que se apartan a izquierda y derecha. La izquierda pisa 1 px a la derecha: sin rendija.
+.telon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: $azul;
+  animation: $dura-telon $salida-telon $abre-telon both;
+}
+.izquierda {
+  left: 0;
+  width: calc(50% + 1px);
+  animation-name: telon-izquierda;
+}
+.derecha {
+  right: 0;
+  width: 50%;
+  animation-name: telon-derecha;
+}
+@keyframes telon-izquierda {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes telon-derecha {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+// Maki y el lema se van con el telón: se desvanecen subiendo un poco.
+.contenido {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px;
+  animation: irse 320ms $salida-suave $abre-telon both;
+}
+@keyframes irse {
+  to {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+
+// Entra desde abajo con un rebote suave (se pasa 6 px y vuelve).
+.maki {
+  width: clamp(132px, 18vw, 200px);
+  animation: entrar-maki 520ms 40ms both;
+  img {
+    width: 100%;
+    transform-origin: 50% 85%;
+    animation: saludar 380ms ease-in-out 520ms both;
+  }
+}
+@keyframes entrar-maki {
+  0% {
+    opacity: 0;
+    transform: translateY(64px);
+    animation-timing-function: $salida-suave;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-6px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+// Un balanceo corto: el gesto de saludo.
+@keyframes saludar {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: rotate(-7deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+
+.lema {
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-size: clamp(1.25rem, 2.6vw, 1.75rem);
+  color: #fff;
+  text-align: center;
+  animation: aparecer 360ms $salida-suave 220ms both;
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

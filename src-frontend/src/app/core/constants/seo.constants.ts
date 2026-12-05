@@ -21,16 +21,16 @@ export const SEO_ROUTES = {
     canonical: `${BASE_URL}/`,
   },
   aljarafe: {
-    title: "Moi's Kim Do Aljarafe | Escuela de Taekwondo y Kickboxing en Umbrete",
+    title: "Taekwondo y kickboxing en el Aljarafe | Moi's Kim Do",
     description:
-      "Si buscas Moi's Kim Do en el Aljarafe, entrenamos en Umbrete. Taekwondo, kickboxing, pilates y defensa personal con grupos por edad y nivel.",
+      'Escuela de artes marciales en Umbrete (Aljarafe): taekwondo desde 4 años, kickboxing, pilates y defensa personal femenina. Primera clase gratis.',
     canonical: `${BASE_URL}/aljarafe`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },
   sevilla: {
-    title: "Moi's Kim Do Sevilla | Escuela en Umbrete de Taekwondo y Kickboxing",
+    title: "Taekwondo y kickboxing cerca de Sevilla | Moi's Kim Do",
     description:
-      "Moi's Kim Do entrena en Umbrete, cerca de Sevilla y del Aljarafe. Escuela de taekwondo, kickboxing, pilates y defensa personal para todas las edades.",
+      'Taekwondo, kickboxing, pilates y defensa personal en Umbrete, en el Aljarafe, cerca de Sevilla capital. Sin permanencia y primera clase gratis.',
     canonical: `${BASE_URL}/sevilla`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },

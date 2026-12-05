@@ -1,0 +1,46 @@
+<div class="vale">
+  <div class="cabeza">
+    <img class="maki" [src]="rutaMaki" alt="" width="512" height="512" />
+    <div>
+      <p class="marca">Moi's Kim Do</p>
+      <h3 class="titulo-vale">Vale por una clase gratis</h3>
+    </div>
+  </div>
+  <div class="corte" aria-hidden="true"></div>
+  <div class="cuerpo">
+    <dl class="filas">
+      <div class="fila">
+        <dt>Para</dt>
+        <dd>{{ datos().nombre }}</dd>
+      </div>
+      <div class="fila">
+        <dt>Clase</dt>
+        <dd>{{ datos().clase }}</dd>
+      </div>
+      <div class="fila">
+        <dt>Horario</dt>
+        <dd>{{ datos().horario }}</dd>
+      </div>
+      <div class="fila">
+        <dt>Pedido el</dt>
+        <dd>{{ datos().fecha }}</dd>
+      </div>
+    </dl>
+    <p class="nota">{{ nota }}</p>
+  </div>
+</div>
+
+<button
+  type="button"
+  class="boton descargar"
+  [attr.aria-busy]="creando() ? 'true' : null"
+  [attr.aria-describedby]="fallo() ? 'vale-sin-imagen' : null"
+  (click)="descargar()"
+>
+  Descargar vale
+</button>
+@if (fallo()) {
+  <p class="sin-imagen" id="vale-sin-imagen" role="alert">
+    No se pudo crear la imagen. Haz una captura de pantalla del vale.
+  </p>
+}

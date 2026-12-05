@@ -1,0 +1,30 @@
+<div class="suelo">
+  <div class="cierre">
+    <div class="envoltorio">
+      <div class="cartel">
+        <img
+          class="maki"
+          src="assets/media/escaparate/maki-invitar-3d.webp"
+          alt="Maki, la mascota de Moi's Kim Do"
+          width="512"
+          height="512"
+          loading="lazy"
+        />
+        <h2 class="titulo">La primera clase es gratis para todos.</h2>
+        <p class="linea">Sin permanencia y sin compromiso.</p>
+        <a class="boton eleva" [routerLink]="rutaReserva" [fragment]="fragmentoReserva">Pide tu clase gratis</a>
+        @if (enlaces().length) {
+          <p class="otros">
+            @for (enlace of enlaces(); track enlace.ruta) {
+              @if (conFlecha(enlace.texto)) {
+                <a [routerLink]="enlace.ruta">{{ sinFlecha(enlace.texto) }} <span class="flecha-t" aria-hidden="true">→</span></a>
+              } @else {
+                <a [routerLink]="enlace.ruta">{{ enlace.texto }}</a>
+              }
+            }
+          </p>
+        }
+      </div>
+    </div>
+  </div>
+</div>

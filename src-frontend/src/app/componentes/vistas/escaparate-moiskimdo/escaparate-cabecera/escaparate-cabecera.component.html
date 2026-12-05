@@ -1,0 +1,119 @@
+<header
+  class="cabecera"
+  [class.es-solida]="solida() || abierto()"
+  [class.con-menu]="panelMostrado()"
+  (keydown.escape)="alEscape()"
+>
+  <!-- El escudo es decorativo (su texto no se lee a 40 px): el nombre accesible es el texto de al lado. -->
+  @if (marcaEnlace()) {
+    <a class="marca" routerLink="/"
+      ><img
+        class="escudo"
+        src="assets/media/logo-moiskimdo-80.webp"
+        srcset="assets/media/logo-moiskimdo-80.webp 1x, assets/media/logo-moiskimdo-160.webp 2x"
+        alt=""
+        width="40"
+        height="40"
+      />Moi's Kim Do</a
+    >
+  } @else {
+    <span class="marca"
+      ><img
+        class="escudo"
+        src="assets/media/logo-moiskimdo-80.webp"
+        srcset="assets/media/logo-moiskimdo-80.webp 1x, assets/media/logo-moiskimdo-160.webp 2x"
+        alt=""
+        width="40"
+        height="40"
+      />Moi's Kim Do</span
+    >
+  }
+  <nav class="menu" aria-label="Principal">
+    <!-- «Clases»: botón que despliega los cuatro deportes (patrón de divulgación, no role=menu). -->
+    <div
+      #clases
+      class="clases"
+      (keydown.escape)="alEscapeClases($event)"
+      (focusout)="alSalirFocoClases($event)"
+    >
+      <button
+        #clasesBoton
+        type="button"
+        class="clases-boton"
+        [class.es-actual]="enDeporte()"
+        aria-controls="clases-lista"
+        [attr.aria-expanded]="clasesAbierto()"
+        (click)="alternarClases()"
+        (keydown)="alTeclaClasesBoton($event)"
+      >
+        Clases<svg class="icono flecha-giro" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <ul
+        #clasesLista
+        id="clases-lista"
+        class="clases-lista sobre-negro"
+        [hidden]="!clasesMostrado()"
+        (keydown)="alTeclaClasesLista($event)"
+      >
+        @for (d of deportes; track d.clave) {
+          <li [style.--i]="$index">
+            <a [routerLink]="d.pagina" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrarClases()"
+              ><span class="sello" [class]="d.clase"
+                ><svg escaparateIconoDeporte class="icono" [icono]="d.icono"></svg></span
+              ><span class="nombre">{{ d.nombre }}</span></a
+            >
+          </li>
+        }
+      </ul>
+    </div>
+    <a routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page">Horarios</a>
+    <a routerLink="/tarifas" routerLinkActive ariaCurrentWhenActive="page">Tarifas</a>
+    <a routerLink="/contacto" routerLinkActive ariaCurrentWhenActive="page">Contacto</a>
+    <a routerLink="/login">Acceder</a>
+    <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
+  </nav>
+  <button
+    #botonMenu
+    type="button"
+    class="boton-menu"
+    aria-controls="menu-movil"
+    [attr.aria-expanded]="abierto()"
+    (click)="alternar()"
+  >
+    {{ abierto() ? 'Cerrar' : 'Menú' }}
+  </button>
+  <!-- Pieza 5: cada hijo lleva su orden (--i) para entrar escalonado. -->
+  <nav #panel id="menu-movil" class="panel" aria-label="Principal" [hidden]="!panelMostrado()">
+    <!-- «Clases»: primera fila, plegada; se despliega en el sitio. -->
+    <div class="clases-movil" style="--i: 0">
+      <button
+        type="button"
+        class="clases-fila"
+        aria-controls="clases-sub"
+        [attr.aria-expanded]="clasesMovil()"
+        (click)="alternarClasesMovil()"
+      >
+        <span class="rotulo">Clases</span
+        ><svg class="icono flecha-giro" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <ul #clasesSub id="clases-sub" class="clases-movil-lista sobre-negro" [hidden]="!clasesMovil()">
+        @for (d of deportes; track d.clave) {
+          <li [style.--i]="$index">
+            <a [routerLink]="d.pagina" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()"
+              ><span class="sello" [class]="d.clase"
+                ><svg escaparateIconoDeporte class="icono" [icono]="d.icono"></svg></span
+              ><span class="nombre">{{ d.nombre }}</span></a
+            >
+          </li>
+        }
+      </ul>
+    </div>
+    <a style="--i: 1" routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Horarios</a>
+    <a style="--i: 2" routerLink="/tarifas" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Tarifas</a>
+    <a style="--i: 3" routerLink="/contacto" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Contacto</a>
+    <a style="--i: 4" routerLink="/login" (click)="cerrar()">Acceder</a>
+    <button style="--i: 5" type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
+  </nav>
+</header>

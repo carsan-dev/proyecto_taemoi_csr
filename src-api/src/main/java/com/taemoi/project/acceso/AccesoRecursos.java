@@ -77,6 +77,22 @@ public class AccesoRecursos {
 	}
 
 	/**
+	 * Escrituras que la familia hace en nombre del alumno (marcar hecho el reto diario): solo una cuenta vinculada a la
+	 * ficha por la regla de familia ({@link ConsultaAccesoRecursos#familiaVeAlumno}: su fila de {@code usuario_alumno}
+	 * en la escuela activa, la del propio alumno o la de su tutor, o, en la escuela con comportamiento heredado, el
+	 * email de la ficha). El alcance total NO concede: la gestión sin vínculo se deniega; un administrador o propietario
+	 * que además es padre o madre pasa con las fichas de sus hijos. Nunca por sede ni por grupo. Sin sesión, anónima o
+	 * con id nulo → {@code false} sin consultar.
+	 */
+	public boolean alumnoVinculadoALaCuenta(Long alumnoId) {
+		Authentication autenticacion = sesionValida();
+		if (alumnoId == null || autenticacion == null) {
+			return false;
+		}
+		return consulta.familiaVeAlumno(autenticacion, alumnoId);
+	}
+
+	/**
 	 * Entrega 6: familia (regla de hoy, solo lectura) o responsable de sede por D9; nunca la rama de profesor. Para
 	 * las rutas de lectura que la familia comparte con el responsable (foto, grupos, turnos, deportes, documentos).
 	 */

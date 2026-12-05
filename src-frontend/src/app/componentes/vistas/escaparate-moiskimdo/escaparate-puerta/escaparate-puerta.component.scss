@@ -1,0 +1,279 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include boton;
+@include sin-movimiento;
+
+// Llegadas seguras: desaceleración exponencial, sin rebotes de muelle.
+$salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
+
+// Con recorrido, .puerta es un contenedor alto y .escenario, pegajoso, se queda fijo mientras se recorre: ese recorrido
+// es el progreso del paso por la puerta (fachada, umbral y tatami, encadenadas). La altura da a la recepción (de la
+// puerta naranja a la de cristal, ~16 % del progreso) un tramo de scroll que se nota. Sin recorrido (menos movimiento
+// o ahorro de datos), la altura del escenario.
+.puerta {
+  position: relative;
+  background: $negro;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .puerta {
+    height: 260vh;
+  }
+}
+// La misma consulta que elige las fotos verticales (CONSULTA_MOVIL).
+@media (prefers-reduced-motion: no-preference) and (max-width: 767px),
+  (prefers-reduced-motion: no-preference) and (orientation: portrait) {
+  .puerta {
+    height: 240vh;
+  }
+}
+
+.escenario {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: #000;
+  // La fachada se encuadra al empezar con unidades del escenario (cqw, cqh): ya en el primer pintado y sin script.
+  container-type: size;
+}
+
+// La cámara del travelling: los planos van dentro. Al cargar ya está quieta en su encuadre; solo la mueve el scroll.
+.camara {
+  position: absolute;
+  inset: 0;
+}
+
+// Cada plano es una foto con su margen (en el umbral, penumbra lisa): el componente le escribe translate + scale con el origen
+// arriba a la izquierda (fotograma, relativaABase). Las medidas son las de ESCENAS en la animación.
+.plano {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.imagen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+// El umbral y el tatami no se ven hasta que llegan y el componente los coloca.
+.umbral,
+.tatami {
+  opacity: 0;
+}
+.umbral {
+  width: 3848px;
+  height: 4240px;
+}
+.tatami {
+  width: 4800px;
+  height: 3248px;
+}
+// La fachada empieza ya en su encuadre (el fotograma 0 del clip): cubre el escenario con `mirada` en el centro y un
+// 4 % de aumento (por la holgura del balanceo, 1,04 × 1,006). --s: píxeles de pantalla por píxel de la foto.
+@mixin fachada-inicial($ancho, $alto, $margen, $mx, $my) {
+  --s: max(calc(100cqw / #{$ancho}), calc(100cqh / #{$alto}));
+  --a: 1.04624;
+  width: calc(var(--s) * var(--a) * #{$ancho + 2 * $margen});
+  height: calc(var(--s) * var(--a) * #{$alto + 2 * $margen});
+  left: calc(50cqw - var(--s) * var(--a) * #{$mx + $margen});
+  top: calc(50cqh - var(--s) * var(--a) * #{$my + $margen});
+}
+.fachada {
+  @include fachada-inicial(4000, 1848, 100, 2060, 944);
+}
+// La misma consulta que elige las fotos verticales (CONSULTA_MOVIL).
+@media (max-width: 767px), (orientation: portrait) {
+  .fachada {
+    @include fachada-inicial(1848, 4000, 180, 950, 1820);
+  }
+  .umbral {
+    width: 2488px;
+    height: 5600px;
+  }
+  .tatami {
+    width: 2848px;
+    height: 5520px;
+  }
+}
+
+// La luz: velo negro sobre el interior (se ve oscuro desde la calle) y un destello cálido al cruzar. Solo opacity.
+.luz {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.penumbra {
+  background: #000;
+  opacity: 0.8;
+}
+.destello {
+  background: #fff3e0;
+  opacity: 0;
+}
+
+// Viñeta fija, como en el clip: oscurece apenas los bordes y centra la mirada en la puerta.
+.vineta {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.32) 100%);
+  pointer-events: none;
+}
+
+// Degradado superior fijo: la cabecera transparente (texto blanco) se lee también sobre la pared encalada.
+.velo-arriba {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 160px;
+  background: linear-gradient(180deg, rgba(10, 12, 20, 0.6) 0%, rgba(10, 12, 20, 0.3) 55%, rgba(10, 12, 20, 0) 100%);
+  pointer-events: none;
+}
+// En escritorio el rótulo pintado de la fachada queda en el centro, bajo la cabecera: el velo oscurece solo los
+// extremos (logotipo a la izquierda, menú a la derecha) y es más bajo, para que el rótulo se lea entero.
+@media (min-width: 768px) and (orientation: landscape) {
+  .velo-arriba {
+    height: 112px;
+    background: linear-gradient(
+      90deg,
+      rgba(10, 12, 20, 0.62) 0%,
+      rgba(10, 12, 20, 0.42) 16%,
+      rgba(10, 12, 20, 0) 30%,
+      rgba(10, 12, 20, 0) 56%,
+      rgba(10, 12, 20, 0.45) 66%,
+      rgba(10, 12, 20, 0.62) 100%
+    );
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  }
+}
+
+// Degradado inferior fijo: contraste del titular, del nombre y del botón sobre las fotos.
+.velo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background: linear-gradient(0deg, rgba(10, 12, 20, 0.86) 0%, rgba(10, 12, 20, 0.7) 45%, rgba(10, 12, 20, 0) 100%);
+  pointer-events: none;
+}
+
+.texto {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 150px;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+}
+.a {
+  font-family: $f-titulo;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+  font-size: clamp(2.1rem, 9.5vw, 4.75rem);
+  text-wrap: balance;
+  max-width: 14ch;
+  margin: 0 auto;
+  animation: entrar 500ms $salida-suave 150ms both;
+}
+.texto-b {
+  opacity: 0;
+}
+.nombre {
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  font-size: clamp(3rem, 13vw, 6.5rem);
+}
+.sub {
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 1.125rem;
+}
+
+// Entrada del titular y del botón: aparecen subiendo 16 px, escalonados.
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.cta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  .boton {
+    margin-top: 0;
+  }
+}
+.entrada-cta {
+  animation: entrar 500ms $salida-suave 300ms both;
+}
+.aviso {
+  margin-top: 10px;
+  font-family: $f-mano;
+  font-size: 1.25rem;
+  color: #e6eeff;
+}
+// El único bucle: un vaivén suave que invita a bajar; se para con el primer scroll (clase que pone el componente).
+.vaiven {
+  display: inline-block;
+  animation: vaiven 2s ease-in-out infinite;
+}
+.quieto .vaiven {
+  animation: none;
+}
+@keyframes vaiven {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+// Sin recorrido: la fachada fija, con el titular y el botón, sin entrada animada; sin «Baja para entrar» (no hay nada que
+// bajar). El nombre sigue en el árbol accesible (opacity 0, como al principio del recorrido).
+// Menos movimiento se resuelve ya en el primer render con la media query; el ahorro de datos, con la clase que pone el
+// componente.
+@mixin sin-recorrido {
+  .puerta {
+    height: auto;
+  }
+  .escenario {
+    position: relative;
+  }
+  .aviso {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @include sin-recorrido;
+}
+:host(.sin-recorrido) {
+  @include sin-recorrido;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}

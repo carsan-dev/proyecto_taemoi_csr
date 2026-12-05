@@ -1,0 +1,15 @@
+@if (abierta()) {
+  <div class="capa-ayuda entra" (click)="alPulsarCapa($event)" (keydown)="alTeclado($event)">
+    <section #hoja class="ayuda" [class.visor]="visor()" role="dialog" aria-modal="true" [attr.aria-labelledby]="idTitulo">
+      <span class="asa" aria-hidden="true"></span>
+      <div class="ayuda-cabeza">
+        <ng-content select="[cabezaHoja]" />
+        <h2 #tituloRef [id]="idTitulo" tabindex="-1">{{ titulo() }}</h2>
+        <button type="button" class="cerrar" (click)="cerrar()">
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Cerrar
+        </button>
+      </div>
+      <ng-content />
+    </section>
+  </div>
+}

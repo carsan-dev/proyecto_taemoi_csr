@@ -1,0 +1,80 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { EscaparateReservaService } from '../escaparate-reserva.service';
+import { EscaparateQuienComponent } from './escaparate-quien.component';
+
+describe('EscaparateQuienComponent', () => {
+  let reserva: EscaparateReservaService;
+  let raiz: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<EscaparateQuienComponent>>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EscaparateQuienComponent],
+      providers: [provideRouter([]), EscaparateReservaService],
+    });
+    reserva = TestBed.inject(EscaparateReservaService);
+    fixture = TestBed.createComponent(EscaparateQuienComponent);
+    fixture.detectChanges();
+    raiz = fixture.nativeElement;
+  });
+
+  const notas = () => Array.from(raiz.querySelectorAll<HTMLElement>('article.nota'));
+  const visibles = () => notas().filter((n) => !n.hidden).map((n) => n.querySelector('h3')?.textContent);
+  const radio = (valor: string) => raiz.querySelector<HTMLInputElement>(`input[value="${valor}"]`)!;
+  const verTodas = () =>
+    Array.from(raiz.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver todas las clases'));
+
+  it('sin filtro muestra las cinco clases y no hay «Ver todas las clases»', () => {
+    expect(notas().length).toBe(5);
+    expect(visibles().length).toBe(5);
+    expect(verTodas()).toBeUndefined();
+    expect(raiz.textContent).toContain('Foto de kickboxing pendiente');
+  });
+
+  it('«Para mi hijo o hija» deja infantil, taekwondo y kickboxing y avisa al formulario', () => {
+    radio('peque').click();
+    fixture.detectChanges();
+    expect(visibles()).toEqual(['Taekwondo infantil', 'Taekwondo', 'Kickboxing Light']);
+    expect(verTodas()).toBeDefined();
+    expect(reserva.quien()).toBe('peque');
+  });
+
+  it('«Para mí» deja taekwondo, kickboxing, pilates y defensa personal', () => {
+    radio('yo').click();
+    fixture.detectChanges();
+    expect(visibles()).toEqual(['Taekwondo', 'Kickboxing Light', 'Pilates Balance', 'Defensa personal femenina']);
+    expect(reserva.quien()).toBe('yo');
+  });
+
+  it('«Ver todas las clases» vuelve a mostrarlas y desmarca el filtro', () => {
+    radio('yo').click();
+    fixture.detectChanges();
+    verTodas()!.click();
+    fixture.detectChanges();
+    expect(visibles().length).toBe(5);
+    expect(radio('yo').checked).toBeFalse();
+    expect(verTodas()).toBeUndefined();
+  });
+
+  it('«Probar gratis →» guarda la clase y hace scroll hasta la reserva', () => {
+    const scroll = spyOn(reserva, 'irAReserva');
+    const botones = Array.from(raiz.querySelectorAll<HTMLButtonElement>('button.probar'));
+    botones[2].click(); // Kickboxing Light
+    expect(reserva.clase()).toBe('kick');
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Probar gratis →» de Taekwondo infantil deja «Para mi hijo o hija»', () => {
+    spyOn(reserva, 'irAReserva');
+    raiz.querySelector<HTMLButtonElement>('button.probar')!.click();
+    expect(reserva.clase()).toBe('tkd-inf');
+    expect(reserva.quien()).toBe('peque');
+  });
+
+  it('«Saber más» apunta a la página de cada clase', () => {
+    const enlaces = Array.from(raiz.querySelectorAll('a.saber-mas')).map((a) => a.getAttribute('href'));
+    expect(enlaces).toEqual(['/taekwondo', '/taekwondo', '/kickboxing', '/pilates', '/defensa-personal-femenina']);
+  });
+});

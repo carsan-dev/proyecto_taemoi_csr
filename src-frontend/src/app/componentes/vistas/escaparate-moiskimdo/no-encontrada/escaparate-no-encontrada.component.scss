@@ -1,0 +1,125 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include icono;
+@include hoja-contenido;
+@include sin-movimiento;
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// «404» a mano sobre el h1: amarillo sobre el tablón azul, texto grande (3,8:1).
+.a-mano {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-family: $f-mano;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: $amarillo;
+  transform: rotate(-2deg);
+}
+
+.perdido {
+  display: grid;
+  gap: 24px;
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 170px 1fr;
+    gap: 36px;
+    align-items: start;
+  }
+}
+// Maki buscando con la lupa, con el mismo contorno de pegatina que en el cierre.
+.maki-buscar {
+  width: 150px;
+  height: 150px;
+  transform-origin: 50% 88%;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+}
+// La lupa busca (boceto «fase2-movimiento», pieza 7): balanceo de ±6° dos veces en 700 ms al acabar de colgarse la
+// hoja, una sola vez. Al pasar el ratón o tocarlo, saluda (`MakiSaludaDirective`). Con movimiento reducido, quieto.
+@keyframes buscar {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(6deg);
+  }
+  40% {
+    transform: rotate(-6deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  app-escaparate-hoja.cuelga .maki-buscar {
+    animation: buscar 700ms ease-in-out 300ms both;
+  }
+}
+
+.atajos {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  @media (min-width: 520px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.atajo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 2px solid $negro;
+  border-radius: 14px;
+  background: #fff;
+  color: $negro;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 0.14s;
+  .icono {
+    width: 24px;
+    height: 24px;
+  }
+  .flecha {
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    // Pieza 3 del boceto «fase2-movimiento»: 3 px en 160 ms, solo con ratón y sin movimiento reducido.
+    transition: transform 160ms $e-entra;
+  }
+  &:hover {
+    background: #fffbe8;
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    &:hover .flecha {
+      transform: translateX(3px);
+    }
+  }
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+  > * {
+    flex: 1 1 14rem;
+  }
+}

@@ -1,0 +1,522 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include vh;
+@include icono;
+@include chips;
+@include hoja-contenido;
+@include formulario;
+@include error-aparece;
+
+// Línea a mano encima del h1 (temporada): amarillo sobre azul, texto grande (3,8:1).
+.a-mano {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-family: $f-mano;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: $amarillo;
+  transform: rotate(-2deg);
+}
+
+// Aviso de huecos sobre el tablón, antes de la primera hoja.
+.aviso-faltan {
+  p:first-child {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  + app-escaparate-hoja {
+    margin-top: 22px;
+  }
+}
+
+// Cabeza de cada hoja: el número grande en azul y el título.
+.paso-cab {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.paso-num {
+  flex: none;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: clamp(3.25rem, 13vw, 4.5rem);
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  color: $azul;
+  font-variant-numeric: tabular-nums;
+}
+.hoja-h2:focus {
+  outline: none;
+}
+
+.opc {
+  font-weight: 400;
+  color: $tinta-2;
+}
+.etiqueta {
+  font-weight: 700;
+}
+
+// Radios Sí/No sobre la hoja: chips iguales, con borde rojo si faltan.
+.en-hoja .chip span {
+  min-width: 76px;
+  justify-content: center;
+}
+.chips.invalido .chip span {
+  border-color: $lleno;
+}
+
+// Casillas: la fila entera es el objetivo (48 px).
+.consentimiento label {
+  min-height: 48px;
+  padding: 10px 0;
+}
+.consentimiento input {
+  &:disabled,
+  &:disabled + span {
+    cursor: not-allowed;
+  }
+  &:disabled + span {
+    color: $tinta-2;
+  }
+  &[aria-invalid='true'] {
+    outline: 2px solid $lleno;
+    outline-offset: 2px;
+  }
+}
+
+// Responsable legal: recuadro de papel dentro de la hoja 1.
+.tutor {
+  padding: 18px 16px 20px;
+  border: 2px solid $negro;
+  border-radius: 14px;
+  background: $papel;
+  h3 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  > p {
+    margin-top: 4px;
+    color: $tinta-2;
+  }
+  .formulario {
+    margin-top: 14px;
+  }
+  @media (min-width: $bp-tablet) {
+    padding: 22px 24px 24px;
+  }
+}
+
+// Notas: lista de espera, falta la fecha y cómo se asignan las plazas.
+.nota {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: $negro;
+  .icono {
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+  }
+  &.espera {
+    margin-top: 18px;
+    background: $pocas-fondo;
+    border: 2px solid $pocas;
+    .icono {
+      color: $pocas;
+    }
+  }
+  &.info,
+  &.como {
+    background: $papel;
+    border: 2px solid #d9d8d2;
+  }
+}
+
+// Horarios: casillas grandes con la edad y la pastilla de plaza (en el móvil, en una segunda línea).
+.turnos-elegir {
+  gap: 10px;
+}
+.opciones-turno {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+.campo .opcion-turno {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  grid-template-areas: 'c t' 'c e';
+  gap: 4px 14px;
+  align-items: center;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 2px solid $negro;
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 400;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.14s;
+  &:hover {
+    background: $papel;
+  }
+  input {
+    grid-area: c;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: $negro;
+    cursor: pointer;
+    &:focus-visible {
+      outline: none;
+    }
+  }
+  &:has(input:focus-visible) {
+    outline: 3px solid $azul;
+    outline-offset: 2px;
+  }
+  &:has(input:checked) {
+    background: $papel;
+    box-shadow: inset 0 0 0 2px $negro;
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 24px 1fr auto;
+    grid-template-areas: 'c t e';
+  }
+}
+.ot-cuando {
+  grid-area: t;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+.ot-detalle {
+  grid-area: e;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  @media (min-width: $bp-tablet) {
+    justify-content: flex-end;
+  }
+}
+.ot-edad {
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.turnos-elegir.invalido .opcion-turno {
+  border-color: $lleno;
+}
+.plaza {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+  .icono {
+    width: 1em;
+    height: 1em;
+    stroke-width: 2.6;
+  }
+  &.libre {
+    color: $libre;
+    background: $libre-fondo;
+  }
+  &.lleno {
+    color: $lleno;
+    background: $lleno-fondo;
+  }
+}
+// La región de estado sigue en el árbol aunque esté vacía, para que se anuncie al llenarse.
+.resumen-turnos {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: $papel;
+  &:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+.vacio-turnos {
+  padding: 12px 0;
+  color: $tinta-2;
+}
+.contador {
+  justify-self: end;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+// Normas: caja con scroll propio y sombras que avisan de que hay más (sin movimiento).
+.normas {
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 2px solid $negro;
+  border-radius: 12px;
+  background:
+    linear-gradient(#fff 30%, rgba(255, 255, 255, 0)) top / 100% 36px no-repeat local,
+    linear-gradient(rgba(255, 255, 255, 0), #fff 70%) bottom / 100% 36px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.16), transparent) top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.16), transparent) bottom / 100% 12px no-repeat scroll,
+    #fff;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  &:focus {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 3px solid $azul;
+    outline-offset: 2px;
+  }
+  h3 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.2rem;
+    letter-spacing: -0.02em;
+  }
+  h3 + p,
+  h3 + ol {
+    margin-top: 6px;
+  }
+  p + h3 {
+    margin-top: 18px;
+  }
+  ol {
+    margin: 0;
+    padding-left: 1.4em;
+    list-style: decimal;
+  }
+  li {
+    padding-left: 4px;
+  }
+  li + li {
+    margin-top: 8px;
+  }
+}
+.normas-vacio {
+  color: $tinta-2;
+}
+.normas-error {
+  margin-top: 14px;
+}
+.pista {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  &.lista {
+    color: $libre;
+  }
+  .icono {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// Firma: lienzo con la línea de firma y una guía que se va al firmar.
+.firma-caja {
+  position: relative;
+  border: 2px solid $negro;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  &.invalido {
+    border-color: $lleno;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 180px;
+    touch-action: none;
+    cursor: crosshair;
+    &:focus {
+      outline: none;
+    }
+    &:focus-visible {
+      outline: 3px solid $azul;
+      outline-offset: -5px;
+    }
+  }
+  &::after {
+    content: '';
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 44px;
+    border-top: 2px solid #c9c8c1;
+    pointer-events: none;
+  }
+}
+.firma-guia {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 52px;
+  text-align: center;
+  pointer-events: none;
+  color: #6a6f77; // 5,1:1 sobre blanco
+  font-size: 1rem;
+  &[hidden] {
+    display: none;
+  }
+}
+.firma-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+// Envío: línea de estado debajo del botón, sin indicador girando (el avión del botón ya dice que está trabajando).
+.vivo {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: $papel;
+  border: 2px solid $negro;
+  color: $negro;
+  font-weight: 600;
+  &:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+.estado-envio.fallo p:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mensaje-servidor {
+  margin-top: 4px;
+}
+.estado-envio.fallo p + p {
+  margin-top: 4px;
+}
+
+// Resultado: la hoja de papel con «¡Hecho!» a mano, la referencia y la descarga.
+.resultado {
+  max-width: 760px;
+  .hoja-h2 {
+    margin-top: 10px;
+  }
+  .acciones-form {
+    margin-top: 24px;
+    align-items: center;
+    .enlace-fuerte {
+      flex: 0 1 auto;
+      padding: 0 6px;
+    }
+  }
+}
+.hecho {
+  display: inline-block;
+  font-family: $f-mano;
+  font-size: 2rem;
+  line-height: 1;
+  color: $azul;
+  transform: rotate(-3deg);
+}
+.referencia {
+  margin-top: 10px;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.texto {
+  margin-top: 10px;
+  max-width: 52ch;
+}
+.enlace-fuerte {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  font-weight: 700;
+  color: $negro;
+}
+
+// Con plaza, Maki celebra asomando arriba a la derecha de la hoja (boceto «fase2-movimiento», pieza 7): salta −10 px
+// en 400 ms (sube frenando, baja acelerando) cuando la hoja ya se ha colgado (280 ms + chinchetas 160 ms). Al pasar el
+// ratón o tocarlo, saluda (`MakiSaludaDirective`). Con movimiento reducido, quieto.
+.maki-salta {
+  position: absolute;
+  right: 52px;
+  top: -44px;
+  width: 80px;
+  height: 80px;
+  transform-origin: 50% 88%;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+}
+.resultado.con-maki {
+  .hecho,
+  .hoja-h2 {
+    padding-right: 96px;
+  }
+}
+@keyframes maki-salta {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: $e-entra;
+  }
+  45% {
+    transform: translateY(-10px);
+    animation-timing-function: $e-sale;
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  app-escaparate-hoja.cuelga .maki-salta {
+    animation: maki-salta 400ms 440ms both;
+  }
+}
+
+// Lo único que se mueve: la aparición del responsable legal y de la nota de espera.
+.aparece {
+  animation: aparece 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes aparece {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@include sin-movimiento;

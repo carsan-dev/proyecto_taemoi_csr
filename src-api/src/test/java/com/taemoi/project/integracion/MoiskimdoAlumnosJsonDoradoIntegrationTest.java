@@ -258,7 +258,9 @@ class MoiskimdoAlumnosJsonDoradoIntegrationTest extends MySqlIntegrationTest {
 				caso("alumno_completo", "/api/alumnos/{alumno:A05}/completo", 8), // 6 (6, 9)
 				caso("alumno_grupos", "/api/alumnos/{alumno:A05}/grupos", 7, "$"), // 5 (5, 7)
 				caso("alumno_turnos", "/api/alumnos/{alumno:A05}/turnos", 7), // 5 (5, 7)
-				caso("alumno_deportes", "/api/alumnos/{alumno:A05}/deportes", 8), // 6 (6, 6)
+				// 12 con el tiempo en el grado calculado siempre (revisión A1: progresión, edad adulta y meses por
+				// disciplina, 3 por cada una de las 2 de A05; antes 6; 6, 6).
+				caso("alumno_deportes", "/api/alumnos/{alumno:A05}/deportes", 14),
 				caso("admin_alumno_entidad", "/api/admin/{alumno:A05}", 14), // 13 (12, 13)
 				caso("admin_alumno_con_usuario", "/api/admin/{alumno:A03}", 14), // 13 (12, 16)
 				fallaHoy("admin_alumno_con_convocatoria", "/api/admin/{alumno:A08}", 9, 500), // 7 (7, 13)

@@ -136,8 +136,6 @@ public class AlumnoController {
 	@Autowired private com.taemoi.project.services.PreinscripcionService preinscripcionService;
 	@Autowired private com.taemoi.project.services.CatalogoDisciplinasService catalogoDisciplinas;
 	@Autowired private com.taemoi.project.services.ProgresionGradosService progresionGrados;
-	/** Rallas hacia el examen (decisión 513 j): quién lee los deportes como panel y quién solo como familia. */
-	@Autowired private com.taemoi.project.acceso.AccesoRecursos acceso;
 
 	/**
 	 * Obtiene una lista de alumnos paginada o filtrada según los parámetros
@@ -259,6 +257,29 @@ public class AlumnoController {
 			}
 			return dto;
 		};
+	}
+
+	/**
+	 * Área de familias (H5): {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada inscripción activa donde se
+	 * puede medir, con un evaluador para todas (la misma regla que el filtro y los PDF). {@code dtos} va en el mismo
+	 * orden que {@code inscripciones}. Si falla, quien llama deja los dos campos a {@code null} en todas.
+	 */
+	private void conTiempoEnGrado(List<com.taemoi.project.entities.AlumnoDeporte> inscripciones,
+			List<AlumnoDeporteDTO> dtos) {
+		java.util.function.Function<com.taemoi.project.entities.AlumnoDeporte,
+				java.util.Optional<AlumnoDeporteService.TiempoEnGrado>> evaluador =
+						alumnoDeporteService.evaluadorTiempoEnGrado();
+		for (int i = 0; i < dtos.size(); i++) {
+			com.taemoi.project.entities.AlumnoDeporte inscripcion = inscripciones.get(i);
+			if (!Boolean.TRUE.equals(inscripcion.getActivo())) {
+				continue;
+			}
+			AlumnoDeporteDTO dto = dtos.get(i);
+			evaluador.apply(inscripcion).ifPresent(tiempo -> {
+				dto.setCumpleTiempo(tiempo.cumple());
+				dto.setMesesParaCumplirTiempo(tiempo.mesesQueFaltan());
+			});
+		}
 	}
 
 	/**
@@ -784,8 +805,12 @@ public class AlumnoController {
 		return ResponseEntity.ok(alumnoService.obtenerEstadoRetoDiario(alumnoId));
 	}
 
+	/**
+	 * Marca hecho el reto de hoy. Solo una cuenta vinculada a la ficha (la del propio alumno o la de su tutor): la gestión
+	 * sin vínculo recibe 403 aunque tenga alcance total; las lecturas del reto siguen abiertas a la gestión.
+	 */
 	@PutMapping("/{alumnoId}/reto-diario/completar")
-	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER') and @acceso.alumnoComoFamilia(#alumnoId)")
+	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER') and @acceso.alumnoVinculadoALaCuenta(#alumnoId)")
 	public ResponseEntity<RetoDiarioEstadoDTO> completarRetoDiario(@PathVariable Long alumnoId) {
 		return ResponseEntity.ok(alumnoService.completarRetoDiario(alumnoId));
 	}
@@ -980,9 +1005,14 @@ public class AlumnoController {
 	 * Obtiene todos los deportes de un alumno (activos e inactivos)
 	 * GET /api/alumnos/{id}/deportes
 	 *
-	 * <p>Rallas hacia el examen (decisión 513 j): el panel (alcance total o responsable de una sede del alumno,
-	 * {@code @acceso.alumnoEnSede}) recibe {@code mediasRallas} y {@code aplicaRallas}; quien entra solo como familia
-	 * (también una cuenta familia + responsable con un alumno fuera de sus sedes), no: ni en el JSON.
+	 * <p>Rallas hacia el examen: {@code mediasRallas} y {@code aplicaRallas} salen igual para el panel y para la familia
+	 * de sus propios alumnos (fase 3 de la web de Moiskimdo, 05/12/2026, revierte la decisión 513 j).
+	 *
+	 * <p>Tiempo en el grado (área de familias, H5): {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada
+	 * inscripción activa donde se puede medir, con la regla de {@link AlumnoDeporteService#evaluadorTiempoEnGrado}. Se
+	 * calcula siempre, lo lea la familia o el panel (revisión A1: el propietario o responsable que además es familia y la
+	 * vista previa de la gestión ven lo mismo que la familia). Si el cálculo falla, los deportes salen igual, sin esos
+	 * dos campos.
 	 */
 	@GetMapping("/{id}/deportes")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoComoFamiliaOSede(#id)")
@@ -993,11 +1023,19 @@ public class AlumnoController {
 			if (deportes == null) {
 				return ResponseEntity.ok(java.util.Collections.emptyList());
 			}
-			boolean comoPanel = acceso.alumnoEnSede(id, "LEER");
 			List<com.taemoi.project.dtos.AlumnoDeporteDTO> deportesDTO = deportes.stream()
-					.map(comoPanel ? com.taemoi.project.dtos.AlumnoDeporteDTO::deAlumnoDeporte
-							: com.taemoi.project.dtos.AlumnoDeporteDTO::deAlumnoDeporteParaFamilia)
+					.map(com.taemoi.project.dtos.AlumnoDeporteDTO::deAlumnoDeporte)
 					.collect(Collectors.toList());
+			try {
+				conTiempoEnGrado(deportes, deportesDTO);
+			} catch (RuntimeException e) {
+				// Un fallo del cálculo no deja a nadie sin sus deportes: salen sin el tiempo en el grado (ninguno a medias).
+				logger.error("Error al calcular el tiempo en el grado de los deportes del alumno {}", id, e);
+				for (com.taemoi.project.dtos.AlumnoDeporteDTO dto : deportesDTO) {
+					dto.setCumpleTiempo(null);
+					dto.setMesesParaCumplirTiempo(null);
+				}
+			}
 			return ResponseEntity.ok(deportesDTO);
 		} catch (Exception e) {
 			logger.error("Error al obtener deportes del alumno {}: {}", id, e.getMessage(), e);

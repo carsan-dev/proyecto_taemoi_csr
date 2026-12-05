@@ -1,0 +1,110 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.cinturon {
+  position: relative;
+  height: 120px;
+  --c: #f3f2ee;
+  --st: #cfcdc6;
+  &.negro {
+    --c: #{$negro};
+    --st: #3a3a3a;
+    height: 156px;
+    @media (min-width: $bp-escritorio) {
+      height: 188px;
+    }
+  }
+}
+.banda {
+  position: absolute;
+  left: -3%;
+  width: 106%;
+  top: 18px;
+  height: 30px;
+  transform: rotate(-1.5deg);
+  background-color: var(--c);
+  background-image:
+    repeating-linear-gradient(90deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(90deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(90deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(90deg, var(--st) 0 6px, transparent 6px 10px);
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-position:
+    0 5px,
+    0 11px,
+    0 18px,
+    0 24px;
+  box-shadow: 0 3px 6px rgba(8, 26, 64, 0.25);
+}
+.nudo,
+.cola {
+  position: absolute;
+  background-color: var(--c);
+  box-shadow: 0 3px 6px rgba(8, 26, 64, 0.25);
+}
+.nudo {
+  left: 33%;
+  top: -7px;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  border-radius: 6px;
+  z-index: 2;
+  background-image:
+    repeating-linear-gradient(0deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(0deg, var(--st) 0 6px, transparent 6px 10px);
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+  background-position:
+    7px 0,
+    36px 0;
+}
+.cola {
+  top: 26px;
+  width: 26px;
+  height: 66px;
+  transform-origin: 50% 0;
+  z-index: 1;
+  background-image:
+    repeating-linear-gradient(0deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(0deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(0deg, var(--st) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(0deg, var(--st) 0 6px, transparent 6px 10px);
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+  background-position:
+    4px 0,
+    9px 0,
+    16px 0,
+    21px 0;
+}
+.cola-a {
+  left: 33%;
+  margin-left: -26px;
+  transform: rotate(14deg);
+}
+.cola-b {
+  left: 33%;
+  margin-left: 0;
+  height: 58px;
+  transform: rotate(-24deg);
+}
+.negro .cola-b::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 4px;
+  background: $amarillo;
+}

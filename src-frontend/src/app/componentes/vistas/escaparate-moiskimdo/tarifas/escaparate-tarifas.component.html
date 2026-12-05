@@ -1,0 +1,84 @@
+<app-escaparate-interior
+  titulo="Tarifas"
+  entrada="Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana, sin permanencia. Primera clase gratis."
+  idTitulo="h1-tarifas"
+  [enlacesCierre]="enlacesCierre"
+>
+  <app-escaparate-hoja>
+    <div class="en-hoja">
+      <h2 class="hoja-h2">Precio al mes</h2>
+      <ul class="precios">
+        @for (t of tarifas; track t.nombre) {
+          <li class="precio-fila">
+            <h3>
+              <span class="nombre">{{ t.nombre }}</span>
+              @if (t.popular) {
+                <span class="etiqueta-mano">Más popular</span>
+              }
+            </h3>
+            <p class="edad">{{ t.edad }}</p>
+            <p class="rasgos">{{ t.rasgos }}</p>
+            <p class="importe">
+              @if (t.desde) {
+                <!-- El espacio, dentro: para que el lector de pantalla no lea «desde30». -->
+                <span class="desde">desde </span>
+              } @else {
+                <span class="desde" aria-hidden="true">&nbsp;</span>
+              }
+              <span class="cifra">{{ t.importe }}&nbsp;€</span><span class="mes">/mes</span>
+            </p>
+          </li>
+        }
+      </ul>
+      <div class="descuentos">
+        <h3>Descuentos</h3>
+        <p>{{ descuentos }}</p>
+        <p>{{ descuentosCondiciones }}</p>
+      </div>
+    </div>
+  </app-escaparate-hoja>
+
+  <app-escaparate-hoja [papel]="true">
+    <div class="en-hoja">
+      <h2 class="hoja-h2">Lo que conviene saber</h2>
+      <dl class="saber">
+        <div>
+          <dt>Primera clase gratis</dt>
+          <dd>Prueba sin compromiso cualquiera de nuestras disciplinas.</dd>
+        </div>
+        <div>
+          <dt>Sin permanencia</dt>
+          <dd>Baja cuando quieras, sin penalizaciones ni compromisos.</dd>
+        </div>
+        <div>
+          <dt>Cómo se paga</dt>
+          <dd>En efectivo a principios de cada mes. Si necesitas otra forma de pago, consúltanos.</dd>
+        </div>
+        <div>
+          <dt>Matrícula</dt>
+          <dd>Matrícula reducida en determinadas épocas del año.</dd>
+        </div>
+      </dl>
+    </div>
+  </app-escaparate-hoja>
+
+  <app-escaparate-hoja>
+    <div class="en-hoja">
+      <h2 class="hoja-h2">Preguntas sobre tarifas</h2>
+      <div class="preguntas">
+        @for (p of preguntas; track p.pregunta) {
+          <details>
+            <summary>
+              <span>{{ p.pregunta }}</span>
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <p>{{ p.respuesta }}</p>
+          </details>
+        }
+      </div>
+      <div class="pie-hoja">
+        <p>¿Dudas con el precio? <a routerLink="/contacto">Escríbenos</a> y te informamos de tarifas y horarios disponibles.</p>
+      </div>
+    </div>
+  </app-escaparate-hoja>
+</app-escaparate-interior>

@@ -5,18 +5,9 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.util.Date;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.taemoi.project.entities.AlumnoDeporte;
 
 public class AlumnoDeporteDTO {
-
-	/**
-	 * El mismo DTO para el área de familias (decisión 513 j): sin las rallas hacia el examen, tampoco en el JSON
-	 * ({@code mediasRallas} y {@code aplicaRallas} no salen). Ver {@link #deAlumnoDeporteParaFamilia}.
-	 */
-	@JsonIgnoreProperties({ "mediasRallas", "aplicaRallas" })
-	public static class ParaFamilia extends AlumnoDeporteDTO {
-	}
 
 	// Identity and sport
 	private Long id;
@@ -28,12 +19,23 @@ public class AlumnoDeporteDTO {
 	private Boolean aptoParaExamen;
 	/**
 	 * «Cumple tiempo»: la inscripción activa lleva en su grado los meses requeridos (sea apta o no), con la misma regla
-	 * que el filtro {@code cumpleTiempo} del listado y los PDF. Aditivo y solo de salida: solo lo rellena el listado
-	 * paginado {@code GET /api/alumnos} (true o false); en las demás respuestas va nulo y no sale ({@code NON_NULL}).
+	 * que el filtro {@code cumpleTiempo} del listado y los PDF. Aditivo y solo de salida: lo rellenan el listado
+	 * paginado {@code GET /api/alumnos} (true o false) y {@code GET /api/alumnos/{id}/deportes}, lo lea la familia o el
+	 * panel (área de familias, H5: solo en inscripciones activas donde se puede medir); en las demás respuestas va nulo
+	 * y no sale ({@code NON_NULL}).
 	 */
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
 	private Boolean cumpleTiempo;
+	/**
+	 * Área de familias (H5): meses naturales que le faltan para cumplir el tiempo en el grado, redondeados hacia arriba
+	 * ({@code 0} cuando {@code cumpleTiempo} es true). Solo de salida y solo en {@code GET /api/alumnos/{id}/deportes}
+	 * (familia o panel), junto a {@code cumpleTiempo}; si no se puede medir (de baja, sin grado, grado sin meses,
+	 * disciplina sin grados) o el cálculo falla, no sale ({@code NON_NULL}).
+	 */
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+	private Integer mesesParaCumplirTiempo;
 	// Rallas hacia el examen (V32_8): medias de 0 a 10 si se usan; null si no (disciplina apagada, sin grado, PUM o DAN)
 	private Integer mediasRallas;
 	private Boolean aplicaRallas;
@@ -83,20 +85,6 @@ public class AlumnoDeporteDTO {
 			return null;
 		}
 		return rellenar(new AlumnoDeporteDTO(), alumnoDeporte);
-	}
-
-	/**
-	 * Para quien lee la inscripción solo como familia (decisión 513 j): todo lo de {@link #deAlumnoDeporte} salvo las
-	 * rallas: quedan a {@code null} en el objeto y no salen en el JSON ({@link ParaFamilia}).
-	 */
-	public static AlumnoDeporteDTO deAlumnoDeporteParaFamilia(AlumnoDeporte alumnoDeporte) {
-		if (alumnoDeporte == null) {
-			return null;
-		}
-		AlumnoDeporteDTO dto = rellenar(new ParaFamilia(), alumnoDeporte);
-		dto.setMediasRallas(null);
-		dto.setAplicaRallas(null);
-		return dto;
 	}
 
 	private static AlumnoDeporteDTO rellenar(AlumnoDeporteDTO dto, AlumnoDeporte alumnoDeporte) {
@@ -253,6 +241,14 @@ public class AlumnoDeporteDTO {
 
 	public void setCumpleTiempo(Boolean cumpleTiempo) {
 		this.cumpleTiempo = cumpleTiempo;
+	}
+
+	public Integer getMesesParaCumplirTiempo() {
+		return mesesParaCumplirTiempo;
+	}
+
+	public void setMesesParaCumplirTiempo(Integer mesesParaCumplirTiempo) {
+		this.mesesParaCumplirTiempo = mesesParaCumplirTiempo;
 	}
 
 	public Boolean getActivo() {

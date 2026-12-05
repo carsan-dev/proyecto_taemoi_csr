@@ -1,0 +1,142 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  afterNextRender,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+import { EscaparateBarraReservaComponent } from '../escaparate-barra-reserva/escaparate-barra-reserva.component';
+import { EscaparateCabeceraComponent } from '../escaparate-cabecera/escaparate-cabecera.component';
+import { EscaparatePieComponent } from '../escaparate-pie/escaparate-pie.component';
+import { EscaparateReservaService } from '../escaparate-reserva.service';
+import { marcarWeb } from '../marca-web';
+import { EnlaceCierre, EscaparateCierreComponent } from './escaparate-cierre.component';
+import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
+
+/** Hojas que se cuelgan al llegar a la página (boceto «fase2-movimiento», pieza 1): el resto aparece sin más. */
+export const HOJAS_QUE_SE_CUELGAN = 3;
+
+/**
+ * Marco común de las páginas interiores de la web de Moiskimdo (Horarios, Tarifas, Contacto): la cabecera de la home
+ * en estado sólido, el título sobre el tablón azul, el contenido (hojas clavadas) proyectado, el cierre con la clase
+ * gratis, el pie y la barra fija del móvil.
+ *
+ * ```html
+ * <app-escaparate-interior titulo="Horarios" entrada="…" [enlacesCierre]="[{ texto: 'Ver tarifas →', ruta: '/tarifas' }]">
+ *   <a antesTitulo>…</a>                        <!-- opcional: antes del h1 (volver a eventos, a mi área) -->
+ *   <fieldset cabeza>…</fieldset>               <!-- opcional: va bajo la entrada, sobre el azul -->
+ *   <figure cabezaFoto>…</figure>               <!-- opcional, con [conFoto]="true": a la derecha del título -->
+ *   <app-escaparate-hoja>…</app-escaparate-hoja>
+ * </app-escaparate-interior>
+ * ```
+ *
+ * La ruta debe llevar `data: { sinMarcoGlobal: true }` (el skeleton no pinta la cabecera ni el pie viejos).
+ */
+@Component({
+  selector: 'app-escaparate-interior',
+  standalone: true,
+  imports: [EscaparateCabeceraComponent, EscaparateCierreComponent, EscaparatePieComponent, EscaparateBarraReservaComponent],
+  providers: [{ provide: EscaparateReservaService, useClass: EscaparateReservaInteriorService }],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './escaparate-interior.component.html',
+  styleUrl: './escaparate-interior.component.scss',
+})
+export class EscaparateInteriorComponent {
+  private readonly zone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** El h1 visible (corto). */
+  readonly titulo = input.required<string>();
+  /** Línea bajo el título; vacía, no se pinta. */
+  readonly entrada = input('');
+  /** Id del h1 (la sección se etiqueta con él). */
+  readonly idTitulo = input('titulo-pagina');
+  /** Id del `h1` que etiqueta la página cuando `titulo` va vacío (el `h1` va proyectado, p. ej. oculto). */
+  readonly idEtiqueta = input('');
+  /** Enlaces secundarios del cierre. */
+  readonly enlacesCierre = input<readonly EnlaceCierre[]>([]);
+  /**
+   * Cabeza a dos columnas (páginas de disciplina): el título y la entrada a la izquierda y, a la derecha, la foto que
+   * la página proyecta con el atributo `cabezaFoto`.
+   */
+  readonly conFoto = input(false);
+  /**
+   * Títulos largos (boceto «fase2-bloque3»): `pagina` para el h1 de Eventos y `evento` para el título de un evento,
+   * más pequeños que el de las páginas de una palabra. Vacío, el tamaño de siempre.
+   */
+  readonly tituloLargo = input<'' | 'pagina' | 'evento' | 'largo'>('');
+  /** Barra fija del móvil con «Pide tu clase gratis» (Contacto no la lleva). */
+  readonly barraReserva = input(true);
+  /** Cierre con la clase gratis (los textos legales no lo llevan: tras el contenido va el pie). */
+  readonly conCierre = input(true);
+
+  readonly barraVisible = signal(false);
+
+  private readonly pie = viewChild(EscaparatePieComponent, { read: ElementRef });
+  private pieVisible = false;
+  private pendiente = false;
+  private hojasColgadas = 0;
+  private recienLlegada = true;
+
+  constructor() {
+    marcarWeb();
+    afterNextRender(() => {
+      this.recienLlegada = false;
+      this.vigilarBarra();
+    });
+  }
+
+  /**
+   * Turno de una hoja que se pinta con la página para colgarse (pieza 1): 0, 1 y 2 para las tres primeras; `null` para
+   * las demás y para las que llegan después (al filtrar o al enviar un formulario no se cuelga nada).
+   */
+  turnoDeHoja(): number | null {
+    if (!this.recienLlegada || this.hojasColgadas >= HOJAS_QUE_SE_CUELGAN) {
+      return null;
+    }
+    return this.hojasColgadas++;
+  }
+
+  /**
+   * Barra fija del móvil (pieza 8): sale cuando ya se ha bajado una pantalla y se aparta al llegar al pie. Fuera de la
+   * zona: solo se vuelve a ella cuando la barra cambia.
+   */
+  private vigilarBarra(): void {
+    const medir = () => {
+      const ver = !this.pieVisible && (globalThis.scrollY ?? 0) > (globalThis.innerHeight ?? 0);
+      if (ver !== this.barraVisible()) {
+        this.zone.run(() => this.barraVisible.set(ver));
+      }
+    };
+    const alMover = () => {
+      if (this.pendiente) {
+        return;
+      }
+      this.pendiente = true;
+      requestAnimationFrame(() => {
+        this.pendiente = false;
+        medir();
+      });
+    };
+    this.zone.runOutsideAngular(() => {
+      globalThis.addEventListener('scroll', alMover, { passive: true });
+      const pie = this.pie();
+      if (pie && typeof IntersectionObserver !== 'undefined') {
+        const observador = new IntersectionObserver(([e]) => {
+          this.pieVisible = e.isIntersecting;
+          medir();
+        });
+        observador.observe(pie.nativeElement);
+        this.destroyRef.onDestroy(() => observador.disconnect());
+      }
+    });
+    this.destroyRef.onDestroy(() => globalThis.removeEventListener('scroll', alMover));
+    medir();
+  }
+}

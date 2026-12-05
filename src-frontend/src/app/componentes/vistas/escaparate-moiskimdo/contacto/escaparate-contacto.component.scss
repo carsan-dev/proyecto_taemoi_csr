@@ -1,0 +1,105 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include icono;
+@include chips;
+@include hoja-contenido;
+@include foto-clavada;
+@include sin-movimiento;
+@include formulario;
+@include error-aparece;
+
+// Cómo llegar y Llama o escribe: en escritorio, dos columnas.
+.llegar {
+  display: grid;
+  gap: 34px;
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: 6fr 5fr;
+    gap: 48px;
+    align-items: start;
+  }
+}
+.foto {
+  margin-top: 22px;
+  max-width: 560px;
+  transform: rotate(-0.8deg);
+  img {
+    aspect-ratio: 4 / 3;
+  }
+  figcaption {
+    font-size: 1.25rem;
+  }
+}
+.direccion {
+  margin-top: 22px;
+  font-size: 1.125rem;
+  strong {
+    display: block;
+    font-size: 1.25rem;
+  }
+}
+.mapa {
+  margin-top: 14px;
+}
+
+.vias {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.via {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 2px solid $negro;
+  border-radius: 14px;
+  background: #fff;
+  color: $negro;
+  text-decoration: none;
+  transition: background-color 0.14s;
+  &:hover {
+    background: $papel;
+  }
+  .icono {
+    width: 26px;
+    height: 26px;
+  }
+  b {
+    display: block;
+    font-size: 1.0625rem;
+  }
+  small {
+    display: block;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  &.whatsapp {
+    background: $negro;
+    color: #fff;
+    small {
+      color: #d6d6d6;
+    }
+    &:hover {
+      background: #2c2c2c;
+    }
+  }
+}
+.via-texto {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.horarios {
+  margin-top: 16px;
+  a {
+    color: $negro;
+    font-weight: 700;
+  }
+}

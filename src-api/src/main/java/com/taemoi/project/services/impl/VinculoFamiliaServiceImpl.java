@@ -88,6 +88,26 @@ public class VinculoFamiliaServiceImpl implements VinculoFamiliaService {
 				.toList();
 	}
 
+	@Override
+	public java.util.Map<Long, RelacionUsuarioAlumno> relacionesDeLaCuenta(Long usuarioId, Long organizacionId) {
+		if (usuarioId == null || organizacionId == null) {
+			return java.util.Map.of();
+		}
+		java.util.Map<Long, RelacionUsuarioAlumno> relaciones = new java.util.HashMap<>();
+		for (UsuarioAlumno fila : vinculos.findByUsuarioIdAndOrganizacionId(usuarioId, organizacionId)) {
+			if (fila.getRelacion() != null) {
+				relaciones.put(fila.getAlumnoId(), fila.getRelacion());
+			}
+		}
+		return relaciones;
+	}
+
+	@Override
+	public RelacionUsuarioAlumno relacionPorEdad(Alumno alumno) {
+		return RelacionUsuarioAlumno.porEdad(alumno == null ? null : aFecha(alumno.getFechaNacimiento()),
+				LocalDate.now(ZONA));
+	}
+
 	private static LocalDate aFecha(Date fecha) {
 		if (fecha == null) {
 			return null;

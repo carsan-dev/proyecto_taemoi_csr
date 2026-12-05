@@ -189,6 +189,25 @@ class VinculoFamiliaServiceImplTest {
 		verify(vinculos, never()).save(any());
 	}
 
+	// ------------------------------------------------------------------ área de familias: relación sin fila
+
+	/** Ficha vista solo por el email (escuela con comportamiento heredado): la regla D7 de V31 y de las altas. */
+	@Test
+	void relacionPorEdad_mayorDeEdadPropio_menorTutor() {
+		assertEquals(RelacionUsuarioAlumno.PROPIO,
+				servicio.relacionPorEdad(alumno(5L, 1L, LocalDate.now().minusYears(30))));
+		assertEquals(RelacionUsuarioAlumno.TUTOR,
+				servicio.relacionPorEdad(alumno(5L, 1L, LocalDate.now().minusYears(10))));
+		verify(vinculos, never()).save(any());
+	}
+
+	/** Sin fecha de nacimiento, TUTOR (lo mismo que la regla D7; la ficha se ve como de un hijo). */
+	@Test
+	void relacionPorEdad_sinFechaOSinFicha_tutor() {
+		assertEquals(RelacionUsuarioAlumno.TUTOR, servicio.relacionPorEdad(alumno(5L, 1L, null)));
+		assertEquals(RelacionUsuarioAlumno.TUTOR, servicio.relacionPorEdad(null));
+	}
+
 	private static Usuario cuenta(Long id) {
 		Usuario u = new Usuario();
 		u.setId(id);

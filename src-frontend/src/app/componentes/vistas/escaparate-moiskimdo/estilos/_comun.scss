@@ -1,0 +1,404 @@
+@use 'sass:string';
+
+// Piezas comunes de la home nueva de Moiskimdo (maqueta «Tablón de club»). Cada componente las incluye en sus propios
+// estilos (encapsulados): nada de esto toca los estilos globales de la aplicación.
+
+$azul: #1f5fbf;
+$naranja: #f5921e;
+$naranja-hover: #ffa53d;
+$amarillo: #ffc400;
+$rosa: #e8527a;
+$negro: #121212;
+$papel: #f3f2ee;
+$verde: #1e9e4a;
+$rojo: #c8102e;
+
+$f-cuerpo: 'Figtree', system-ui, sans-serif;
+$f-titulo: 'Bricolage Grotesque', sans-serif;
+$f-mano: 'Gochi Hand', cursive;
+
+$bp-tablet: 760px;
+$bp-escritorio: 960px;
+
+// Movimiento (boceto «fase2-movimiento»): entradas que frenan fuerte; salidas que aceleran y se van, siempre más cortas.
+$e-entra: cubic-bezier(0.16, 1, 0.3, 1);
+$e-sale: cubic-bezier(0.4, 0, 1, 1);
+
+// Base de cada componente: la aplicación trae Bootstrap, así que se repone lo que la maqueta da por hecho.
+@mixin base {
+  // La hoja global fija `* { font-family: Montserrat }` (también en los hosts): sin esto ningún texto hereda la tipografía de la home.
+  :host,
+  * {
+    font-family: inherit;
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  figure,
+  blockquote {
+    margin: 0;
+  }
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  ::selection {
+    background: $amarillo;
+    color: $negro;
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 3px solid $amarillo;
+    outline-offset: 3px;
+  }
+}
+
+@mixin envoltorio {
+  .envoltorio {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+}
+
+@mixin titulo {
+  .titulo {
+    font-family: $f-titulo;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 0.94;
+    text-wrap: balance;
+  }
+}
+
+@mixin mano {
+  .mano {
+    font-family: $f-mano;
+  }
+}
+
+@mixin chincheta {
+  .chincheta {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+    z-index: 3;
+  }
+}
+
+// La misma chincheta como pseudo-elemento (notas que no llevan un span propio).
+@mixin chincheta-pseudo {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+  z-index: 3;
+}
+
+@mixin foto-clavada {
+  .foto {
+    position: relative;
+    background: #fff;
+    padding: 10px 10px 0;
+    box-shadow:
+      0 10px 24px rgba(8, 26, 64, 0.38),
+      0 2px 4px rgba(8, 26, 64, 0.25);
+    img {
+      width: 100%;
+      object-fit: cover;
+    }
+    figcaption {
+      color: #1a1a1a;
+      font-family: $f-mano;
+      font-size: 1.2rem;
+      line-height: 1.25;
+      padding: 8px 4px 12px;
+    }
+  }
+}
+
+@mixin boton {
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 26px;
+    margin-top: 18px;
+    border: 0;
+    border-radius: 14px;
+    background: $naranja;
+    color: $negro;
+    font: 700 1.0625rem/1.2 $f-cuerpo;
+    box-shadow: 0 6px 14px rgba(8, 26, 64, 0.35);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 100ms $e-entra,
+      background-color 0.14s;
+    &:hover {
+      background: $naranja-hover;
+    }
+  }
+  // Pulsar (boceto «fase2-movimiento», pieza 3): se hunde a 0,97 en 100 ms. Con movimiento reducido no se hunde.
+  @media (prefers-reduced-motion: no-preference) {
+    .boton:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+// Botón principal (pieza 3): al pasar el ratón sube 1 px en 140 ms y se funde una capa con más sombra (no se anima
+// box-shadow). Con movimiento reducido solo queda la sombra, con un fundido de 100 ms.
+@mixin boton-eleva {
+  .boton.eleva {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: 0 12px 22px rgba(8, 26, 64, 0.42);
+      opacity: 0;
+      transition: opacity 140ms $e-entra;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .boton.eleva:hover::after {
+      opacity: 1;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .boton.eleva:hover {
+      transform: translateY(-1px);
+      transition-duration: 140ms, 0.14s;
+    }
+    .boton.eleva:hover:active {
+      transform: translateY(0) scale(0.97);
+      transition-duration: 100ms, 0.14s;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    // Más específico que `sin-movimiento` (que lo quita todo con !important).
+    .boton.eleva::after {
+      transition: opacity 100ms linear !important;
+    }
+  }
+}
+
+// Flecha «→» de los enlaces de acción (pieza 3): avanza 3 px en 160 ms al pasar el ratón. Va en su propio span
+// (`<span class="flecha-t" aria-hidden="true">→</span>`), fuera del subrayado.
+@mixin flecha-t {
+  .flecha-t {
+    display: inline-block;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flecha-t {
+      transition: transform 160ms $e-entra;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      a:hover > .flecha-t {
+        transform: translateX(3px);
+      }
+    }
+  }
+}
+
+// Subrayado que crece (pieza 3), solo en enlaces de una línea: `::after` es la barra de 2 px que crece desde la
+// izquierda en 160 ms al pasar el ratón y se recoge en 120 ms; con `$fino`, `::before` es el subrayado de 1 px de
+// siempre (en el menú no hay). Con `$actual`, el enlace de la página actual la lleva puesta. Con movimiento reducido la
+// barra aparece con un fundido de 100 ms.
+@mixin subrayado-crece($selector, $fino: true, $actual: false) {
+  #{$selector} {
+    position: relative;
+    text-decoration: none;
+  }
+  @if $fino {
+    #{$selector}::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 4px;
+      height: 1px;
+      background: currentColor;
+      pointer-events: none;
+    }
+  }
+  #{$selector}::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    height: 2px;
+    background: currentColor;
+    pointer-events: none;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 120ms $e-sale;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    #{$selector}:hover::after {
+      transform: scaleX(1);
+      transition: transform 160ms $e-entra;
+    }
+  }
+  @if $actual {
+    #{$selector}[aria-current='page']::after {
+      transform: scaleX(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #{$selector}::after {
+      transform: none;
+      opacity: 0;
+      transition: opacity 100ms linear !important;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      #{$selector}:hover::after {
+        opacity: 1;
+      }
+    }
+    @if $actual {
+      #{$selector}[aria-current='page']::after {
+        opacity: 1;
+      }
+    }
+  }
+}
+
+// Cartel negro con la franja de cuatro colores arriba.
+@mixin franja {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: linear-gradient(90deg, $rojo 0 25%, $azul 25% 50%, $verde 50% 75%, $amarillo 75% 100%);
+}
+
+@mixin cartel {
+  .cartel {
+    position: relative;
+    background: $negro;
+    color: #fff;
+    padding: 34px 18px 26px;
+    box-shadow: 0 12px 28px rgba(8, 26, 64, 0.4);
+    &::before {
+      @include franja;
+    }
+  }
+}
+
+// Suelo de tatami azul y violeta con los bordes negros.
+$violeta-tatami: #5b5baa;
+
+// Contorno de una loseta de goma EVA de 100×100 (sentido horario): por lado, tres pares de diente y hueco en cola de milano,
+// centrados, separados por un tramo recto y con 15,5 rectos junto a cada esquina, de modo que el diente de una loseta es exactamente el hueco de la
+// vecina. Las esquinas de los dientes van redondeadas. Generado (un lado, y los otros tres girados 90°); no se edita a mano.
+$loseta-contorno: 'M0 0l14.4 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l9.6 0q1.1 0 .77 1.05l-.75 2.4q-.33 1.05 .77 1.05l.8 0q1.1 0 .77 1.05l-.75 2.4q-.33 1.05 .77 1.05l9.6 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l.8 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l9.6 0q1.1 0 .77 1.05l-.75 2.4q-.33 1.05 .77 1.05l.8 0q1.1 0 .77 1.05l-.75 2.4q-.33 1.05 .77 1.05l9.6 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l.8 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l9.6 0q1.1 0 .77 1.05l-.75 2.4q-.33 1.05 .77 1.05l.8 0q1.1 0 .77 1.05l-.75 2.4q-.33 1.05 .77 1.05l9.6 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l14.4 0 0 14.4q0 1.1 1.05 .77l2.4-.75q1.05-.33 1.05 .77l0 9.6q0 1.1-1.05 .77l-2.4-.75q-1.05-.33-1.05 .77l0 .8q0 1.1-1.05 .77l-2.4-.75q-1.05-.33-1.05 .77l0 9.6q0 1.1 1.05 .77l2.4-.75q1.05-.33 1.05 .77l0 .8q0 1.1 1.05 .77l2.4-.75q1.05-.33 1.05 .77l0 9.6q0 1.1-1.05 .77l-2.4-.75q-1.05-.33-1.05 .77l0 .8q0 1.1-1.05 .77l-2.4-.75q-1.05-.33-1.05 .77l0 9.6q0 1.1 1.05 .77l2.4-.75q1.05-.33 1.05 .77l0 .8q0 1.1 1.05 .77l2.4-.75q1.05-.33 1.05 .77l0 9.6q0 1.1-1.05 .77l-2.4-.75q-1.05-.33-1.05 .77l0 .8q0 1.1-1.05 .77l-2.4-.75q-1.05-.33-1.05 .77l0 9.6q0 1.1 1.05 .77l2.4-.75q1.05-.33 1.05 .77l0 14.4-14.4 0q-1.1 0-.77 1.05l.75 2.4q.33 1.05-.77 1.05l-9.6 0q-1.1 0-.77-1.05l.75-2.4q.33-1.05-.77-1.05l-.8 0q-1.1 0-.77-1.05l.75-2.4q.33-1.05-.77-1.05l-9.6 0q-1.1 0-.77 1.05l.75 2.4q.33 1.05-.77 1.05l-.8 0q-1.1 0-.77 1.05l.75 2.4q.33 1.05-.77 1.05l-9.6 0q-1.1 0-.77-1.05l.75-2.4q.33-1.05-.77-1.05l-.8 0q-1.1 0-.77-1.05l.75-2.4q.33-1.05-.77-1.05l-9.6 0q-1.1 0-.77 1.05l.75 2.4q.33 1.05-.77 1.05l-.8 0q-1.1 0-.77 1.05l.75 2.4q.33 1.05-.77 1.05l-9.6 0q-1.1 0-.77-1.05l.75-2.4q.33-1.05-.77-1.05l-.8 0q-1.1 0-.77-1.05l.75-2.4q.33-1.05-.77-1.05l-9.6 0q-1.1 0-.77 1.05l.75 2.4q.33 1.05-.77 1.05l-14.4 0 0-14.4q0-1.1-1.05-.77l-2.4 .75q-1.05 .33-1.05-.77l0-9.6q0-1.1 1.05-.77l2.4 .75q1.05 .33 1.05-.77l0-.8q0-1.1 1.05-.77l2.4 .75q1.05 .33 1.05-.77l0-9.6q0-1.1-1.05-.77l-2.4 .75q-1.05 .33-1.05-.77l0-.8q0-1.1-1.05-.77l-2.4 .75q-1.05 .33-1.05-.77l0-9.6q0-1.1 1.05-.77l2.4 .75q1.05 .33 1.05-.77l0-.8q0-1.1 1.05-.77l2.4 .75q1.05 .33 1.05-.77l0-9.6q0-1.1-1.05-.77l-2.4 .75q-1.05 .33-1.05-.77l0-.8q0-1.1-1.05-.77l-2.4 .75q-1.05 .33-1.05-.77l0-9.6q0-1.1 1.05-.77l2.4 .75q1.05 .33 1.05-.77l0-.8q0-1.1 1.05-.77l2.4 .75q1.05 .33 1.05-.77l0-9.6q0-1.1-1.05-.77l-2.4 .75q-1.05 .33-1.05-.77z';
+
+@function _hex-url($color) {
+  @return '%23' + string.slice('#{$color}', 2);
+}
+
+// Celda de 2×2 losetas (azul arriba a la derecha y abajo a la izquierda, como el ajedrezado anterior). Las losetas azules se
+// repiten fuera de la celda para que sus dientes entren por los bordes; el violeta es el fondo, así que encaja sin rendijas.
+// La junta es un trazo oscuro muy fino sobre el contorno.
+@function _suelo-tatami-svg($a, $b) {
+  $usos: '';
+  @each $x, $y in (100 0, 100 200, -100 0, -100 200, 0 100, 0 -100, 200 100, 200 -100) {
+    $usos: $usos + "%3Cuse href='%23l' x='#{$x}' y='#{$y}'/%3E";
+  }
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3Cpath id='l' d='#{$loseta-contorno}' fill='#{_hex-url($a)}' stroke='%23000' stroke-opacity='.16' stroke-width='.7' stroke-linejoin='round'/%3E%3C/defs%3E%3Crect width='200' height='200' fill='#{_hex-url($b)}'/%3E#{$usos}%3C/svg%3E");
+}
+
+@mixin suelo-tatami {
+  .suelo {
+    --t: 120px;
+    border-top: 10px solid $negro;
+    border-bottom: 10px solid $negro;
+    background-color: $azul;
+    // Arriba, el grano fino de la goma (puntitos de luz y sombra a 3 px); debajo, las losetas encajadas.
+    background-image:
+      radial-gradient(circle, rgba(255, 255, 255, 0.045) 0 0.6px, transparent 1px),
+      radial-gradient(circle, rgba(0, 0, 0, 0.06) 0 0.6px, transparent 1px),
+      _suelo-tatami-svg($azul, $violeta-tatami);
+    background-size:
+      3px 3px,
+      3px 3px,
+      calc(var(--t) * 2) calc(var(--t) * 2);
+    background-position:
+      0 0,
+      1.5px 1.5px,
+      0 0;
+    @media (min-width: $bp-tablet) {
+      --t: 160px;
+    }
+  }
+}
+
+// Error de un campo (boceto «fase2-movimiento», pieza 6): al aparecer baja 6 px con un fundido en 160 ms; si ya estaba,
+// no se repite (la animación arranca solo cuando el error entra o deja de estar `hidden`). Sin sacudidas. Con
+// movimiento reducido, solo el fundido en 100 ms (más específico que `sin-movimiento`, que lo quita todo).
+@mixin error-aparece($selector: '.error') {
+  @keyframes error-baja {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes error-funde {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #{$selector} {
+      animation: error-baja 160ms $e-entra both;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #{$selector} {
+      animation: error-funde 100ms linear both !important;
+    }
+  }
+}
+
+// Quien pide menos movimiento no ve transiciones.
+@mixin sin-movimiento {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

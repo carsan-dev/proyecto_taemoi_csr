@@ -1,0 +1,355 @@
+import { isPlatformBrowser } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  NgZone,
+  OnDestroy,
+  PLATFORM_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+import { EscaparateReservaService } from '../escaparate-reserva.service';
+import {
+  baseFachada,
+  Capa,
+  CONSULTA_MOVIL,
+  Encuadre,
+  Escena,
+  estadoTexto,
+  fotograma,
+  FotosListas,
+  montarEscena,
+  pasoInercia,
+  progresoPuerta,
+  relativaABase,
+  TODAS_LISTAS,
+  UMBRAL_INERCIA,
+} from './escaparate-puerta.animacion';
+
+/** Duración de un cuadro a 60 Hz (ms): el paso con el que arranca la inercia tras estar en reposo. */
+const CUADRO_MS = 1000 / 60;
+
+/** Tope de espera al reposo para pedir las fotos del paso (ms): llegan antes de que se baje hasta ellas. */
+const ESPERA_REPOSO_MS = 1500;
+
+/** Las fotos del paso, en el orden en que se piden y se apilan. */
+export type PasoPuerta = keyof FotosListas;
+const PASOS: readonly PasoPuerta[] = ['umbral', 'tatami'];
+
+/** Redondeo para no escribir en el estilo decimales que no se ven. */
+const redondear = (v: number, decimales: number) => {
+  const f = 10 ** decimales;
+  return Math.round(v * f) / f || 0;
+};
+
+const transformar = (t: Capa) =>
+  `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 5)})`;
+
+/** Caja de partida del umbral y del tatami: su tamaño en px de foto, arriba a la izquierda (hoja de estilos). */
+const SIN_BASE: Capa = { x: 0, y: 0, escala: 1, visible: true };
+
+/** `navigator.connection` (Network Information API) aún no está en los tipos de TypeScript. */
+type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
+
+/**
+ * «La puerta»: la fachada nítida a pantalla completa, con la hoja pequeña abierta, y, con el scroll, un solo travelling
+ * hacia delante que entra en la escuela (el clip aprobado): una cámara en perspectiva atraviesa la fachada (su hueco es
+ * transparente), el umbral de cristal (su paso, recortado hasta el suelo) y se detiene en el tatami. La matemática es
+ * la de la animación (`fotograma`); aquí solo se mide y se pinta. Al cargar, la portada aparece ya quieta en su encuadre:
+ * la cámara solo se mueve con el scroll. El contenedor alto, el escenario pegajoso y la entrada animada del titular, del
+ * botón y del vaivén de la pista van en la hoja de estilos.
+ * El bucle (scroll pasivo fuera de la zona, un requestAnimationFrame por fotograma) es el de la home, que en el mismo
+ * fotograma mide la puerta para la cabecera y la llama: primero se lee (`progreso`, `bordeSuperiorCta`) y luego se
+ * escribe (`pintar`).
+ *
+ * Lo que se pinta no salta al progreso del scroll: lo persigue con inercia (`pasoInercia`), en un requestAnimationFrame
+ * propio que solo vive mientras no se ha asentado. Solo se tocan `transform` y `opacity` (y `will-change` mientras dura
+ * el recorrido).
+ *
+ * Las dos fotos del interior se piden en reposo tras la carga, una detrás de otra; mientras falta alguna, la cámara no
+ * pasa de la fachada (por el hueco solo se ve el fondo oscuro). Con menos movimiento o ahorro de datos no hay
+ * recorrido: la fachada fija con el titular y el botón, sin entrada animada, y el interior (umbral y tatami) fijo tras el
+ * hueco, colocado una sola vez como en el fotograma 0.
+ */
+@Component({
+  selector: 'app-escaparate-puerta',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './escaparate-puerta.component.html',
+  styleUrl: './escaparate-puerta.component.scss',
+  host: { '[class.sin-recorrido]': 'sinRecorrido' },
+})
+export class EscaparatePuertaComponent implements OnDestroy {
+  private readonly reserva = inject(EscaparateReservaService);
+  private readonly zone = inject(NgZone);
+
+  private readonly puerta = viewChild.required<ElementRef<HTMLElement>>('puerta');
+  private readonly escenario = viewChild.required<ElementRef<HTMLElement>>('escenario');
+  private readonly fachada = viewChild.required<ElementRef<HTMLElement>>('fachada');
+  private readonly umbral = viewChild<ElementRef<HTMLElement>>('umbral');
+  private readonly tatami = viewChild<ElementRef<HTMLElement>>('tatami');
+  private readonly penumbra = viewChild.required<ElementRef<HTMLElement>>('penumbra');
+  private readonly destello = viewChild.required<ElementRef<HTMLElement>>('destello');
+  private readonly titular = viewChild.required<ElementRef<HTMLElement>>('titular');
+  private readonly nombre = viewChild.required<ElementRef<HTMLElement>>('nombre');
+  private readonly aviso = viewChild.required<ElementRef<HTMLElement>>('aviso');
+  private readonly cta = viewChild.required<ElementRef<HTMLElement>>('cta');
+
+  /** Con menos movimiento o ahorro de datos: la fachada fija, sin recorrido ni fotos del interior. */
+  readonly sinRecorrido: boolean;
+  /** Cuántas fotos del interior se han pedido ya (0–2, en orden: umbral, tatami). */
+  readonly pedidas = signal(0);
+  /** Las fotos del interior que ya han llegado. */
+  private readonly listas: FotosListas = { umbral: false, tatami: false };
+
+  /** La consulta de las fotos verticales: se lee en cada pintado (girar la pantalla cambia de foto y de medidas). */
+  private consultaMovil: MediaQueryList | undefined;
+
+  /** Progreso que pide el scroll y progreso pintado (null hasta el primer pintado, que no lleva inercia). */
+  private objetivo = 0;
+  private pintado: number | null = null;
+  private instante = 0;
+  private rafInercia = 0;
+
+  private anchoEscenario = 0;
+  private altoEscenario = 0;
+  /** La escena montada para el encuadre y las medidas actuales (se rehace solo si cambian). */
+  private escena: Escena | undefined;
+  private enRecorrido = false;
+  private avisoQuieto = false;
+  private destruido = false;
+  private reposo = 0;
+  private readonly alCargar = () => this.esperarReposo();
+
+  constructor() {
+    const navegador = isPlatformBrowser(inject(PLATFORM_ID)) && typeof window !== 'undefined';
+    const consulta = (q: string) => (navegador ? (globalThis.matchMedia?.(q).matches ?? false) : false);
+    const ahorroDatos = navegador && (globalThis.navigator as NavegadorConConexion | undefined)?.connection?.saveData === true;
+    this.sinRecorrido = consulta('(prefers-reduced-motion: reduce)') || ahorroDatos;
+    if (navegador) {
+      this.consultaMovil = globalThis.matchMedia?.(CONSULTA_MOVIL);
+      if (this.sinRecorrido) {
+        // Fijo: el interior se pide ya y se coloca una sola vez, como en el fotograma 0.
+        this.pedidas.set(PASOS.length);
+        afterNextRender(() => this.colocarInteriorFijo());
+      } else {
+        afterNextRender(() => this.pedirFotosTrasCarga());
+      }
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destruido = true;
+    cancelAnimationFrame(this.rafInercia);
+    if (this.reposo) {
+      globalThis.cancelIdleCallback?.(this.reposo);
+    }
+    globalThis.removeEventListener?.('load', this.alCargar);
+  }
+
+  pedirClase(): void {
+    this.reserva.irAReserva();
+  }
+
+  /** Llegó (o falló) una foto del interior: se pide la siguiente y, si llegó, se repinta con ella. */
+  fotoTerminada(paso: PasoPuerta, llego: boolean): void {
+    if (this.destruido) {
+      return;
+    }
+    const siguiente = PASOS.indexOf(paso) + 2;
+    if (siguiente <= PASOS.length && this.pedidas() < siguiente) {
+      this.pedidas.set(siguiente);
+    }
+    if (llego && !this.listas[paso]) {
+      this.listas[paso] = true;
+      if (this.pintado !== null) {
+        this.pintarCapas(this.pintado);
+      }
+    }
+  }
+
+  /** Progreso del scroll dentro de la puerta (0–1), o null si no hay recorrido. Solo lee. */
+  progreso(): number | null {
+    const puerta = this.puerta().nativeElement;
+    const escenario = this.escenario().nativeElement;
+    this.medir();
+    return progresoPuerta(puerta.getBoundingClientRect().top, puerta.offsetHeight, escenario.offsetHeight);
+  }
+
+  /** Borde superior del botón del héroe en la pantalla: la home vuelve sólida la cabecera antes de que llegue a ella. */
+  bordeSuperiorCta(): number {
+    return this.cta().nativeElement.getBoundingClientRect().top;
+  }
+
+  /** Pide pintar el progreso p. La primera vez se pinta tal cual; después, con inercia hacia p. */
+  pintar(p: number | null): void {
+    if (p === null || this.sinRecorrido || this.destruido) {
+      return;
+    }
+    this.objetivo = p;
+    const ahora = performance.now();
+    if (!this.rafInercia) {
+      // En reposo, el último paso es de hace mucho: el primero de un movimiento nuevo cuenta como un solo cuadro.
+      this.instante = ahora - CUADRO_MS;
+    }
+    this.avanzar(ahora);
+  }
+
+  /** Un paso de la inercia hasta `ahora`: pinta el progreso suavizado y sigue en el próximo fotograma si no ha llegado. */
+  private avanzar(ahora: number): void {
+    let p = this.pintado === null ? this.objetivo : pasoInercia(this.pintado, this.objetivo, ahora - this.instante);
+    if (Math.abs(this.objetivo - p) < UMBRAL_INERCIA) {
+      p = this.objetivo;
+    }
+    this.pintado = p;
+    this.instante = ahora;
+    this.pintarCapas(p);
+    if (p !== this.objetivo) {
+      this.programarInercia();
+    }
+  }
+
+  /** Fuera de la zona: el bucle de la inercia solo toca estilos. */
+  private programarInercia(): void {
+    if (this.rafInercia) {
+      return;
+    }
+    this.zone.runOutsideAngular(() => {
+      this.rafInercia = requestAnimationFrame(() => {
+        this.rafInercia = 0;
+        if (!this.destruido) {
+          this.avanzar(performance.now());
+        }
+      });
+    });
+  }
+
+  /**
+   * Sin recorrido: el umbral y el tatami detrás del hueco de la fachada, en su sitio del fotograma 0 (sin balanceo),
+   * escritos una sola vez. Sin escuchas de scroll ni de cambio de tamaño, sin requestAnimationFrame y sin will-change.
+   */
+  private colocarInteriorFijo(): void {
+    if (this.destruido) {
+      return;
+    }
+    this.medir();
+    if (!this.anchoEscenario || !this.altoEscenario) {
+      return;
+    }
+    const f = fotograma(this.escenaActual(), 0, TODAS_LISTAS, false);
+    this.pintarPlano(this.umbral()?.nativeElement.style, f.umbral, SIN_BASE);
+    this.pintarPlano(this.tatami()?.nativeElement.style, f.tatami, SIN_BASE);
+  }
+
+  /** Tras la carga de la página (sin competir con la fachada), en el primer reposo del navegador. */
+  private pedirFotosTrasCarga(): void {
+    if (this.destruido) {
+      return;
+    }
+    if (document.readyState === 'complete') {
+      this.esperarReposo();
+    } else {
+      globalThis.addEventListener('load', this.alCargar, { once: true });
+    }
+  }
+
+  private esperarReposo(): void {
+    if (this.destruido || this.reposo) {
+      return;
+    }
+    const pedir = () => {
+      this.reposo = 0;
+      if (!this.destruido) {
+        this.zone.run(() => this.pedidas.set(Math.max(this.pedidas(), 1)));
+      }
+    };
+    this.zone.runOutsideAngular(() => {
+      if (typeof globalThis.requestIdleCallback === 'function') {
+        this.reposo = globalThis.requestIdleCallback(pedir, { timeout: ESPERA_REPOSO_MS });
+      } else {
+        setTimeout(pedir, 200);
+      }
+    });
+  }
+
+  /** Mide el escenario (con decimales: la fachada de partida se encuadra con cqw y cqh) y rehace la escena si cambia. */
+  private medir(): void {
+    const caja = this.escenario().nativeElement.getBoundingClientRect();
+    this.anchoEscenario = caja.width;
+    this.altoEscenario = caja.height;
+  }
+
+  private escenaActual(): Escena {
+    const encuadre: Encuadre = this.consultaMovil?.matches ? 'movil' : 'escritorio';
+    const e = this.escena;
+    if (!e || e.encuadre !== encuadre || e.ancho !== this.anchoEscenario || e.alto !== this.altoEscenario) {
+      this.escena = montarEscena(encuadre, this.anchoEscenario, this.altoEscenario);
+    }
+    return this.escena as Escena;
+  }
+
+  private pintarPlano(estilo: CSSStyleDeclaration | undefined, capa: Capa, base: Capa, lista = true): void {
+    if (!estilo) {
+      return;
+    }
+    if (!capa.visible || !lista) {
+      estilo.opacity = '0';
+      return;
+    }
+    estilo.transform = transformar(relativaABase(capa, base));
+    estilo.opacity = '1';
+  }
+
+  private pintarCapas(p: number): void {
+    // Lecturas antes de cualquier escritura.
+    if (!this.anchoEscenario || !this.altoEscenario) {
+      this.medir();
+    }
+    if (!this.anchoEscenario || !this.altoEscenario) {
+      return;
+    }
+    const escena = this.escenaActual();
+    const f = fotograma(escena, p, this.listas);
+    const texto = estadoTexto(p);
+
+    const capas = {
+      fachada: this.fachada().nativeElement.style,
+      umbral: this.umbral()?.nativeElement.style,
+      tatami: this.tatami()?.nativeElement.style,
+    };
+
+    const enRecorrido = p > 0 && p < 1;
+    if (enRecorrido !== this.enRecorrido) {
+      this.enRecorrido = enRecorrido;
+      const cambio = enRecorrido ? 'transform, opacity' : '';
+      for (const estilo of [capas.fachada, capas.umbral, capas.tatami]) {
+        if (estilo) {
+          estilo.willChange = cambio;
+        }
+      }
+    }
+    if (p > 0 && !this.avisoQuieto) {
+      // El vaivén es el único bucle: se para con el primer scroll y no vuelve.
+      this.avisoQuieto = true;
+      this.aviso().nativeElement.classList.add('quieto');
+    }
+
+    this.pintarPlano(capas.fachada, f.fachada, baseFachada(escena));
+    this.pintarPlano(capas.umbral, f.umbral, SIN_BASE, this.listas.umbral);
+    this.pintarPlano(capas.tatami, f.tatami, SIN_BASE, this.listas.tatami);
+    this.penumbra().nativeElement.style.opacity = `${redondear(f.penumbra, 3)}`;
+    this.destello().nativeElement.style.opacity = `${redondear(f.destello, 3)}`;
+
+    const titular = this.titular().nativeElement.style;
+    titular.opacity = `${redondear(texto.titular.opacidad, 3)}`;
+    titular.transform = `translateY(${redondear(texto.titular.desplazamiento, 2)}px)`;
+    const nombre = this.nombre().nativeElement.style;
+    nombre.opacity = `${redondear(texto.nombre.opacidad, 3)}`;
+    nombre.transform = `scale(${redondear(texto.nombre.escala, 4)})`;
+    this.aviso().nativeElement.style.opacity = `${redondear(texto.aviso.opacidad, 3)}`;
+  }
+}

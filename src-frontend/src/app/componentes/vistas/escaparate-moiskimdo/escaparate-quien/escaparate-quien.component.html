@@ -1,0 +1,67 @@
+<div class="suelo">
+  <div class="quien">
+    <div class="envoltorio">
+      <div class="cartel">
+        <h2 class="titulo titulo-quien">¿Quién viene?</h2>
+        <p class="sub">La primera clase es gratis para todos.</p>
+        <div class="segmento" role="radiogroup" aria-label="¿Quién viene?">
+          <label class="chip">
+            <input
+              type="radio"
+              name="quien-viene"
+              value="yo"
+              [checked]="filtro() === 'yo'"
+              (change)="elegir('yo')"
+            />
+            <span>Para mí</span>
+          </label>
+          <label class="chip">
+            <input
+              type="radio"
+              name="quien-viene"
+              value="peque"
+              [checked]="filtro() === 'peque'"
+              (change)="elegir('peque')"
+            />
+            <span>Para mi hijo o hija</span>
+          </label>
+        </div>
+        @if (hayFiltro()) {
+          <button type="button" class="todas" (click)="verTodas()">Ver todas las clases</button>
+        }
+        <div class="notas">
+          @for (nota of notas; track nota.clase) {
+            <article class="nota" [hidden]="!visible(nota)">
+              <div class="foto-nota">
+                @if (nota.imagen; as imagen) {
+                  <img [src]="imagen.src" [alt]="imagen.alt" [attr.width]="imagen.ancho" [attr.height]="imagen.alto" loading="lazy" />
+                } @else {
+                  <div class="sin-foto">Foto de kickboxing pendiente</div>
+                }
+                @if (nota.maki) {
+                  <img
+                    class="maki"
+                    src="assets/media/escaparate/maki-saludar-3d.webp"
+                    alt="Maki, la mascota de Moi's Kim Do"
+                    width="512"
+                    height="512"
+                    loading="lazy"
+                  />
+                }
+              </div>
+              <div>
+                <h3>{{ nota.titulo }}</h3>
+                <p class="edad">{{ nota.edad }}</p>
+                <p class="linea">{{ nota.linea }}</p>
+                <p class="enlaces">
+                  <button type="button" class="probar" (click)="probar(nota.clase)">Probar gratis →</button>
+                  <a class="saber-mas" [routerLink]="nota.saberMas">Saber más</a>
+                </p>
+              </div>
+            </article>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

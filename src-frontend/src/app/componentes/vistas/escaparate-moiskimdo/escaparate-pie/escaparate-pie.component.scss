@@ -1,0 +1,91 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include sin-movimiento;
+// Listas del pie (boceto «fase2-movimiento», pieza 3): enlaces de una línea, con su subrayado fino de siempre y una
+// barra de 2 px que crece al pasar el ratón. Los de la línea legal, dentro de un texto, se quedan como están.
+@include subrayado-crece('.pie ul a');
+
+.pie {
+  background: $negro;
+  color: #e8e8e8;
+  // El hueco de abajo deja sitio a la barra fija del móvil.
+  padding: 44px 0 120px;
+  @media (min-width: $bp-escritorio) {
+    padding-bottom: 56px;
+  }
+  h3 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.25rem;
+    color: #fff;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  p {
+    margin-top: 8px;
+  }
+  ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+  a {
+    display: inline-block;
+    padding: 7px 0;
+    color: #fff;
+  }
+  // «Configurar cookies» no navega, abre el aviso: botón con el aspecto de sus vecinos enlaces.
+  .enlace {
+    display: inline-block;
+    padding: 7px 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+}
+// Escudo y nombre en el titular de la primera columna. Con tres columnas, el escudo sube sobre el relleno del pie
+// (16 px = (56 − 24) / 2) para que el nombre quede en la misma línea que «Clases» y «Síguenos».
+.firma {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  + p {
+    margin-top: 12px;
+  }
+  @media (min-width: $bp-tablet) {
+    margin-top: -16px;
+  }
+}
+.escudo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
+.rejilla {
+  display: grid;
+  gap: 30px;
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 5fr 4fr 3fr;
+    gap: 48px;
+  }
+}
+.legal {
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 1px solid #3a3a3a;
+  font-size: 0.9375rem;
+}

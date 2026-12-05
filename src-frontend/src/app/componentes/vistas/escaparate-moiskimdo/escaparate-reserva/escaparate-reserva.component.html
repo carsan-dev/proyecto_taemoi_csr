@@ -1,0 +1,40 @@
+<div class="suelo">
+  <div class="reserva" id="reserva" #ancla>
+    <div class="envoltorio">
+      <div class="panel">
+        <img
+          class="maki"
+          src="assets/media/escaparate/maki-invitar-3d.webp"
+          alt="Maki, la mascota de Moi's Kim Do"
+          width="512"
+          height="512"
+          loading="lazy"
+        />
+        <div class="rejilla">
+          <div>
+            <h2 class="titulo titulo-reserva">Pide tu clase de prueba gratis</h2>
+            <p class="linea">Sin permanencia y sin compromiso.</p>
+            <p class="donde">
+              Calle Parada de la Cigüeña 36, Umbrete<br />
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=37.3682568,-6.1607791"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Cómo llegar →</a
+              >
+            </p>
+            <a class="whatsapp" href="https://wa.me/34625752354" target="_blank" rel="noopener noreferrer">Prefiero WhatsApp</a>
+          </div>
+          <div class="formulario" id="reserva-formulario">
+            <app-escaparate-reserva-formulario />
+            <!-- La vía directa, secundaria, bajo el formulario: después de «Pedir mi clase gratis». -->
+            <p class="ya-conoces">
+              ¿Ya nos conoces?
+              <a routerLink="/preinscripcion">Inscríbete directamente <span class="flecha-t" aria-hidden="true">→</span></a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
