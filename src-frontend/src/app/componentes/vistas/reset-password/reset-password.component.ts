@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
 import { showErrorToast, showSuccessToast } from '../../../utils/toast.util';
+import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
 
 const RUTA = '/reset-password';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, VolverAccesoComponent],
   templateUrl: './reset-password.component.html',
   styleUrls: ['./reset-password.component.scss']
 })

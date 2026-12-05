@@ -191,7 +191,7 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    data: { seo: SEO_ROUTES.noIndex },
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
     loadComponent: () => import('./componentes/vistas/vista-login/vista-login.component').then(m => m.VistaLoginComponent)
   },
   {
@@ -220,23 +220,23 @@ export const routes: Routes = [
   },
   {
     path: 'recuperar-contrasena',
-    data: { seo: SEO_ROUTES.noIndex },
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
     loadComponent: () => import('./componentes/vistas/recuperar-contrasena/recuperar-contrasena.component').then(m => m.RecuperarContrasenaComponent)
   },
   {
     path: 'reset-password',
-    data: { seo: SEO_ROUTES.noIndex },
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
     loadComponent: () => import('./componentes/vistas/reset-password/reset-password.component').then(m => m.ResetPasswordComponent)
   },
   {
     // Enlace del correo de invitación (pieza E8-6): pública, como restablecer la contraseña.
     path: 'crear-contrasena',
-    data: { seo: SEO_ROUTES.noIndex },
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
     loadComponent: () => import('./componentes/vistas/crear-contrasena/crear-contrasena.component').then(m => m.CrearContrasenaComponent)
   },
   {
     path: 'registro-confirmar',
-    data: { seo: SEO_ROUTES.noIndex },
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
     loadComponent: () => import('./componentes/vistas/registro-confirmar/registro-confirmar.component').then(m => m.RegistroConfirmarComponent)
   },
   {
