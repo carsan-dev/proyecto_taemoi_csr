@@ -278,6 +278,7 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
       height: 1px;
       background: currentColor;
       pointer-events: none;
+      transition: opacity 150ms linear;
     }
   }
   #{$selector}::after {
@@ -306,13 +307,29 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
       clip-path: inset(-6px);
       transition: clip-path 220ms $e-entra;
     }
+    // La raya fina se desvanece mientras se dibuja el trazo, para que no se vean dos rayas. En táctil (sin hover) se queda.
+    @if $fino {
+      #{$pasa}::before {
+        opacity: 0;
+      }
+    }
   }
   @if $actual {
     #{$selector}[aria-current='page']::after {
       clip-path: inset(-6px);
     }
+    @if $fino {
+      #{$selector}[aria-current='page']::before {
+        opacity: 0;
+      }
+    }
   }
   @media (prefers-reduced-motion: reduce) {
+    @if $fino {
+      #{$selector}::before {
+        transition: none !important;
+      }
+    }
     #{$selector}::after {
       clip-path: none;
       opacity: 0;
@@ -337,10 +354,24 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
 // subrayado fino de 1 px en reposo (también en táctil) y el trazo, que se dibuja al pasar el ratón como en
 // `subrayado-crece` (el fondo crece de izquierda a derecha). Con el foco de teclado se quita la máscara para que se vea
 // el contorno; queda el subrayado fino.
+// La raya fina de reposo va en una capa cuyo color se desvanece (`--raya-fino`, registrada para poder animarla) en 150 ms
+// al pasar el ratón; con el foco de teclado vuelve a verse entera.
+@property --raya-fino {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
 @mixin subrayado-mano-texto($selector) {
   $franja: 9px;
+  // El relleno del trazo mide 8 px (arriba de la franja): su último píxel, en un enlace de dos líneas, caía sobre el
+  // texto de la línea siguiente y dejaba ahí una raya suelta. El trazo no llega a esa fila.
+  $relleno: 8px;
   $texto: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - #{$franja}) no-repeat;
-  $fino: linear-gradient(#000 0 0) 3px calc(100% - 3px) / calc(100% - 6px) 1px no-repeat;
+  // La máscara de la raya fina se desvanece con la misma variable: si no, deja pasar el relleno de la franja del trazo y
+  // la raya se queda aunque su capa de fondo ya sea transparente.
+  $fino-capa: linear-gradient(color-mix(in srgb, #000 var(--raya-fino), transparent) 0 0);
+  $fino: $fino-capa 3px calc(100% - 3px) / calc(100% - 6px) 1px no-repeat;
   #{$selector} {
     margin: 0 -3px;
     padding: 0 3px $franja;
@@ -348,8 +379,9 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     background:
-      linear-gradient(currentColor 0 0) 0 100% / 0 $franja no-repeat,
-      linear-gradient(currentColor 0 0) 3px calc(100% - 3px) / calc(100% - 6px) 1px no-repeat;
+      linear-gradient(currentColor 0 0) 0 calc(100% - #{$franja - $relleno}) / 0 $relleno no-repeat,
+      linear-gradient(color-mix(in srgb, currentColor var(--raya-fino), transparent) 0 0) 3px calc(100% - 3px) /
+        calc(100% - 6px) 1px no-repeat;
     -webkit-mask:
       $texto,
       $fino,
@@ -358,23 +390,29 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
       $texto,
       $fino,
       $trazo-mano-a 0 100% / 100% $franja no-repeat;
-    transition: background-size 140ms $e-sale;
+    transition:
+      background-size 140ms $e-sale,
+      --raya-fino 150ms linear;
   }
   #{$selector}:nth-of-type(even) {
-    -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), $trazo-mano-b;
-    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), $trazo-mano-b;
+    -webkit-mask-image: linear-gradient(#000 0 0), $fino-capa, $trazo-mano-b;
+    mask-image: linear-gradient(#000 0 0), $fino-capa, $trazo-mano-b;
   }
   @media (hover: hover) and (pointer: fine) {
     #{$selector}:hover {
       background-size:
-        100% $franja,
+        100% $relleno,
         calc(100% - 6px) 1px;
-      transition: background-size 220ms $e-entra;
+      --raya-fino: 0%;
+      transition:
+        background-size 220ms $e-entra,
+        --raya-fino 150ms linear;
     }
   }
   #{$selector}:focus-visible {
+    --raya-fino: 100%;
     background-size:
-      0 $franja,
+      0 $relleno,
       calc(100% - 6px) 1px;
     -webkit-mask: none;
     mask: none;
