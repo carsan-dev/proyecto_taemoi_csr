@@ -196,7 +196,6 @@
   margin: 18px 0 0;
   color: $tinta-2;
   font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
 }
 
 // ───────── Hoja «Examen» y «Tu próxima clase» ─────────
@@ -213,7 +212,6 @@
   margin: 6px 0 0;
   font-weight: 700;
   color: $tinta-2;
-  font-variant-numeric: tabular-nums;
 }
 .examen-de {
   margin: 14px 0 0;
@@ -333,9 +331,6 @@
   @media (min-width: $bp-tablet) {
     padding: 30px 28px 22px;
   }
-  .esq {
-    background-color: #e2e1db;
-  }
   .enlace-flecha {
     margin-top: 4px;
   }
@@ -415,7 +410,6 @@
 .racha {
   margin: 0;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 // «Hecho» que no se ha guardado: aviso junto al botón; el botón sigue disponible.
 .aviso-fila {
@@ -473,7 +467,6 @@
     font-family: $f-titulo;
     font-weight: 800;
     font-size: 1.5rem;
-    font-variant-numeric: tabular-nums;
   }
   .mes {
     margin-top: 2px;

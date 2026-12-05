@@ -1,10 +1,8 @@
-import { CatalogoGrado } from '../../../../features/catalogo/catalogo.models';
 import {
   deportesDeInicio,
   eventosDeInicio,
   fechaCorta,
   fechaDeApi,
-  gradoSiguienteSeguro,
   masAntigua,
   textoAntiguedadDeporte,
   textoEnLaEscuela,
@@ -12,10 +10,6 @@ import {
 
 // Lunes 11/01/2027, la fecha de los ejemplos del boceto fase3-bloque1.
 const AHORA = new Date(2027, 0, 11, 9, 30);
-
-function grado(codigo: string, orden: number, aplicaA: CatalogoGrado['aplicaA'] = 'TODOS'): CatalogoGrado {
-  return { codigo, nombre: codigo, orden, aplicaA, color1: null, color2: null, requiereExamen: true };
-}
 
 describe('inicio-vista (lógica de la pantalla Inicio)', () => {
   describe('fechaDeApi y fechaCorta', () => {
@@ -82,31 +76,6 @@ describe('inicio-vista (lógica de la pantalla Inicio)', () => {
         { deporte: 'DEFENSA_PERSONAL_FEMENINA', activo: true },
       ]);
       expect(lista.map((d) => d.deporte)).toEqual(['TAEKWONDO', 'KICKBOXING', 'DEFENSA_PERSONAL_FEMENINA']);
-    });
-  });
-
-  describe('gradoSiguienteSeguro («Te examinas de»)', () => {
-    const grados = [
-      grado('BLANCO', 1),
-      grado('AMARILLO', 2),
-      grado('NARANJA', 3),
-      grado('ROJO_NEGRO_1_PUM', 10, 'MENORES'),
-      grado('NEGRO_1_DAN', 11, 'ADULTOS'),
-      grado('ROJO', 9),
-    ];
-
-    it('el siguiente del catálogo cuando no depende de la edad', () => {
-      expect(gradoSiguienteSeguro(grados, 'AMARILLO')?.codigo).toBe('NARANJA');
-    });
-
-    it('si el siguiente depende de la edad (que no llega), null: no se inventa', () => {
-      expect(gradoSiguienteSeguro(grados, 'ROJO')).toBeNull();
-    });
-
-    it('sin grado, grado desconocido o último, null', () => {
-      expect(gradoSiguienteSeguro(grados, null)).toBeNull();
-      expect(gradoSiguienteSeguro(grados, 'VERDE')).toBeNull();
-      expect(gradoSiguienteSeguro([grado('BLANCO', 1)], 'BLANCO')).toBeNull();
     });
   });
 

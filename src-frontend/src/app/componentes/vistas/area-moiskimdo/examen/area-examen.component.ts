@@ -24,6 +24,7 @@ import { EscaparateHojaComponent } from '../../escaparate-moiskimdo/interior/esc
 import { AreaCabezaComponent, imagenMaki } from '../comun/area-cabeza.component';
 import { AreaService, EstadoCarga } from '../comun/area.service';
 import { AreaAvisoMakiComponent } from '../comun/aviso-maki.component';
+import { AreaCinturonComponent } from '../comun/cinturon.component';
 import { AreaDeporteIconoComponent } from '../comun/deporte-icono.component';
 import { AreaCargandoComponent } from '../comun/esqueletos.component';
 import { AreaHojaInferiorComponent } from '../comun/hoja-inferior.component';
@@ -35,7 +36,6 @@ import { FilaMaterial, filasMaterial, gruposMaterial } from '../logica/material'
 import { segunGenero } from '../logica/numero';
 import { mediasVisibles, textoAnimoRallitas } from '../logica/rallitas';
 import { ArchivosMaterialService } from './archivos-material.service';
-import { AreaCinturonComponent } from './cinturon.component';
 import { normalizarUrlsMaterial } from './material-urls';
 import { AreaVisorMaterialComponent } from './visor-material.component';
 

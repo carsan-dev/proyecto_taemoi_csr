@@ -32,6 +32,7 @@
         @case ('error') {
           <app-area-aviso-maki
             icono="error"
+            [alerta]="true"
             titulo="No hemos podido cargar tus datos."
             texto="Comprueba tu conexión y vuelve a intentarlo."
             textoReintentar="Volver a intentarlo"
@@ -215,7 +216,16 @@
               <!-- Hoja «Reto de hoy» (papel, una chincheta) -->
               @if (textoReto(); as texto) {
                 <app-escaparate-hoja id="hoja-reto" class="hoja-reto" [papel]="true" role="region" aria-labelledby="h2-reto">
-                  <img class="maki-reto" [class.celebra]="celebra()" [src]="makiReto" alt="" aria-hidden="true" width="512" height="512" />
+                  <img
+                    class="maki-reto"
+                    [class.celebra]="celebra()"
+                    [src]="makiReto"
+                    alt=""
+                    aria-hidden="true"
+                    width="512"
+                    height="512"
+                    (animationend)="finCelebracion()"
+                  />
                   <h2 class="hoja-h2" id="h2-reto">Reto de hoy</h2>
                   <p class="reto-texto">{{ texto }}</p>
                   <button #origenAyuda type="button" class="enlace-ayuda" aria-haspopup="dialog" (click)="abrirAyuda(origenAyuda)">

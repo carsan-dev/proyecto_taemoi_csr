@@ -19,19 +19,19 @@ import { RouterLink } from '@angular/router';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
 import { AlumnoDeporteDTO } from '../../../../interfaces/alumno-deporte-dto';
 import { ConvocatoriaDTO } from '../../../../interfaces/convocatoria-dto';
+import { MaterialExamenDTO } from '../../../../interfaces/material-examen';
 import { RetoDiarioEstado } from '../../../../interfaces/reto-diario-estado';
 import { IconoDeporte } from '../../escaparate-moiskimdo/deportes/deportes';
 import { IconoDeporteComponent } from '../../escaparate-moiskimdo/deportes/icono-deporte.component';
 import { EventosPublicosService } from '../../escaparate-moiskimdo/eventos/eventos-publicos.service';
 import { EscaparateHojaComponent } from '../../escaparate-moiskimdo/interior/escaparate-hoja.component';
-import { nombreDeporteArea } from '../clases/fechas-clases';
 import { AreaCabezaComponent, imagenMaki } from '../comun/area-cabeza.component';
-import { AreaService, EstadoCarga, TurnoArea } from '../comun/area.service';
+import { AreaService, EstadoCarga, Recurso, TurnoArea } from '../comun/area.service';
 import { AreaAvisoMakiComponent } from '../comun/aviso-maki.component';
+import { AreaCinturonComponent } from '../comun/cinturon.component';
 import { AreaDeporteIconoComponent, identidadDeporte } from '../comun/deporte-icono.component';
 import { AreaCargandoComponent } from '../comun/esqueletos.component';
 import { AreaSelectorPersonaComponent } from '../comun/selector-persona.component';
-import { AreaCinturonComponent } from '../examen/cinturon.component';
 import {
   proximasConvocatorias,
   textoDentroDe,
@@ -39,6 +39,7 @@ import {
   textoMas,
   textoTeExaminasDe,
 } from '../logica/convocatorias';
+import { nombreDeporteArea } from '../logica/nombre-deporte';
 import { segunGenero } from '../logica/numero';
 import { otrasClasesPorDeporte, proximaClase, textoCuandoClase } from '../logica/proxima-clase';
 import {
@@ -60,7 +61,6 @@ import {
   eventosDeInicio,
   fechaCorta,
   fechaDeApi,
-  gradoSiguienteSeguro,
   masAntigua,
   textoAntiguedadDeporte,
   textoEnLaEscuela,
@@ -114,7 +114,7 @@ interface ClaseInicio {
   readonly otras: readonly { readonly clave: string; readonly icono: IconoDeporte | null; readonly deporte: string; readonly cuando: string }[];
 }
 
-/** Algo atado a una persona: al elegir a otra se olvida solo (el fallo al guardar, el salto de Maki). */
+/** Algo atado a una persona (el fallo al guardar, el salto de Maki): se olvida al elegir a otra y al cambiar de día. */
 interface DePersona {
   readonly alumnoId: number;
 }
@@ -167,8 +167,14 @@ export class AreaInicioComponent {
   readonly ids = `inicio-${++siguiente}`;
   readonly idFallo = `${this.ids}-fallo`;
 
-  /** «Ahora» de la pantalla, al abrirla (como Clases): próxima clase, «Dentro de N días», eventos desde hoy. */
-  private readonly ahora = new Date();
+  /**
+   * «Ahora» de la pantalla: próxima clase, «Dentro de N días», eventos desde hoy y «en la escuela». Se toma al abrirla y
+   * otra vez al cambiar el día del área (`AreaService.hoy`, medianoche de Madrid).
+   */
+  private readonly ahora = computed(() => {
+    this.area.hoy();
+    return new Date();
+  });
 
   readonly titulo = computed(() => this.area.titulo('inicio'));
   readonly makiReto = imagenMaki('animar');
@@ -198,8 +204,10 @@ export class AreaInicioComponent {
     const id = this.alumnoId();
     return id === null ? null : untracked(() => this.area.convocatorias(id));
   });
+  /** Depende también del día: tras medianoche se pide otra vez (si el servicio lo dio por caducado) y no queda el de ayer. */
   private readonly cargaEstadoReto = computed(() => {
     const id = this.alumnoId();
+    this.area.hoy();
     return id === null ? null : untracked(() => this.area.estadoReto(id));
   });
 
@@ -250,7 +258,7 @@ export class AreaInicioComponent {
         tipo: 'deporte',
         codigo: d.deporte,
         nombreDeporte,
-        antiguedad: textoAntiguedadDeporte(desde, this.ahora, genero),
+        antiguedad: textoAntiguedadDeporte(desde, this.ahora(), genero),
         desde: fechaCorta(desde),
       };
     }
@@ -260,7 +268,7 @@ export class AreaInicioComponent {
     const desdeGrado = fechaCorta(fechaDeApi(d.fechaGrado));
     const enLaEscuela = textoEnLaEscuela(
       masAntigua(this.deportes().map((x) => x?.fechaAltaInicial ?? x?.fechaAlta)),
-      this.ahora,
+      this.ahora(),
       genero
     );
     const secundario = [desdeGrado ? `Cinturón desde el ${desdeGrado}` : null, enLaEscuela].filter(Boolean).join(' · ');
@@ -281,15 +289,33 @@ export class AreaInicioComponent {
 
   // ───────── Hoja «Examen» ─────────
 
+  /**
+   * Material de examen de cada deporte con convocatoria (`AreaService.material`, en caché y compartido con Examen): su
+   * `siguienteGrado` lo calcula la API con la edad del alumno. Se pide solo si tiene grado en ese deporte.
+   */
+  private readonly cargasMaterial = computed<ReadonlyMap<string, Recurso<MaterialExamenDTO>>>(() => {
+    const id = this.alumnoId();
+    const cargas = new Map<string, Recurso<MaterialExamenDTO>>();
+    if (id === null || this.vista() !== 'listo') return cargas;
+    for (const { convocatoria } of proximasConvocatorias(this.convocatorias(), this.ahora())) {
+      const deporte = this.inscripcion(convocatoria.deporte)?.deporte;
+      if (deporte && this.inscripcion(deporte)?.grado && !cargas.has(deporte)) {
+        cargas.set(deporte, untracked(() => this.area.material(id, deporte)));
+      }
+    }
+    return cargas;
+  });
+
   readonly examen = computed<ExamenInicio | null>(() => {
-    const [primera, ...otras] = proximasConvocatorias(this.convocatorias(), this.ahora);
+    const ahora = this.ahora();
+    const [primera, ...otras] = proximasConvocatorias(this.convocatorias(), ahora);
     if (!primera) return null;
     const varios = this.deportesActivos().length > 1;
     const deporte = primera.convocatoria.deporte;
     return {
       // Solo la fecha, sin hora (decisión del propietario: la convocatoria no guarda la hora).
       cuando: textoFechaConvocatoria(primera.fecha),
-      sub: `${textoDentroDe(primera.fecha, this.ahora)}${varios ? ` · ${nombreDeporteArea(deporte)}` : ''}`,
+      sub: `${textoDentroDe(primera.fecha, ahora)}${varios ? ` · ${nombreDeporteArea(deporte)}` : ''}`,
       de: this.teExaminasDe(deporte),
       apuntado: segunGenero(this.area.generoElegida(), 'Apuntado', 'Apuntada'),
       mas: otras.length ? textoMas(otras.length) : null,
@@ -308,29 +334,33 @@ export class AreaInicioComponent {
 
   readonly clase = computed<ClaseInicio | null>(() => {
     const turnos = this.turnos();
-    const p = proximaClase(turnos, this.ahora);
+    const ahora = this.ahora();
+    const p = proximaClase(turnos, ahora);
     if (!p) return null;
     const grupo = (p.turno as TurnoArea).grupoNombre?.trim() || null;
     return {
-      cuando: textoCuandoClase(p, this.ahora),
+      cuando: textoCuandoClase(p, ahora),
       deporte: nombreDeporteArea(p.deporte),
       grupo,
-      otras: otrasClasesPorDeporte(turnos, this.ahora).map((o) => ({
+      otras: otrasClasesPorDeporte(turnos, ahora).map((o) => ({
         clave: `${o.turno.id}`,
         icono: identidadDeporte(o.deporte)?.icono ?? null,
         deporte: nombreDeporteArea(o.deporte) || ((o.turno as TurnoArea).grupoNombre ?? '').trim(),
-        cuando: textoCuandoClase(o, this.ahora, true),
+        cuando: textoCuandoClase(o, ahora, true),
       })),
     };
   });
 
   // ───────── Hoja «Reto de hoy» ─────────
 
-  /** Texto del reto de hoy (también en Pilates, decisión del propietario); la hoja solo se oculta si no hay reto. */
+  /**
+   * Texto del reto de hoy (también en Pilates, decisión del propietario) para el día del área (`AreaService.hoy`): a
+   * medianoche de Madrid cambia solo. La hoja solo se oculta si no hay reto.
+   */
   readonly textoReto = computed<string | null>(() => {
     const id = this.alumnoId();
     if (id === null || this.vista() !== 'listo') return null;
-    return this.retoDeHoy(id, this.deportes()) || null;
+    return this.retoDeHoy(id, this.deportes(), this.area.hoy()) || null;
   });
 
   readonly hecho = computed(() => this.estadoReto()?.completadoHoy === true);
@@ -342,7 +372,10 @@ export class AreaInicioComponent {
     return activo ? this.catalogo.etiquetaDisciplina(activo) : null;
   });
 
-  private readonly guardando = signal(false);
+  /** Alumnos con «Hecho» en vuelo: el segundo clic de esa persona se ignora; el de otra persona guarda. */
+  private readonly guardando = new Set<number>();
+  /** Tras salir de la pantalla el guardado sigue, pero ya no se programa nada sobre la vista. */
+  private destruido = false;
   private readonly fallo = signal<DePersona | null>(null);
   private readonly celebracion = signal<DePersona | null>(null);
 
@@ -352,9 +385,30 @@ export class AreaInicioComponent {
   // ───────── Hoja «Próximos eventos» ─────────
 
   private readonly listaEventos = signal<readonly EventoConHora[]>([]);
-  readonly eventos = computed<readonly EventoInicio[]>(() => eventosDeInicio(this.listaEventos(), this.ahora));
+  readonly eventos = computed<readonly EventoInicio[]>(() => eventosDeInicio(this.listaEventos(), this.ahora()));
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => (this.destruido = true));
+
+    // Al elegir a otra persona o cambiar de día, el fallo al guardar y el salto de Maki de antes no siguen.
+    let personaAnterior: number | null = null;
+    let diaAnterior: string | null = null;
+    effect(() => {
+      const id = this.alumnoId();
+      const dia = this.area.hoy();
+      untracked(() => {
+        const otraPersona = personaAnterior !== null && id !== null && id !== personaAnterior;
+        const otroDia = diaAnterior !== null && dia !== diaAnterior;
+        if (otraPersona || otroDia) {
+          this.fallo.set(null);
+          this.celebracion.set(null);
+        }
+        if (id !== null) personaAnterior = id;
+        diaAnterior = dia;
+      });
+    });
+
     // Al cambiar de persona, las hojas visibles vuelven a entrar (`aparece` del boceto: 0,24 s, sube 6 px). Solo al
     // cambiar, no al llegar; quietas con movimiento reducido.
     let anterior: number | null = null;
@@ -369,7 +423,7 @@ export class AreaInicioComponent {
     // Los eventos son de la escuela, no del alumno: una sola petición. Si falla, la hoja no sale.
     inject(EventosPublicosService)
       .lista()
-      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe({ next: (eventos) => this.listaEventos.set(eventos), error: () => undefined });
   }
 
@@ -379,26 +433,34 @@ export class AreaInicioComponent {
 
   /**
    * «Hecho»: guarda el reto de hoy (como la pantalla Reto). Si sale bien, «Hecho hoy» recibe el foco y Maki salta una
-   * vez; si falla, el aviso va junto al botón y el botón sigue. En la vista previa del panel no hace nada.
+   * vez; si falla, el aviso va junto al botón y el botón sigue. Si al llegar la respuesta se ve a otra persona, ni foco
+   * ni salto. En la vista previa del panel no hace nada.
    */
   marcarHecho(): void {
     const id = this.alumnoId();
-    if (id === null || this.area.soloLectura() || this.guardando()) return;
-    this.guardando.set(true);
-    this.fallo.set(null);
+    if (id === null || this.area.soloLectura() || this.guardando.has(id)) return;
+    this.guardando.add(id);
+    if (this.fallo()?.alumnoId === id) this.fallo.set(null);
+    // Sin cancelar al salir de la pantalla: el guardado debe llegar igualmente.
     this.area.completarReto(id).subscribe({
       next: () => {
-        this.guardando.set(false);
+        this.guardando.delete(id);
+        if (this.destruido || this.alumnoId() !== id) return;
         this.celebracion.set({ alumnoId: id });
         afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.reto-hecho')?.focus(), {
           injector: this.injector,
         });
       },
       error: () => {
-        this.guardando.set(false);
-        this.fallo.set({ alumnoId: id });
+        this.guardando.delete(id);
+        if (!this.destruido) this.fallo.set({ alumnoId: id });
       },
     });
+  }
+
+  /** Maki ya ha saltado: se quita la señal para que no vuelva a saltar al volver a esta persona. */
+  finCelebracion(): void {
+    this.celebracion.set(null);
   }
 
   /** «¿Cómo se hace?»: abre la hoja; al cerrarla, el foco vuelve a `origen`. */
@@ -421,11 +483,21 @@ export class AreaInicioComponent {
     this.host.nativeElement.querySelector<HTMLElement>('#h1-inicio')?.focus({ preventScroll: true });
   }
 
-  /** «cinturón naranja»: el grado siguiente al que tiene en ese deporte, si se sabe sin dudas. */
+  /** La inscripción del alumno en ese deporte (sin distinguir mayúsculas). */
+  private inscripcion(deporte: string | null | undefined): AlumnoDeporteDTO | undefined {
+    const codigo = (deporte ?? '').toUpperCase();
+    return this.deportes().find((d) => (d?.deporte ?? '').toUpperCase() === codigo);
+  }
+
+  /**
+   * «cinturón naranja»: el `siguienteGrado` del material de examen de ese deporte con su nombre del catálogo. Mientras
+   * carga, si falla o si no trae siguiente grado, `null`: la línea no sale (no es un error de la pantalla).
+   */
   private teExaminasDe(deporte: string | null | undefined): string | null {
-    const inscripcion = this.deportes().find((d) => (d?.deporte ?? '').toUpperCase() === (deporte ?? '').toUpperCase());
-    if (!inscripcion?.grado) return null;
-    return textoTeExaminasDe(gradoSiguienteSeguro(this.catalogo.grados(inscripcion.deporte), inscripcion.grado)?.nombre);
+    const codigo = this.inscripcion(deporte)?.deporte;
+    const carga = codigo ? this.cargasMaterial().get(codigo)?.estado() : undefined;
+    const siguiente = carga?.estado === 'listo' ? carga.datos?.siguienteGrado : null;
+    return codigo && siguiente ? textoTeExaminasDe(this.catalogo.grado(codigo, siguiente)?.nombre) : null;
   }
 
   private aparecer(): void {

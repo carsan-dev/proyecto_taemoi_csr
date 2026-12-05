@@ -1,7 +1,7 @@
 import { WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { CatalogoGrado } from '../../../../features/catalogo/catalogo.models';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
@@ -28,6 +28,10 @@ class AreaFalsa {
   readonly pedida = signal<number | null>(null);
   readonly soloLectura = signal(false);
   readonly nombreCuenta = signal<string | null>(null);
+  /** Día del área («2027-01-11»), como `AreaService.hoy`. */
+  readonly hoy = signal('2027-01-11');
+  /** Estados del reto de las personas no elegidas al cambiar el día: se vuelven a pedir al leerlos (como el servicio). */
+  readonly caducadas = new Set<string>();
   readonly cargaPersonas = computed(() => this.cargaPersonasS());
   readonly personas = computed<readonly PersonaArea[]>(() => {
     const c = this.cargaPersonasS();
@@ -80,26 +84,54 @@ class AreaFalsa {
     return this.recurso(`convocatorias:${id}`);
   }
   estadoReto(id: number) {
-    return this.recurso(`reto:${id}`);
+    const clave = `reto:${id}`;
+    if (this.caducadas.delete(clave)) this.poner(clave, 'cargando');
+    return this.recurso(clave);
+  }
+  material(id: number, deporte: string) {
+    return this.recurso(`material:${id}:${deporte}`);
+  }
+  /** Medianoche de Madrid, como `AreaService.alCambiarDeDia`: el reto de la elegida se pide ya; el de las demás caduca. */
+  cambiarDia(dia: string): void {
+    this.hoy.set(dia);
+    const elegida = `reto:${this.elegida()?.id}`;
+    for (const clave of this.recursos.keys()) {
+      if (!clave.startsWith('reto:')) continue;
+      if (clave === elegida) this.poner(clave, 'cargando');
+      else this.caducadas.add(clave);
+    }
   }
 }
 
-// ───────── Catálogo (colores de V30__catalogo_visual.sql) ─────────
-function g(codigo: string, nombre: string, orden: number, color1: string, color2: string | null = null): CatalogoGrado {
-  return { codigo, nombre, orden, aplicaA: 'TODOS', color1, color2, requiereExamen: true };
+// ───────── Catálogo (colores de V30__catalogo_visual.sql; los intermedios solo para menores, PUM/DAN por edad) ─────────
+function g(
+  codigo: string,
+  nombre: string,
+  orden: number,
+  color1: string,
+  color2: string | null = null,
+  aplicaA: CatalogoGrado['aplicaA'] = 'TODOS'
+): CatalogoGrado {
+  return { codigo, nombre, orden, aplicaA, color1, color2, requiereExamen: true };
 }
 const GRADOS: Record<string, CatalogoGrado[]> = {
   TAEKWONDO: [
     g('BLANCO', 'Blanco', 1, '#FFFFFF'),
-    g('BLANCO_AMARILLO', 'Blanco-amarillo', 2, '#FFFFFF', '#FFFF00'),
+    g('BLANCO_AMARILLO', 'Blanco-amarillo', 2, '#FFFFFF', '#FFFF00', 'MENORES'),
     g('AMARILLO', 'Amarillo', 3, '#FFFF00'),
-    g('AMARILLO_NARANJA', 'Amarillo-naranja', 4, '#FFFF00', '#FFA500'),
+    g('AMARILLO_NARANJA', 'Amarillo-naranja', 4, '#FFFF00', '#FFA500', 'MENORES'),
     g('NARANJA', 'Naranja', 5, '#FFA500'),
-    g('NARANJA_VERDE', 'Naranja-verde', 6, '#FFA500', '#008000'),
+    g('NARANJA_VERDE', 'Naranja-verde', 6, '#FFA500', '#008000', 'MENORES'),
     g('VERDE', 'Verde', 7, '#008000'),
-    g('NEGRO_1_DAN', 'Negro 1.º DAN', 20, '#000000'),
+    g('ROJO', 'Rojo', 15, '#FF0000'),
+    g('ROJO_NEGRO_1_PUM', 'Rojo-negro 1.º PUM', 16, '#FF0000', '#000000', 'MENORES'),
+    g('NEGRO_1_DAN', 'Negro 1.º DAN', 20, '#000000', null, 'ADULTOS'),
   ],
-  KICKBOXING: [g('BLANCO', 'Blanco', 1, '#FFFFFF'), g('BLANCO_AMARILLO', 'Blanco-amarillo', 2, '#FFFFFF', '#FFFF00'), g('AMARILLO', 'Amarillo', 3, '#FFFF00')],
+  KICKBOXING: [
+    g('BLANCO', 'Blanco', 1, '#FFFFFF'),
+    g('BLANCO_AMARILLO', 'Blanco-amarillo', 2, '#FFFFFF', '#FFFF00', 'MENORES'),
+    g('AMARILLO', 'Amarillo', 3, '#FFFF00'),
+  ],
 };
 const catalogoFalso = {
   grados: (d: string) => GRADOS[d] ?? [],
@@ -137,6 +169,9 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
   let fixture: ComponentFixture<AreaInicioComponent>;
   let area: AreaFalsa;
   let reto: string | null;
+  /** Reto de cada día del área (`dia`); el de hoy, `reto`. */
+  let retos: Record<string, string>;
+  const retoDelDia = (dia?: string) => (dia && retos[dia]) || reto;
   let eventos: { lista: jasmine.Spy };
 
   const raiz = () => fixture.nativeElement as HTMLElement;
@@ -158,6 +193,14 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     fixture.detectChanges();
   }
 
+  /** Material de examen de un deporte: la API da el siguiente grado según la edad del alumno. */
+  function material(id: number, deporte: string, valor: Valor): void {
+    area.poner(
+      `material:${id}:${deporte}`,
+      valor === 'cargando' || valor === 'error' ? valor : { deporte, gradoActual: null, siguienteGrado: valor, documentos: [], videos: [] }
+    );
+  }
+
   /** Lo de un alumno: deportes, turnos, convocatorias y estado del reto. */
   function alumno(id: number, d: unknown[], turnos: unknown[], convocatorias: unknown[], estado: RetoDiarioEstado): void {
     area.poner(`deportes:${id}`, d);
@@ -175,34 +218,32 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
   beforeEach(() => {
     area = new AreaFalsa();
     reto = 'Sentadillas: 3 series de 10';
+    retos = {};
     eventos = { lista: jasmine.createSpy('lista').and.returnValue(of(EVENTOS)) };
     TestBed.configureTestingModule({
       imports: [AreaInicioComponent],
       providers: [
         provideRouter([]),
         { provide: AreaService, useValue: area },
-        { provide: RETO_DE_HOY, useValue: jasmine.createSpy('reto de hoy').and.callFake(() => reto) },
+        { provide: RETO_DE_HOY, useValue: jasmine.createSpy('reto de hoy').and.callFake((_id: number, _d: unknown, dia?: string) => retoDelDia(dia)) },
         { provide: CatalogoService, useValue: catalogoFalso },
         { provide: EventosPublicosService, useValue: eventos },
         { provide: ScrollLockService, useValue: { lock: () => () => undefined } },
       ],
     });
+    // «Ahora» de la pantalla: lunes 11/01/2027, como el boceto. Se lee al pintar y al cambiar el día del área.
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2027, 0, 11, 9, 30));
     crear();
   });
 
-  /** «Ahora» de la pantalla (se toma al crearla): lunes 11/01/2027, como el boceto. El reloj falso solo dura la creación. */
   function crear(): void {
-    jasmine.clock().install();
-    jasmine.clock().mockDate(new Date(2027, 0, 11, 9, 30));
-    try {
-      fixture = TestBed.createComponent(AreaInicioComponent);
-    } finally {
-      jasmine.clock().uninstall();
-    }
+    fixture = TestBed.createComponent(AreaInicioComponent);
   }
 
   afterEach(() => {
     fixture.destroy();
+    jasmine.clock().uninstall();
   });
 
   it('nino: cabeza de familia, Tu cinturón con rallitas, próxima clase, reto y eventos', () => {
@@ -278,6 +319,8 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
       ],
       PENDIENTE(2)
     );
+    material(2, 'TAEKWONDO', 'NARANJA');
+    material(2, 'KICKBOXING', 'AMARILLO');
     reto = 'Patadas al aire: 20 con cada pierna';
     pintar();
 
@@ -349,6 +392,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
       [{ id: 20, fechaConvocatoria: '2027-01-23', deporte: 'TAEKWONDO' }],
       PENDIENTE(9)
     );
+    material(2, 'TAEKWONDO', 'VERDE');
     pintar();
 
     expect(textos('.rallita.llena').length).toBe(5);
@@ -567,6 +611,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(texto('.aviso-sub')).toBe('Comprueba tu conexión y vuelve a intentarlo.');
     expect(hay('.icono-grande')).toBeTrue();
     expect(hay('#hoja-cinturon')).toBeFalse();
+    expect(raiz().querySelector('.aviso-titulo')!.getAttribute('role')).toBe('alert');
     boton('Volver a intentarlo')!.click();
     expect(area.recurso('turnos:1').reintentar).toHaveBeenCalled();
     expect(area.recurso('deportes:1').reintentar).not.toHaveBeenCalled();
@@ -599,5 +644,209 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     pintar();
     expect(hay('#hoja-eventos')).toBeFalse();
     expect(hay('#hoja-reto')).toBeTrue();
+  });
+
+  describe('«Te examinas de» con el siguiente grado de la API (que conoce la edad)', () => {
+    const conv = (id: number, deporte = 'TAEKWONDO') => [{ id, fechaConvocatoria: '2027-01-23', deporte }];
+
+    it('menor y adulto con el mismo grado y siguientes distintos; también PUM/DAN', () => {
+      area.personasListas([HUGO, LUCIA]);
+      // Hugo (menor) en amarillo: el siguiente es el intermedio amarillo-naranja.
+      alumno(1, [tkdHugo()], [TURNO_TKD], conv(20), PENDIENTE());
+      material(1, 'TAEKWONDO', 'AMARILLO_NARANJA');
+      // Lucía (adulta) en rojo: el siguiente es 1.º DAN (un menor iría a 1.º PUM).
+      alumno(2, [inscripcion('TAEKWONDO', 'ROJO')], [TURNO_TKD], conv(21), PENDIENTE());
+      material(2, 'TAEKWONDO', 'NEGRO_1_DAN');
+      pintar();
+      expect(texto('.examen-de')).toBe('Te examinas de: cinturón amarillo-naranja');
+
+      radio('Lucía')!.click();
+      pintar();
+      expect(texto('.examen-de')).toBe('Te examinas de: cinturón negro 1.º DAN');
+    });
+
+    it('un menor en rojo se examina de 1.º PUM', () => {
+      area.personasListas([HUGO]);
+      alumno(1, [tkdHugo({ grado: 'ROJO' })], [TURNO_TKD], conv(20), PENDIENTE());
+      material(1, 'TAEKWONDO', 'ROJO_NEGRO_1_PUM');
+      pintar();
+      expect(texto('.examen-de')).toBe('Te examinas de: cinturón rojo-negro 1.º PUM');
+    });
+
+    it('si el material falla, no trae siguiente o aún carga, la línea no sale (sin error de pantalla)', () => {
+      area.personasListas([HUGO]);
+      alumno(1, [tkdHugo({ grado: 'VERDE' })], [TURNO_TKD], conv(20), PENDIENTE());
+      material(1, 'TAEKWONDO', 'cargando');
+      pintar();
+      expect(hay('#hoja-examen')).toBeTrue();
+      expect(hay('.examen-de')).toBeFalse();
+
+      material(1, 'TAEKWONDO', 'error');
+      pintar();
+      expect(hay('#hoja-examen')).toBeTrue();
+      expect(hay('.examen-de')).toBeFalse();
+      expect(hay('.aviso-titulo')).toBeFalse();
+
+      material(1, 'TAEKWONDO', null);
+      pintar();
+      expect(hay('.examen-de')).toBeFalse();
+    });
+
+    it('la respuesta tardía del material de la persona anterior no se pinta en la nueva', () => {
+      area.personasListas([LUCIA, HUGO]);
+      alumno(2, [inscripcion('TAEKWONDO', 'AMARILLO')], [TURNO_TKD], conv(21), PENDIENTE());
+      material(2, 'TAEKWONDO', 'cargando');
+      alumno(1, [tkdHugo()], [TURNO_TKD], conv(20), PENDIENTE());
+      material(1, 'TAEKWONDO', 'AMARILLO_NARANJA');
+      pintar();
+      expect(hay('.examen-de')).toBeFalse();
+
+      radio('Hugo')!.click();
+      pintar();
+      material(2, 'TAEKWONDO', 'NARANJA');
+      pintar();
+      expect(texto('h1')).toBe('El área de Hugo');
+      expect(texto('.examen-de')).toBe('Te examinas de: cinturón amarillo-naranja');
+    });
+  });
+
+  it('cambio de persona con una carga a medias: la respuesta tardía de la anterior no se pinta en la nueva', () => {
+    area.personasListas([LUCIA, HUGO]);
+    alumno(2, [inscripcion('TAEKWONDO', 'NARANJA')], [TURNO_TKD], [], PENDIENTE());
+    area.poner('deportes:2', 'cargando');
+    alumno(1, [tkdHugo()], [TURNO_TKD], [], HECHO(6));
+    pintar();
+    expect(hay('app-area-cargando')).toBeTrue();
+
+    radio('Hugo')!.click();
+    pintar();
+    area.poner('deportes:2', [inscripcion('TAEKWONDO', 'NARANJA')]);
+    area.poner('reto:2', PENDIENTE(1));
+    pintar();
+
+    expect(texto('h1')).toBe('El área de Hugo');
+    expect(texto('.grado')).toBe('Amarillo');
+    expect(texto('.reto-hecho')).toBe('Hecho hoy');
+    expect(texto('.racha')).toBe('Llevas 6 días seguidos');
+  });
+
+  describe('cambio de día (medianoche de Madrid, `AreaService.hoy`)', () => {
+    it('el reto, «Hecho hoy», la próxima clase y el examen pasan al día nuevo', () => {
+      area.personasListas([HUGO]);
+      alumno(1, [tkdHugo()], [TURNO_TKD], [{ id: 20, fechaConvocatoria: '2027-01-23', deporte: 'TAEKWONDO' }], HECHO(6));
+      retos['2027-01-12'] = 'Burpees: 2 series de 8';
+      pintar();
+      expect(texto('.reto-texto')).toBe('Sentadillas: 3 series de 10');
+      expect(texto('.reto-hecho')).toBe('Hecho hoy');
+      expect(texto('#hoja-clase .cuando')).toBe('Mañana, martes, a las 17:00');
+      expect(texto('.cuando-sub')).toBe('Dentro de 12 días');
+
+      jasmine.clock().mockDate(new Date(2027, 0, 12, 0, 0, 5));
+      area.cambiarDia('2027-01-12');
+      pintar();
+      expect(hay('.reto-hecho')).toBeFalse();
+
+      area.poner('reto:1', PENDIENTE(6));
+      pintar();
+      expect(texto('.reto-texto')).toBe('Burpees: 2 series de 8');
+      expect(hay('.reto-hecho')).toBeFalse();
+      expect(boton('Hecho')).not.toBeNull();
+      expect(texto('#hoja-clase .cuando')).toBe('Hoy, a las 17:00');
+      expect(texto('.cuando-sub')).toBe('Dentro de 11 días');
+    });
+
+    it('al elegir a otra persona tras medianoche, no se pinta su «Hecho hoy» de ayer', () => {
+      area.personasListas([HUGO, LUCIA]);
+      alumno(1, [tkdHugo()], [TURNO_TKD], [], HECHO(6));
+      alumno(2, [inscripcion('TAEKWONDO', 'NARANJA')], [TURNO_TKD], [], HECHO(3));
+      pintar();
+
+      jasmine.clock().mockDate(new Date(2027, 0, 12, 0, 0, 5));
+      area.cambiarDia('2027-01-12');
+      area.poner('reto:1', PENDIENTE(6));
+      pintar();
+      radio('Lucía')!.click();
+      pintar();
+      expect(hay('.reto-hecho')).toBeFalse();
+
+      area.poner('reto:2', PENDIENTE(3));
+      pintar();
+      expect(boton('Hecho')).not.toBeNull();
+    });
+  });
+
+  describe('«Hecho» por persona', () => {
+    it('Maki salta una vez: la señal se quita al acabar la animación y no vuelve al regresar a la persona', () => {
+      area.personasListas([HUGO, LUCIA]);
+      alumno(1, [tkdHugo()], [TURNO_TKD], [], PENDIENTE());
+      alumno(2, [inscripcion('TAEKWONDO', 'NARANJA')], [TURNO_TKD], [], PENDIENTE());
+      area.completarReto.and.callFake((id: number) => {
+        area.poner(`reto:${id}`, HECHO(6));
+        return of(HECHO(6));
+      });
+      pintar();
+      const maki = () => raiz().querySelector('img.maki-reto')!;
+
+      boton('Hecho')!.click();
+      pintar();
+      expect(maki().classList).toContain('celebra');
+      maki().dispatchEvent(new Event('animationend'));
+      pintar();
+      expect(maki().classList).not.toContain('celebra');
+
+      // Sin acabar la animación (movimiento reducido): al ir a otra persona y volver, tampoco salta otra vez.
+      area.poner('reto:1', PENDIENTE());
+      pintar();
+      boton('Hecho')!.click();
+      pintar();
+      expect(maki().classList).toContain('celebra');
+      radio('Lucía')!.click();
+      pintar();
+      radio('Hugo')!.click();
+      pintar();
+      expect(maki().classList).not.toContain('celebra');
+    });
+
+    it('mientras guarda una persona, el «Hecho» de otra no se ignora y el foco no salta a otra persona', async () => {
+      area.personasListas([HUGO, LUCIA]);
+      alumno(1, [tkdHugo()], [TURNO_TKD], [], PENDIENTE());
+      alumno(2, [inscripcion('TAEKWONDO', 'NARANJA')], [TURNO_TKD], [], PENDIENTE());
+      const guardados = new Map<number, Subject<RetoDiarioEstado>>();
+      area.completarReto.and.callFake((id: number) => {
+        const s = new Subject<RetoDiarioEstado>();
+        guardados.set(id, s);
+        return s;
+      });
+      pintar();
+      document.body.appendChild(raiz());
+
+      boton('Hecho')!.click(); // Hugo, en vuelo
+      pintar();
+      radio('Lucía')!.click();
+      pintar();
+      boton('Hecho')!.click(); // Lucía
+      pintar();
+      expect(area.completarReto.calls.allArgs()).toEqual([[1], [2]]);
+
+      area.poner('reto:2', HECHO(4));
+      guardados.get(2)!.next(HECHO(4));
+      pintar();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(raiz().querySelector('.reto-hecho'));
+
+      // Llega tarde el de Hugo: ni foco ni salto en la pantalla de Lucía.
+      const otro = enlace('Ver clasificación')!;
+      otro.focus();
+      raiz().querySelector('img.maki-reto')!.dispatchEvent(new Event('animationend'));
+      area.poner('reto:1', HECHO(6));
+      guardados.get(1)!.next(HECHO(6));
+      pintar();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(texto('h1')).toBe('El área de Lucía');
+      expect(document.activeElement).toBe(otro);
+      expect(raiz().querySelector('img.maki-reto')!.classList).not.toContain('celebra');
+    });
   });
 });

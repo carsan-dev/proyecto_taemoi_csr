@@ -1,5 +1,3 @@
-import { siguienteGrado } from '../../../../features/catalogo/catalogo-reglas';
-import { CatalogoGrado } from '../../../../features/catalogo/catalogo.models';
 import { AlumnoDeporteDTO } from '../../../../interfaces/alumno-deporte-dto';
 import { EventoApi, parsearFechaEvento } from '../../escaparate-moiskimdo/eventos/eventos-escaparate';
 import { horaCorta } from '../../escaparate-moiskimdo/horarios/turnos-horario';
@@ -9,8 +7,8 @@ import { NOMBRES_DIA } from '../logica/proxima-clase';
 
 /**
  * Lógica sin Angular de la pantalla Inicio del área (boceto fase3-bloque1, `pintarCinturon` y `pintarEventos`): fechas
- * de la API, antigüedad en la escuela y en un deporte, deportes que salen en «Tu cinturón», el grado del que se examina
- * y los dos próximos eventos. Sin dato, `null`: la pantalla no pinta ese texto (nunca se inventa).
+ * de la API, antigüedad en la escuela y en un deporte, deportes que salen en «Tu cinturón» y los dos próximos eventos.
+ * Sin dato, `null`: la pantalla no pinta ese texto (nunca se inventa).
  */
 
 /**
@@ -89,20 +87,6 @@ export function deportesDeInicio<T extends Pick<AlumnoDeporteDTO, 'deporte' | 'a
     .filter(({ d }) => !!d?.deporte && d.activo !== false)
     .sort((a, b) => (!!a.d.principal === !!b.d.principal ? a.indice - b.indice : a.d.principal ? -1 : 1))
     .map(({ d }) => d);
-}
-
-/**
- * Grado del que se examina («Te examinas de: cinturón naranja»): el siguiente del catálogo. La regla del siguiente
- * depende de si es menor (`siguienteGrado`), y la familia no recibe la fecha de nacimiento: solo se da por bueno si
- * sale el mismo para menores y adultos; si no, `null` y la línea no se pinta.
- */
-export function gradoSiguienteSeguro(
-  grados: readonly CatalogoGrado[],
-  codigoActual: string | null | undefined
-): CatalogoGrado | null {
-  const menor = siguienteGrado(grados, codigoActual, true);
-  const adulto = siguienteGrado(grados, codigoActual, false);
-  return menor && adulto && menor.codigo === adulto.codigo ? menor : null;
 }
 
 /** Evento de la API con la hora opcional (`Evento.hora`, HH:mm; los de Moiskimdo no la tienen hoy). */

@@ -1,6 +1,6 @@
 import { ConvocatoriaDTO } from '../../../../interfaces/convocatoria-dto';
 import { EventoApi } from '../../escaparate-moiskimdo/eventos/eventos-escaparate';
-import { nombreDeporteArea, proximasFechas } from './fechas-clases';
+import { proximasFechas } from './fechas-clases';
 
 const LUNES_10 = new Date(2027, 0, 11, 10, 0);
 
@@ -8,21 +8,6 @@ const convocatoria = (id: number, fecha: string, deporte: string): ConvocatoriaD
 const evento = (id: number, fecha: string | null, titulo: string): EventoApi => ({ id, titulo, descripcion: '', fechaEvento: fecha });
 
 describe('fechas-clases', () => {
-  describe('nombreDeporteArea', () => {
-    it('da el nombre de la web de cada deporte de Moiskimdo', () => {
-      expect(nombreDeporteArea('TAEKWONDO')).toBe('Taekwondo');
-      expect(nombreDeporteArea('KICKBOXING')).toBe('Kickboxing Light');
-      expect(nombreDeporteArea('PILATES')).toBe('Pilates Balance');
-      expect(nombreDeporteArea('DEFENSA_PERSONAL_FEMENINA')).toBe('Defensa personal femenina');
-      expect(nombreDeporteArea('taekwondo')).toBe('Taekwondo');
-    });
-
-    it('sin nombre propio, el código legible; sin código, vacío', () => {
-      expect(nombreDeporteArea('ATLETISMO_INFANTIL')).toBe('Atletismo infantil');
-      expect(nombreDeporteArea(null)).toBe('');
-    });
-  });
-
   describe('proximasFechas', () => {
     it('mezcla exámenes y eventos por fecha, con día y mes corto (estado «varios-deportes» del boceto)', () => {
       const fechas = proximasFechas(

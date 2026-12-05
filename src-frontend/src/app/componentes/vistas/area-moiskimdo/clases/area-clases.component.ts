@@ -23,8 +23,9 @@ import { AreaAvisoMakiComponent } from '../comun/aviso-maki.component';
 import { AreaDeporteIconoComponent } from '../comun/deporte-icono.component';
 import { AreaCargandoComponent } from '../comun/esqueletos.component';
 import { AreaSelectorPersonaComponent } from '../comun/selector-persona.component';
+import { nombreDeporteArea } from '../logica/nombre-deporte';
 import { DiaClasesSemana, semanaDeClases } from '../logica/turnos-semana';
-import { FechaClases, nombreDeporteArea, proximasFechas } from './fechas-clases';
+import { FechaClases, proximasFechas } from './fechas-clases';
 
 /** Lo que pinta la pantalla: esqueletos, aviso de error, vacío o las hojas. */
 type VistaClases =
