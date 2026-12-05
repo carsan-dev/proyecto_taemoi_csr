@@ -244,8 +244,12 @@ export const routes: Routes = [
   },
   {
     path: 'preinscripcion',
-    data: { seo: SEO_ROUTES.noIndex },
-    loadComponent: () => import('./componentes/vistas/preinscripcion/preinscripcion.component').then(m => m.PreinscripcionComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/preinscripcion/escaparate-preinscripcion.component').then(
+        (m) => m.EscaparatePreinscripcionComponent
+      ),
   },
   {
     path: 'login',
