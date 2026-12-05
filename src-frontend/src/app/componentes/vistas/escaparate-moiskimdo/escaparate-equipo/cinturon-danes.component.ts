@@ -64,8 +64,8 @@ let siguienteId = 0;
            queda también sobre el papel y, dentro de la tela, un degradado suave marca dónde la tapa. -->
       <g [attr.clip-path]="'url(#' + idPapel + ')'">
         <g [attr.filter]="'url(#' + idSombra + ')'">
-          <polygon class="banda" points="8,14 30,14 40,24 40,46" />
-          <path class="pespunte" d="M26 14L40 28M22 14L40 32M16 14L40 38M12 14L40 42" />
+          <polygon class="banda" points="7,13 29,13 40,24 40,46" />
+          <path class="pespunte" d="M25 13L40 28M21 13L40 32M15 13L40 38M11 13L40 42" />
           <path class="canto" d="M8 14L40 46M30 14L40 24" />
         </g>
         <polygon [attr.fill]="'url(#' + idSombraArriba + ')'" points="8,14 30,14 32.5,16.5 10.5,16.5" />

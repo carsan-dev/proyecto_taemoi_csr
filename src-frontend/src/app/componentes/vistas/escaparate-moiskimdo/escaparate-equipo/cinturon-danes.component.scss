@@ -10,11 +10,11 @@
   top: calc(var(--w) * -14 / 62);
   width: var(--w);
   pointer-events: none;
-  // La banda nace en el canto de arriba del marco, como si viniera de detrás: nada se pinta por encima de esa línea
-  // (y = 14 del dibujo, que es justo el borde del papel). El cuarto de píxel deja intacto el píxel suavizado del canto.
+  // La banda sube un píxel por encima del canto (y = 14 del dibujo) para tapar el píxel suavizado del papel, que
+  // asomaba blanco encima de la banda.
   clip-path: polygon(
-    -100% calc(var(--w) * 14 / 62 + 0.25px),
-    200% calc(var(--w) * 14 / 62 + 0.25px),
+    -100% calc(var(--w) * 14 / 62 - 0.75px),
+    200% calc(var(--w) * 14 / 62 - 0.75px),
     200% 200%,
     -100% 200%
   );
