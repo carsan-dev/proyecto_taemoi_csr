@@ -103,7 +103,8 @@ describe('SkeletonComponent · rutas sin el marco global (data.sinMarcoGlobal)',
     for (const url of ['/login', '/login?modo=registro', '/recuperar-contrasena', '/reset-password?token=x', '/crear-contrasena?token=x', '/registro-confirmar?token=x']) {
       expect(rutaSinMarcoGlobal(url)).withContext(url).toBeTrue();
     }
-    for (const url of ['/', '/horarios', '/login/google', '/elegir-escuela', '/adminpage']) {
+    // La home y las páginas interiores nuevas de la web también traen su marco: las cubre skeleton.web-plantilla.spec.
+    for (const url of ['/login/google', '/elegir-escuela', '/adminpage']) {
       expect(rutaSinMarcoGlobal(url)).withContext(url).toBeFalse();
     }
   });
