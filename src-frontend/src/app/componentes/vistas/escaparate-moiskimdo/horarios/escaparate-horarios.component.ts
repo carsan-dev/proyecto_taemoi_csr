@@ -21,11 +21,15 @@ import { TELEFONOS } from '../contacto/datos-contacto';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
+import { PARAMETRO_CLASE } from '../escaparate-reserva.service';
+import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
 import {
   FiltroQuien,
+  GrupoHorario,
   PARAMETRO_DEPORTE,
   TurnoApi,
   TurnoHorario,
+  agruparPorGrupo,
   deporteDelTurno,
   deporteParaQuien,
   deportesDeParametro,
@@ -42,10 +46,16 @@ export type VistaHorario = 'clase' | 'dia';
 
 interface BloqueDeporte {
   readonly deporte: Deporte;
-  readonly turnos: TurnoHorario[];
+  /** Una fila por grupo (vista «Por clase»). */
+  readonly grupos: GrupoHorario[];
   readonly visible: boolean;
   /** La edad del deporte, si todos sus grupos la confirman con su rango (ver `TurnoHorario.edadClara`). */
   readonly edad: string | null;
+  /**
+   * «Pide tu clase gratis →» del bloque: la reserva de la home con la clase ya elegida. Taekwondo sin edad confirmada
+   * va sin clase (hay dos de taekwondo y no se sabe cuál es), como en su página.
+   */
+  readonly paramsReserva: Record<string, string> | null;
 }
 
 interface ColumnaDia {
@@ -74,6 +84,8 @@ export class EscaparateHorariosComponent {
   private readonly resultado = viewChild<ElementRef<HTMLElement>>('resultado');
 
   readonly telefono = TELEFONOS[0];
+  readonly rutaReserva = RUTA_RESERVA;
+  readonly fragmentoReserva = FRAGMENTO_RESERVA;
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver tarifas →', ruta: '/tarifas' },
     { texto: 'Contactar →', ruta: '/contacto' },
@@ -103,14 +115,16 @@ export class EscaparateHorariosComponent {
     return this.deportesLeyenda()
       .map((d) => {
         const suyos = turnos.filter((t) => t.clave === d.clave);
+        const edad = suyos.every((t) => t.edadClara) ? d.edad : null;
         return {
           deporte: d,
-          turnos: suyos,
+          grupos: agruparPorGrupo(suyos),
           visible: this.cabe(d.clave) && this.destacado(d.clave),
-          edad: suyos.every((t) => t.edadClara) ? d.edad : null,
+          edad,
+          paramsReserva: d.clave === 'tkd' && !edad ? null : { [PARAMETRO_CLASE]: d.clave },
         };
       })
-      .filter((b) => b.turnos.length > 0);
+      .filter((b) => b.grupos.length > 0);
   });
 
   readonly columnas = computed<ColumnaDia[]>(() => {

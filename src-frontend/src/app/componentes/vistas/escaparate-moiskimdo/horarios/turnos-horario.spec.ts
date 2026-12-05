@@ -1,5 +1,7 @@
 import {
+  GrupoHorario,
   TurnoApi,
+  agruparPorGrupo,
   deporteDelTurno,
   deporteParaQuien,
   deportesDeParametro,
@@ -139,6 +141,137 @@ describe('turnos-horario (página de horarios)', () => {
     const filas = filasPorHora(lista, diasDeLaSemana([]));
     const fila = (id: number) => filas.get(lista.find((t) => t.id === id)!);
     expect([fila(1), fila(2), fila(3), fila(4)]).toEqual([2, 3, 2, 4]);
+  });
+});
+
+describe('agruparPorGrupo (vista «Por clase»: una fila por grupo)', () => {
+  const lineas = (g: GrupoHorario) => g.lineas.map((l) => [l.y ? 'y' : '', l.dias, l.inicio, l.fin].join(' ').trim());
+
+  it('un grupo normal: los dos días en una fila con su hora', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 10, diaSemana: 'Miércoles', grupoId: 1 }),
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: 1 }),
+        ],
+        36
+      )
+    );
+    expect(grupos.length).toBe(1);
+    expect(lineas(grupos[0])).toEqual(['Lunes y miércoles 17:00 18:00']);
+    expect(grupos[0].clave).toBe('tkd');
+    expect(grupos[0].estado).toBe('libre');
+    expect(grupos[0].turnoEspera).toBeNull();
+  });
+
+  it('tres días: «Lunes, miércoles y viernes»', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        ['Viernes', 'Lunes', 'Miércoles'].map((d, i) => turno({ id: i + 1, diaSemana: d, grupoId: 3 })),
+        36
+      )
+    );
+    expect(lineas(grupos[0])).toEqual(['Lunes, miércoles y viernes 17:00 18:00']);
+  });
+
+  it('horas distintas según el día: una línea por horario, con «y» delante del segundo día', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 3, diaSemana: 'Lunes', horaInicio: '19:00', horaFin: '20:00', grupoId: 3 }),
+          turno({ id: 12, diaSemana: 'Miércoles', horaInicio: '19:00', horaFin: '20:30', grupoId: 3 }),
+          turno({ id: 4, diaSemana: 'Lunes', horaInicio: '20:15', horaFin: '21:15', tipoGrupo: 'Kickboxing Lunes', grupoId: 9 }),
+          turno({ id: 13, diaSemana: 'Miércoles', horaInicio: '20:00', horaFin: '21:00', tipoGrupo: 'Kickboxing Miércoles', grupoId: 9 }),
+        ],
+        36
+      )
+    );
+    expect(grupos.map(lineas)).toEqual([
+      ['Lunes 19:00 20:00', 'y miércoles 19:00 20:30'],
+      ['Lunes 20:15 21:15', 'y miércoles 20:00 21:00'],
+    ]);
+  });
+
+  it('turnos sin grupoId: cada uno en su propia fila, nunca mezclados', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: null }),
+          turno({ id: 2, diaSemana: 'Miércoles' }),
+          turno({ id: null, diaSemana: 'Viernes', grupoId: null }),
+          turno({ id: null, diaSemana: 'Viernes', horaInicio: '18:00', horaFin: '19:00', grupoId: null }),
+        ],
+        36
+      )
+    );
+    expect(grupos.map(lineas)).toEqual([
+      ['Lunes 17:00 18:00'],
+      ['Miércoles 17:00 18:00'],
+      ['Viernes 17:00 18:00'],
+      ['Viernes 18:00 19:00'],
+    ]);
+  });
+
+  it('ocupación dispar: manda el peor estado; la lista de espera apunta al turno completo', () => {
+    const pocas = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: 5, ocupacionEfectiva: 10 }),
+          turno({ id: 2, diaSemana: 'Miércoles', grupoId: 5, ocupacionEfectiva: 30 }),
+        ],
+        36
+      )
+    );
+    expect(pocas[0].estado).toBe('pocas');
+    expect([pocas[0].ocupacion, pocas[0].aforo]).withContext('la cifra, la del peor estado').toEqual([30, 36]);
+    expect(pocas[0].turnoEspera).toBeNull();
+
+    const lleno = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Lunes', grupoId: 5, ocupacionEfectiva: 30 }),
+          turno({ id: 2, diaSemana: 'Miércoles', grupoId: 5, completo: true, ocupacionEfectiva: 36 }),
+        ],
+        36
+      )
+    );
+    expect(lleno[0].estado).toBe('lleno');
+    expect([lleno[0].ocupacion, lleno[0].aforo]).toEqual([36, 36]);
+    expect(lleno[0].turnoEspera?.id).toBe(2);
+  });
+
+  it('la competición queda fuera aunque comparta grupo', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Martes', grupoId: 4 }),
+          turno({ id: 18, diaSemana: 'Jueves', horaInicio: '20:00', horaFin: '21:30', tipoGrupo: 'Taekwondo Competición', grupoId: 7 }),
+        ],
+        36
+      )
+    );
+    expect(grupos.map(lineas)).toEqual([['Martes 17:00 18:00']]);
+  });
+
+  it('orden: por el primer día de la semana del grupo y luego por la hora de inicio', () => {
+    const grupos = agruparPorGrupo(
+      prepararTurnos(
+        [
+          turno({ id: 1, diaSemana: 'Martes', horaInicio: '17:00', horaFin: '18:00', grupoId: 4 }),
+          turno({ id: 2, diaSemana: 'Jueves', horaInicio: '17:00', horaFin: '18:00', grupoId: 4 }),
+          turno({ id: 3, diaSemana: 'Lunes', horaInicio: '19:00', horaFin: '20:00', grupoId: 3 }),
+          turno({ id: 4, diaSemana: 'Miércoles', horaInicio: '19:00', horaFin: '20:00', grupoId: 3 }),
+          turno({ id: 5, diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:00', grupoId: 1 }),
+          turno({ id: 6, diaSemana: 'Miércoles', horaInicio: '17:00', horaFin: '18:00', grupoId: 1 }),
+        ],
+        36
+      )
+    );
+    expect(grupos.map((g) => g.lineas[0].dias + ' ' + g.lineas[0].inicio)).toEqual([
+      'Lunes y miércoles 17:00',
+      'Lunes y miércoles 19:00',
+      'Martes y jueves 17:00',
+    ]);
   });
 });
 

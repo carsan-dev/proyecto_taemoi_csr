@@ -6,6 +6,8 @@ export interface TurnoPublico {
   tipoGrupo?: string | null;
   rangoEdadMin?: number | null;
   rangoEdadMax?: number | null;
+  /** Grupo del turno: los turnos de un mismo grupo (lunes y miércoles, por ejemplo) comparten `grupoId`. */
+  grupoId?: number | null;
 }
 
 export type FilaGrupo = 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf';

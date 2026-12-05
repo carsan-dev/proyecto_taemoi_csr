@@ -22,7 +22,8 @@ const t = (id: number, dia: string, inicio: string, fin: string, tipoGrupo: stri
 
 const TURNOS: TurnoApi[] = [
   t(1, 'Lunes', '17:00', '18:00', 'Taekwondo Primer Turno Lunes', { rangoEdadMin: 4, rangoEdadMax: 12 }),
-  t(2, 'Lunes', '19:00', '20:00', 'Taekwondo Tercer Turno Lunes'),
+  t(2, 'Lunes', '19:00', '20:00', 'Taekwondo Tercer Turno Lunes', { grupoId: 3 }),
+  t(7, 'Miércoles', '19:00', '20:30', 'Taekwondo Tercer Turno Miércoles', { grupoId: 3 }),
   t(3, 'Martes', '10:00', '11:15', 'Pilates Martes', { ocupacionEfectiva: 30 }),
   t(4, 'Miércoles', '20:00', '21:00', 'Kickboxing Miércoles', { completo: true, ocupacionEfectiva: 36 }),
   t(5, 'Viernes', '18:30', '19:30', 'Defensa Personal Femenina Viernes'),
@@ -81,7 +82,28 @@ describe('EscaparateHorariosComponent', () => {
         'Defensa personal femenina',
       ]);
       expect(el().textContent).not.toContain('Competición');
-      expect(todos('.turno').length).toBe(5);
+      expect(todos('.grupo-fila').length).toBe(5);
+    });
+
+    it('por clase: una fila por grupo; horas distintas según el día, una línea por horario con «y»', () => {
+      const fila = el().querySelector('.disciplina-cab.d-tkd')!.closest('section')!.querySelector('.grupo-fila')!;
+      const lineas = Array.from(fila.querySelectorAll('.linea-horario')).map((l) =>
+        [l.querySelector('.g-dias')!.textContent, l.querySelector('[aria-hidden=true]')!.textContent]
+          .map((x) => x!.replace(/\s+/g, ' ').trim())
+          .join(' ')
+      );
+      expect(lineas).toEqual(['Lunes 19:00 – 20:00', 'y miércoles 19:00 – 20:30']);
+    });
+
+    it('«Pide tu clase gratis →» por bloque, con la clase elegida; Taekwondo sin edad, sin clase', () => {
+      const enlace = (clase: string) =>
+        el().querySelector(`.disciplina-cab.${clase}`)!.closest('section')!.querySelector<HTMLAnchorElement>('a.probar')!;
+      expect(todos('a.probar').length).toBe(5);
+      expect(enlace('d-kick').getAttribute('href')).toBe('/?clase=kick#reserva');
+      expect(enlace('d-tkd-inf').getAttribute('href')).toBe('/?clase=tkd-inf#reserva');
+      expect(enlace('d-tkd').getAttribute('href')).toBe('/#reserva');
+      expect(enlace('d-kick').textContent!.replace(/\s+/g, ' ').trim()).toBe('Pide tu clase gratis de Kickboxing Light →');
+      expect(enlace('d-kick').querySelector('.vh')!.textContent).toBe(' de Kickboxing Light');
     });
 
     it('el grupo sin rango sale como «Taekwondo» y sin «desde 13 años»; el infantil con su edad', () => {
@@ -95,22 +117,24 @@ describe('EscaparateHorariosComponent', () => {
       expect(el().textContent).not.toMatch(/edades del grupo|Sin alumnos/i);
     });
 
-    it('plazas: libre, pocas y completo con su texto y la ocupación', () => {
+    it('plazas: aviso solo con pocas o completo; la cifra siempre, con su texto para lectores de pantalla', () => {
       const estados = todos('.por-clase .plaza').map((p) => p.textContent!.trim());
-      expect(estados).toContain('Pocas plazas');
-      expect(estados).toContain('Completo');
-      expect(estados).toContain('Plazas libres');
+      expect(estados).toEqual(['Completo', 'Quedan pocas plazas']);
+      expect(el().textContent).not.toContain('Plazas libres');
+      expect(todos('.por-clase .ocupacion').length).toBe(5);
       expect(texto('.por-clase .ocupacion')).toBe('Ocupadas 10/36 plazas');
+      expect(texto('.disciplina-cab.d-pilates ~ .grupos .g-aviso')).toBe('Quedan pocas plazas Ocupadas 30/36 plazas');
+      expect(el().querySelector('.leyenda')).withContext('sin la leyenda «Plazas:»').toBeNull();
     });
 
     it('lista de espera solo en los turnos completos, con el deporte y el turno', () => {
-      const esperas = todos('.por-clase a.espera');
+      const esperas = todos('.por-clase a.g-espera');
       expect(esperas.length).toBe(1);
       expect(esperas[0].getAttribute('href')).toBe('/preinscripcion?deporte=KICKBOXING&turnoId=4');
     });
 
     it('la hora: inicio y fin juntos, y «de 17:00 a 18:00» para lectores de pantalla', () => {
-      const hora = el().querySelector('.turno .horas')!;
+      const hora = el().querySelector('.grupo-fila .horas')!;
       expect(hora.querySelector('[aria-hidden=true]')!.textContent).toBe('17:00 – 18:00');
       expect(hora.querySelector('.vh')!.textContent).toBe('de 17:00 a 18:00');
     });
@@ -159,12 +183,14 @@ describe('EscaparateHorariosComponent', () => {
       expect(el().querySelector('.por-clase')).toBeNull();
       expect(todos('.columna-dia h3').map((h) => h.textContent)).toEqual(['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']);
       expect(texto('.columna-dia:nth-child(4) .vacio-dia')).toBe('No hay clases este día');
-      expect(todos('.ficha').length).toBe(5);
+      expect(todos('.ficha').length).toBe(6);
+      expect(todos('.semana .plaza').map((p) => p.textContent!.trim())).toEqual(['Quedan pocas plazas', 'Completo']);
+      expect(todos('.semana .ocupacion').length).withContext('cifra en cada ficha').toBe(6);
       pulsar(deporte('d-kick'));
-      expect(todos('.ficha.atenuada').length).toBe(4);
+      expect(todos('.ficha.atenuada').length).toBe(5);
       expect(texto('.ficha.atenuada .ficha-cab')).toBe('17:00 · Taekwondo infantil');
       pulsar(radio('peque'));
-      expect(todos('.ficha').length).toBe(3);
+      expect(todos('.ficha').length).toBe(4);
     });
 
     it('enlaces finales a las cuatro disciplinas y a la preinscripción', () => {
@@ -196,7 +222,7 @@ describe('EscaparateHorariosComponent', () => {
     pulsar(el().querySelector<HTMLButtonElement>('.fallo .boton-negro')!);
     expect(obtenerTurnosDTO).toHaveBeenCalledTimes(2);
     expect(el().querySelector('.fallo')).toBeNull();
-    expect(todos('.turno').length).toBe(5);
+    expect(todos('.grupo-fila').length).toBe(5);
   });
 
   it('error: «Volver a intentar» deja el foco en el contenedor del listado', () => {
@@ -224,7 +250,7 @@ describe('EscaparateHorariosComponent', () => {
   });
 
   it('vacío: sin turnos publicables lo dice, y la leyenda queda sin deportes', () => {
-    turnos$ = () => of([TURNOS[5]]);
+    turnos$ = () => of(TURNOS.filter((x) => x.tipoGrupo === 'Taekwondo Competición'));
     crear();
     expect(el().querySelector('.vacio')).not.toBeNull();
     expect(todos('button.deporte').length).toBe(0);

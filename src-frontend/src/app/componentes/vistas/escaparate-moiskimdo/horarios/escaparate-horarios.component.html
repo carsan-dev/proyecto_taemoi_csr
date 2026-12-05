@@ -5,34 +5,25 @@
   >
 </ng-template>
 
-<ng-template #estadoTurno let-t>
-  <span class="plaza" [class]="t.estado">
-    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
-      @switch (t.estado) {
-        @case ('libre') {
-          <path d="m5 12.5 4.5 4.5L19 7.5" />
-        }
-        @case ('pocas') {
+<!-- Plazas: aviso (icono y texto) solo si quedan pocas o está completo; la cifra de ocupación siempre, discreta. -->
+<ng-template #plazas let-p>
+  @if (p.estado !== 'libre') {
+    <span class="plaza" [class]="p.estado">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+        @if (p.estado === 'pocas') {
           <path d="M12 5v9" /><path d="M12 19h.01" />
-        }
-        @default {
+        } @else {
           <path d="M6 6l12 12M18 6 6 18" />
         }
-      }
-    </svg>
-    @switch (t.estado) {
-      @case ('libre') {
-        Plazas libres
-      }
-      @case ('pocas') {
-        Pocas plazas
-      }
-      @default {
-        Completo
-      }
-    }
-  </span>
-  <span class="ocupacion"><span class="vh">Ocupadas </span>{{ t.ocupacion }}/{{ t.aforo }}<span class="vh"> plazas</span></span>
+      </svg>
+      {{ p.estado === 'pocas' ? 'Quedan pocas plazas' : 'Completo' }}
+    </span>
+  }
+  <span class="ocupacion"><span class="vh">Ocupadas </span>{{ p.ocupacion }}/{{ p.aforo }}<span class="vh"> plazas</span></span>
+</ng-template>
+
+<ng-template #estadoTurno let-t>
+  <ng-container *ngTemplateOutlet="plazas; context: { $implicit: t }" />
   @if (t.estado === 'lleno') {
     <a class="espera" routerLink="/preinscripcion" [queryParams]="esperaParams(t)">Apúntate a la lista de espera</a>
   }
@@ -104,19 +95,6 @@
             >
           </div>
         </fieldset>
-        <p class="leyenda">
-          <span>Plazas:</span>
-          <span class="plaza libre"
-            ><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>Plazas libres</span
-          >
-          <span class="plaza pocas"
-            ><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9" /><path d="M12 19h.01" /></svg>Pocas
-            plazas</span
-          >
-          <span class="plaza lleno"
-            ><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Completo</span
-          >
-        </p>
       </div>
 
       <div #resultado class="resultado" tabindex="-1">
@@ -157,23 +135,31 @@
                       }
                       <span class="precio"><a routerLink="/tarifas">{{ b.deporte.precio }}</a></span>
                     </div>
-                    <div class="turnos">
-                      <div class="turnos-cab" aria-hidden="true"><span>Día</span><span>Hora</span><span>Plazas</span></div>
-                      <ul>
-                        @for (t of b.turnos; track $index) {
-                          <li class="turno">
-                            <span class="cuando"
-                              ><span class="dia">{{ t.dia }}</span
-                              ><span class="hora"><ng-container *ngTemplateOutlet="horas; context: { $implicit: t }" /></span
+                    <ul class="grupos">
+                      @for (g of b.grupos; track $index) {
+                        <li class="grupo-fila">
+                          @for (l of g.lineas; track $index) {
+                            <span class="linea-horario"
+                              ><span class="g-dias">
+                                @if (l.y) {
+                                  <span class="y">y</span>
+                                }
+                                {{ l.dias }}</span
+                              ><span class="g-horas"><ng-container *ngTemplateOutlet="horas; context: { $implicit: l }" /></span
                             ></span>
-                            @if (repetido(t)) {
-                              <span class="grupo">{{ t.grupo }}</span>
-                            }
-                            <span class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: t }" /></span>
-                          </li>
-                        }
-                      </ul>
-                    </div>
+                          }
+                          <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
+                          @if (g.turnoEspera) {
+                            <a class="g-espera" routerLink="/preinscripcion" [queryParams]="esperaParams(g.turnoEspera)"
+                              >Apúntate a la lista de espera</a
+                            >
+                          }
+                        </li>
+                      }
+                    </ul>
+                    <a class="probar" [routerLink]="rutaReserva" [queryParams]="b.paramsReserva" [fragment]="fragmentoReserva"
+                      >Pide tu clase gratis<span class="vh"> de {{ b.deporte.nombre }}</span>&nbsp;→</a
+                    >
                   </section>
                 }
               </div>

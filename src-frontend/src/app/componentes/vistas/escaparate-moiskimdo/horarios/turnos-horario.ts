@@ -8,6 +8,7 @@ import { TurnoPublico } from '../escaparate-grupos/horarios-grupos';
  */
 export interface TurnoApi extends TurnoPublico {
   id?: number | null;
+  grupoId?: number | null;
   ocupacionEfectiva?: number | null;
   aforoEfectivo?: number | null;
   completo?: boolean | null;
@@ -20,6 +21,8 @@ export type FiltroQuien = 'todas' | 'yo' | 'peque';
 
 export interface TurnoHorario {
   readonly id: number | null;
+  /** Grupo del turno (`null` si el API no lo manda): la vista «Por clase» pinta una fila por grupo. */
+  readonly grupoId: number | null;
   readonly clave: ClaveDeporte;
   /** Día tal como se pinta («Miércoles»). */
   readonly dia: string;
@@ -100,6 +103,7 @@ export function prepararTurnos(turnos: readonly TurnoApi[], limite: number): Tur
     if (!clave || indice < 0 || !inicio || !fin) continue;
     lista.push({
       id: turno.id ?? null,
+      grupoId: turno.grupoId ?? null,
       clave,
       dia: dias[indice],
       inicio,
@@ -118,6 +122,79 @@ export function prepararTurnos(turnos: readonly TurnoApi[], limite: number): Tur
 /** ¿Hay otro turno del mismo deporte el mismo día a la misma hora? Entonces se distinguen por el nombre del grupo. */
 export function repetido(lista: readonly TurnoHorario[], turno: TurnoHorario): boolean {
   return lista.filter((o) => o.clave === turno.clave && o.dia === turno.dia && o.inicio === turno.inicio).length > 1;
+}
+
+/** Una línea de la fila de un grupo: los días que comparten horario. */
+export interface LineaHorario {
+  /** «Lunes y miércoles»; en la segunda línea y siguientes, en minúscula («miércoles»), detrás de «y». */
+  readonly dias: string;
+  readonly inicio: string;
+  readonly fin: string;
+  /** ¿Va «y» delante? Solo en la segunda línea y siguientes (horas distintas según el día). */
+  readonly y: boolean;
+}
+
+/** Un grupo de la vista «Por clase»: una fila, con una línea por horario distinto. */
+export interface GrupoHorario {
+  readonly clave: ClaveDeporte;
+  readonly lineas: readonly LineaHorario[];
+  /** El peor estado de sus turnos (si no coinciden en ocupación). */
+  readonly estado: EstadoPlaza;
+  /** Ocupación y aforo del turno con el peor estado. */
+  readonly ocupacion: number;
+  readonly aforo: number;
+  /** Turno al que apunta «Apúntate a la lista de espera»: el primero completo; `null` si no hay ninguno. */
+  readonly turnoEspera: TurnoHorario | null;
+}
+
+const ORDEN_DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+const GRAVEDAD: Record<EstadoPlaza, number> = { libre: 0, pocas: 1, lleno: 2 };
+
+/** «Lunes», «Lunes y miércoles», «Lunes, miércoles y viernes» (el primero con mayúscula si `mayuscula`). */
+function unirDias(dias: readonly string[], mayuscula: boolean): string {
+  const nombres = dias.map((d, i) => (i === 0 && mayuscula ? d : d.toLowerCase()));
+  if (nombres.length <= 1) return nombres.join('');
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+}
+
+/**
+ * Vista «Por clase»: una fila por grupo (`grupoId`), no por día y hora. Dentro del grupo, una línea por horario distinto
+ * en el orden de la semana («Lunes 19:00 – 20:00» / «y miércoles 19:00 – 20:30»). Un turno sin `grupoId` va en su
+ * propia fila. El estado es el peor de sus turnos. Filas ordenadas por el primer día del grupo y su hora de inicio.
+ * Recibe turnos ya preparados (`prepararTurnos`: sin competición).
+ */
+export function agruparPorGrupo(lista: readonly TurnoHorario[]): GrupoHorario[] {
+  const ordenDia = (t: TurnoHorario) => ORDEN_DIAS.indexOf(claveDiaSemana(t.dia));
+  const porGrupo = new Map<string, TurnoHorario[]>();
+  lista.forEach((t, i) => {
+    const clave = t.grupoId != null ? `g${t.grupoId}` : `t${i}`;
+    porGrupo.set(clave, [...(porGrupo.get(clave) ?? []), t]);
+  });
+  const grupos = [...porGrupo.values()].map((suyos) => {
+    const turnos = [...suyos].sort((a, b) => ordenDia(a) - ordenDia(b) || a.inicio.localeCompare(b.inicio));
+    const franjas: { inicio: string; fin: string; dias: string[] }[] = [];
+    for (const t of turnos) {
+      const franja = franjas.find((f) => f.inicio === t.inicio && f.fin === t.fin);
+      if (franja) {
+        franja.dias.push(t.dia);
+      } else {
+        franjas.push({ inicio: t.inicio, fin: t.fin, dias: [t.dia] });
+      }
+    }
+    const peor = turnos.reduce((a, b) => (GRAVEDAD[b.estado] > GRAVEDAD[a.estado] ? b : a));
+    const grupo: GrupoHorario = {
+      clave: turnos[0].clave,
+      lineas: franjas.map((f, i) => ({ dias: unirDias(f.dias, i === 0), inicio: f.inicio, fin: f.fin, y: i > 0 })),
+      estado: peor.estado,
+      ocupacion: peor.ocupacion,
+      aforo: peor.aforo,
+      turnoEspera: turnos.find((t) => t.estado === 'lleno') ?? null,
+    };
+    return { grupo, primero: turnos[0] };
+  });
+  return grupos
+    .sort((a, b) => ordenDia(a.primero) - ordenDia(b.primero) || a.primero.inicio.localeCompare(b.primero.inicio))
+    .map((g) => g.grupo);
 }
 
 /** ¿Cabe el deporte en «¿Quién viene?»? */
