@@ -13,6 +13,7 @@
 @include hoja-contenido;
 @include deportes-identidad;
 @include sin-movimiento;
+@include flecha-t;
 
 ul {
   margin: 0;
@@ -38,6 +39,22 @@ legend {
 // Destino del foco al «Volver a intentar»: no es un control, no necesita anillo.
 .resultado:focus {
   outline: none;
+}
+// Fundido cruzado al filtrar (boceto «fase2-movimiento», pieza 4): la lista vieja queda encima, quieta, mientras se
+// desvanece; si la nueva es más corta, no asoma por debajo de la hoja.
+.resultado {
+  position: relative;
+  &.cruzando {
+    overflow: clip;
+    overflow-clip-margin: 8px;
+  }
+}
+.lista-saliente {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  pointer-events: none;
 }
 
 // «¿Quién viene?», sobre el tablón azul (contenido de la cabeza del marco).
@@ -185,6 +202,12 @@ legend {
     height: 18px;
     stroke-width: 3;
     margin-left: -2px;
+  }
+  // La marca se dibuja de izquierda a derecha en 180 ms (pieza 4); con movimiento reducido aparece sin dibujarse.
+  @media (prefers-reduced-motion: no-preference) {
+    &[aria-pressed='true'] .marca-pulsado {
+      animation: trazo 180ms $e-entra both;
+    }
   }
   &[aria-pressed='true'] {
     background: var(--c);
@@ -338,6 +361,9 @@ legend {
     justify-self: end;
   }
 }
+// «Pide tu clase gratis →» (pieza 3): el subrayado lo lleva solo el texto, de una pieza y sin cortes en la «g»
+// (`text-decoration-skip-ink: none`); la flecha no se subraya y avanza al pasar el ratón. Antes lo llevaba el enlace,
+// que es inline-flex: cada hijo pintaba su tramo y el del texto se cortaba en los descendentes.
 .probar {
   display: inline-flex;
   align-items: center;
@@ -345,8 +371,22 @@ legend {
   margin-top: 4px;
   color: $negro;
   font-weight: 700;
-  &:hover {
+  text-decoration: none;
+  .subraya {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-skip-ink: none;
+  }
+  &:hover .subraya {
     text-decoration-thickness: 2px;
+  }
+}
+@keyframes trazo {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
 

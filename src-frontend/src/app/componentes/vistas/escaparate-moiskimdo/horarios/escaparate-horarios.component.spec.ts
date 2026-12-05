@@ -3,7 +3,8 @@ import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
-import { EscaparateHorariosComponent } from './escaparate-horarios.component';
+import { EscaparateHorariosComponent, MS_QUITAR_SALE } from './escaparate-horarios.component';
+import { CLASE_SALIENTE, MS_CRUCE } from './fundido-cruzado';
 import { TurnoApi } from './turnos-horario';
 
 const t = (id: number, dia: string, inicio: string, fin: string, tipoGrupo: string, extra: Partial<TurnoApi> = {}): TurnoApi => ({
@@ -36,7 +37,10 @@ describe('EscaparateHorariosComponent', () => {
   let obtenerTurnosDTO: jasmine.Spy;
 
   const el = () => fixture.nativeElement as HTMLElement;
-  const todos = (sel: string) => Array.from(el().querySelectorAll<HTMLElement>(sel));
+  // Sin la copia que se desvanece al filtrar (fundido cruzado): solo la lista de verdad.
+  const todos = (sel: string) =>
+    Array.from(el().querySelectorAll<HTMLElement>(sel)).filter((e) => !e.closest(`.${CLASE_SALIENTE}`));
+  const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const texto = (sel: string) => el().querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const visibles = (sel: string) => todos(sel).filter((e) => !e.hidden);
   const deporte = (clase: string) => el().querySelector<HTMLButtonElement>(`button.deporte.${clase}`)!;
@@ -168,6 +172,33 @@ describe('EscaparateHorariosComponent', () => {
       expect(visibles('.disciplina').length).toBe(5);
       expect(texto('[role=status]')).toBe('Todos los deportes');
       expect(document.activeElement).toBe(deporte('d-tkd-inf'));
+    });
+
+    it('al filtrar, la lista vieja queda encima (oculta a lectores y sin foco) y se va en 160 ms', async () => {
+      pulsar(deporte('d-kick'));
+      const copia = el().querySelector<HTMLElement>(`.resultado > .${CLASE_SALIENTE}`)!;
+      expect(copia).withContext('copia de la lista anterior').not.toBeNull();
+      expect(copia.getAttribute('aria-hidden')).toBe('true');
+      expect(copia.inert).toBeTrue();
+      expect(copia.querySelectorAll('[id]').length).withContext('sin ids repetidos').toBe(0);
+      expect(Array.from(copia.querySelectorAll<HTMLElement>('.disciplina')).filter((d) => !d.hidden).length)
+        .withContext('tal como estaba: todos')
+        .toBe(5);
+      expect(el().querySelector('.resultado')!.classList).toContain('cruzando');
+      await esperar(MS_CRUCE + 80);
+      expect(el().querySelector(`.${CLASE_SALIENTE}`)).toBeNull();
+      expect(el().querySelector('.resultado')!.classList).not.toContain('cruzando');
+    });
+
+    it('«Ver todos» se desvanece antes de ocultarse', async () => {
+      const quitar = () => el().querySelector<HTMLButtonElement>('.quitar')!;
+      pulsar(deporte('d-kick'));
+      expect(quitar().hidden).toBeFalse();
+      pulsar(quitar());
+      expect(quitar().hidden).withContext('mientras se va').toBeFalse();
+      await esperar(MS_QUITAR_SALE + 80);
+      fixture.detectChanges();
+      expect(quitar().hidden).toBeTrue();
     });
 
     it('filtros combinados: «¿Quién viene?» descarta el deporte elegido que ya no cabe', () => {

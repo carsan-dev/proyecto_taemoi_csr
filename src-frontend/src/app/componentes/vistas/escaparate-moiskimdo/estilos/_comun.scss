@@ -20,6 +20,10 @@ $f-mano: 'Gochi Hand', cursive;
 $bp-tablet: 760px;
 $bp-escritorio: 960px;
 
+// Movimiento (boceto «fase2-movimiento»): entradas que frenan fuerte; salidas que aceleran y se van, siempre más cortas.
+$e-entra: cubic-bezier(0.16, 1, 0.3, 1);
+$e-sale: cubic-bezier(0.4, 0, 1, 1);
+
 // Base de cada componente: la aplicación trae Bootstrap, así que se repone lo que la maqueta da por hecho.
 @mixin base {
   // La hoja global fija `* { font-family: Montserrat }` (también en los hosts): sin esto ningún texto hereda la tipografía de la home.
@@ -153,13 +157,137 @@ $bp-escritorio: 960px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition:
-      transform 0.14s ease-out,
+      transform 100ms $e-entra,
       background-color 0.14s;
     &:hover {
       background: $naranja-hover;
     }
-    &:active {
-      transform: translateY(1px) scale(0.98);
+  }
+  // Pulsar (boceto «fase2-movimiento», pieza 3): se hunde a 0,97 en 100 ms. Con movimiento reducido no se hunde.
+  @media (prefers-reduced-motion: no-preference) {
+    .boton:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+// Botón principal (pieza 3): al pasar el ratón sube 1 px en 140 ms y se funde una capa con más sombra (no se anima
+// box-shadow). Con movimiento reducido solo queda la sombra, con un fundido de 100 ms.
+@mixin boton-eleva {
+  .boton.eleva {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: 0 12px 22px rgba(8, 26, 64, 0.42);
+      opacity: 0;
+      transition: opacity 140ms $e-entra;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .boton.eleva:hover::after {
+      opacity: 1;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .boton.eleva:hover {
+      transform: translateY(-1px);
+      transition-duration: 140ms, 0.14s;
+    }
+    .boton.eleva:hover:active {
+      transform: translateY(0) scale(0.97);
+      transition-duration: 100ms, 0.14s;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    // Más específico que `sin-movimiento` (que lo quita todo con !important).
+    .boton.eleva::after {
+      transition: opacity 100ms linear !important;
+    }
+  }
+}
+
+// Flecha «→» de los enlaces de acción (pieza 3): avanza 3 px en 160 ms al pasar el ratón. Va en su propio span
+// (`<span class="flecha-t" aria-hidden="true">→</span>`), fuera del subrayado.
+@mixin flecha-t {
+  .flecha-t {
+    display: inline-block;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flecha-t {
+      transition: transform 160ms $e-entra;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      a:hover > .flecha-t {
+        transform: translateX(3px);
+      }
+    }
+  }
+}
+
+// Subrayado que crece (pieza 3), solo en enlaces de una línea: `::after` es la barra de 2 px que crece desde la
+// izquierda en 160 ms al pasar el ratón y se recoge en 120 ms; con `$fino`, `::before` es el subrayado de 1 px de
+// siempre (en el menú no hay). Con `$actual`, el enlace de la página actual la lleva puesta. Con movimiento reducido la
+// barra aparece con un fundido de 100 ms.
+@mixin subrayado-crece($selector, $fino: true, $actual: false) {
+  #{$selector} {
+    position: relative;
+    text-decoration: none;
+  }
+  @if $fino {
+    #{$selector}::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 4px;
+      height: 1px;
+      background: currentColor;
+      pointer-events: none;
+    }
+  }
+  #{$selector}::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    height: 2px;
+    background: currentColor;
+    pointer-events: none;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 120ms $e-sale;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    #{$selector}:hover::after {
+      transform: scaleX(1);
+      transition: transform 160ms $e-entra;
+    }
+  }
+  @if $actual {
+    #{$selector}[aria-current='page']::after {
+      transform: scaleX(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #{$selector}::after {
+      transform: none;
+      opacity: 0;
+      transition: opacity 100ms linear !important;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      #{$selector}:hover::after {
+        opacity: 1;
+      }
+    }
+    @if $actual {
+      #{$selector}[aria-current='page']::after {
+        opacity: 1;
+      }
     }
   }
 }

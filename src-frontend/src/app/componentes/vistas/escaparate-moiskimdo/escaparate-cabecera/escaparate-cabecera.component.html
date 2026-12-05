@@ -1,7 +1,7 @@
 <header
   class="cabecera"
   [class.es-solida]="solida() || abierto()"
-  [class.con-menu]="abierto()"
+  [class.con-menu]="panelMostrado()"
   (keydown.escape)="alEscape()"
 >
   <!-- El escudo es decorativo (su texto no se lee a 40 px): el nombre accesible es el texto de al lado. -->
@@ -45,11 +45,12 @@
   >
     {{ abierto() ? 'Cerrar' : 'Menú' }}
   </button>
-  <nav id="menu-movil" class="panel" aria-label="Principal" [hidden]="!abierto()">
-    <a routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Horarios</a>
-    <a routerLink="/tarifas" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Tarifas</a>
-    <a routerLink="/contacto" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Contacto</a>
-    <a routerLink="/login" (click)="cerrar()">Acceder</a>
-    <button type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
+  <!-- Pieza 5: cada hijo lleva su orden (--i) para entrar escalonado. -->
+  <nav #panel id="menu-movil" class="panel" aria-label="Principal" [hidden]="!panelMostrado()">
+    <a style="--i: 0" routerLink="/horarios" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Horarios</a>
+    <a style="--i: 1" routerLink="/tarifas" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Tarifas</a>
+    <a style="--i: 2" routerLink="/contacto" routerLinkActive ariaCurrentWhenActive="page" (click)="cerrar()">Contacto</a>
+    <a style="--i: 3" routerLink="/login" (click)="cerrar()">Acceder</a>
+    <button style="--i: 4" type="button" class="boton" (click)="pedirClase()">Clase gratis</button>
   </nav>
 </header>

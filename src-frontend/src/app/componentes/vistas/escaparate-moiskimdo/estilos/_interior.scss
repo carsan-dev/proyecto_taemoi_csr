@@ -106,8 +106,31 @@ $lleno-fondo: #fde4e8;
   }
 }
 
-// Lo que va dentro de una hoja clavada (contenido proyectado en `app-escaparate-hoja`).
-@mixin hoja-contenido {
+// Pulsar los botones de las hojas (boceto «fase2-movimiento», pieza 3): se hunden a 0,97 en 100 ms; desactivados, no.
+// Con movimiento reducido no se hunden. `$ambito` antepone un selector (el aviso de cookies lo acota a la web).
+@mixin botones-hoja-pulsar($ambito: '') {
+  #{$ambito} .boton-negro,
+  #{$ambito} .boton-contorno {
+    transition:
+      transform 100ms $e-entra,
+      background-color 0.14s,
+      color 0.14s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #{$ambito} .boton-negro:active,
+    #{$ambito} .boton-contorno:active {
+      transform: scale(0.97);
+    }
+    #{$ambito} .boton-negro:disabled,
+    #{$ambito} .boton-contorno:disabled {
+      transform: none;
+    }
+  }
+}
+
+// Lo que va dentro de una hoja clavada (contenido proyectado en `app-escaparate-hoja`). Sin `$movimiento`, los botones
+// se pulsan como antes del boceto de movimiento (el aviso de cookies fuera de la web, en el área de usuarios).
+@mixin hoja-contenido($movimiento: true) {
   .hoja-h2 {
     font-family: $f-titulo;
     font-weight: 800;
@@ -148,13 +171,18 @@ $lleno-fondo: #fde4e8;
     font: 700 1.0625rem/1.2 $f-cuerpo;
     text-decoration: none;
     cursor: pointer;
-    transition:
-      background-color 0.14s,
-      color 0.14s,
-      transform 0.14s ease-out;
-    &:active {
-      transform: translateY(1px) scale(0.98);
+    @if not $movimiento {
+      transition:
+        background-color 0.14s,
+        color 0.14s,
+        transform 0.14s ease-out;
+      &:active {
+        transform: translateY(1px) scale(0.98);
+      }
     }
+  }
+  @if $movimiento {
+    @include botones-hoja-pulsar;
   }
   .boton-negro {
     background: $negro;

@@ -62,7 +62,7 @@
         <div class="deportes" role="group" aria-labelledby="deportes-tit">
           <div class="deportes-tit">
             <p id="deportes-tit">Deportes <span>· toca uno para ver solo ese</span></p>
-            <button type="button" class="quitar" [hidden]="elegidos().size === 0" (click)="verTodos()">Ver todos</button>
+            <button #quitar type="button" class="quitar" [hidden]="!quitarMostrado()" (click)="verTodos()">Ver todos</button>
           </div>
           <div class="deportes-lista">
             @for (d of deportesLeyenda(); track d.clave) {
@@ -161,7 +161,11 @@
                       }
                     </ul>
                     <a class="probar" [routerLink]="rutaReserva" [queryParams]="b.paramsReserva" [fragment]="fragmentoReserva"
-                      >Pide tu clase gratis<span class="vh"> de {{ b.deporte.nombre }}</span>&nbsp;→</a
+                      ><span class="subraya">Pide tu clase gratis</span><span class="vh"> de {{ b.deporte.nombre }}</span>&nbsp;<span
+                        class="flecha-t"
+                        aria-hidden="true"
+                        >→</span
+                      ></a
                     >
                   </section>
                 }

@@ -9,6 +9,11 @@
 @include boton;
 @include sin-movimiento;
 
+// Menú de escritorio (pieza 3): la barra de 2 px crece al pasar el ratón; la página actual la lleva puesta.
+@media (min-width: $bp-escritorio) {
+  @include subrayado-crece('.menu a', $fino: false, $actual: true);
+}
+
 .cabecera {
   position: sticky;
   top: 0;
@@ -21,14 +26,30 @@
   gap: 16px;
   padding: 0 20px;
   color: #fff;
-  transition:
-    background-color 0.25s,
-    box-shadow 0.25s;
-  // A sólida, al instante: el botón de la puerta sube hasta ella y con el fundido se vería detrás un momento.
-  &.es-solida {
-    transition: none;
+  // El fondo negro es una capa que se funde (boceto «fase2-movimiento», pieza 5; no se anima el color ni la sombra):
+  // a negra en 160 ms, de vuelta a transparente en 120 ms. Decisión del propietario: también en la home, aunque el
+  // botón de la puerta suba hasta ella.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background: $negro;
     box-shadow: 0 6px 16px rgba(8, 16, 40, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms $e-sale;
+  }
+  &.es-solida::before {
+    opacity: 1;
+    transition: opacity 160ms $e-entra;
+  }
+}
+// Con movimiento reducido, un fundido de 100 ms (más específico que `sin-movimiento`, que lo quita todo).
+@media (prefers-reduced-motion: reduce) {
+  .cabecera::before,
+  .cabecera.es-solida::before {
+    transition: opacity 100ms linear !important;
   }
 }
 
@@ -85,7 +106,6 @@
   padding: 0 20px 20px;
   background: $negro;
   box-shadow: 0 10px 18px rgba(8, 16, 40, 0.35);
-  animation: panel-entra 0.16s ease-out;
   &[hidden] {
     display: none;
   }
@@ -114,10 +134,45 @@
 .cabecera.con-menu {
   z-index: 1046;
 }
-@keyframes panel-entra {
-  from {
+// Menú móvil (pieza 5): baja 8 px con un fundido en 200 ms y sus enlaces llegan 6 px más abajo, escalonados 30 ms
+// (como mucho 6); al cerrar se recoge todo a la vez en 140 ms. Transiciones: si se toca a mitad, sigue desde donde está.
+// Con movimiento reducido, solo el panel se funde en 100 ms, sin escalonar.
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-8px);
+    transition:
+      opacity 140ms $e-sale,
+      transform 140ms $e-sale;
+    > * {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition:
+        opacity 140ms $e-sale,
+        transform 140ms $e-sale;
+    }
+  }
+  .panel.abierto {
+    opacity: 1;
+    transform: none;
+    transition-duration: 200ms;
+    transition-timing-function: $e-entra;
+    > * {
+      opacity: 1;
+      transform: none;
+      transition-duration: 200ms;
+      transition-timing-function: $e-entra;
+      transition-delay: calc(min(var(--i, 0), 5) * 30ms);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    opacity: 0;
+    transition: opacity 100ms linear !important;
+  }
+  .panel.abierto {
+    opacity: 1;
   }
 }
 
@@ -135,11 +190,6 @@
       text-decoration: none;
       text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
       padding: 10px 0;
-      &:hover,
-      &[aria-current='page'] {
-        text-decoration: underline;
-        text-decoration-thickness: 2px;
-      }
     }
     .boton {
       margin-top: 0;

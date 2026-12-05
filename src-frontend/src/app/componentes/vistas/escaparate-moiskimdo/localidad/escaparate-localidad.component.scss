@@ -161,11 +161,14 @@ ol {
     min-height: 44px;
     color: $negro;
     font-weight: 700;
+    // Flecha (boceto «fase2-movimiento», pieza 3): 3 px en 160 ms, solo con ratón y sin movimiento reducido.
     .icono {
-      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 160ms $e-entra;
     }
-    &:hover .icono {
-      transform: translateX(3px);
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      &:hover .icono {
+        transform: translateX(3px);
+      }
     }
   }
   @media (min-width: $bp-tablet) {

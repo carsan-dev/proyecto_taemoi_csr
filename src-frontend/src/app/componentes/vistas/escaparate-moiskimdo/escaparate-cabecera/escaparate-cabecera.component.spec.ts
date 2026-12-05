@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
-import { EscaparateCabeceraComponent } from './escaparate-cabecera.component';
+import { EscaparateCabeceraComponent, MS_CIERRE_MENU } from './escaparate-cabecera.component';
 
 @Component({ standalone: true, template: '' })
 class PaginaFalsaComponent {}
@@ -16,6 +16,9 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
   const botonMenu = () => el().querySelector<HTMLButtonElement>('.boton-menu')!;
   const panel = () => el().querySelector<HTMLElement>('#menu-movil')!;
   const cabecera = () => el().querySelector<HTMLElement>('header')!;
+  /** Cerrado ya para quien lo usa (botón y estado); el panel se oculta al acabar de recogerse (140 ms). */
+  const recogiendose = () =>
+    botonMenu().getAttribute('aria-expanded') === 'false' && !panel().classList.contains('abierto');
 
   beforeEach(() => {
     irAReserva = jasmine.createSpy('irAReserva');
@@ -37,22 +40,28 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(cabecera().classList).not.toContain('es-solida');
   });
 
-  it('se vuelve sólida al instante (el botón de la puerta no se ve detrás) y vuelve a transparente con fundido', () => {
-    const duraciones = () => getComputedStyle(cabecera()).transitionDuration.split(',').map((d) => parseFloat(d));
-    expect(duraciones().some((d) => d > 0)).withContext('a transparente, con fundido').toBeTrue();
+  it('el fondo negro es una capa que se funde: a negra en 160 ms y de vuelta a transparente en 120 ms', () => {
+    // Pieza 5 del boceto «fase2-movimiento» (decisión del propietario: también en la home). Sin animar el fondo.
+    const capa = () => getComputedStyle(cabecera(), '::before');
+    expect(getComputedStyle(cabecera()).transitionProperty).not.toContain('background');
+    expect(capa().opacity).toBe('0');
+    expect(capa().transitionProperty).toBe('opacity');
+    expect(parseFloat(capa().transitionDuration)).withContext('a transparente').toBe(0.12);
     fixture.componentRef.setInput('solida', true);
     fixture.detectChanges();
     expect(cabecera().classList).toContain('es-solida');
-    expect(duraciones().every((d) => d === 0)).withContext('a sólida, sin fundido').toBeTrue();
+    expect(parseFloat(capa().transitionDuration)).withContext('a negra').toBe(0.16);
   });
 
-  it('abre y cierra con el botón: texto, aria-expanded y cabecera sólida', () => {
+  it('abre y cierra con el botón: texto, aria-expanded y cabecera sólida; el panel se recoge antes de ocultarse', fakeAsync(() => {
     botonMenu().click();
     fixture.detectChanges();
     expect(botonMenu().textContent!.trim()).toBe('Cerrar');
     expect(botonMenu().getAttribute('aria-expanded')).toBe('true');
     expect(panel().hidden).toBeFalse();
+    expect(panel().classList).toContain('abierto');
     expect(cabecera().classList).toContain('es-solida');
+    expect(cabecera().classList).toContain('con-menu');
     const enlaces = Array.from(panel().querySelectorAll('a')).map((a) => a.textContent!.trim());
     expect(enlaces).toEqual(['Horarios', 'Tarifas', 'Contacto', 'Acceder']);
     expect(panel().lastElementChild!.textContent!.trim()).toBe('Clase gratis');
@@ -60,7 +69,38 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     botonMenu().click();
     fixture.detectChanges();
     expect(botonMenu().textContent!.trim()).toBe('Menú');
+    expect(botonMenu().getAttribute('aria-expanded')).toBe('false');
+    expect(panel().classList).not.toContain('abierto');
+    expect(panel().hidden).withContext('mientras se recoge').toBeFalse();
+    expect(cabecera().classList).withContext('por encima mientras se recoge').toContain('con-menu');
+    tick(MS_CIERRE_MENU);
+    fixture.detectChanges();
     expect(panel().hidden).toBeTrue();
+    expect(cabecera().classList).not.toContain('con-menu');
+  }));
+
+  it('si se vuelve a abrir mientras se recoge, no llega a ocultarse', fakeAsync(() => {
+    botonMenu().click();
+    fixture.detectChanges();
+    botonMenu().click();
+    fixture.detectChanges();
+    tick(MS_CIERRE_MENU / 2);
+    botonMenu().click();
+    fixture.detectChanges();
+    tick(MS_CIERRE_MENU);
+    fixture.detectChanges();
+    expect(panel().hidden).toBeFalse();
+    expect(panel().classList).toContain('abierto');
+  }));
+
+  it('los enlaces del panel llevan su orden para entrar escalonados', () => {
+    expect(Array.from(panel().children).map((h) => (h as HTMLElement).style.getPropertyValue('--i').trim())).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+    ]);
   });
 
   it('Escape cierra el panel y devuelve el foco al botón', () => {
@@ -69,7 +109,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     panel().querySelector('a')!.focus();
     panel().querySelector('a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
-    expect(panel().hidden).toBeTrue();
+    expect(recogiendose()).toBeTrue();
     expect(document.activeElement).toBe(botonMenu());
   });
 
@@ -78,7 +118,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     fixture.detectChanges();
     panel().querySelector<HTMLAnchorElement>('a')!.click();
     fixture.detectChanges();
-    expect(panel().hidden).toBeTrue();
+    expect(recogiendose()).toBeTrue();
   });
 
   it('cambiar de ruta cierra el panel', async () => {
@@ -86,7 +126,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     fixture.detectChanges();
     await TestBed.inject(Router).navigateByUrl('/horarios');
     fixture.detectChanges();
-    expect(panel().hidden).toBeTrue();
+    expect(recogiendose()).toBeTrue();
   });
 
   it('«Clase gratis» del panel va a la reserva y cierra', () => {
@@ -95,7 +135,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     panel().querySelector<HTMLButtonElement>('button.boton')!.click();
     fixture.detectChanges();
     expect(irAReserva).toHaveBeenCalledTimes(1);
-    expect(panel().hidden).toBeTrue();
+    expect(recogiendose()).toBeTrue();
   });
 
   describe('marca: escudo decorativo junto al nombre en texto', () => {

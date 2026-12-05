@@ -23,6 +23,7 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { PARAMETRO_CLASE } from '../escaparate-reserva.service';
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
+import { FundidoCruzado } from './fundido-cruzado';
 import {
   FiltroQuien,
   GrupoHorario,
@@ -41,6 +42,12 @@ import {
 
 /** Límite común de alumnos por turno si `/api/turnos/limite` no responde (el mismo de la página de siempre). */
 export const LIMITE_POR_DEFECTO = 36;
+
+/** «Ver todos» (boceto «fase2-movimiento», pieza 4): aparece con un fundido de 140 ms y se va en 100 ms. */
+export const MS_QUITAR_ENTRA = 140;
+export const MS_QUITAR_SALE = 100;
+
+const reducido = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export type VistaHorario = 'clase' | 'dia';
 
@@ -82,6 +89,10 @@ export class EscaparateHorariosComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private carga?: Subscription;
   private readonly resultado = viewChild<ElementRef<HTMLElement>>('resultado');
+  private readonly botonQuitar = viewChild<ElementRef<HTMLButtonElement>>('quitar');
+  private readonly cruce = new FundidoCruzado();
+  private animQuitar?: Animation;
+  private quitarSaliendo = false;
 
   readonly telefono = TELEFONOS[0];
   readonly rutaReserva = RUTA_RESERVA;
@@ -100,6 +111,8 @@ export class EscaparateHorariosComponent {
   readonly vista = signal<VistaHorario>('clase');
   /** Lo que se anuncia (aria-live) al cambiar los filtros. */
   readonly aviso = signal('');
+  /** «Ver todos» en pantalla (también mientras se desvanece). */
+  readonly quitarMostrado = signal(false);
 
   /** Deportes de la leyenda: todos mientras carga; después, solo los que tienen clases. */
   readonly deportesLeyenda = computed(() => {
@@ -145,8 +158,13 @@ export class EscaparateHorariosComponent {
     const marcados = deportesDeParametro(inject(ActivatedRoute).snapshot.queryParamMap.get(PARAMETRO_DEPORTE));
     if (marcados.length) {
       this.elegidos.set(new Set(marcados));
+      this.quitarMostrado.set(true);
     }
     this.cargar();
+    this.destroyRef.onDestroy(() => {
+      this.cruce.limpiar();
+      this.animQuitar?.cancel();
+    });
   }
 
   /** «Volver a intentar»: el botón desaparece al recargar, así que el foco pasa al contenedor estable del listado. */
@@ -190,13 +208,16 @@ export class EscaparateHorariosComponent {
   }
 
   elegirQuien(quien: FiltroQuien): void {
+    this.cruzarLista();
     this.quien.set(quien);
     // Jerarquía: primero «¿Quién viene?» (qué deportes caben), después el deporte.
     this.elegidos.set(new Set([...this.elegidos()].filter((c) => this.cabe(c))));
     this.anunciar();
+    this.verQuitar();
   }
 
   alternarDeporte(clave: ClaveDeporte): void {
+    this.cruzarLista();
     const elegidos = new Set(this.elegidos());
     if (elegidos.has(clave)) {
       elegidos.delete(clave);
@@ -205,11 +226,14 @@ export class EscaparateHorariosComponent {
     }
     this.elegidos.set(elegidos);
     this.anunciar();
+    this.verQuitar();
   }
 
   verTodos(): void {
+    this.cruzarLista();
     this.elegidos.set(new Set());
     this.anunciar();
+    this.verQuitar();
     // El botón desaparece: el foco pasa al primer deporte de la leyenda.
     this.host.nativeElement.querySelector<HTMLButtonElement>('.deporte:not([hidden])')?.focus();
   }
@@ -241,6 +265,61 @@ export class EscaparateHorariosComponent {
     if (codigo) params['deporte'] = codigo;
     if (turno.id != null) params['turnoId'] = turno.id;
     return params;
+  }
+
+  /** Pieza 4: la lista que se ve queda encima y se desvanece mientras llega la filtrada (antes de cambiar los filtros). */
+  private cruzarLista(): void {
+    const caja = this.resultado()?.nativeElement;
+    const lista = caja?.querySelector<HTMLElement>(':scope > .por-clase, :scope > .semana') ?? null;
+    if (caja) {
+      this.cruce.cruzar(caja, lista, reducido());
+    }
+  }
+
+  /** «Ver todos» aparece y se va con un fundido; si se pide lo contrario a mitad, sigue desde donde está. */
+  private verQuitar(): void {
+    const ver = this.elegidos().size > 0;
+    if (ver === (this.quitarMostrado() && !this.quitarSaliendo)) {
+      return;
+    }
+    const boton = this.botonQuitar()?.nativeElement;
+    const animable = !!boton && typeof boton.animate === 'function';
+    const desde = animable ? Number(getComputedStyle(boton).opacity) : 1;
+    this.animQuitar?.cancel();
+    this.animQuitar = undefined;
+    if (ver) {
+      // Si se estaba yendo, vuelve desde la opacidad que tenía; si no estaba, desde 0.
+      const inicio = this.quitarSaliendo ? desde : 0;
+      this.quitarSaliendo = false;
+      this.quitarMostrado.set(true);
+      if (animable) {
+        this.animQuitar = boton.animate([{ opacity: inicio }, { opacity: 1 }], {
+          duration: reducido() ? Math.min(MS_QUITAR_ENTRA, 100) : MS_QUITAR_ENTRA,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        });
+      }
+      return;
+    }
+    if (!animable) {
+      this.quitarMostrado.set(false);
+      return;
+    }
+    this.quitarSaliendo = true;
+    const sale = boton.animate([{ opacity: desde }, { opacity: 0 }], {
+      duration: MS_QUITAR_SALE,
+      easing: 'cubic-bezier(0.4, 0, 1, 1)',
+      fill: 'forwards',
+    });
+    this.animQuitar = sale;
+    sale.onfinish = () => {
+      if (this.animQuitar !== sale) {
+        return;
+      }
+      this.quitarSaliendo = false;
+      this.quitarMostrado.set(false);
+      sale.cancel();
+      this.animQuitar = undefined;
+    };
   }
 
   private anunciar(): void {
