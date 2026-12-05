@@ -3,12 +3,16 @@ import { provideRouter } from '@angular/router';
 import { Subject, throwError } from 'rxjs';
 
 import { MailService } from '../../../../servicios/contacto/mail.service';
+import { RelojManual } from '../formularios/testing/reloj-avion.testing';
+import { RIZO_MS, RELOJ_AVION, SALIDA_MS, VUELTA_MS } from '../formularios/vuelo-avion';
 import { EscaparateContactoComponent } from './escaparate-contacto.component';
 
 describe('EscaparateContactoComponent', () => {
   let fixture: ComponentFixture<EscaparateContactoComponent>;
   let enviarMail: jasmine.Spy;
   let respuesta$: Subject<unknown>;
+  /** Avión del botón: sin vuelo (movimiento reducido) salvo en los tests que lo hacen volar. */
+  let reloj: RelojManual;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element = HTMLElement>(sel: string) => el().querySelector<T>(sel);
@@ -50,8 +54,14 @@ describe('EscaparateContactoComponent', () => {
   beforeEach(() => {
     respuesta$ = new Subject();
     enviarMail = jasmine.createSpy('enviarMail').and.callFake(() => respuesta$);
+    reloj = new RelojManual();
+    reloj.reducir = true;
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: MailService, useValue: { enviarMail } }],
+      providers: [
+        provideRouter([]),
+        { provide: MailService, useValue: { enviarMail } },
+        { provide: RELOJ_AVION, useValue: reloj },
+      ],
     });
     fixture = TestBed.createComponent(EscaparateContactoComponent);
     fixture.detectChanges();
@@ -199,6 +209,45 @@ describe('EscaparateContactoComponent', () => {
       expect(q('.estado-envio.bien')!.hidden).toBeTrue();
       enviar();
       expect(enviarMail).toHaveBeenCalledTimes(2);
+    });
+
+    describe('botón con avión (pieza 6)', () => {
+      beforeEach(() => (reloj.reducir = false));
+
+      it('«Enviando…» sin mover el botón; el aviso de enviado espera a que el avión salga', () => {
+        rellenar();
+        const boton = q<HTMLButtonElement>('button[type=submit]')!;
+        expect(texto(boton)).toBe('Enviar mensaje');
+        expect(boton.querySelector('.vuelo .avion svg')).not.toBeNull();
+        const ancho = getComputedStyle(boton).width;
+        enviar();
+        expect(texto(boton)).toBe('Enviando…');
+        expect(boton.style.width).toBe(ancho);
+        respuesta$.next({});
+        respuesta$.complete();
+        fixture.detectChanges();
+        expect(q('.estado-envio.bien')!.hidden).toBeTrue();
+        expect(boton.disabled).toBeTrue();
+        reloj.avanzar(RIZO_MS + SALIDA_MS + 60);
+        fixture.detectChanges();
+        expect(q('.estado-envio.bien')!.hidden).toBeFalse();
+        expect(boton.disabled).toBeFalse();
+        expect(boton.style.width).toBe('');
+        expect(texto(boton)).toBe('Enviar mensaje');
+        expect(enviarMail).toHaveBeenCalledTimes(1);
+      });
+
+      it('fallo: el avión vuelve, el botón se reactiva y la alerta sale en la página', () => {
+        rellenar();
+        enviar();
+        respuesta$.error(new Error('500'));
+        fixture.detectChanges();
+        expect(q('.estado-envio.mal')!.hidden).toBeTrue();
+        reloj.avanzar(RIZO_MS + VUELTA_MS + 60);
+        fixture.detectChanges();
+        expect(q('.estado-envio.mal')!.hidden).toBeFalse();
+        expect(q<HTMLButtonElement>('button[type=submit]')!.disabled).toBeFalse();
+      });
     });
 
     it('no usa SweetAlert ni escribe datos en la consola', () => {

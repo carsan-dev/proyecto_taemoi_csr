@@ -168,6 +168,8 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/contacto/escaparate-contacto.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/interior/escaparate-interior.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/interior/revelar-al-bajar.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/formularios/vuelo-avion.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/maki/maki-saluda.directive.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/disciplina/disciplinas.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/localidad/localidades.spec.ts",

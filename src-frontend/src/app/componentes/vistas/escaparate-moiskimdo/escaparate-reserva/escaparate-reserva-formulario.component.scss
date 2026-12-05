@@ -15,6 +15,7 @@ $secundario: #3d4350;
 @include base;
 @include boton;
 @include sin-movimiento;
+@include error-aparece;
 
 .tarjeta,
 .nota-hecho {

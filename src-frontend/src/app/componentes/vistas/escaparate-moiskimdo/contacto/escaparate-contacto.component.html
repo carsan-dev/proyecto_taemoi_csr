@@ -197,10 +197,15 @@
         </div>
 
         <div class="ancho acciones-form">
-          <button type="submit" class="boton-negro" [disabled]="enviando()" [attr.aria-busy]="enviando() || null">
-            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-6-8-2z" /><path d="m12 14 8-10" /></svg>
-            {{ enviando() ? 'Enviando…' : 'Enviar mensaje' }}
-          </button>
+          <button
+            type="submit"
+            class="boton-negro"
+            escaparateAvion
+            rotulo="Enviar mensaje"
+            [enviando]="enviando()"
+            [disabled]="enviando()"
+            [attr.aria-busy]="enviando() || null"
+          ></button>
           <button type="button" class="boton-contorno por-whatsapp" (click)="enviarWhatsApp()">
             <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /></svg>
             Enviarlo por WhatsApp

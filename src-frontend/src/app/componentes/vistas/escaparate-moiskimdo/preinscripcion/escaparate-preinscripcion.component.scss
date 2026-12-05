@@ -11,6 +11,7 @@
 @include chips;
 @include hoja-contenido;
 @include formulario;
+@include error-aparece;
 
 // Línea a mano encima del h1 (temporada): amarillo sobre azul, texto grande (3,8:1).
 .a-mano {
@@ -394,7 +395,7 @@
   align-items: center;
 }
 
-// Envío: línea de estado con su giro (sin capa encima de la página).
+// Envío: línea de estado debajo del botón, sin indicador girando (el avión del botón ya dice que está trabajando).
 .vivo {
   display: flex;
   gap: 10px;
@@ -413,24 +414,6 @@
     border: 0;
     overflow: hidden;
     clip: rect(0 0 0 0);
-  }
-}
-.giro {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border: 2.5px solid rgba(255, 255, 255, 0.35);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: girar 0.8s linear infinite;
-  &.oscuro {
-    border-color: rgba(18, 18, 18, 0.2);
-    border-top-color: $negro;
-  }
-}
-@keyframes girar {
-  to {
-    transform: rotate(360deg);
   }
 }
 .estado-envio.fallo p:first-child {
@@ -486,7 +469,46 @@
   color: $negro;
 }
 
-// Lo único que se mueve: la aparición del responsable legal y de la nota de espera, y el giro del envío.
+// Con plaza, Maki celebra asomando arriba a la derecha de la hoja (boceto «fase2-movimiento», pieza 7): salta −10 px
+// en 400 ms (sube frenando, baja acelerando) cuando la hoja ya se ha colgado (280 ms + chinchetas 160 ms). Al pasar el
+// ratón o tocarlo, saluda (`MakiSaludaDirective`). Con movimiento reducido, quieto.
+.maki-salta {
+  position: absolute;
+  right: 52px;
+  top: -44px;
+  width: 80px;
+  height: 80px;
+  transform-origin: 50% 88%;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+}
+.resultado.con-maki {
+  .hecho,
+  .hoja-h2 {
+    padding-right: 96px;
+  }
+}
+@keyframes maki-salta {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: $e-entra;
+  }
+  45% {
+    transform: translateY(-10px);
+    animation-timing-function: $e-sale;
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  app-escaparate-hoja.cuelga .maki-salta {
+    animation: maki-salta 400ms 440ms both;
+  }
+}
+
+// Lo único que se mueve: la aparición del responsable legal y de la nota de espera.
 .aparece {
   animation: aparece 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }

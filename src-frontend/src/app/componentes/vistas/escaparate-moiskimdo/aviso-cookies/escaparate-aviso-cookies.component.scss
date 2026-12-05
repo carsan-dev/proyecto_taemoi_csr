@@ -148,6 +148,35 @@
     transform: rotate(-2deg);
   }
 }
+// En la web (boceto «fase2-movimiento», pieza 7) Maki ya no saluda solo: asoma una vez cuando la nota ya ha entrado
+// (sube 20 px con un rebote de 2 px en 320 ms) y saluda al pasar el ratón o al tocarlo (`MakiSaludaDirective`, giro de
+// 4° sobre su base). Con movimiento reducido, quieto (`sin-movimiento`). Fuera de la web, como arriba.
+@keyframes maki-asoma {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+    animation-timing-function: $e-entra;
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-2px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+:host-context(.escaparate-web) .maki-aviso {
+  pointer-events: auto;
+  transform-origin: 50% 88%;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  animation: maki-asoma 320ms 280ms both;
+}
+:host-context(.escaparate-web) .con-retraso .maki-aviso {
+  animation-delay: 680ms;
+}
 
 .mano-aviso,
 h2 {

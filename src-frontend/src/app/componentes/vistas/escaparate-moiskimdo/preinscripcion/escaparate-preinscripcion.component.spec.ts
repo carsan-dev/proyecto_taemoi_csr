@@ -10,6 +10,8 @@ import { CatalogoService } from '../../../../features/catalogo/catalogo.service'
 import { CATALOGO_PUBLICO_TAEMOI } from '../../../../features/catalogo/testing/catalogo.fixtures';
 import { PreinscripcionService } from '../../../../features/preinscripcion/preinscripcion.service';
 import { PageScrollService } from '../../../../servicios/generales/page-scroll.service';
+import { RelojManual } from '../formularios/testing/reloj-avion.testing';
+import { RIZO_MS, RELOJ_AVION, SALIDA_MS, VUELTA_MS } from '../formularios/vuelo-avion';
 import { AVISO_FALTAN, AVISO_SIN_NORMAS, EscaparatePreinscripcionComponent } from './escaparate-preinscripcion.component';
 
 /** Claves del cuerpo que enviaba el formulario anterior (`getRawValue()` + `firmaBase64`), en su orden. */
@@ -93,6 +95,8 @@ describe('EscaparatePreinscripcionComponent', () => {
   let http: HttpTestingController;
   let catalogo$: Observable<unknown>;
   let scroll: jasmine.SpyObj<PageScrollService>;
+  /** Avión del botón: sin vuelo (movimiento reducido) salvo en los tests que lo hacen volar. */
+  let reloj: RelojManual;
 
   const el = () => harness.routeNativeElement as HTMLElement;
   const q = <T extends Element = HTMLElement>(sel: string) => el().querySelector<T>(sel);
@@ -111,6 +115,7 @@ describe('EscaparatePreinscripcionComponent', () => {
         provideHttpClientTesting(),
         { provide: CatalogoService, useValue: { cargarPublico: () => catalogo$ } },
         { provide: PageScrollService, useValue: scroll },
+        { provide: RELOJ_AVION, useValue: reloj },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -225,6 +230,8 @@ describe('EscaparatePreinscripcionComponent', () => {
   }
 
   beforeEach(() => {
+    reloj = new RelojManual();
+    reloj.reducir = true;
     catalogo$ = of(CATALOGO_PUBLICO_TAEMOI);
     scroll = jasmine.createSpyObj<PageScrollService>('PageScrollService', ['scrollToTopAfterNextRender']);
     scroll.scrollToTopAfterNextRender.and.returnValue(Promise.resolve(true));
@@ -836,6 +843,111 @@ describe('EscaparatePreinscripcionComponent', () => {
         'Vuelve a intentarlo o llama al 625 752 354.',
       ]);
       expect(q('.fallo a')!.getAttribute('href')).toBe('tel:+34625752354');
+    });
+  });
+
+  describe('botón con avión y hoja de resultado (piezas 6 y 7)', () => {
+    const boton = () => q<HTMLButtonElement>('button[type=submit]')!;
+    const ok = { referencia: 'PRE-1', plazaAsignada: true, tokenDocumento: 't' };
+
+    beforeEach(() => (reloj.reducir = false));
+
+    it('una sola petición; el resultado espera al primer rizo entero y a la salida del avión', async () => {
+      await crear();
+      await rellenarAdulto();
+      const ancho = getComputedStyle(boton()).width;
+      enviar();
+      expect(texto(boton())).toBe('Enviando…');
+      expect(boton().style.width).toBe(ancho);
+      const peticion = post();
+      // La respuesta llega enseguida: «Enviando…» sigue hasta acabar el rizo y salir.
+      peticion.flush(ok);
+      pintar();
+      expect(q('form')).not.toBeNull();
+      expect(boton().disabled).toBeTrue();
+      // Mientras vuela, ni el botón ni el envío implícito vuelven a mandar nada.
+      enviar();
+      component.enviar();
+      q<HTMLFormElement>('form')!.requestSubmit();
+      pintar();
+      http.expectNone((r) => r.method === 'POST');
+      reloj.avanzar(RIZO_MS - 40);
+      pintar();
+      expect(q('form')).not.toBeNull();
+      reloj.avanzar(SALIDA_MS + 100);
+      pintar();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(q('form')).toBeNull();
+      expect(texto(q('#h2-resultado'))).toBe('Plaza asignada');
+      expect(document.activeElement).toBe(q('#h2-resultado'));
+      http.expectNone((r) => r.method === 'POST');
+    });
+
+    it('la hoja de resultado cae como las de la página y, con plaza, Maki celebra (imagen diferida y con medidas)', async () => {
+      await crear();
+      await rellenarAdulto();
+      enviar();
+      post().flush(ok);
+      reloj.avanzar(RIZO_MS + SALIDA_MS + 100);
+      pintar();
+      expect(q('.resultado')!.closest('app-escaparate-hoja')!.classList).toContain('cuelga');
+      const maki = q<HTMLImageElement>('.resultado img.maki-salta')!;
+      expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-celebrar-3d.webp');
+      expect(maki.getAttribute('loading')).toBe('lazy');
+      expect(maki.getAttribute('width')).toBe('512');
+      expect(maki.getAttribute('height')).toBe('512');
+      expect(maki.alt).toBe('');
+    });
+
+    it('lista de espera: sin Maki (no está decidido)', async () => {
+      await crear();
+      await rellenarAdulto();
+      enviar();
+      post().flush({ referencia: 'PRE-9', plazaAsignada: false, posicionListaEspera: 3, tokenDocumento: 'tok' });
+      reloj.avanzar(RIZO_MS + SALIDA_MS + 100);
+      pintar();
+      expect(texto(q('#h2-resultado'))).toBe('Estás en lista de espera');
+      expect(q('.maki-salta')).toBeNull();
+    });
+
+    it('fallo: el avión acaba el rizo y vuelve; después se reactiva el botón y sale el aviso en la página', async () => {
+      await crear();
+      await rellenarAdulto();
+      enviar();
+      post().flush(null, { status: 500, statusText: 'Error' });
+      pintar();
+      expect(q('.fallo')).toBeNull();
+      expect(boton().disabled).toBeTrue();
+      reloj.avanzar(RIZO_MS + VUELTA_MS + 60);
+      pintar();
+      expect(q('.fallo')).not.toBeNull();
+      expect(boton().disabled).toBeFalse();
+      expect(boton().getAttribute('aria-busy')).toBe('false');
+      expect(texto(boton())).toBe('Enviar preinscripción');
+      expect(boton().style.width).toBe('');
+    });
+
+    it('movimiento reducido: sin vuelo ni espera', async () => {
+      reloj.reducir = true;
+      await crear();
+      await rellenarAdulto();
+      enviar();
+      post().flush(ok);
+      pintar();
+      expect(texto(q('#h2-resultado'))).toBe('Plaza asignada');
+      expect(reloj.pedidos).toBe(0);
+    });
+
+    it('el aviso de estado va debajo del botón y sin indicador girando', async () => {
+      await crear();
+      await rellenarAdulto();
+      enviar();
+      const vivo = q('.vivo')!;
+      expect(boton().compareDocumentPosition(vivo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(q('.giro')).toBeNull();
+      post().flush(ok);
+      reloj.avanzar(RIZO_MS + SALIDA_MS + 100);
     });
   });
 

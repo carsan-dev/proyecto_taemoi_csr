@@ -6,6 +6,7 @@ import { SeoService } from '../../../../servicios/generales/seo.service';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
+import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
 
 /** Atajos de «¿Qué buscabas?», en el orden del boceto; `icono` elige el dibujo. */
 export const ATAJOS_NO_ENCONTRADA: readonly { readonly texto: string; readonly ruta: string; readonly icono: string }[] = [
@@ -27,7 +28,7 @@ export const ATAJOS_NO_ENCONTRADA: readonly { readonly texto: string; readonly r
 @Component({
   selector: 'app-escaparate-no-encontrada',
   standalone: true,
-  imports: [RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent],
+  imports: [RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent, MakiSaludaDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-no-encontrada.component.html',
   styleUrl: './escaparate-no-encontrada.component.scss',

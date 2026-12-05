@@ -16,6 +16,8 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { TELEFONOS } from '../contacto/datos-contacto';
+import { EscaparateBotonAvionComponent } from '../formularios/escaparate-boton-avion.component';
+import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
 
 /** Campos en el orden de la página: el foco va al primero que falle. */
 type Campo =
@@ -91,7 +93,15 @@ export const AVISO_SIN_NORMAS = 'No puedes enviar la solicitud hasta que se carg
 @Component({
   selector: 'app-escaparate-preinscripcion',
   standalone: true,
-  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent],
+  imports: [
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    RouterLink,
+    EscaparateInteriorComponent,
+    EscaparateHojaComponent,
+    EscaparateBotonAvionComponent,
+    MakiSaludaDirective,
+  ],
   templateUrl: './escaparate-preinscripcion.component.html',
   styleUrl: './escaparate-preinscripcion.component.scss',
 })
@@ -105,6 +115,7 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
 
   @ViewChild('firma') canvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('tituloResultado') tituloResultado?: ElementRef<HTMLElement>;
+  @ViewChild(EscaparateBotonAvionComponent) botonAvion?: EscaparateBotonAvionComponent;
 
   /** Teléfono del aviso de fallo: el primero de los datos de contacto de la escuela. */
   readonly telefonoEscuela = TELEFONOS[0];
@@ -436,19 +447,29 @@ export class EscaparatePreinscripcionComponent implements OnInit, AfterViewInit 
     // El fallo del envío se pinta en la página: sin el diálogo global del interceptor. Las demás llamadas, como siempre.
     const context = new HttpContext().set(ERROR_HANDLED_LOCALLY, true);
     this.api.crear({ ...this.form.getRawValue(), firmaBase64 }, this.idempotencyKey, context).subscribe({
-      next: (r) => {
-        this.resultado = r;
-        this.enviando = false;
-        void this.scrollService
-          .scrollToTopAfterNextRender('auto')
-          .then(() => this.tituloResultado?.nativeElement.focus({ preventScroll: true }));
-      },
-      error: (e) => {
-        this.error = e?.error?.message || e?.error?.mensaje || '';
-        this.fallo = true;
-        this.enviando = false;
-      },
+      // La respuesta se enseña cuando el avión del botón acaba (pieza 6); `enviando` sigue en pie hasta entonces, así
+      // que las guardas contra el doble envío siguen igual.
+      next: (r) =>
+        this.presentar(true, () => {
+          this.resultado = r;
+          this.enviando = false;
+          void this.scrollService
+            .scrollToTopAfterNextRender('auto')
+            .then(() => this.tituloResultado?.nativeElement.focus({ preventScroll: true }));
+        }),
+      error: (e) =>
+        this.presentar(false, () => {
+          this.error = e?.error?.message || e?.error?.mensaje || '';
+          this.fallo = true;
+          this.enviando = false;
+        }),
     });
+  }
+
+  /** Enseña el resultado del envío cuando el avión ha salido (bien) o ha vuelto a su sitio (fallo). */
+  private presentar(ok: boolean, mostrar: () => void): void {
+    if (this.botonAvion) this.botonAvion.aterrizar(ok, mostrar);
+    else mostrar();
   }
 
   /** Mismo destino que el botón de siempre: el PDF firmado con la referencia y su token. */

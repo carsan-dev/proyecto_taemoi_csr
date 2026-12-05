@@ -40,7 +40,35 @@ ul {
 .maki-buscar {
   width: 150px;
   height: 150px;
+  transform-origin: 50% 88%;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
   filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+}
+// La lupa busca (boceto «fase2-movimiento», pieza 7): balanceo de ±6° dos veces en 700 ms al acabar de colgarse la
+// hoja, una sola vez. Al pasar el ratón o tocarlo, saluda (`MakiSaludaDirective`). Con movimiento reducido, quieto.
+@keyframes buscar {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(6deg);
+  }
+  40% {
+    transform: rotate(-6deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  app-escaparate-hoja.cuelga .maki-buscar {
+    animation: buscar 700ms ease-in-out 300ms both;
+  }
 }
 
 .atajos {

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OutputEmitterRef, injec
 import { RouterLink } from '@angular/router';
 
 import { CLASE_WEB } from '../marca-web';
+import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
 
 /**
  * En la web (boceto «fase2-movimiento», pieza 8) el aviso sale por donde entró: baja y se desvanece en 160 ms (100 con
@@ -23,7 +24,7 @@ let yaHaSalido = false;
 @Component({
   selector: 'app-escaparate-aviso-cookies',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, MakiSaludaDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -35,7 +36,14 @@ let yaHaSalido = false;
       aria-label="Aviso de cookies"
     >
       <span class="chincheta" aria-hidden="true"></span>
-      <img class="maki-aviso" src="assets/media/escaparate/maki-invitar-3d.webp" alt="" width="512" height="512" />
+      <img
+        class="maki-aviso"
+        escaparateMakiSaluda
+        src="assets/media/escaparate/maki-invitar-3d.webp"
+        alt=""
+        width="512"
+        height="512"
+      />
       <p class="mano-aviso">Un momento…</p>
       <h2>Cookies y privacidad</h2>
       <p class="texto-aviso">

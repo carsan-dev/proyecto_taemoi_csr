@@ -18,6 +18,7 @@ import { CORREO_ESCUELA, DIRECCION, MAPA_ESCUELA, NOMBRE_ESCUELA, TELEFONOS } fr
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
+import { EscaparateBotonAvionComponent } from '../formularios/escaparate-boton-avion.component';
 
 /** Número de WhatsApp de la escuela, en formato internacional sin «+» (el de la página de siempre). */
 export const WHATSAPP_ESCUELA = '34625752354';
@@ -45,7 +46,14 @@ const ORDEN: readonly Campo[] = ['nombre', 'apellidos', 'email', 'asunto', 'depo
 @Component({
   selector: 'app-escaparate-contacto',
   standalone: true,
-  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink,EscaparateInteriorComponent, EscaparateHojaComponent],
+  imports: [
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    RouterLink,
+    EscaparateInteriorComponent,
+    EscaparateHojaComponent,
+    EscaparateBotonAvionComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-contacto.component.html',
   styleUrl: './escaparate-contacto.component.scss',
@@ -56,6 +64,7 @@ export class EscaparateContactoComponent {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly avisoEnviado = viewChild.required<ElementRef<HTMLElement>>('avisoEnviado');
+  private readonly botonAvion = viewChild(EscaparateBotonAvionComponent);
 
   readonly deportes = DEPORTES_CONTACTO;
   readonly nombreEscuela = NOMBRE_ESCUELA;
@@ -111,19 +120,29 @@ export class EscaparateContactoComponent {
       .enviarMail({ nombre, apellidos, email, asunto, mensaje: `${mensaje}\nDeportes de interes: ${textoDeportes(deportes)}` }, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          this.enviando.set(false);
-          this.form.reset();
-          this.estado.set('enviado');
-          // El aviso tiene que estar pintado para recibir el foco.
-          this.cdr.detectChanges();
-          this.avisoEnviado().nativeElement.focus();
-        },
-        error: () => {
-          this.enviando.set(false);
-          this.estado.set('fallo');
-        },
+        // La respuesta se enseña cuando el avión del botón acaba (pieza 6); `enviando` sigue en pie hasta entonces.
+        next: () =>
+          this.presentar(true, () => {
+            this.enviando.set(false);
+            this.form.reset();
+            this.estado.set('enviado');
+            // El aviso tiene que estar pintado para recibir el foco.
+            this.cdr.detectChanges();
+            this.avisoEnviado().nativeElement.focus();
+          }),
+        error: () =>
+          this.presentar(false, () => {
+            this.enviando.set(false);
+            this.estado.set('fallo');
+          }),
       });
+  }
+
+  /** Enseña el resultado del envío cuando el avión ha salido (bien) o ha vuelto a su sitio (fallo). */
+  private presentar(ok: boolean, mostrar: () => void): void {
+    const boton = this.botonAvion();
+    if (boton) boton.aterrizar(ok, mostrar);
+    else mostrar();
   }
 
   enviarWhatsApp(): void {

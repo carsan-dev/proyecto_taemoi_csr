@@ -15,8 +15,20 @@
   }
 
   @if (resultado) {
-    <app-escaparate-hoja [papel]="true">
-      <section class="en-hoja resultado" aria-labelledby="h2-resultado">
+    <!-- La hoja de resultado cae como las de la página (pieza 6); con plaza, Maki celebra (pieza 7). -->
+    <app-escaparate-hoja [papel]="true" class="cuelga">
+      <section class="en-hoja resultado" [class.con-maki]="resultado.plazaAsignada" aria-labelledby="h2-resultado">
+        @if (resultado.plazaAsignada) {
+          <img
+            class="maki-salta"
+            escaparateMakiSaluda
+            src="assets/media/escaparate/maki-celebrar-3d.webp"
+            alt=""
+            width="512"
+            height="512"
+            loading="lazy"
+          />
+        }
         <p class="hecho">¡Hecho!</p>
         <h2 class="hoja-h2" id="h2-resultado" tabindex="-1" #tituloResultado>
           {{ resultado.plazaAsignada ? 'Plaza asignada' : 'Estás en lista de espera' }}
@@ -497,12 +509,6 @@
               <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5h.01" /></svg>
               <span>Si hay plaza en alguno de los horarios, te asignamos todos los que has elegido. Solo quedas en lista de espera si ninguno tiene plaza.</span>
             </p>
-            <div class="ancho vivo" role="status">
-              @if (enviando) {
-                <span class="giro oscuro" aria-hidden="true"></span>
-                <span>Estamos preparando tu solicitud firmada y enviándote la confirmación por correo.</span>
-              }
-            </div>
             @if (fallo) {
               <div class="ancho estado-envio mal fallo" role="alert">
                 <p><ng-container *ngTemplateOutlet="iconoError" />No se ha podido enviar. Tus datos siguen aquí.</p>
@@ -513,14 +519,21 @@
               </div>
             }
             <div class="ancho acciones-form">
-              <button type="submit" class="boton-negro enviar" [disabled]="enviando" [attr.aria-busy]="enviando">
-                @if (enviando) {
-                  <span class="giro" aria-hidden="true"></span>Enviando…
-                } @else {
-                  <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-6-8-2z" /><path d="m12 14 8-10" /></svg>
-                  Enviar preinscripción
-                }
-              </button>
+              <button
+                type="submit"
+                class="boton-negro enviar"
+                escaparateAvion
+                rotulo="Enviar preinscripción"
+                [enviando]="enviando"
+                [disabled]="enviando"
+                [attr.aria-busy]="enviando"
+              ></button>
+            </div>
+            <!-- El aviso va debajo del botón: al aparecer no mueve nada de lo que hay encima (el botón no baja al pulsarlo). -->
+            <div class="ancho vivo" role="status">
+              @if (enviando) {
+                <span>Estamos preparando tu solicitud firmada y enviándote la confirmación por correo.</span>
+              }
             </div>
           </div>
         </section>
