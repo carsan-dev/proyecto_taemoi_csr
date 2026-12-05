@@ -45,11 +45,11 @@ import jakarta.servlet.http.Cookie;
  *
  * <ul>
  * <li><b>H3 + H1</b>: {@code GET /api/auth/user/alumnos} trae {@code genero} y {@code relacion} (PROPIO/TUTOR, de la
- * fila de {@code usuario_alumno} de la cuenta en la escuela activa) de cada ficha que la cuenta ya ve; sin dato, la
- * clave no sale.</li>
- * <li><b>H5</b>: {@code GET /api/alumnos/{id}/deportes} leído como familia trae {@code cumpleTiempo} y
- * {@code mesesParaCumplirTiempo} de cada inscripción activa donde se puede medir (misma regla que el filtro «cumple
- * tiempo» y los PDF); el panel, sin cambios.</li>
+ * fila de {@code usuario_alumno} de la cuenta en la escuela activa; si la ve solo por el email, sin fila, por edad con
+ * la regla D7) de cada ficha que la cuenta ya ve; sin género, la clave no sale.</li>
+ * <li><b>H5</b>: {@code GET /api/alumnos/{id}/deportes} trae {@code cumpleTiempo} y {@code mesesParaCumplirTiempo}
+ * de cada inscripción activa donde se puede medir (misma regla que el filtro «cumple tiempo» y los PDF), lo lea la
+ * familia o el panel (calculado siempre, revisión A1).</li>
  * <li><b>H2</b>: {@code GET /api/auth/user} trae {@code nombreCorto} de la cuenta de la sesión
  * ({@code nombre_preferido} y, si no, {@code nombre}).</li>
  * <li><b>Recordatorio del reto por correo</b>: en la escuela con comportamiento heredado (Moiskimdo) no se ofrece: se
@@ -83,10 +83,19 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 	long otraFamilia, fichaOtraFamilia;
 	/** Ficha de {@code otra} que la cuenta {@code familia} ve allí como TUTOR (cuenta en dos escuelas). */
 	long fichaEnOtra;
-	/** Cuenta familia de {@code legado} y una ficha que ve solo por el email (sin fila en usuario_alumno). */
-	long familiaLegado, fichaPorEmail;
+	/**
+	 * Cuenta familia de {@code legado} y las fichas que ve por el email: una de menor y otra de adulto sin fila en
+	 * usuario_alumno, y otra de adulto con fila TUTOR (manda la fila).
+	 */
+	long familiaLegado, fichaPorEmail, fichaPorEmailAdulto, fichaLegadoConFila;
+	/** Otra cuenta familia de {@code legado}, con su ficha de alta: no ve las fichas por el email de la primera. */
+	long otraFamiliaLegado, fichaOtraFamiliaLegado;
+	/** Cuenta con ADMINISTRADOR de {@code e} que además es familia de una ficha (su ficha de alta, TUTOR). */
+	long adminPadre, hijoAdmin;
+	/** Hijo del responsable {@code respA} en su propia sede A (lo tiene en el panel y es su familia). */
+	long hijoRespEnSuSede;
 
-	String tFamilia, tFamiliaEnOtra, tOtraFamilia, tFamiliaLegado, tGestor, tRespA;
+	String tFamilia, tFamiliaEnOtra, tOtraFamilia, tFamiliaLegado, tOtraFamiliaLegado, tGestor, tRespA, tAdminPadre;
 
 	@BeforeAll
 	void preparar() {
@@ -117,13 +126,30 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 		fichaPorEmail = legado.alumno("AREAEMAIL" + legado.marca, legado.sA, true);
 		jdbc.update("UPDATE alumno SET email = (SELECT email FROM usuario WHERE id = ?) WHERE id = ?", familiaLegado,
 				fichaPorEmail);
+		fichaPorEmailAdulto = legado.alumno("AREAEMAILADULTO" + legado.marca, legado.sA, true);
+		fichaLegadoConFila = legado.alumno("AREAEMAILFILA" + legado.marca, legado.sA, true);
+		jdbc.update("""
+				UPDATE alumno SET email = (SELECT email FROM usuario WHERE id = ?), fecha_nacimiento = '1990-01-01'
+				WHERE id IN (?, ?)""", familiaLegado, fichaPorEmailAdulto, fichaLegadoConFila);
+		vincular(legado, familiaLegado, fichaLegadoConFila, "TUTOR");
+		otraFamiliaLegado = legado.cuentaFamilia(usuarios, "otrafamleg");
+		fichaOtraFamiliaLegado = ultimaFicha(otraFamiliaLegado);
+
+		adminPadre = e.cuentaFamilia(usuarios, "adminpadre");
+		hijoAdmin = ultimaFicha(adminPadre);
+		jdbc.update("INSERT INTO membresia (usuario_id, organizacion_id, rol) VALUES (?, ?, 'ADMINISTRADOR')",
+				adminPadre, e.org);
+		hijoRespEnSuSede = e.alumno("AREAHIJORESP" + e.marca, e.sA, true);
+		vincular(e, e.respA, hijoRespEnSuSede, "TUTOR");
 
 		tFamilia = e.token(jwtService, usuarios, familia);
 		tFamiliaEnOtra = otra.token(jwtService, usuarios, familia);
 		tOtraFamilia = e.token(jwtService, usuarios, otraFamilia);
 		tFamiliaLegado = legado.token(jwtService, usuarios, familiaLegado);
+		tOtraFamiliaLegado = legado.token(jwtService, usuarios, otraFamiliaLegado);
 		tGestor = e.token(jwtService, usuarios, e.gestor);
 		tRespA = e.token(jwtService, usuarios, e.respA);
+		tAdminPadre = e.token(jwtService, usuarios, adminPadre);
 
 		// H5: grados con meses (AMARILLO: menor 4, adulto 6; ROJO, sin meses) en taekwondo y kickboxing. Las fichas
 		// nacen en 2010 y la edad adulta es 14: adultas por año natural (6 meses).
@@ -155,6 +181,8 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 		inscribir(fichaAlta, e.disciplina, rojo, hoy.minusYears(3), true); // grado sin meses
 		inscribir(fichaOtraFamilia, e.disciplina, null, null, true); // sin grado
 		inscribir(e.propioA, e.disciplina, amarillo, hoy.minusMonths(2).minusDays(10), true); // faltan 4
+		inscribir(hijoAdmin, e.disciplina, amarillo, hoy.minusMonths(2).minusDays(10), true); // faltan 4
+		inscribir(hijoRespEnSuSede, e.disciplina, amarillo, hoy.minusMonths(7), true); // cumplido
 	}
 
 	@AfterEach
@@ -195,11 +223,27 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
-	void listaDeLaCuenta_fichaVistaSoloPorEmail_sinRelacion() throws Exception {
+	void listaDeLaCuenta_fichaVistaSoloPorEmail_relacionPorEdad() throws Exception {
 		Map<Long, JsonNode> lista = porId(leer(get("/api/auth/user/alumnos"), tFamiliaLegado, 200));
-		assertTrue(lista.containsKey(fichaPorEmail), lista.toString());
-		assertFalse(lista.get(fichaPorEmail).has("relacion"), "sin fila en usuario_alumno no hay relación que dar");
+		assertTrue(lista.keySet().containsAll(Set.of(fichaPorEmail, fichaPorEmailAdulto, fichaLegadoConFila)),
+				lista.toString());
+		// Sin fila en usuario_alumno, la regla D7 (la de V31 y las altas): menor → TUTOR, mayor de edad → PROPIO.
+		assertEquals("TUTOR", lista.get(fichaPorEmail).get("relacion").asText());
 		assertFalse(lista.get(fichaPorEmail).has("genero"));
+		assertEquals("PROPIO", lista.get(fichaPorEmailAdulto).get("relacion").asText());
+		// Con fila, manda la fila aunque la edad diga otra cosa.
+		assertEquals("TUTOR", lista.get(fichaLegadoConFila).get("relacion").asText());
+	}
+
+	@Test
+	void listaDeLaCuenta_fichasPorEmail_nadieMasLasVe() throws Exception {
+		Set<Long> porEmail = Set.of(fichaPorEmail, fichaPorEmailAdulto, fichaLegadoConFila);
+		Map<Long, JsonNode> deOtraFamiliaLegado = porId(leer(get("/api/auth/user/alumnos"), tOtraFamiliaLegado, 200));
+		assertEquals(Set.of(fichaOtraFamiliaLegado), deOtraFamiliaLegado.keySet());
+		for (String token : new String[] { tFamilia, tFamiliaEnOtra, tOtraFamilia }) {
+			Set<Long> vistas = porId(leer(get("/api/auth/user/alumnos"), token, 200)).keySet();
+			assertTrue(vistas.stream().noneMatch(porEmail::contains), vistas.toString());
+		}
 	}
 
 	@Test
@@ -240,16 +284,35 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
-	void deportes_elPanelSigueIgual_yNadaAjeno() throws Exception {
+	void deportes_gestionConAlcanceTotal_tambienRecibeElTiempo_yNadaAjeno() throws Exception {
+		// La gestión (y su vista previa del área) recibe lo mismo que la familia: calculado siempre.
 		JsonNode panel = leer(get("/api/alumnos/" + hijo + "/deportes"), tGestor, 200);
-		for (JsonNode d : panel) {
-			assertFalse(d.has("cumpleTiempo"), d.toString());
-			assertFalse(d.has("mesesParaCumplirTiempo"), d.toString());
-		}
+		JsonNode taekwondo = deporte(panel, "TAEKWONDO");
+		assertFalse(taekwondo.get("cumpleTiempo").asBoolean(), taekwondo.toString());
+		assertEquals(4, taekwondo.get("mesesParaCumplirTiempo").asInt(), taekwondo.toString());
+		JsonNode deBaja = deporte(panel, "KICKBOXING");
+		assertFalse(deBaja.has("cumpleTiempo"), deBaja.toString());
+		assertFalse(deBaja.has("mesesParaCumplirTiempo"), deBaja.toString());
 		// Otra familia de la escuela: 403, como siempre. La misma cuenta con la sesión de otra escuela: tampoco.
 		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tOtraFamilia));
 		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tFamiliaEnOtra));
 		assertEquals(403, estado(get("/api/alumnos/" + hijo + "/deportes"), tFamiliaLegado));
+	}
+
+	@Test
+	void deportes_adminQueEsPadreYResponsableConSuHijoEnSuSede_recibenElTiempo() throws Exception {
+		JsonNode delAdmin = deporte(leer(get("/api/alumnos/" + hijoAdmin + "/deportes"), tAdminPadre, 200), "TAEKWONDO");
+		assertFalse(delAdmin.get("cumpleTiempo").asBoolean(), delAdmin.toString());
+		assertEquals(4, delAdmin.get("mesesParaCumplirTiempo").asInt(), delAdmin.toString());
+
+		JsonNode delResp = deporte(leer(get("/api/alumnos/" + hijoRespEnSuSede + "/deportes"), tRespA, 200),
+				"TAEKWONDO");
+		assertTrue(delResp.get("cumpleTiempo").asBoolean(), delResp.toString());
+		assertEquals(0, delResp.get("mesesParaCumplirTiempo").asInt(), delResp.toString());
+
+		// Sin acceso nuevo: la familia de otra escuela sigue sin ver al hijo del administrador.
+		assertEquals(403, estado(get("/api/alumnos/" + hijoAdmin + "/deportes"), tFamiliaLegado));
+		assertEquals(403, estado(get("/api/alumnos/" + hijoAdmin + "/deportes"), tOtraFamilia));
 	}
 
 	// ------------------------------------------------------------------ H2: nombre corto de la cuenta

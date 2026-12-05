@@ -102,6 +102,12 @@ public class VinculoFamiliaServiceImpl implements VinculoFamiliaService {
 		return relaciones;
 	}
 
+	@Override
+	public RelacionUsuarioAlumno relacionPorEdad(Alumno alumno) {
+		return RelacionUsuarioAlumno.porEdad(alumno == null ? null : aFecha(alumno.getFechaNacimiento()),
+				LocalDate.now(ZONA));
+	}
+
 	private static LocalDate aFecha(Date fecha) {
 		if (fecha == null) {
 			return null;

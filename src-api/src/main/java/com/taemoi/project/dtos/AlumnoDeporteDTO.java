@@ -20,9 +20,9 @@ public class AlumnoDeporteDTO {
 	/**
 	 * «Cumple tiempo»: la inscripción activa lleva en su grado los meses requeridos (sea apta o no), con la misma regla
 	 * que el filtro {@code cumpleTiempo} del listado y los PDF. Aditivo y solo de salida: lo rellenan el listado
-	 * paginado {@code GET /api/alumnos} (true o false) y {@code GET /api/alumnos/{id}/deportes} leído como familia
-	 * (área de familias, H5: solo en inscripciones activas donde se puede medir); en las demás respuestas va nulo y no
-	 * sale ({@code NON_NULL}).
+	 * paginado {@code GET /api/alumnos} (true o false) y {@code GET /api/alumnos/{id}/deportes}, lo lea la familia o el
+	 * panel (área de familias, H5: solo en inscripciones activas donde se puede medir); en las demás respuestas va nulo
+	 * y no sale ({@code NON_NULL}).
 	 */
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
@@ -30,8 +30,8 @@ public class AlumnoDeporteDTO {
 	/**
 	 * Área de familias (H5): meses naturales que le faltan para cumplir el tiempo en el grado, redondeados hacia arriba
 	 * ({@code 0} cuando {@code cumpleTiempo} es true). Solo de salida y solo en {@code GET /api/alumnos/{id}/deportes}
-	 * leído como familia, junto a {@code cumpleTiempo}; si no se puede medir (de baja, sin grado, grado sin meses,
-	 * disciplina sin grados), no sale ({@code NON_NULL}).
+	 * (familia o panel), junto a {@code cumpleTiempo}; si no se puede medir (de baja, sin grado, grado sin meses,
+	 * disciplina sin grados) o el cálculo falla, no sale ({@code NON_NULL}).
 	 */
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)

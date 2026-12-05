@@ -136,8 +136,6 @@ public class AlumnoController {
 	@Autowired private com.taemoi.project.services.PreinscripcionService preinscripcionService;
 	@Autowired private com.taemoi.project.services.CatalogoDisciplinasService catalogoDisciplinas;
 	@Autowired private com.taemoi.project.services.ProgresionGradosService progresionGrados;
-	/** Tiempo en el grado (área de familias, H5): quién lee los deportes como panel y quién solo como familia. */
-	@Autowired private com.taemoi.project.acceso.AccesoRecursos acceso;
 
 	/**
 	 * Obtiene una lista de alumnos paginada o filtrada según los parámetros
@@ -264,7 +262,7 @@ public class AlumnoController {
 	/**
 	 * Área de familias (H5): {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada inscripción activa donde se
 	 * puede medir, con un evaluador para todas (la misma regla que el filtro y los PDF). {@code dtos} va en el mismo
-	 * orden que {@code inscripciones}.
+	 * orden que {@code inscripciones}. Si falla, quien llama deja los dos campos a {@code null} en todas.
 	 */
 	private void conTiempoEnGrado(List<com.taemoi.project.entities.AlumnoDeporte> inscripciones,
 			List<AlumnoDeporteDTO> dtos) {
@@ -1010,10 +1008,11 @@ public class AlumnoController {
 	 * <p>Rallas hacia el examen: {@code mediasRallas} y {@code aplicaRallas} salen igual para el panel y para la familia
 	 * de sus propios alumnos (fase 3 de la web de Moiskimdo, 05/12/2026, revierte la decisión 513 j).
 	 *
-	 * <p>Tiempo en el grado (área de familias, H5): quien lo lee solo como familia (no tiene el alumno en el panel,
-	 * {@code @acceso.alumnoEnSede}; también una cuenta familia + responsable con un alumno fuera de sus sedes) recibe
-	 * {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada inscripción activa donde se puede medir, con la regla
-	 * de {@link AlumnoDeporteService#evaluadorTiempoEnGrado}. El panel, sin cambios.
+	 * <p>Tiempo en el grado (área de familias, H5): {@code cumpleTiempo} y {@code mesesParaCumplirTiempo} en cada
+	 * inscripción activa donde se puede medir, con la regla de {@link AlumnoDeporteService#evaluadorTiempoEnGrado}. Se
+	 * calcula siempre, lo lea la familia o el panel (revisión A1: el propietario o responsable que además es familia y la
+	 * vista previa de la gestión ven lo mismo que la familia). Si el cálculo falla, los deportes salen igual, sin esos
+	 * dos campos.
 	 */
 	@GetMapping("/{id}/deportes")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_USER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoComoFamiliaOSede(#id)")
@@ -1027,8 +1026,15 @@ public class AlumnoController {
 			List<com.taemoi.project.dtos.AlumnoDeporteDTO> deportesDTO = deportes.stream()
 					.map(com.taemoi.project.dtos.AlumnoDeporteDTO::deAlumnoDeporte)
 					.collect(Collectors.toList());
-			if (!acceso.alumnoEnSede(id, "LEER")) {
+			try {
 				conTiempoEnGrado(deportes, deportesDTO);
+			} catch (RuntimeException e) {
+				// Un fallo del cálculo no deja a nadie sin sus deportes: salen sin el tiempo en el grado (ninguno a medias).
+				logger.error("Error al calcular el tiempo en el grado de los deportes del alumno {}", id, e);
+				for (com.taemoi.project.dtos.AlumnoDeporteDTO dto : deportesDTO) {
+					dto.setCumpleTiempo(null);
+					dto.setMesesParaCumplirTiempo(null);
+				}
 			}
 			return ResponseEntity.ok(deportesDTO);
 		} catch (Exception e) {

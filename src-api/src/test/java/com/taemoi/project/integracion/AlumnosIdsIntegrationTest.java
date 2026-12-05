@@ -176,13 +176,23 @@ class AlumnosIdsIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(fichas.size(), pagina.size());
 		int conDeportes = 0;
 		for (JsonNode alumno : pagina) {
-			JsonNode individual = leer("/api/alumnos/" + alumno.get("id").asLong() + "/deportes", tokenAdministrador);
-			// cumpleTiempo solo lo trae el listado paginado: fuera de él, el resto debe coincidir.
+			JsonNode individual = leer("/api/alumnos/" + alumno.get("id").asLong() + "/deportes", tokenAdministrador)
+					.deepCopy();
+			// El listado trae cumpleTiempo en todos (true o false); la petición individual, cumpleTiempo y
+			// mesesParaCumplirTiempo solo donde se puede medir (revisión A1: también para el panel). Donde los dos lo
+			// traen, el mismo valor; quitados, el resto debe coincidir.
 			JsonNode deportes = alumno.get("deportes").deepCopy();
-			deportes.forEach(d -> {
+			for (int j = 0; j < deportes.size() && j < individual.size(); j++) {
+				JsonNode d = deportes.get(j);
+				JsonNode ind = individual.get(j);
 				assertTrue(d.get("cumpleTiempo").isBoolean(), "cumpleTiempo en el listado: " + d);
+				if (ind.has("cumpleTiempo")) {
+					assertEquals(d.get("cumpleTiempo"), ind.get("cumpleTiempo"), "misma regla: " + d + " / " + ind);
+				}
 				((com.fasterxml.jackson.databind.node.ObjectNode) d).remove("cumpleTiempo");
-			});
+				((com.fasterxml.jackson.databind.node.ObjectNode) ind).remove("cumpleTiempo");
+				((com.fasterxml.jackson.databind.node.ObjectNode) ind).remove("mesesParaCumplirTiempo");
+			}
 			assertEquals(individual, deportes, "alumno " + alumno.get("id"));
 			conDeportes += individual.size() > 0 ? 1 : 0;
 		}

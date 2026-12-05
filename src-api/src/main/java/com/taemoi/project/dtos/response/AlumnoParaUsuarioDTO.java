@@ -17,7 +17,8 @@ public class AlumnoParaUsuarioDTO {
 	/**
 	 * Área de familias (fase 3, H1): {@code "PROPIO"} o {@code "TUTOR"}, la relación de la cuenta de la sesión con la
 	 * ficha ({@code usuario_alumno} en la escuela activa). Solo en la lista de la cuenta; si la cuenta ve la ficha sin
-	 * fila (por el email, en la escuela con comportamiento heredado), no sale.
+	 * fila (por el email, en la escuela con comportamiento heredado), se deduce por edad (regla D7: 18 años cumplidos →
+	 * {@code PROPIO}; si no, {@code TUTOR}).
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	private String relacion;
@@ -79,7 +80,7 @@ public class AlumnoParaUsuarioDTO {
 
 	/**
 	 * Para la lista de la cuenta ({@code GET /api/auth/user/alumnos}): lo de {@link #deAlumno} más el género de la
-	 * ficha y la relación de la cuenta con ella ({@code null} si no hay fila).
+	 * ficha y la relación de la cuenta con ella (la de la fila o, sin fila, la deducida por edad; {@code null}, no sale).
 	 */
 	public static AlumnoParaUsuarioDTO paraLaCuenta(Alumno alumno, RelacionUsuarioAlumno relacion) {
 		AlumnoParaUsuarioDTO dto = deAlumno(alumno);

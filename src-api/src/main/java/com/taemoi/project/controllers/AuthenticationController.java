@@ -403,7 +403,9 @@ public class AuthenticationController {
 	 * (p. ej. hermanos). Regla única de {@link AccesoFamiliaService}, para cualquier rol.
 	 *
 	 * <p>Área de familias (fase 3, H3 y H1): cada ficha lleva {@code genero} y la {@code relacion} de la cuenta con ella
-	 * (sus filas de {@code usuario_alumno} en la escuela activa); solo de las fichas que ya ve.
+	 * (sus filas de {@code usuario_alumno} en la escuela activa); solo de las fichas que ya ve. Si la ve sin fila (solo
+	 * por el email, en la escuela con comportamiento heredado), la relación se deduce por edad con la regla D7
+	 * ({@link VinculoFamiliaService#relacionPorEdad}); con fila, manda la fila.
 	 *
 	 * @return Lista de DTOs con información de todos los alumnos.
 	 */
@@ -418,7 +420,11 @@ public class AuthenticationController {
 
 		// Convertir a DTOs
 		List<AlumnoParaUsuarioDTO> alumnosDTO = alumnos.stream()
-				.map(alumno -> AlumnoParaUsuarioDTO.paraLaCuenta(alumno, relaciones.get(alumno.getId())))
+				.map(alumno -> {
+					com.taemoi.project.entities.RelacionUsuarioAlumno relacion = relaciones.get(alumno.getId());
+					return AlumnoParaUsuarioDTO.paraLaCuenta(alumno,
+							relacion != null ? relacion : vinculoFamilia.relacionPorEdad(alumno));
+				})
 				.collect(java.util.stream.Collectors.toList());
 
 		return ResponseEntity.ok(alumnosDTO);
