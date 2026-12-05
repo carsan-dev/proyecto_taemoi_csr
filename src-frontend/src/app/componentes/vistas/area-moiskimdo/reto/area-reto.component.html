@@ -152,7 +152,9 @@
                         </ol>
                         @if (c.propiaFuera; as f) {
                           <div class="mi-puesto">
-                            <p class="mi-puesto-titulo">{{ c.tituloPropiaFuera }}</p>
+                            @if (c.tituloPropiaFuera) {
+                              <p class="mi-puesto-titulo">{{ c.tituloPropiaFuera }}</p>
+                            }
                             <ng-container [ngTemplateOutlet]="fila" [ngTemplateOutletContext]="{ $implicit: f }" />
                           </div>
                         }
@@ -195,7 +197,7 @@
           <text x="22" y="35.6" text-anchor="middle" font-weight="800" font-size="16" fill="#121212">{{ f.posicion }}</text>
         </svg>
         <span class="vh">{{ f.textoMedalla }}</span>
-      } @else {
+      } @else if (f.posicion !== null) {
         <span class="num">{{ f.posicion }}<small>.º</small></span><span class="vh">.</span>
       }
     </span>

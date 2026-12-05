@@ -85,6 +85,40 @@ describe('Área de Moiskimdo · clasificación del reto', () => {
     expect(propia.tituloPropiaFuera).toBe('Tu puesto: 14.º');
   });
 
+  it('con 0 sigue en la lista pero sin puesto ni medalla; 1 día y el resto a 0: solo el primero, con oro', () => {
+    const datos = semana([[1, 'Alba Ortega', 1], [2, 'Marcos Díaz', 0], [3, 'Sara Molina', 0], [4, 'Iván Torres', 0]], 9);
+    const v = vistaClasificacion(datos, 'semana', FAMILIA_HUGO);
+    expect(v.filas.length).toBe(4);
+    expect(v.filas.map((f) => [f.posicion, f.ordinal, f.medalla, f.textoMedalla])).toEqual([
+      [1, '1.º', 'oro', '1.º, oro.'],
+      [null, null, null, null],
+      [null, null, null, null],
+      [null, null, null, null],
+    ]);
+    expect(v.filas.map((f) => f.cifra)).toEqual([1, 0, 0, 0]);
+  });
+
+  it('empate real a 3: mismo puesto y medalla', () => {
+    const datos = semana([[1, 'Alba', 3], [1, 'Marcos', 3], [1, 'Sara', 3], [4, 'Iván', 0]], 4);
+    const v = vistaClasificacion(datos, 'semana', FAMILIA_HUGO);
+    expect(v.filas.map((f) => [f.ordinal, f.medalla])).toEqual([['1.º', 'oro'], ['1.º', 'oro'], ['1.º', 'oro'], [null, null]]);
+  });
+
+  it('todos a 0: ninguno con puesto, vacía y sin ánimo', () => {
+    const v = vistaClasificacion(semana([[1, 'Alba', 0], [1, 'Marcos', 0]], 2), 'semana', FAMILIA_HUGO);
+    expect(v.vacia).toBeTrue();
+    expect(v.filas.every((f) => f.posicion === null && f.medalla === null)).toBeTrue();
+    expect(v.animo).toBeNull();
+  });
+
+  it('quien mira tiene 0 y está fuera del top: sin puesto, sin título y sin «¡Vas…!»', () => {
+    const datos = semana([[1, 'Alba', 4]], 9, { posicion: 2, alias: 'Hugo', diasCompletados: 0, diasParaSuperarSiguiente: null });
+    const v = vistaClasificacion(datos, 'semana', FAMILIA_HUGO);
+    expect(v.propiaFuera).toEqual(jasmine.objectContaining({ posicion: null, ordinal: null, cifra: 0, esPropia: true }));
+    expect(v.tituloPropiaFuera).toBeNull();
+    expect(v.animo).toBeNull();
+  });
+
   it('estado «primero»: «¡Vas el primero!» / «¡Vas la primera!»', () => {
     const datos = semana([[1, 'Hugo García', 4, true], [2, 'Alba Ortega', 3]], 2, {
       posicion: 1,

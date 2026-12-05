@@ -17,10 +17,11 @@ export const FILAS_CLASIFICACION = 5;
 const MEDALLAS: Record<number, Medalla> = { 1: 'oro', 2: 'plata', 3: 'bronce' };
 
 export interface FilaClasificacion {
-  posicion: number;
-  /** «14.º». */
-  ordinal: string;
-  /** Del 1.º al 3.º; desde el 4.º, `null` (se pinta el número). */
+  /** Puesto de la API; `null` con cifra 0 (quien no ha hecho nada sale en la lista, pero sin puesto ni medalla). */
+  posicion: number | null;
+  /** «14.º»; `null` sin puesto. */
+  ordinal: string | null;
+  /** Del 1.º al 3.º; desde el 4.º o sin puesto, `null` (se pinta el número, si hay). */
   medalla: Medalla | null;
   /** Texto oculto junto a la medalla: «1.º, oro.». */
   textoMedalla: string | null;
@@ -68,13 +69,15 @@ export function etiquetaPropia(quien: QuienMira): string {
   return quien.esFamilia ? quien.nombreAlumno : 'Tú';
 }
 
-function fila(posicion: number, alias: string, cifra: number, esPropia: boolean): FilaClasificacion {
-  const medalla = MEDALLAS[posicion] ?? null;
+function fila(posicionApi: number, alias: string, cifra: number, esPropia: boolean): FilaClasificacion {
+  // Los puestos y las medallas son solo de quienes tienen más de 0.
+  const posicion = cifra > 0 ? posicionApi : null;
+  const medalla = posicion === null ? null : (MEDALLAS[posicion] ?? null);
   return {
     posicion,
-    ordinal: ordinal(posicion),
+    ordinal: posicion === null ? null : ordinal(posicion),
     medalla,
-    textoMedalla: medalla ? `${ordinal(posicion)}, ${medalla}.` : null,
+    textoMedalla: medalla && posicion !== null ? `${ordinal(posicion)}, ${medalla}.` : null,
     alias,
     cifra,
     unidad: segunCuenta(cifra, 'día', 'días'),
@@ -113,6 +116,7 @@ export function vistaClasificacion(
   if (vacia) {
     animo = null;
   } else if (propia && propia.posicion === 1) {
+    // Con 0 la fila propia no tiene puesto: no hay «¡Vas…!».
     animo = segunGenero(quien.genero, '¡Vas el primero!', '¡Vas la primera!', '¡Vas en cabeza!');
   } else if (propia && mi?.diasParaSuperarSiguiente && mi.diasParaSuperarSiguiente > 0) {
     const n = mi.diasParaSuperarSiguiente;
@@ -126,10 +130,10 @@ export function vistaClasificacion(
     filas,
     vacia,
     propiaFuera,
-    tituloPropiaFuera: propiaFuera
+    tituloPropiaFuera: propiaFuera && propiaFuera.ordinal !== null
       ? quien.esFamilia
-        ? `Puesto de ${quien.nombreAlumno}: ${ordinal(propiaFuera.posicion)}`
-        : `Tu puesto: ${ordinal(propiaFuera.posicion)}`
+        ? `Puesto de ${quien.nombreAlumno}: ${propiaFuera.ordinal}`
+        : `Tu puesto: ${propiaFuera.ordinal}`
       : null,
     animo,
     contador: !vacia && total > filas.length ? `Viendo los ${filas.length} primeros de ${total}` : null,
