@@ -73,9 +73,9 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(texto('h1')).toBe('Kickboxing Light en Umbrete, Aljarafe');
       expect(texto('.entrada')).toBe("Cardio y técnica. Entrena con seguridad en Club Moi's Kim Do.");
       const img = el().querySelector<HTMLImageElement>('.foto-cabeza img')!;
-      expect(img.getAttribute('src')).toBe('assets/media/kickboxing_banner.webp');
-      expect(img.getAttribute('width')).toBe('3654');
-      expect(img.getAttribute('height')).toBe('2252');
+      expect(img.getAttribute('src')).toBe('assets/media/kickboxing_grupo.webp');
+      expect(img.getAttribute('width')).toBe('1280');
+      expect(img.getAttribute('height')).toBe('960');
       expect(img.getAttribute('loading')).toBeNull();
       expect(texto('.foto-cabeza figcaption')).toBe('Entrenamiento seguro y dinámico');
     });
