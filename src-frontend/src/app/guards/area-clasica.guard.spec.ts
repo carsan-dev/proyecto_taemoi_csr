@@ -1,9 +1,13 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CanMatchFn, Router, UrlTree } from '@angular/router';
-import { NEVER, Observable, Subject, firstValueFrom, isObservable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, Subject, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 
+import { environment } from '../../environments/environment';
 import { Catalogo } from '../features/catalogo/catalogo.models';
 import { CatalogoService } from '../features/catalogo/catalogo.service';
+import { CATALOGO_SEGUNDA_ESCUELA, CATALOGO_TAEMOI } from '../features/catalogo/testing/catalogo.fixtures';
 import { AuthenticationService } from '../servicios/authentication/authentication.service';
 import { ponerMetaWebPlantilla } from '../testing/meta-web-plantilla';
 import { ESPERA_MAXIMA_AREA_CLASICA_MS, areaClasicaGuard } from './area-clasica.guard';
@@ -190,4 +194,92 @@ describe('areaClasicaGuard (área de usuario: clásica o la nueva de Moiskimdo)'
       expect(evaluar().valor).toBeTrue();
     }));
   });
+});
+
+describe('areaClasicaGuard con el CatalogoService real (petición HTTP, sesión y espera máxima)', () => {
+  const URL_CATALOGO = `${environment.apiUrl}/catalogo`;
+  let logueado: BehaviorSubject<boolean>;
+  let email: BehaviorSubject<string | null>;
+  let http: HttpTestingController;
+  /** Id de la navegación en curso: cada `evaluar` de una navegación nueva lo cambia. */
+  let idNavegacion: number;
+
+  beforeEach(() => {
+    logueado = new BehaviorSubject<boolean>(true);
+    email = new BehaviorSubject<string | null>('a@moiskimdo.test');
+    idNavegacion = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthenticationService, useValue: { usuarioLogueadoCambio: logueado, emailCambio: email } },
+        { provide: Router, useValue: { currentNavigation: () => ({ id: idNavegacion }) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    // Al crearse, el servicio vigila la sesión y precarga el catálogo de la cuenta abierta.
+    TestBed.inject(CatalogoService);
+  });
+
+  afterEach(() => http.verify());
+
+  /** Evalúa el guard en una navegación nueva y apunta su valor cuando llegue. */
+  function evaluar(): { valor: unknown } {
+    idNavegacion++;
+    const salida: { valor: unknown } = { valor: 'pendiente' };
+    const r = TestBed.runInInjectionContext(() => areaClasicaGuard({ path: 'userpage' }, []));
+    if (isObservable(r)) {
+      r.subscribe((v) => (salida.valor = v));
+    } else {
+      salida.valor = r;
+    }
+    return salida;
+  }
+
+  it('petición en vuelo de A (Moiskimdo), cierre de sesión y entra B de otra escuela: B decide el área clásica', fakeAsync(() => {
+    const deA = evaluar();
+    expect(deA.valor).toBe('pendiente');
+
+    logueado.next(false);
+    email.next(null);
+    logueado.next(true);
+    email.next('b@otra-escuela.test');
+    const [peticionA, peticionB] = http.match(URL_CATALOGO);
+    expect(peticionB).withContext('la entrada de B pide su propio catálogo').toBeDefined();
+
+    const deB = evaluar();
+    // Contesta tarde la petición de A: no decide por B.
+    peticionA.flush(CATALOGO_TAEMOI);
+    expect(deB.valor).toBe('pendiente');
+    peticionB.flush(CATALOGO_SEGUNDA_ESCUELA);
+    expect(deB.valor).toBeTrue();
+    expect(evaluar().valor).toBeTrue();
+  }));
+
+  it('catálogo colgado: área clásica a la espera máxima; cuando por fin contesta Moiskimdo, la navegación siguiente decide la nueva', fakeAsync(() => {
+    const colgada = http.expectOne(URL_CATALOGO);
+    const primera = evaluar();
+    tick(ESPERA_MAXIMA_AREA_CLASICA_MS - 1);
+    expect(primera.valor).toBe('pendiente');
+    tick(1);
+    expect(primera.valor).toBeTrue();
+    // Misma petición aún colgada: la misma decisión, sin volver a esperar.
+    expect(evaluar().valor).toBeTrue();
+
+    colgada.flush(CATALOGO_TAEMOI);
+    expect(evaluar().valor).toBeFalse();
+  }));
+
+  it('con el catálogo en error no se queda pegada: la navegación siguiente vuelve a pedirlo', fakeAsync(() => {
+    http.expectOne(URL_CATALOGO).flush('error', { status: 500, statusText: 'Server Error' });
+
+    const conError = evaluar();
+    http.expectOne(URL_CATALOGO).flush('error', { status: 500, statusText: 'Server Error' });
+    expect(conError.valor).toBeTrue();
+
+    const siguiente = evaluar();
+    expect(siguiente.valor).toBe('pendiente');
+    http.expectOne(URL_CATALOGO).flush(CATALOGO_TAEMOI);
+    expect(siguiente.valor).toBeFalse();
+  }));
 });
