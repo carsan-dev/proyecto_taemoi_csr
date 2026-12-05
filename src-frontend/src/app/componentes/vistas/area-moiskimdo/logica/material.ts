@@ -28,7 +28,7 @@ export interface FilaMaterial {
   titulo: string;
   /** `p.doc-tipo`: «PDF», «Vídeo», «PDF · Solo se puede ver aquí». */
   tipoTexto: string;
-  /** Temario: «Ver» y «Descargar»; vídeos y apoyo: solo «Ver» (decisión del propietario 05/12). */
+  /** Temario: «Ver» (si se puede previsualizar) y «Descargar»; vídeos y apoyo: solo «Ver» (decisión del propietario 05/12); sin forma de verse, ninguna. */
   acciones: readonly AccionMaterial[];
   /** URL para verlo en el visor (documento o vídeo). */
   urlVer: string | null;
@@ -46,6 +46,17 @@ export interface GrupoMaterial {
 
 const ACCIONES_TEMARIO: readonly AccionMaterial[] = ['ver', 'descargar'];
 const ACCIONES_VER: readonly AccionMaterial[] = ['ver'];
+const ACCIONES_DESCARGAR: readonly AccionMaterial[] = ['descargar'];
+const SIN_ACCIONES: readonly AccionMaterial[] = [];
+
+function esPdf(d: MaterialExamenDocumentoDTO): boolean {
+  return (d.mimeType ?? '').toLowerCase().includes('pdf') || (d.fileName ?? '').toLowerCase().endsWith('.pdf');
+}
+
+/** ¿Se puede ver en el visor? Igual que `puedeMostrarDocumentoEnVisorIntegrado` de la vista vieja. */
+function sePuedeVer(d: MaterialExamenDocumentoDTO): boolean {
+  return !!d.previewable && !!d.openUrl && esPdf(d);
+}
 
 /** ¿Es el temario? (`esDocumentoPrincipal` de la vista vieja). */
 export function esDocumentoPrincipal(documento: MaterialExamenDocumentoDTO | null | undefined): boolean {
@@ -90,13 +101,14 @@ export function filasMaterial(
   // Temario.
   if (documentos.length > 0) {
     for (const d of documentos.filter(esDocumentoPrincipal)) {
+      const ver = sePuedeVer(d);
       filas.push({
         grupo: GRUPO_TEMARIO,
         tipo: 'temario',
         titulo,
         tipoTexto: tipoLegible(d.mimeType, d.fileName),
-        acciones: ACCIONES_TEMARIO,
-        urlVer: d.openUrl || d.downloadUrl || null,
+        acciones: ver ? ACCIONES_TEMARIO : ACCIONES_DESCARGAR,
+        urlVer: ver ? d.openUrl : null,
         urlDescargar: d.downloadUrl || d.openUrl || null,
         documento: d,
       });
@@ -120,13 +132,14 @@ export function filasMaterial(
 
   // Material de apoyo: los demás documentos; solo se ven en el visor.
   for (const d of documentos.filter((doc) => !esDocumentoPrincipal(doc))) {
+    const ver = sePuedeVer(d);
     filas.push({
       grupo: GRUPO_APOYO,
       tipo: 'apoyo',
       titulo: d.title?.trim() || tituloDesdeArchivo(d.fileName || '') || 'Documento',
       tipoTexto: `${tipoLegible(d.mimeType, d.fileName)} · Solo se puede ver aquí`,
-      acciones: ACCIONES_VER,
-      urlVer: d.openUrl || null,
+      acciones: ver ? ACCIONES_VER : SIN_ACCIONES,
+      urlVer: ver ? d.openUrl : null,
       urlDescargar: null,
       documento: d,
     });

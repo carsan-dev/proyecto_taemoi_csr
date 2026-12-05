@@ -130,7 +130,7 @@ describe('Área de Moiskimdo · cinturón dibujado', () => {
     expect(banda.some((e) => e.atributos['fill'] === '#CCCCCC')).toBeTrue();
   });
 
-  it('halo: claros sí, oscuros no', () => {
+  it('halo: los oscuros sí, los claros no', () => {
     expect(necesitaHalo('#000000')).toBeTrue();
     expect(necesitaHalo('#008000')).toBeFalse();
     expect(necesitaHalo('#FFFF00')).toBeFalse();

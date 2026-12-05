@@ -28,7 +28,7 @@ function normalizarTexto(valor: string | null | undefined): string {
     .toString()
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .trim();
 }
 

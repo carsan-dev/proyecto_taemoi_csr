@@ -118,6 +118,13 @@ describe('Área de Moiskimdo · clasificación del reto', () => {
     expect(vistaClasificacion(semana([[1, 'Alba', 1]], 1), 'semana', FAMILIA_HUGO).vacia).toBeFalse();
   });
 
+  it('vacía: sin ánimo ni contador, y dice a qué pestaña pertenece', () => {
+    const v = vistaClasificacion(semana([[1, 'Alba', 0], [1, 'Hugo', 0, true]], 9), 'semana', FAMILIA_HUGO);
+    expect(v.animo).toBeNull();
+    expect(v.contador).toBeNull();
+    expect(v.periodo).toBe('semana');
+  });
+
   it('solo 5 filas aunque la API mande más', () => {
     const muchas = semana(
       Array.from({ length: 7 }, (_, i) => [i + 1, `A${i}`, 7 - i] as [number, string, number]),

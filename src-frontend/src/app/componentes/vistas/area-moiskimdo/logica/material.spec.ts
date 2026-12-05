@@ -81,6 +81,17 @@ describe('Área de Moiskimdo · material de examen', () => {
     );
   });
 
+  it('sin forma de verse: temario no previsualizable solo descarga; apoyo sin acciones', () => {
+    const noVer = (d: MaterialExamenDocumentoDTO): MaterialExamenDocumentoDTO => ({ ...d, previewable: false });
+    const filas = filasMaterial(
+      material({ documentos: [noVer(doc('Temario', 0, 'temario.pdf')), noVer(doc('Apoyo', 1)), doc('Otro', 2)] }),
+      'Amarillo'
+    );
+    expect(filas[0]).toEqual(jasmine.objectContaining({ acciones: ['descargar'], urlVer: null, urlDescargar: '/d/temario.pdf?download=true' }));
+    expect(filas[1]).toEqual(jasmine.objectContaining({ tipo: 'apoyo', acciones: [], urlVer: null }));
+    expect(filas[2]).toEqual(jasmine.objectContaining({ tipo: 'apoyo', acciones: ['ver'], urlVer: '/d/2_Otro.pdf' }));
+  });
+
   it('tope de 8 contando todos los grupos: «Viendo 8 de 13»', () => {
     const filas = filasMaterial(MUCHOS, 'Amarillo-naranja');
     const visibles = filasVisibles(filas.length, false);

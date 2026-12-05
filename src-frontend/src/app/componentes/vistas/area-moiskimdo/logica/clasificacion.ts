@@ -34,6 +34,8 @@ export interface FilaClasificacion {
 }
 
 export interface VistaClasificacion {
+  /** Pestaña a la que pertenece la vista (para el texto del vacío). */
+  periodo: PeriodoClasificacion;
   /** `p.que-cuenta`. */
   queCuenta: string;
   filas: FilaClasificacion[];
@@ -105,8 +107,12 @@ export function vistaClasificacion(
   const propiaFuera = !propiaEnTop && mi ? fila(mi.posicion, mi.alias, cifraDe(mi), true) : null;
   const propia = propiaEnTop ?? propiaFuera;
 
+  const vacia = filas.length === 0 || filas.every((f) => f.cifra === 0);
+
   let animo: string | null = null;
-  if (propia && propia.posicion === 1) {
+  if (vacia) {
+    animo = null;
+  } else if (propia && propia.posicion === 1) {
     animo = segunGenero(quien.genero, '¡Vas el primero!', '¡Vas la primera!');
   } else if (propia && mi?.diasParaSuperarSiguiente && mi.diasParaSuperarSiguiente > 0) {
     const n = mi.diasParaSuperarSiguiente;
@@ -115,9 +121,10 @@ export function vistaClasificacion(
 
   const total = Number(datos.totalParticipantes ?? 0);
   return {
+    periodo,
     queCuenta: general ? 'La racha más larga de cada uno.' : 'Días con el reto hecho, de lunes a domingo.',
     filas,
-    vacia: filas.length === 0 || filas.every((f) => f.cifra === 0),
+    vacia,
     propiaFuera,
     tituloPropiaFuera: propiaFuera
       ? quien.esFamilia
@@ -125,6 +132,6 @@ export function vistaClasificacion(
         : `Tu puesto: ${ordinal(propiaFuera.posicion)}`
       : null,
     animo,
-    contador: total > filas.length ? `Viendo los ${filas.length} primeros de ${total}` : null,
+    contador: !vacia && total > filas.length ? `Viendo los ${filas.length} primeros de ${total}` : null,
   };
 }
