@@ -204,9 +204,10 @@ legend {
     margin-left: -2px;
   }
   // La marca se dibuja de izquierda a derecha en 180 ms (pieza 4); con movimiento reducido aparece sin dibujarse.
-  @media (prefers-reduced-motion: no-preference) {
-    &[aria-pressed='true'] .marca-pulsado {
-      animation: trazo 180ms $e-entra both;
+  &[aria-pressed='true'] .marca-pulsado {
+    animation: trazo 180ms $e-entra both;
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
     }
   }
   &[aria-pressed='true'] {

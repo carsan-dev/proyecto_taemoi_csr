@@ -276,9 +276,14 @@
     transform: rotate(-16deg);
   }
 }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+.clases-lista a:hover .sello {
+  animation: giro-sello 360ms ease-in-out;
+}
+// Solo con ratón y sin pedir menos movimiento: la referencia al `@keyframes` no puede ir dentro de un `@media`
+// (Angular no la renombra), así que aquí se quita en el resto de casos.
+@media not all and (hover: hover) and (pointer: fine), (prefers-reduced-motion: reduce) {
   .clases-lista a:hover .sello {
-    animation: giro-sello 360ms ease-in-out;
+    animation: none;
   }
 }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {

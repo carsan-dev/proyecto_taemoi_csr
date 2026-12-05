@@ -115,27 +115,29 @@
     background-color: rgba(18, 18, 18, 0);
   }
 }
+// Una sola animación para las dos formas: en escritorio cambian las variables (la referencia al `@keyframes` no puede
+// ir dentro de un `@media`: Angular no la renombra y la animación no correría).
 @keyframes hoja-sube {
   from {
-    transform: translateY(100%);
+    opacity: var(--ayuda-entra-opacidad, 1);
+    transform: var(--ayuda-entra-transform, translateY(100%));
   }
 }
-@keyframes dialogo-entra {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
+.capa-ayuda.entra {
+  animation: capa-entra 0.2s ease-out;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .capa-ayuda.entra {
-    animation: capa-entra 0.2s ease-out;
-  }
+.capa-ayuda.entra .ayuda {
+  animation: hoja-sube 0.2s $e-entra;
+}
+@media (min-width: $bp-tablet) {
   .capa-ayuda.entra .ayuda {
-    animation: hoja-sube 0.2s $e-entra;
+    --ayuda-entra-opacidad: 0;
+    --ayuda-entra-transform: translateY(8px) scale(0.98);
   }
-  @media (min-width: $bp-tablet) {
-    .capa-ayuda.entra .ayuda {
-      animation-name: dialogo-entra;
-    }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capa-ayuda.entra,
+  .capa-ayuda.entra .ayuda {
+    animation: none;
   }
 }

@@ -70,12 +70,6 @@
     visibility: hidden;
   }
 }
-@keyframes aviso-funde {
-  from {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
 :host-context(.escaparate-web) .aviso-cookies {
   --alto-barra: 0px;
   animation: aviso-sube 280ms $e-entra backwards;
@@ -101,13 +95,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :host-context(.escaparate-web) .aviso-cookies {
-    animation: aviso-funde 100ms linear backwards !important;
+    animation: none !important;
     transition: opacity 100ms linear !important;
-    &.con-retraso {
-      animation-delay: 400ms !important;
-    }
     &.saliendo {
-      animation: none !important;
       transform: none;
     }
   }

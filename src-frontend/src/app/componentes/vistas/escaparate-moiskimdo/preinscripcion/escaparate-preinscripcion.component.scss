@@ -504,9 +504,12 @@
     transform: translateY(0);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+app-escaparate-hoja.cuelga .maki-salta {
+  animation: maki-salta 400ms 440ms both;
+}
+@media (prefers-reduced-motion: reduce) {
   app-escaparate-hoja.cuelga .maki-salta {
-    animation: maki-salta 400ms 440ms both;
+    animation: none;
   }
 }
 

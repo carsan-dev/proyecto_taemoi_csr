@@ -450,8 +450,11 @@
     transform: translateY(6px);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+.aparece {
+  animation: aparece 0.24s $e-entra;
+}
+@media (prefers-reduced-motion: reduce) {
   .aparece {
-    animation: aparece 0.24s $e-entra;
+    animation: none;
   }
 }

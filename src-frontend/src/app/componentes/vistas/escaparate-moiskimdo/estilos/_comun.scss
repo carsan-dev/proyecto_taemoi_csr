@@ -508,7 +508,8 @@ $loseta-contorno: 'M0 0l14.4 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l9.6 0q
 
 // Error de un campo (boceto «fase2-movimiento», pieza 6): al aparecer baja 6 px con un fundido en 160 ms; si ya estaba,
 // no se repite (la animación arranca solo cuando el error entra o deja de estar `hidden`). Sin sacudidas. Con
-// movimiento reducido, solo el fundido en 100 ms (más específico que `sin-movimiento`, que lo quita todo).
+// movimiento reducido, quieto (`sin-movimiento` lo quita todo). La referencia al `@keyframes` va fuera de `@media`:
+// Angular no renombra las de dentro y la animación no correría.
 @mixin error-aparece($selector: '.error') {
   @keyframes error-baja {
     from {
@@ -516,19 +517,12 @@ $loseta-contorno: 'M0 0l14.4 0q1.1 0 .77-1.05l-.75-2.4q-.33-1.05 .77-1.05l9.6 0q
       transform: translateY(-6px);
     }
   }
-  @keyframes error-funde {
-    from {
-      opacity: 0;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    #{$selector} {
-      animation: error-baja 160ms $e-entra both;
-    }
+  #{$selector} {
+    animation: error-baja 160ms $e-entra both;
   }
   @media (prefers-reduced-motion: reduce) {
     #{$selector} {
-      animation: error-funde 100ms linear both !important;
+      animation: none;
     }
   }
 }

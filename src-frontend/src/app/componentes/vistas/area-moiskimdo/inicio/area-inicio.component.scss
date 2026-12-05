@@ -490,9 +490,12 @@
 
 // ───────── Movimiento ─────────
 // Maki salta una vez al marcar «Hecho»; quieta con movimiento reducido (y todo lo demás, por `sin-movimiento`).
-@media (prefers-reduced-motion: no-preference) {
+.maki-reto.celebra {
+  animation: celebra 0.7s $e-entra 1;
+}
+@media (prefers-reduced-motion: reduce) {
   .maki-reto.celebra {
-    animation: celebra 0.7s $e-entra 1;
+    animation: none;
   }
 }
 @keyframes celebra {

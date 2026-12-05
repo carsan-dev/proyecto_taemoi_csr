@@ -67,9 +67,12 @@ ul {
     transform: rotate(-6deg);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+app-escaparate-hoja.cuelga .maki-buscar {
+  animation: buscar 700ms ease-in-out 300ms both;
+}
+@media (prefers-reduced-motion: reduce) {
   app-escaparate-hoja.cuelga .maki-buscar {
-    animation: buscar 700ms ease-in-out 300ms both;
+    animation: none;
   }
 }
 
