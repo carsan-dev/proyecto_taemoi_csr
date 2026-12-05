@@ -502,14 +502,18 @@ describe('escaparate-puerta.animacion', () => {
       expect(estadoTexto(0.05).titular.junta).toBeGreaterThan(0);
       expect(estadoTexto(0.05).titular.junta).toBeLessThan(1);
       expect(estadoTexto(0.05).titular.opacidad).withContext('se lee mientras se junta').toBeGreaterThan(0.5);
-      expect(estadoTexto(0.1).titular.junta).toBe(1);
-      expect(estadoTexto(0.1).titular.escala).toBeCloseTo(1.12, 5);
+      expect(estadoTexto(0.15).titular.junta).toBe(1);
+      expect(estadoTexto(0.15).titular.escala).toBeCloseTo(1.12, 5);
       expect(estadoTexto(1).titular).toEqual(jasmine.objectContaining({ junta: 1, escala: 1.12 }));
     });
 
     it('«PASA AL TATAMI.» se lee junta y entera, a opacidad 1, durante un tramo claro antes de irse', () => {
-      expect(FIN_JUNTA_TITULAR).toBe(0.1);
-      expect(INICIO_SALIDA_TITULAR - FIN_JUNTA_TITULAR).withContext('tramo quieto, junta y entera').toBeGreaterThanOrEqual(0.05);
+      // Boceto: se junta en el 36 % del recorrido, queda quieto hasta el 40 % y sale hasta el 62 %; escalado a 0,26.
+      expect(FIN_JUNTA_TITULAR).toBe(0.15);
+      expect(FIN_SALIDA_TITULAR).toBe(0.26);
+      expect(FIN_JUNTA_TITULAR / FIN_SALIDA_TITULAR).toBeCloseTo(0.36 / 0.62, 1);
+      expect(INICIO_SALIDA_TITULAR / FIN_SALIDA_TITULAR).toBeCloseTo(0.4 / 0.62, 1);
+      expect(INICIO_SALIDA_TITULAR - FIN_JUNTA_TITULAR).withContext('tramo quieto, junta y entera').toBeGreaterThanOrEqual(0.02);
       for (let i = Math.round(FIN_JUNTA_TITULAR * 100); i <= Math.round(INICIO_SALIDA_TITULAR * 100); i++) {
         const p = i / 100;
         expect(estadoTexto(p).titular).withContext(`p ${p}`).toEqual({ opacidad: 1, desplazamiento: 0, junta: 1, escala: 1.12 });

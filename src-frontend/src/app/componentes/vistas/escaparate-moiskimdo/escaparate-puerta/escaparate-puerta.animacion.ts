@@ -523,13 +523,14 @@ export function tramo(p: number, a: number, b: number): number {
   return suavizar(recortar((p - a) / (b - a)));
 }
 
-/** Progreso en el que las letras del titular ya están juntas. */
-export const FIN_JUNTA_TITULAR = 0.1;
 /**
- * Tramo en el que el titular se va (sube y se funde). Como en el boceto (juntar, quieto, irse), empieza cuando las
- * letras ya llevan un rato juntas: entre 0,1 y 0,16 la frase se lee entera, junta y a opacidad 1.
+ * «PASA AL TATAMI.» sigue los tramos del boceto «fase2-texto-animado» (pestaña «Scroll de la home»): juntarse en el
+ * 36 % de su recorrido, quedarse quieto hasta el 40 % y salir entre el 40 % y el 62 %. En la web el titular ha de estar
+ * fuera al 0,26 del recorrido de la puerta, así que los tres tramos se escalan por 0,26 / 0,62 (0,15, 0,17 y 0,26).
  */
-export const INICIO_SALIDA_TITULAR = 0.16;
+export const FIN_JUNTA_TITULAR = 0.15;
+/** La salida (sube y se funde) empieza cuando las letras ya llevan un rato juntas y a opacidad 1. */
+export const INICIO_SALIDA_TITULAR = 0.17;
 export const FIN_SALIDA_TITULAR = 0.26;
 /** Lo que crece el titular al juntarse. */
 export const CRECE_TITULAR = 0.12;

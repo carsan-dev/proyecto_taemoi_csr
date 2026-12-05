@@ -61,8 +61,9 @@
 // ───────── En la web (boceto «fase2-movimiento», pieza 8) ─────────
 // Lo que se fija abajo entra desde abajo y sale por donde entró: la primera vez espera 400 ms para no competir con la
 // página y sube 24 px con un fundido en 280 ms; al elegir baja y se desvanece en 160 ms. Con la barra «Pide tu clase
-// gratis» a la vista sube 74 px con `translate` en 200 ms (ya no se anima `bottom`). Con movimiento reducido, solo
-// fundidos de 100 ms. Fuera de la web (acceso, área de usuarios) todo sigue como arriba.
+// gratis» a la vista sube 74 px con `translate` en 200 ms (ya no se anima `bottom`). Con movimiento reducido no hay
+// animaciones: el aviso se muestra en su estado final directo (solo queda una transición de opacidad de 100 ms en el
+// contenedor). Fuera de la web (acceso, área de usuarios) todo sigue como arriba.
 @keyframes aviso-sube {
   from {
     opacity: 0;

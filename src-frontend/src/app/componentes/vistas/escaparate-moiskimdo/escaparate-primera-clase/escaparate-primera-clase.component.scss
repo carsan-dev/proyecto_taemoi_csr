@@ -38,6 +38,10 @@
     color: #fff;
     transform: rotate(-5deg);
   }
+  // La caja mide lo que su texto (dos líneas fijas con el salto del HTML): el recorte que la escribe no recorre hueco vacío.
+  .mano {
+    width: max-content;
+  }
 }
 // Flecha a mano de Maki hacia las notas (boceto «fase2-texto-animado»): se dibuja en 360 ms la primera vez que se ve.
 // Solo en escritorio, con las notas a la derecha: en móvil las notas van debajo y la flecha no señalaría nada.
