@@ -182,12 +182,21 @@ export const routes: Routes = [
   },
   {
     path: 'eventos',
-    data: { seo: SEO_ROUTES.eventos },
-    loadComponent: () => import('./componentes/vistas/eventos/eventos.component').then(m => m.EventosComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.eventos, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/eventos/escaparate-eventos.component').then(
+        (m) => m.EscaparateEventosComponent
+      ),
   },
   {
     path: 'eventos/:eventoId',
-    loadComponent: () => import('./componentes/vistas/eventos/evento-detalle/evento-detalle.component').then(m => m.EventoDetalleComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/eventos/escaparate-evento.component').then(
+        (m) => m.EscaparateEventoComponent
+      ),
   },
   {
     path: 'contacto',

@@ -1,0 +1,52 @@
+<div
+  #dialogo
+  class="visor"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="etiqueta()"
+  (touchstart)="alEmpezarToque($event)"
+  (touchend)="alTerminarToque($event)"
+>
+  <div class="visor-barra">
+    <span class="visor-contador" aria-live="polite">{{ contador() }}</span>
+    <p class="visor-titulo">{{ titulo() }}</p>
+    <button #botonCerrar type="button" class="visor-boton" aria-label="Cerrar el visor" (click)="cerrar.emit()">
+      <svg class="icono" appIconoEvento="cerrar"></svg>
+    </button>
+  </div>
+
+  <div class="visor-escenario" (click)="alPulsarEscenario($event)">
+    <!-- La clave reinicia la entrada de cada foto. -->
+    @for (url of [urlActual()]; track url) {
+      <img class="visor-img" [src]="url" [alt]="actual()?.alt ?? ''" decoding="async" />
+    }
+  </div>
+
+  <div class="visor-pie">
+    <button
+      type="button"
+      class="visor-boton"
+      aria-label="Foto anterior"
+      [hidden]="!varias() || !hayAnterior()"
+      (click)="anterior()"
+    >
+      <svg class="icono" appIconoEvento="izquierda"></svg>
+    </button>
+    <span class="visor-contador" aria-hidden="true">{{ contador() }}</span>
+    <button
+      type="button"
+      class="visor-boton"
+      aria-label="Foto siguiente"
+      [hidden]="!varias() || !haySiguiente()"
+      (click)="siguiente()"
+    >
+      <svg class="icono" appIconoEvento="derecha"></svg>
+    </button>
+  </div>
+
+  <div class="visor-precarga" aria-hidden="true">
+    @for (url of vecinas(); track url) {
+      <img [src]="url" alt="" decoding="async" />
+    }
+  </div>
+</div>
