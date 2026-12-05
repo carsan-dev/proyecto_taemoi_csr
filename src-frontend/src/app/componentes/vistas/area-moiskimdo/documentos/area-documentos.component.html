@@ -8,7 +8,103 @@
   </app-area-cabeza>
   <div class="contenido">
     <div class="envoltorio">
-      <app-escaparate-hoja />
+      <div class="hoja-docs" [class.aparece]="animarHoja() === 'a'" [class.aparece-otra]="animarHoja() === 'b'">
+        @switch (vista()) {
+          @case ('cargando') {
+            <app-area-cargando texto="Cargando tus documentos…">
+              <app-escaparate-hoja>
+                <div class="esq-docs" aria-hidden="true">
+                  @for (n of [1, 2, 3]; track n) {
+                    <div class="esq-fila"><span class="esq cuadro"></span><span class="esq l"></span><span class="esq l corta"></span></div>
+                  }
+                  <div class="esq-fila esq-extra"><span class="esq cuadro"></span><span class="esq l"></span><span class="esq l corta"></span></div>
+                </div>
+              </app-escaparate-hoja>
+            </app-area-cargando>
+          }
+          @case ('error') {
+            <app-area-aviso-maki
+              pose="dudar"
+              titulo="No hemos podido cargar tus documentos."
+              texto="Comprueba tu conexión."
+              textoReintentar="Volver a intentar"
+              (reintentar)="reintentar()"
+            />
+          }
+          @case ('vacio') {
+            <app-area-aviso-maki
+              pose="leer"
+              titulo="Aún no hay documentos."
+              texto="Cuando la escuela te suba alguno, aparecerá aquí."
+            />
+          }
+          @default {
+            <app-escaparate-hoja>
+              <ul class="documentos">
+                @for (fila of filas(); track fila.documento.id) {
+                  <li [class.aparece]="fila.nueva">
+                    <span class="doc-icono" aria-hidden="true" [attr.data-icono]="fila.icono">
+                      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                        @switch (fila.icono) {
+                          @case ('pdf') {
+                            <path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h4" />
+                          }
+                          @case ('imagen') {
+                            <rect x="4" y="4.5" width="16" height="15" rx="2" /><circle cx="9.5" cy="9.5" r="1.8" />
+                            <path d="m4.5 17 5-4.5 3.5 3 2.5-2 4 3.5" />
+                          }
+                          @default {
+                            <path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 12h6M10 15h6M10 18h3" />
+                          }
+                        }
+                      </svg>
+                    </span>
+                    <div>
+                      <p class="doc-nombre">{{ fila.documento.nombre }}</p>
+                      <p class="doc-tipo">{{ fila.tipo }}</p>
+                    </div>
+                    <div class="doc-acciones">
+                      @if (fila.ver) {
+                        <button
+                          type="button"
+                          class="boton-contorno"
+                          [attr.aria-label]="'Ver ' + fila.documento.nombre"
+                          (click)="ver(fila.documento)"
+                        >
+                          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" />
+                          </svg>
+                          Ver
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="boton-contorno"
+                        [attr.aria-label]="'Descargar ' + fila.documento.nombre"
+                        (click)="descargar(fila.documento)"
+                      >
+                        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M12 4v11M7 10.5l5 5 5-5" /><path d="M5 19.5h14" />
+                        </svg>
+                        Descargar
+                      </button>
+                    </div>
+                    @if (documentoFallido() === fila.documento.id) {
+                      <p class="aviso-fila" role="alert">
+                        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                          <circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" />
+                        </svg>
+                        <span>No se ha podido abrir. Inténtalo otra vez.</span>
+                      </p>
+                    }
+                  </li>
+                }
+              </ul>
+              <app-area-ver-mas [visibles]="visibles()" [total]="total()" texto="Ver más documentos" (verMas)="verMas()" />
+            </app-escaparate-hoja>
+          }
+        }
+      </div>
     </div>
   </div>
 </section>

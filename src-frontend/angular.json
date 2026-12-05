@@ -373,6 +373,8 @@
               "src/app/componentes/vistas/area-moiskimdo/logica/turnos-semana.spec.ts",
               "src/app/componentes/vistas/area-moiskimdo/logica/convocatorias.spec.ts",
               "src/app/componentes/vistas/area-moiskimdo/logica/documentos.spec.ts",
+              "src/app/componentes/vistas/area-moiskimdo/documentos/documentos-descarga.service.spec.ts",
+              "src/app/componentes/vistas/area-moiskimdo/documentos/area-documentos.component.spec.ts",
               "src/app/componentes/vistas/area-moiskimdo/logica/material.spec.ts",
               "src/app/componentes/vistas/area-moiskimdo/logica/clasificacion.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/horarios/escaparate-horarios.component.spec.ts",
