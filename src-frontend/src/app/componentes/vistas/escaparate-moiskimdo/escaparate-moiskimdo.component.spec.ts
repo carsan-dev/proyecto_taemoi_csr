@@ -101,6 +101,21 @@ describe('EscaparateMoiskimdoComponent', () => {
     expect(new Set(hrefs('nav'))).toEqual(new Set(esperadas));
   });
 
+  it('el desplegable «Clases» queda por encima de la foto de la puerta (cabecera transparente)', async () => {
+    const fixture = await montar();
+    const raiz: HTMLElement = fixture.nativeElement;
+    // En Karma la ventana es estrecha: se fuerza el menú de escritorio a la vista.
+    raiz.querySelector<HTMLElement>('app-escaparate-cabecera nav.menu')!.style.display = 'flex';
+    raiz.querySelector<HTMLButtonElement>('.clases-boton')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('header.cabecera')!.classList).not.toContain('es-solida');
+    for (const a of Array.from(raiz.querySelectorAll<HTMLAnchorElement>('#clases-lista a'))) {
+      const r = a.getBoundingClientRect();
+      const encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      expect(a.contains(encima)).withContext(a.textContent!.trim()).toBeTrue();
+    }
+  });
+
   it('pone el formulario de la clase de prueba dentro del panel de reserva', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
     const hueco = raiz.querySelector('#reserva #reserva-formulario');
