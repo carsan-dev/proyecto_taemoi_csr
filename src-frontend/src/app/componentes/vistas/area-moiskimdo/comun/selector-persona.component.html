@@ -1,0 +1,24 @@
+@if (visible()) {
+  @if (enLista()) {
+    <div class="selector-persona selector-lista">
+      <label [for]="id">Elige a quién ver</label>
+      <select [id]="id" (change)="alCambiar($any($event.target).value)">
+        @for (p of personas(); track p.id) {
+          <option [value]="p.id" [selected]="p.id === elegida()">{{ p.nombre }}</option>
+        }
+      </select>
+    </div>
+  } @else {
+    <fieldset class="selector-persona">
+      <legend class="vh">Elige a quién ver</legend>
+      <div class="chips">
+        @for (p of personas(); track p.id) {
+          <label class="chip">
+            <input type="radio" [name]="id" [value]="p.id" [checked]="p.id === elegida()" (change)="alCambiar(p.id)" />
+            <span>{{ p.nombre }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+  }
+}

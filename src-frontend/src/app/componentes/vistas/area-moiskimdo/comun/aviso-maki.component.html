@@ -1,0 +1,51 @@
+<ng-template #cuerpo>
+  <div class="aviso-maki" [class.en-hoja]="enHoja()" [class.con-maki]="imagen()">
+    @if (imagen(); as src) {
+      <img class="maki-aviso" [src]="src" alt="" aria-hidden="true" width="512" height="512" />
+    } @else if (icono() === 'error') {
+      <svg class="icono icono-grande" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" />
+      </svg>
+    } @else if (icono() === 'enlace') {
+      <svg class="icono icono-grande" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+        <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+      </svg>
+    }
+    <div class="aviso-texto">
+      @switch (nivel()) {
+        @case ('h2') {
+          <h2 class="aviso-titulo hoja-h2">{{ titulo() }}</h2>
+        }
+        @case ('h3') {
+          <h3 class="aviso-titulo h3">{{ titulo() }}</h3>
+        }
+        @default {
+          <p class="aviso-titulo p">{{ titulo() }}</p>
+        }
+      }
+      @if (texto()) {
+        <p class="aviso-sub">{{ texto() }}</p>
+      }
+      <ng-content />
+      @if (textoReintentar()) {
+        <div class="acciones-hoja">
+          <button type="button" class="boton-negro" (click)="reintentar.emit()">
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" /><path d="M19.5 4v4h-4" />
+            </svg>
+            {{ textoReintentar() }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+@if (enHoja()) {
+  <ng-container [ngTemplateOutlet]="cuerpo" />
+} @else {
+  <app-escaparate-hoja class="aviso-hoja">
+    <ng-container [ngTemplateOutlet]="cuerpo" />
+  </app-escaparate-hoja>
+}

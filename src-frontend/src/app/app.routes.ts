@@ -1,5 +1,7 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Route, Router, Routes } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
+import { areaClasicaGuard } from './guards/area-clasica.guard';
 import { adminOnlyGuard } from './guards/admin-only.guard';
 import { sinLegadoTaemoiGuard } from './guards/sin-legado-taemoi.guard';
 import { plataformaGuard } from './guards/plataforma.guard';
@@ -47,6 +49,23 @@ function privateRouteData(
     requiredRoles,
     portalContext,
     scrollPolicy,
+  };
+}
+
+/**
+ * Una pantalla del área nueva de Moiskimdo (fase 3): el marco del área (cabecera, navegación, pie y el estado común)
+ * con la pantalla como hija perezosa. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy, que van antes)
+ * y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales.
+ */
+function rutaAreaMoiskimdo(path: string, pantalla: NonNullable<Route['loadComponent']>): Route {
+  return {
+    path,
+    data: { ...privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'), sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component').then(m => m.AreaMoiskimdoComponent),
+    canActivate: [roleGuard],
+    resolve: CATALOGO_RESOLVE,
+    children: [{ path: '', loadComponent: pantalla }],
   };
 }
 
@@ -310,7 +329,10 @@ export const routes: Routes = [
     resolve: CATALOGO_RESOLVE,
   },
   {
+    // Área clásica de usuario: la web por plantilla, las demás escuelas y «Ver como familia» del panel
+    // (`areaClasicaGuard`). Van ANTES que las del área nueva de Moiskimdo, que no llevan `canMatch`.
     path: 'userpage',
+    canMatch: [areaClasicaGuard],
     data: privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'),
     loadComponent: () => import('./componentes/vistas/vista-principal-user/vista-principal-user.component').then(m => m.VistaPrincipalUserComponent),
     canActivate: [roleGuard],
@@ -318,10 +340,23 @@ export const routes: Routes = [
   },
   {
     path: 'userpage/turnos',
+    canMatch: [areaClasicaGuard],
     data: privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'),
     loadComponent: () => import('./componentes/vistas/vista-principal-user/turnos-usuario/turnos-usuario.component').then(m => m.TurnosUsuarioComponent),
     canActivate: [roleGuard],
     resolve: CATALOGO_RESOLVE,
+  },
+  // Área nueva de Moiskimdo (fase 3): una ruta por pantalla, cada una con el marco del área y su pantalla perezosa.
+  rutaAreaMoiskimdo('userpage', () => import('./componentes/vistas/area-moiskimdo/inicio/area-inicio.component').then(m => m.AreaInicioComponent)),
+  rutaAreaMoiskimdo('userpage/clases', () => import('./componentes/vistas/area-moiskimdo/clases/area-clases.component').then(m => m.AreaClasesComponent)),
+  rutaAreaMoiskimdo('userpage/examen', () => import('./componentes/vistas/area-moiskimdo/examen/area-examen.component').then(m => m.AreaExamenComponent)),
+  rutaAreaMoiskimdo('userpage/documentos', () => import('./componentes/vistas/area-moiskimdo/documentos/area-documentos.component').then(m => m.AreaDocumentosComponent)),
+  rutaAreaMoiskimdo('userpage/reto', () => import('./componentes/vistas/area-moiskimdo/reto/area-reto.component').then(m => m.AreaRetoComponent)),
+  {
+    // Los horarios de hoy son «Clases» en el área nueva: los enlaces viejos llegan ahí con su `alumnoId`.
+    path: 'userpage/turnos',
+    data: { ...privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'), sinMarcoGlobal: true },
+    redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/userpage/clases'], { queryParams }),
   },
   {
     path: 'alumnosListar',

@@ -1,0 +1,141 @@
+@use 'area' as *;
+
+@include base;
+@include icono;
+@include hoja-contenido;
+@include sin-movimiento;
+
+:host {
+  display: contents;
+}
+.capa-ayuda {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(18, 18, 18, 0.45);
+  font-family: $f-cuerpo;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.ayuda {
+  position: relative;
+  width: 100%;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  color: $negro;
+  border-radius: 22px 22px 0 0;
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 30px rgba(8, 16, 40, 0.3);
+  a:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  summary:focus-visible {
+    outline-color: $azul;
+  }
+}
+.asa {
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: #c9c8c2;
+}
+.ayuda-cabeza {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  h2 {
+    flex: 1;
+    min-width: 0;
+    padding-top: 6px;
+    font-family: $f-titulo;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    font-size: 1.875rem;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    &:focus {
+      outline: none;
+    }
+  }
+}
+.cerrar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  margin-right: -12px;
+  flex: none;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: $negro;
+  font: 700 1rem/1 $f-cuerpo;
+  cursor: pointer;
+  &:hover {
+    background: $papel;
+  }
+  .icono {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (min-width: $bp-tablet) {
+  .capa-ayuda {
+    align-items: center;
+    padding: 24px;
+  }
+  .ayuda {
+    max-width: 520px;
+    max-height: 85vh;
+    border-radius: 20px;
+    padding: 26px 28px;
+    box-shadow: 0 18px 40px rgba(8, 16, 40, 0.35);
+  }
+  .ayuda.visor {
+    max-width: 760px;
+  }
+  .asa {
+    display: none;
+  }
+}
+// Entrada de 200 ms: sube desde abajo en el móvil, aparece en su sitio en escritorio. La salida es inmediata.
+@keyframes capa-entra {
+  from {
+    background-color: rgba(18, 18, 18, 0);
+  }
+}
+@keyframes hoja-sube {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes dialogo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capa-ayuda.entra {
+    animation: capa-entra 0.2s ease-out;
+  }
+  .capa-ayuda.entra .ayuda {
+    animation: hoja-sube 0.2s $e-entra;
+  }
+  @media (min-width: $bp-tablet) {
+    .capa-ayuda.entra .ayuda {
+      animation-name: dialogo-entra;
+    }
+  }
+}

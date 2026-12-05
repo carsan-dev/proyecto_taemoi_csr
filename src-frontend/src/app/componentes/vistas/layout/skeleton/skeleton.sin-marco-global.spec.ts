@@ -9,6 +9,7 @@ import { PermisosSesionService } from '../../../../servicios/authentication/perm
 import { EstilosPanelService } from '../../../../panel-nuevo/estilos-panel.service';
 import { HeaderComponent } from '../header/header.component';
 import { SkeletonComponent, rutaSinMarcoGlobal } from './skeleton.component';
+import { ponerMetaWebPlantilla } from '../../../../testing/meta-web-plantilla';
 
 @Component({ selector: 'app-header', standalone: true, template: '' })
 class HeaderFalsoComponent {}
@@ -107,5 +108,54 @@ describe('SkeletonComponent · rutas sin el marco global (data.sinMarcoGlobal)',
     for (const url of ['/login/google', '/elegir-escuela', '/adminpage']) {
       expect(rutaSinMarcoGlobal(url)).withContext(url).toBeFalse();
     }
+  });
+
+  it('rutaSinMarcoGlobal: el área nueva de Moiskimdo trae su marco (sus rutas no llevan canMatch; las clásicas, sí)', () => {
+    for (const url of ['/userpage', '/userpage?alumnoId=3', '/userpage/clases', '/userpage/examen', '/userpage/documentos', '/userpage/reto', '/userpage/turnos']) {
+      expect(rutaSinMarcoGlobal(url)).withContext(url).toBeTrue();
+    }
+    // Si solo hubiera la ruta clásica (con su canMatch), la carga directa pintaría el marco global, como hoy.
+    const soloClasica = [{ path: 'userpage', canMatch: [() => true], data: { sinMarcoGlobal: true } }];
+    expect(rutaSinMarcoGlobal('/userpage', soloClasica)).toBeFalse();
+  });
+
+  describe('área de usuario con la meta de la web por plantilla (Sierra Sur)', () => {
+    let quitarMeta: (() => void) | null = null;
+    afterEach(() => {
+      quitarMeta?.();
+      quitarMeta = null;
+    });
+
+    it('con la meta, /userpage nunca pierde el marco global aunque la ruta lo pida', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      localStorage.setItem('cookieConsent', 'rejected');
+      TestBed.configureTestingModule({
+        imports: [SkeletonComponent],
+        providers: [
+          provideRouter([{ path: 'userpage', component: PantallaFalsaComponent, data: { sinMarcoGlobal: true } }]),
+          { provide: PermisosSesionService, useValue: { obtener: () => NEVER } },
+          { provide: EstilosPanelService, useValue: { cargar: () => Promise.resolve() } },
+          {
+            provide: AuthenticationService,
+            useValue: {
+              usuarioLogueadoCambio: new BehaviorSubject(false),
+              tieneAccesoAdmin: () => false,
+              tieneRolResponsable: () => false,
+              esSoloProfesor: () => false,
+            },
+          },
+        ],
+      });
+      TestBed.overrideComponent(SkeletonComponent, {
+        remove: { imports: [HeaderComponent, BotonscrollComponent] },
+        add: { imports: [HeaderFalsoComponent, BotonscrollFalsoComponent] },
+      });
+      await TestBed.inject(Router).navigateByUrl('/userpage');
+      const f = TestBed.createComponent(SkeletonComponent);
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+      expect(f.componentInstance.sinMarcoGlobal()).toBeFalse();
+    });
   });
 });

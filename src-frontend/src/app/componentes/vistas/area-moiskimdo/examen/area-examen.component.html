@@ -1,0 +1,14 @@
+<section class="pagina" aria-labelledby="h1-examen">
+  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-examen" [largo]="!!area.elegida()" maki="prepararse">
+    <app-area-selector-persona
+      [personas]="area.personas()"
+      [elegida]="area.elegida()?.id ?? null"
+      (elegir)="area.elegir($event)"
+    />
+  </app-area-cabeza>
+  <div class="contenido">
+    <div class="envoltorio">
+      <app-escaparate-hoja />
+    </div>
+  </div>
+</section>

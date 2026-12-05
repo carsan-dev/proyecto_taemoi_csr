@@ -7,6 +7,16 @@
     ]
   },
   "files": [
+    "src/app/guards/area-clasica.guard.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/area.service.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/selector-persona.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/aviso-maki.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/ver-mas.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/deporte-icono.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/area-cabeza.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/comun/hoja-inferior.component.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/marco/menu-cuenta.spec.ts",
+    "src/app/componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component.spec.ts",
     "src/app/panel-nuevo/formato/formato-es.spec.ts",
     "src/app/panel-nuevo/cinturon/cinturon.component.spec.ts",
     "src/app/panel-nuevo/cinturon/rallas-textos.spec.ts",

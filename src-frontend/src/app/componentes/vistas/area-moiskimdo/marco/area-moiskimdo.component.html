@@ -1,0 +1,114 @@
+<header class="cabecera" (keydown.escape)="alEscape()">
+  <a class="marca" routerLink="/">
+    <img
+      class="escudo"
+      src="assets/media/logo-moiskimdo-80.webp"
+      srcset="assets/media/logo-moiskimdo-80.webp 1x, assets/media/logo-moiskimdo-160.webp 2x"
+      alt=""
+      width="40"
+      height="40"
+    />Moi's Kim Do
+  </a>
+  <div class="cuenta">
+    <button
+      #botonCuenta
+      type="button"
+      class="boton-cuenta"
+      aria-controls="menu-cuenta"
+      [attr.aria-expanded]="menuAbierto()"
+      [attr.aria-label]="etiquetaCuenta()"
+      (click)="alternarMenu()"
+    >
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+      <span class="nombre-cuenta">{{ textoCuenta() }}</span>
+      <svg class="icono chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+    <ul class="menu-cuenta" id="menu-cuenta" aria-label="Cuenta" [hidden]="!menuAbierto()">
+      <li>
+        <a routerLink="/" (click)="cerrarMenu()">
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z" /></svg>Volver a la web
+        </a>
+      </li>
+      @if (opciones().misGrupos) {
+        <li class="separa">
+          <a routerLink="/mis-grupos" (click)="cerrarMenu()">
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19c.9-3 3.2-4.8 6-4.8s5.1 1.8 6 4.8" /><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17.5 14.6c1.6.6 2.8 2.2 3.4 4.4" /></svg>Mis grupos
+          </a>
+        </li>
+      }
+      @if (opciones().miCaja) {
+        <li [class.separa]="!opciones().misGrupos">
+          <a routerLink="/mi-caja" (click)="cerrarMenu()">
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2" /><path d="M3.5 10h17M15 14.5h2" /></svg>Mi caja
+          </a>
+        </li>
+      }
+      @if (opciones().cambioVista; as cambio) {
+        <li class="separa">
+          <button type="button" (click)="cambiarVista(cambio.destino)">
+            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2" /><path d="M3.5 9h17M9 9v11" /></svg>{{ cambio.texto }}
+          </button>
+        </li>
+      }
+      <li class="separa">
+        <button type="button" (click)="cerrarSesion()">
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4M6 12h10" /></svg>Cerrar sesión
+        </button>
+      </li>
+    </ul>
+  </div>
+</header>
+
+<nav class="nav-area" aria-label="Tu área">
+  <ul>
+    @for (s of secciones; track s.id) {
+      <li>
+        <a [routerLink]="s.ruta" [queryParams]="area.consulta()" [attr.aria-current]="s.id === seccion() ? 'page' : null">
+          @switch (s.id) {
+            @case ('inicio') {
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></svg>
+            }
+            @case ('clases') {
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+            }
+            @case ('examen') {
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1" /><path d="m9 13 2 2 4-4" /></svg>
+            }
+            @case ('documentos') {
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
+            }
+          }
+          <span>{{ s.texto }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+</nav>
+
+<!-- La pantalla: un div, no un <main> (el skeleton ya lo pone alrededor de todo). -->
+<div class="pantalla">
+  <router-outlet />
+</div>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <p class="firma">
+      <img
+        class="escudo"
+        src="assets/media/logo-moiskimdo-112.webp"
+        srcset="assets/media/logo-moiskimdo-112.webp 1x, assets/media/logo-moiskimdo-224.webp 2x"
+        alt=""
+        width="56"
+        height="56"
+        loading="lazy"
+      />Moi's Kim Do
+    </p>
+    <p class="direccion">Calle Parada de la Cigüeña 36<br />41806 Umbrete, Sevilla</p>
+    <ul>
+      <li><a routerLink="/politica-privacidad">Privacidad</a></li>
+      <li><a routerLink="/politica-cookies">Cookies</a></li>
+      <li><a routerLink="/aviso-legal">Aviso legal</a></li>
+      <li><button type="button" class="enlace" (click)="configurarCookies()">Configurar cookies</button></li>
+    </ul>
+  </div>
+</footer>

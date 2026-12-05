@@ -269,7 +269,8 @@ describe('SkeletonComponent · web por plantilla', () => {
       expect(rutaSinMarcoGlobal('/no-existe')).toBeTrue();
       expect(rutaSinMarcoGlobal('/alumnosEditar/5')).toBeFalse();
       expect(rutaSinMarcoGlobal('/adminpage')).toBeFalse();
-      expect(rutaSinMarcoGlobal('/userpage/turnos')).toBeFalse();
+      // El área de usuario nueva de Moiskimdo (fase 3) trae su marco; la clásica lleva canMatch y no cuenta.
+      expect(rutaSinMarcoGlobal('/userpage/turnos')).toBeTrue();
       // Con un comodín sin la marca, una URL desconocida no.
       expect(rutaSinMarcoGlobal('/no-existe', [{ path: '**', component: PaginaHoyComponent }])).toBeFalse();
       // Con la config que se le pase (la del router): sin la marca, o con canMatch (la plantilla), no.

@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { routes } from './app.routes';
 import { esWebPlantilla } from './guards/web-plantilla.guard';
+import { areaClasicaGuard } from './guards/area-clasica.guard';
 import { gestionPanelGuard } from './panel-nuevo/no-encontrada/gestion-panel.guard';
 import { ponerMetaWebPlantilla, quedaMetaWebPlantilla } from './testing/meta-web-plantilla';
 import { EventoLineaComarcalComponent } from './web-plantilla/temas/linea-comarcal/evento/evento.component';
@@ -146,8 +147,9 @@ describe('app.routes · grupo de la web por plantilla', () => {
         if (r.redirectTo !== undefined) {
           return { ...r };
         }
-        // El 404 de la plantilla conserva su canMatch; el del panel, como sin sesión de gestión.
-        const canMatch = r.canMatch?.includes(esWebPlantilla)
+        // El 404 de la plantilla y el área clásica de usuario conservan su canMatch; el del panel, como sin sesión de
+        // gestión.
+        const canMatch = r.canMatch?.includes(esWebPlantilla) || r.canMatch?.includes(areaClasicaGuard)
           ? r.canMatch
           : r.canMatch?.includes(gestionPanelGuard)
             ? [() => false]
@@ -222,6 +224,18 @@ describe('app.routes · grupo de la web por plantilla', () => {
       }
       await harness.navigateByUrl('/alumnosEditar/12');
       expect(entradaActiva()).toBe(entrada('alumnosEditar/:id'));
+    });
+
+    it('con la meta (Sierra Sur): /userpage y /userpage/turnos siguen en el área clásica, nunca en la nueva de Moiskimdo', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      const harness = await montar();
+      for (const url of ['/userpage', '/userpage?alumnoId=3', '/userpage/turnos']) {
+        await harness.navigateByUrl(url);
+        const activa = entradaActiva()!;
+        expect(activa.canMatch).withContext(url).toEqual([areaClasicaGuard]);
+        expect(activa.data?.['sinMarcoGlobal']).withContext(url).toBeUndefined();
+        expect(TestBed.inject(Router).url).withContext(url).toBe(url);
+      }
     });
 
     it('con la meta: las públicas solo de Moiskimdo van a su equivalente de la plantilla o a la 404 del tema', async () => {
