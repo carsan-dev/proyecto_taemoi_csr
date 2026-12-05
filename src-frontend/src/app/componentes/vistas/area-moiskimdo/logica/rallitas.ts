@@ -67,11 +67,23 @@ export function textoLlevas(medias: number | null | undefined): string | null {
  */
 export function textoAnimoRallitas(medias: number | null | undefined, genero: string | null | undefined): string | null {
   if (medias === null || medias === undefined) return null;
-  const listo = segunGenero(genero, 'listo', 'lista');
   if (medias <= 0) return 'Aún no tienes rallitas. Las primeras llegan pronto.';
-  if (medias >= MEDIAS_COMPLETAS) return `¡Las tienes todas! Ya estás ${listo}.`;
+  if (medias >= MEDIAS_COMPLETAS) {
+    return segunGenero(
+      genero,
+      '¡Las tienes todas! Ya estás listo.',
+      '¡Las tienes todas! Ya estás lista.',
+      '¡Las tienes todas! Ya puedes examinarte.',
+    );
+  }
   const resto = MEDIAS_COMPLETAS - medias;
-  return `${segunNumero(resto >> 1, 'Te falta', 'Te faltan')} ${cantidad(resto)} para estar ${listo} para el examen.`;
+  const falta = `${segunNumero(resto >> 1, 'Te falta', 'Te faltan')} ${cantidad(resto)}`;
+  return segunGenero(
+    genero,
+    `${falta} para estar listo para el examen.`,
+    `${falta} para estar lista para el examen.`,
+    `${falta} para poder examinarte.`,
+  );
 }
 
 /** Indicador «Tiempo en el grado: …». `cumplido` elige el icono (hecho o reloj). */

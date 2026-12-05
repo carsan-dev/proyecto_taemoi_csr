@@ -67,7 +67,7 @@ function textoEn(lugar: string, desde: Date | null, ahora: Date, genero: string 
   if (!t) return null;
   if (t.anios >= 1) return `${anios(t.anios)} en ${lugar}`;
   if (t.meses >= 1) return `${meses(t.meses)} en ${lugar}`;
-  return `Recién ${segunGenero(genero, 'llegado', 'llegada')} a ${lugar}`;
+  return segunGenero(genero, `Recién llegado a ${lugar}`, `Recién llegada a ${lugar}`, `Primer mes en ${lugar}`);
 }
 
 /**
@@ -99,7 +99,7 @@ export function textoAntiguedadDeporte(desde: Date | null, ahora: Date, genero: 
   if (!t) return null;
   if (t.anios >= 1) return t.meses >= 1 ? `${anios(t.anios)} y ${meses(t.meses)}` : anios(t.anios);
   if (t.meses >= 1) return meses(t.meses);
-  return `Recién ${segunGenero(genero, 'llegado', 'llegada')}`;
+  return segunGenero(genero, 'Recién llegado', 'Recién llegada', 'Primer mes');
 }
 
 /** Deportes de «Tu cinturón» (y sus chips): los activos, el principal primero, sin cambiar el orden del resto. */

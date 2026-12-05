@@ -245,14 +245,14 @@ describe('AreaService (estado común del área de familias)', () => {
     expect(area.generoElegida()).toBe('FEMENINO');
   });
 
-  it('sin relación ni género: como un hijo y en masculino; sin persona, «Tu…»', () => {
+  it('sin relación ni género: como un hijo y sin género (textos neutros); sin persona, «Tu…»', () => {
     const area = crear();
     expect(area.titulo('clases')).toBe('Tus clases');
     expect(area.tituloConNombre()).toBeFalse();
     http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 3, nombre: 'Alex' }]);
     expect(area.titulo('clases')).toBe('Las clases de Alex');
     expect(area.esCuentaPropia()).toBeFalse();
-    expect(area.generoElegida()).toBe('MASCULINO');
+    expect(area.generoElegida()).toBeNull();
   });
 
   describe('vista previa del panel («Ver como familia»: gestión con el alumnoId de un alumno ajeno)', () => {
@@ -596,7 +596,9 @@ describe('títulos y género por persona (funciones puras)', () => {
     expect(esPersonaPropia({ id: 1, nombre: 'H' })).toBeFalse();
     expect(esPersonaPropia(null)).toBeFalse();
     expect(generoDe({ id: 1, nombre: 'L', genero: 'FEMENINO' })).toBe('FEMENINO');
-    expect(generoDe({ id: 1, nombre: 'L', genero: null })).toBe('MASCULINO');
-    expect(generoDe(undefined)).toBe('MASCULINO');
+    expect(generoDe({ id: 1, nombre: 'L', genero: 'MASCULINO' })).toBe('MASCULINO');
+    expect(generoDe({ id: 1, nombre: 'L', genero: null })).toBeNull();
+    expect(generoDe({ id: 1, nombre: 'L' })).toBeNull();
+    expect(generoDe(undefined)).toBeNull();
   });
 });

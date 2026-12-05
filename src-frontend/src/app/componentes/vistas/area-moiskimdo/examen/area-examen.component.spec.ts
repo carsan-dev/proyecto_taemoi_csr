@@ -81,7 +81,7 @@ interface Persona extends PersonaArea {
   material: Record<string, MaterialExamenDTO>;
 }
 const hugo = (): Persona => ({
-  id: 1, nombre: 'Hugo', relacion: 'TUTOR',
+  id: 1, nombre: 'Hugo', relacion: 'TUTOR', genero: 'MASCULINO',
   deportes: [inscripcion('TAEKWONDO', 'AMARILLO', { mediasRallas: 7, aplicaRallas: true })],
   convocatorias: [{ id: 1, fechaConvocatoria: '2027-01-23', deporte: 'TAEKWONDO' }],
   material: { TAEKWONDO: materialHugo() },
@@ -123,7 +123,7 @@ class AreaFalso {
   });
   readonly pedida = signal<number | null>(null);
   readonly elegida = computed(() => this.personas().find((p) => p.id === this.pedida()) ?? this.personas()[0] ?? null);
-  readonly generoElegida = computed(() => (this.elegida()?.genero === 'FEMENINO' ? 'FEMENINO' : 'MASCULINO'));
+  readonly generoElegida = computed(() => (this.elegida()?.genero === 'FEMENINO' || this.elegida()?.genero === 'MASCULINO' ? this.elegida()?.genero : null));
   readonly tituloConNombre = computed(() => !!this.elegida() && this.elegida()?.relacion !== 'PROPIO');
   readonly consulta = computed(() => ({}));
   readonly cargas = new Map<string, WritableSignal<EstadoCarga<unknown>>>();
@@ -384,6 +384,13 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(raiz.querySelector('#hoja-cinturon .pastilla.bien')).toBeTruthy();
     expect(raiz.querySelector('#hoja-cinturon .animo')).toBeNull();
     expect(raiz.querySelector('#hoja-cinturon .enlace-flecha')).toBeNull();
+  });
+
+  it('apto sin género: «Examen: Puede examinarse»', () => {
+    const h = { ...hugo(), genero: null };
+    h.deportes[0] = { ...h.deportes[0], mediasRallas: 10, aptoParaExamen: true };
+    abrir([h]);
+    expect(texto('#hoja-cinturon .indicadores')).toBe('Examen: Puede examinarse');
   });
 
   it('apto en femenino: «Examen: Apta»', () => {

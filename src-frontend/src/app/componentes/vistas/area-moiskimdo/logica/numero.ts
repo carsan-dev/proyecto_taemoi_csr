@@ -21,13 +21,23 @@ export function segunCuenta(n: number, singular: string, plural: string): string
 
 /**
  * ¿Concordar en femenino? Solo con `FEMENINO` en la ficha (valor del API para el sexo/género del alumno); sin dato,
- * masculino (decisión 513 d).
+ * se trata como neutro (ver `segunGenero`).
  */
 export function esFemenino(genero: string | null | undefined): boolean {
   return (genero ?? '').trim().toUpperCase() === 'FEMENINO';
 }
 
-/** «Apto/Apta», «listo/lista», «Apuntado/Apuntada»…: la forma según `esFemenino`. */
-export function segunGenero(genero: string | null | undefined, masculino: string, femenino: string): string {
-  return esFemenino(genero) ? femenino : masculino;
+/**
+ * «Apto/Apta», «llegado/llegada»…: la forma según el género de la ficha. `FEMENINO` → femenino; `MASCULINO` →
+ * masculino; sin género (o con otro valor) → `neutro`, y si no se da, masculino.
+ */
+export function segunGenero(
+  genero: string | null | undefined,
+  masculino: string,
+  femenino: string,
+  neutro?: string,
+): string {
+  if (esFemenino(genero)) return femenino;
+  if ((genero ?? '').trim().toUpperCase() === 'MASCULINO') return masculino;
+  return neutro ?? masculino;
 }

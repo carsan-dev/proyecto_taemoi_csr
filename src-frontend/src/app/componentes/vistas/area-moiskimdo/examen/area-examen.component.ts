@@ -228,7 +228,7 @@ export class AreaExamenComponent {
       medias,
       siguiente: siguienteGrado,
       fechaExamen: this.fechaExamen(d.deporte),
-      apto: apto ? segunGenero(genero, 'Apto', 'Apta') : null,
+      apto: apto ? segunGenero(genero, 'Apto', 'Apta', 'Puede examinarse') : null,
       animo: !apto && medias !== null && siguienteGrado ? textoAnimoRallitas(medias, genero) : null,
     };
   });

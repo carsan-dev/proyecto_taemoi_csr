@@ -113,7 +113,7 @@ export function vistaClasificacion(
   if (vacia) {
     animo = null;
   } else if (propia && propia.posicion === 1) {
-    animo = segunGenero(quien.genero, '¡Vas el primero!', '¡Vas la primera!');
+    animo = segunGenero(quien.genero, '¡Vas el primero!', '¡Vas la primera!', '¡Vas en cabeza!');
   } else if (propia && mi?.diasParaSuperarSiguiente && mi.diasParaSuperarSiguiente > 0) {
     const n = mi.diasParaSuperarSiguiente;
     animo = `${segunNumero(n, 'Te falta', 'Te faltan')} ${n} ${segunNumero(n, 'día', 'días')}${general ? ' de racha' : ''} para pasar al siguiente.`;

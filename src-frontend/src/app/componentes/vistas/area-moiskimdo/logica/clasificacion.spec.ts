@@ -92,7 +92,8 @@ describe('Área de Moiskimdo · clasificación del reto', () => {
       diasCompletados: 4,
       diasParaSuperarSiguiente: null,
     });
-    expect(vistaClasificacion(datos, 'semana', FAMILIA_HUGO).animo).toBe('¡Vas el primero!');
+    expect(vistaClasificacion(datos, 'semana', { ...FAMILIA_HUGO, genero: 'MASCULINO' }).animo).toBe('¡Vas el primero!');
+    expect(vistaClasificacion(datos, 'semana', FAMILIA_HUGO).animo).toBe('¡Vas en cabeza!');
     expect(vistaClasificacion(datos, 'semana', { esFamilia: true, nombreAlumno: 'Lucía', genero: 'FEMENINO' }).animo).toBe(
       '¡Vas la primera!'
     );

@@ -284,7 +284,7 @@ export class AreaInicioComponent {
       llevas: textoLlevas(medias),
       animo: textoAnimoRallitas(medias, genero),
       tiempo: tiempoEnGrado(meses),
-      apto: d.aptoParaExamen === true ? segunGenero(genero, 'Apto', 'Apta') : null,
+      apto: d.aptoParaExamen === true ? segunGenero(genero, 'Apto', 'Apta', 'Puede examinarse') : null,
       secundario: secundario || null,
     };
   });
@@ -319,7 +319,7 @@ export class AreaInicioComponent {
       cuando: textoFechaConvocatoria(primera.fecha),
       sub: `${textoDentroDe(primera.fecha, ahora)}${varios ? ` · ${nombreDeporteArea(deporte)}` : ''}`,
       de: this.teExaminasDe(deporte),
-      apuntado: segunGenero(this.area.generoElegida(), 'Apuntado', 'Apuntada'),
+      apuntado: segunGenero(this.area.generoElegida(), 'Apuntado', 'Apuntada', 'Inscripción hecha'),
       mas: otras.length ? textoMas(otras.length) : null,
       otras: otras.map((o) => {
         const de = this.teExaminasDe(o.convocatoria.deporte);

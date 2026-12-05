@@ -51,13 +51,18 @@ describe('Área de Moiskimdo · rallitas, tiempo en el grado y racha', () => {
 
   it('ánimo: los textos exactos del boceto 1, en masculino y femenino', () => {
     expect(textoAnimoRallitas(0, null)).toBe('Aún no tienes rallitas. Las primeras llegan pronto.');
-    expect(textoAnimoRallitas(9, null)).toBe('Te falta media para estar listo para el examen.');
-    expect(textoAnimoRallitas(8, null)).toBe('Te falta 1 para estar listo para el examen.');
-    expect(textoAnimoRallitas(7, null)).toBe('Te falta 1 y media para estar listo para el examen.');
+    expect(textoAnimoRallitas(9, 'MASCULINO')).toBe('Te falta media para estar listo para el examen.');
+    expect(textoAnimoRallitas(8, 'MASCULINO')).toBe('Te falta 1 para estar listo para el examen.');
+    expect(textoAnimoRallitas(7, 'MASCULINO')).toBe('Te falta 1 y media para estar listo para el examen.');
     expect(textoAnimoRallitas(6, 'FEMENINO')).toBe('Te faltan 2 para estar lista para el examen.');
     expect(textoAnimoRallitas(4, 'FEMENINO')).toBe('Te faltan 3 para estar lista para el examen.');
     expect(textoAnimoRallitas(10, 'FEMENINO')).toBe('¡Las tienes todas! Ya estás lista.');
-    expect(textoAnimoRallitas(10, null)).toBe('¡Las tienes todas! Ya estás listo.');
+    expect(textoAnimoRallitas(10, 'MASCULINO')).toBe('¡Las tienes todas! Ya estás listo.');
+    // Sin género: forma neutra
+    expect(textoAnimoRallitas(9, null)).toBe('Te falta media para poder examinarte.');
+    expect(textoAnimoRallitas(6, undefined)).toBe('Te faltan 2 para poder examinarte.');
+    expect(textoAnimoRallitas(7, null)).toBe('Te falta 1 y media para poder examinarte.');
+    expect(textoAnimoRallitas(10, null)).toBe('¡Las tienes todas! Ya puedes examinarte.');
     expect(textoAnimoRallitas(null, null)).toBeNull();
   });
 

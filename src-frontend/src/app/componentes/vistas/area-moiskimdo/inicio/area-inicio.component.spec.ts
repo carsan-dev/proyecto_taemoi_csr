@@ -414,6 +414,16 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(texto('.racha')).toBe('Llevas 9 días seguidos');
   });
 
+  it('sin género: «Inscripción hecha» y «Puede examinarse»', () => {
+    const SIN_GENERO: PersonaArea = { id: 6, nombre: 'Alex', relacion: 'TUTOR' };
+    area.personasListas([SIN_GENERO]);
+    alumno(6, [tkdHugo({ aptoParaExamen: true })], [TURNO_TKD], [{ id: 30, fechaConvocatoria: '2027-01-12', deporte: 'TAEKWONDO' }], PENDIENTE());
+    pintar();
+
+    expect(texto('.examen-estado')).toBe('Inscripción hecha');
+    expect(texto('.indicador .pastilla')).toBe('Puede examinarse');
+  });
+
   it('en masculino: Apuntado, Apto y «Dentro de 1 día»', () => {
     area.personasListas([HUGO]);
     alumno(1, [tkdHugo({ aptoParaExamen: true })], [TURNO_TKD], [{ id: 30, fechaConvocatoria: '2027-01-12', deporte: 'TAEKWONDO' }], PENDIENTE());

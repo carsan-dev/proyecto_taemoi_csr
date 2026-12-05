@@ -64,9 +64,9 @@ export function esPersonaPropia(persona: PersonaArea | null | undefined): boolea
   return persona?.relacion === 'PROPIO';
 }
 
-/** Género de la persona para los textos; sin dato (o sin persona), masculino (decisión 513 d). */
-export function generoDe(persona: PersonaArea | null | undefined): GeneroPersona {
-  return persona?.genero === 'FEMENINO' ? 'FEMENINO' : 'MASCULINO';
+/** Género de la persona para los textos; sin dato (o sin persona), `null`: los textos usan la forma neutra. */
+export function generoDe(persona: PersonaArea | null | undefined): GeneroPersona | null {
+  return persona?.genero === 'FEMENINO' || persona?.genero === 'MASCULINO' ? persona.genero : null;
 }
 
 /**
@@ -247,7 +247,7 @@ export class AreaService {
   readonly esCuentaPropia = computed<boolean>(() => esPersonaPropia(this.elegida()));
 
   /** Género de la persona elegida para los textos; sin dato, masculino. */
-  readonly generoElegida = computed<GeneroPersona>(() => generoDe(this.elegida()));
+  readonly generoElegida = computed<GeneroPersona | null>(() => generoDe(this.elegida()));
 
   /** ¿El título lleva nombre («Las clases de Hugo»)? Para la clase `largo` de la cabeza. */
   readonly tituloConNombre = computed<boolean>(() => !!this.elegida() && !this.esCuentaPropia());

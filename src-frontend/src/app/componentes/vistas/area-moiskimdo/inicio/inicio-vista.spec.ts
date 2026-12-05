@@ -52,6 +52,7 @@ describe('inicio-vista (lógica de la pantalla Inicio)', () => {
       expect(textoEnLaEscuela(new Date(2026, 11, 11), AHORA, 'MASCULINO')).toBe('1 mes en la escuela');
       expect(textoEnLaEscuela(new Date(2027, 0, 7), AHORA, 'MASCULINO')).toBe('Recién llegado a la escuela');
       expect(textoEnLaEscuela(new Date(2027, 0, 7), AHORA, 'FEMENINO')).toBe('Recién llegada a la escuela');
+      expect(textoEnLaEscuela(new Date(2027, 0, 7), AHORA, null)).toBe('Primer mes en la escuela');
     });
 
     it('sin fecha o con una fecha futura, null', () => {
@@ -68,10 +69,11 @@ describe('inicio-vista (lógica de la pantalla Inicio)', () => {
       expect(textoEnDeporte(new Date(2026, 11, 11), AHORA, 'MASCULINO', 'Kickboxing Light')).toBe('1 mes en Kickboxing Light');
     });
 
-    it('menos de un mes: «Recién llegado/llegada a …»; sin género, masculino', () => {
+    it('menos de un mes: «Recién llegado/llegada a …»; sin género, «Primer mes en …»', () => {
       expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, 'MASCULINO', 'Pilates Balance')).toBe('Recién llegado a Pilates Balance');
       expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, 'FEMENINO', 'Pilates Balance')).toBe('Recién llegada a Pilates Balance');
-      expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, null, 'Pilates Balance')).toBe('Recién llegado a Pilates Balance');
+      expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, null, 'Pilates Balance')).toBe('Primer mes en Pilates Balance');
+      expect(textoEnDeporte(new Date(2027, 0, 7), AHORA, undefined, 'Pilates Balance')).toBe('Primer mes en Pilates Balance');
     });
 
     it('sin fecha, con una fecha futura o sin nombre, null', () => {
