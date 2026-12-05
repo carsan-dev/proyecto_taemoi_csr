@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/cor
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
+import { NavegacionPreviaService } from '../../../../servicios/generales/navegacion-previa.service';
 import { SeoService } from '../../../../servicios/generales/seo.service';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
@@ -36,6 +37,7 @@ export const ATAJOS_NO_ENCONTRADA: readonly { readonly texto: string; readonly r
 export class EscaparateNoEncontradaComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly navegacion = inject(NavegacionPreviaService);
   private readonly seoService = inject(SeoService);
 
   readonly atajos = ATAJOS_NO_ENCONTRADA;
@@ -46,10 +48,13 @@ export class EscaparateNoEncontradaComponent implements OnInit {
   ];
 
   /**
-   * ¿Hay una página anterior dentro del sitio? Solo si el router ya completó otra navegación en esta sesión antes de la
-   * que trae aquí (al entrar directamente o desde fuera no la hay, y `back()` sacaría de la web).
+   * ¿Se muestra «Volver atrás»? Con la regla de `NavegacionPreviaService`: solo si la página anterior es de esta
+   * aplicación, pública y no es una pantalla de acceso (al entrar directamente o desde fuera no la hay, y `back()`
+   * sacaría de la web). Se lee al pintar: la cuenta se actualiza al acabar la navegación que trae aquí.
    */
-  readonly hayAnterior = !!(this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation)?.previousNavigation;
+  get hayAnterior(): boolean {
+    return this.navegacion.vuelveAtras();
+  }
 
   ngOnInit(): void {
     this.seoService.updateDynamicSeo({
@@ -63,6 +68,10 @@ export class EscaparateNoEncontradaComponent implements OnInit {
   }
 
   volverAtras(): void {
-    this.location.back();
+    if (this.navegacion.vuelveAtras()) {
+      this.location.back();
+    } else {
+      void this.router.navigateByUrl('/');
+    }
   }
 }

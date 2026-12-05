@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { NavegacionPreviaService } from '../../../../servicios/generales/navegacion-previa.service';
 import { SeoService } from '../../../../servicios/generales/seo.service';
 import { EscaparateNoEncontradaComponent } from './escaparate-no-encontrada.component';
 
@@ -27,11 +28,15 @@ describe('EscaparateNoEncontradaComponent (404 de la web de Moiskimdo)', () => {
         provideRouter([
           { path: '', component: VaciaComponent },
           { path: 'horarios', component: VaciaComponent },
+          { path: 'login', component: VaciaComponent },
+          { path: 'privada', component: VaciaComponent, canActivate: [() => true] },
           { path: '**', component: EscaparateNoEncontradaComponent },
         ]),
         { provide: SeoService, useValue: seo },
       ],
     });
+    // Como en AppComponent: la cuenta de la página anterior empieza antes de la primera navegación.
+    TestBed.inject(NavegacionPreviaService).iniciar();
     harness = await RouterTestingHarness.create();
   });
 
@@ -120,6 +125,20 @@ describe('EscaparateNoEncontradaComponent (404 de la web de Moiskimdo)', () => {
       boton.click();
       expect(back).toHaveBeenCalledTimes(1);
       expect(TestBed.inject(Router).url).toBe('/no-existe');
+    });
+  });
+
+  describe('«Volver atrás» sigue la regla de NavegacionPreviaService', () => {
+    it('no se muestra si la página anterior pide sesión', async () => {
+      await harness.navigateByUrl('/privada');
+      await harness.navigateByUrl('/no-existe');
+      expect(volverAtras()).toBeUndefined();
+    });
+
+    it('no se muestra si la página anterior es una pantalla de acceso', async () => {
+      await harness.navigateByUrl('/login');
+      await harness.navigateByUrl('/no-existe');
+      expect(volverAtras()).toBeUndefined();
     });
   });
 });
