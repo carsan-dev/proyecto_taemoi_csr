@@ -16,6 +16,14 @@
 @include deportes-identidad;
 @include deporte-sello-banda;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+// Los de una línea con su caja (en teléfonos y correo, solo bajo el texto, sin el icono); los de dentro de un texto,
+// uno por línea si se parten. El nombre de la clase en su banda no lleva subrayado en reposo, como el menú.
+@include subrayado-crece('.vias a .subraya', $centrado: true, $al-pasar: '.vias a');
+@include subrayado-crece('.ir', $centrado: true);
+@include subrayado-crece('.banda a', $fino: false, $centrado: true);
+@include subrayado-mano-texto('p a');
+@include subrayado-mano-texto('li > span a');
 
 ul,
 ol {
@@ -126,11 +134,6 @@ ol {
     margin: -4px 0;
     padding: 10px 0;
     color: inherit;
-    text-decoration: none;
-    &:hover {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-    }
     &:focus-visible {
       outline-color: currentColor;
     }

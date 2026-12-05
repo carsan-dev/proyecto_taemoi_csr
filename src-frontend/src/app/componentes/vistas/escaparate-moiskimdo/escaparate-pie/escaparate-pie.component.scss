@@ -7,9 +7,11 @@
 @include base;
 @include envoltorio;
 @include sin-movimiento;
-// Listas del pie (boceto «fase2-movimiento», pieza 3): enlaces de una línea, con su subrayado fino de siempre y una
-// barra de 2 px que crece al pasar el ratón. Los de la línea legal, dentro de un texto, se quedan como están.
+// Listas del pie y línea legal (boceto «fase2-texto-animado», cursor): enlaces de una línea, con su subrayado fino de
+// siempre y un trazo a mano que se dibuja al pasar el ratón. «Configurar cookies» es un botón con aspecto de enlace.
 @include subrayado-crece('.pie ul a');
+@include subrayado-crece('.legal a');
+@include subrayado-crece('.legal .enlace');
 
 .pie {
   background: $negro;
@@ -51,8 +53,6 @@
     background: none;
     color: #fff;
     font: inherit;
-    text-decoration: underline;
-    text-underline-offset: 4px;
     cursor: pointer;
   }
 }

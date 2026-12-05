@@ -525,3 +525,8 @@ app-escaparate-hoja.cuelga .maki-salta {
 }
 
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón,
+// uno por línea si el enlace se parte.
+// «Volver al inicio», con su caja de 52 px, solo bajo el texto (sin el relleno lateral).
+@include subrayado-crece('.enlace-fuerte', $centrado: true, $lados: 6px);
+@include subrayado-mano-texto('.estado-envio a');

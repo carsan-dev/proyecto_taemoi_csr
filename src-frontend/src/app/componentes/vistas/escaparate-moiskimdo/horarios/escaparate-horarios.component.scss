@@ -14,6 +14,16 @@
 @include deportes-identidad;
 @include sin-movimiento;
 @include flecha-t;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+// Los de una línea con su caja; los de dentro de un texto, uno por línea si se parten.
+@include subrayado-crece('.espera', $centrado: true);
+@include subrayado-crece('.g-espera', $centrado: true);
+@include subrayado-crece('.precio a', $centrado: true);
+@include subrayado-crece('.quitar', $centrado: true, $lados: 6px);
+@include subrayado-crece('.probar .subraya', $centrado: true, $al-pasar: '.probar');
+@include subrayado-mano-texto('.pie-hoja a');
+@include subrayado-mano-texto('.fallo .acciones a');
+@include subrayado-mano-texto('.vacio a');
 
 ul {
   margin: 0;
@@ -229,8 +239,6 @@ legend {
   background: none;
   color: $negro;
   font: 700 1rem/1 $f-cuerpo;
-  text-decoration: underline;
-  text-underline-offset: 4px;
   cursor: pointer;
   &[hidden] {
     display: none;
@@ -342,6 +350,8 @@ legend {
   grid-column: 1 / -1;
   font-weight: 700;
   font-size: 0.9375rem;
+  // El subrayado va solo bajo el texto, no a lo ancho de la fila.
+  justify-self: start;
   padding: 6px 0;
   color: $negro;
 }
@@ -362,9 +372,8 @@ legend {
     justify-self: end;
   }
 }
-// «Pide tu clase gratis →» (pieza 3): el subrayado lo lleva solo el texto, de una pieza y sin cortes en la «g»
-// (`text-decoration-skip-ink: none`); la flecha no se subraya y avanza al pasar el ratón. Antes lo llevaba el enlace,
-// que es inline-flex: cada hijo pintaba su tramo y el del texto se cortaba en los descendentes.
+// «Pide tu clase gratis →» (pieza 3): el subrayado lo lleva solo el texto (`.subraya`), de una pieza; la flecha no se
+// subraya y avanza al pasar el ratón. Antes lo llevaba el enlace, que es inline-flex: cada hijo pintaba su tramo.
 .probar {
   display: inline-flex;
   align-items: center;
@@ -373,14 +382,6 @@ legend {
   color: $negro;
   font-weight: 700;
   text-decoration: none;
-  .subraya {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    text-decoration-skip-ink: none;
-  }
-  &:hover .subraya {
-    text-decoration-thickness: 2px;
-  }
 }
 @keyframes trazo {
   from {

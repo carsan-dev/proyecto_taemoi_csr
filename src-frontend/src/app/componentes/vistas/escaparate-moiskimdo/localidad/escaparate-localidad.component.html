@@ -34,14 +34,14 @@
               <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5L16 14l4 1.5V19a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z" />
               </svg>
-              {{ tel.texto }}
+              <span class="subraya">{{ tel.texto }}</span>
             </a>
           }
           <a [href]="'mailto:' + correo">
             <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
             </svg>
-            {{ correo }}
+            <span class="subraya">{{ correo }}</span>
           </a>
         </div>
       </div>

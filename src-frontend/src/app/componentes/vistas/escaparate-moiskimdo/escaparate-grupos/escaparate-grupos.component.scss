@@ -9,6 +9,9 @@
 @include titulo;
 @include cartel;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-crece('.cartel > a', $centrado: true);
+@include subrayado-crece('.horas-datos a', $centrado: true);
 
 .grupos {
   padding: 8px 0 76px;
@@ -79,7 +82,6 @@
     padding: 0;
     color: inherit;
     font-weight: 400;
-    text-decoration: underline;
   }
 }
 .precio {

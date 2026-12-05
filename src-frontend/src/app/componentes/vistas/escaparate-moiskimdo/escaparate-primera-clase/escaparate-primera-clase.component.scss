@@ -10,6 +10,8 @@
 @include mano;
 @include chincheta;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-crece('.como a', $centrado: true, $lados: 6px);
 
 .pasos {
   padding: 72px 0 56px;

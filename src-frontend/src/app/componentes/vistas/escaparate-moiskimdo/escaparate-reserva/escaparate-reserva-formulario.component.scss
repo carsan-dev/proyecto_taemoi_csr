@@ -15,6 +15,8 @@ $secundario: #3d4350;
 @include base;
 @include boton;
 @include sin-movimiento;
+// Enlace dentro del texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-mano-texto('.legal a');
 @include error-aparece;
 
 .tarjeta,

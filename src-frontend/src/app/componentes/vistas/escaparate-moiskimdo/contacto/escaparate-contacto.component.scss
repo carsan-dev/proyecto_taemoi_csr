@@ -11,6 +11,11 @@
 @include hoja-contenido;
 @include foto-clavada;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón,
+// uno por línea si el enlace se parte.
+@include subrayado-mano-texto('.horarios a');
+@include subrayado-mano-texto('.consentimiento a');
+@include subrayado-mano-texto('.estado-envio a');
 @include formulario;
 @include error-aparece;
 

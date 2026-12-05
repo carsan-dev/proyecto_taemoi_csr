@@ -10,6 +10,9 @@
 @include hoja-contenido($movimiento: false);
 @include botones-hoja-pulsar(':host-context(.escaparate-web)');
 @include sin-movimiento;
+// En la web, los enlaces a las políticas llevan el subrayado a mano (boceto «fase2-texto-animado», cursor): fino en
+// reposo y trazo al pasar el ratón. Fuera de la web (acceso, área de usuarios) siguen con el subrayado de siempre.
+@include subrayado-crece(':host-context(.escaparate-web) .enlaces-aviso a', $centrado: true);
 
 :host {
   display: block;

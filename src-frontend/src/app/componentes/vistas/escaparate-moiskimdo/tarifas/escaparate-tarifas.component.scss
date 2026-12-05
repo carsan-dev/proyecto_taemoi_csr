@@ -9,6 +9,8 @@
 @include icono;
 @include hoja-contenido;
 @include sin-movimiento;
+// Enlace dentro del texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-mano-texto('.pie-hoja a');
 
 ul,
 dl,

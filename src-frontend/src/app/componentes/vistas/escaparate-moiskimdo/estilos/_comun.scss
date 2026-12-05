@@ -239,20 +239,42 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
 // Subrayado a mano (boceto «fase2-texto-animado», cursor; sustituye a la barra recta de la pieza 3), solo en enlaces
 // de una línea: `::after` es un trazo a mano que se dibuja de izquierda a derecha en 220 ms (curva de entrada) al pasar
 // el ratón y se recoge en 140 ms (curva de salida); con `$fino`, `::before` es el subrayado de 1 px de siempre (en el
-// menú no hay). Con `$actual`, el enlace de la página actual lo lleva puesto. Con movimiento reducido aparece sin
-// dibujarse, con un fundido de 100 ms.
-@mixin subrayado-crece($selector, $fino: true, $actual: false) {
+// menú no hay), que se ve en reposo y en táctil. Con `$actual`, el enlace de la página actual lo lleva puesto. Con
+// movimiento reducido aparece sin dibujarse, con un fundido de 100 ms.
+// Con `$centrado`, el subrayado va 3 px por debajo de la línea de texto aunque la caja sea más alta (enlaces de 44 px
+// con el texto centrado): `50% − 0,5 lh − 3 px`, que en los del pie (7 px de relleno) da los mismos 4 px de siempre.
+// Con `$al-pasar`, el trazo sale al pasar el ratón por ese antecesor (el subrayado va en un span del enlace; `$selector`
+// empieza por él). Con
+// `$lados`, el subrayado deja fuera el relleno lateral del enlace (va solo bajo el texto).
+@mixin subrayado-crece($selector, $fino: true, $actual: false, $centrado: false, $al-pasar: null, $lados: 0px) {
+  $abajo: 4px;
+  $abajo-trazo: 1px;
+  $abajo-lh: calc(50% - 0.5lh - 3px);
+  $abajo-trazo-lh: calc(50% - 0.5lh - 6px);
+  $pasa: '#{$selector}:hover';
+  @if $al-pasar {
+    // `$selector` empieza por `$al-pasar`: «.probar .subraya» con `$al-pasar: '.probar'` → «.probar:hover .subraya».
+    $pasa: '#{$al-pasar}:hover #{string.slice($selector, string.length($al-pasar) + 2)}';
+  }
   #{$selector} {
     position: relative;
     text-decoration: none;
+  }
+  @if $al-pasar {
+    #{$al-pasar} {
+      text-decoration: none;
+    }
   }
   @if $fino {
     #{$selector}::before {
       content: '';
       position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 4px;
+      left: $lados;
+      right: $lados;
+      bottom: $abajo;
+      @if $centrado {
+        bottom: $abajo-lh;
+      }
       height: 1px;
       background: currentColor;
       pointer-events: none;
@@ -261,9 +283,12 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
   #{$selector}::after {
     content: '';
     position: absolute;
-    left: -3px;
-    right: -3px;
-    bottom: 1px;
+    left: $lados - 3px;
+    right: $lados - 3px;
+    bottom: $abajo-trazo;
+    @if $centrado {
+      bottom: $abajo-trazo-lh;
+    }
     height: 9px;
     background: currentColor;
     -webkit-mask: $trazo-mano-a 0 0 / 100% 100% no-repeat;
@@ -277,7 +302,7 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
     mask-image: $trazo-mano-b;
   }
   @media (hover: hover) and (pointer: fine) {
-    #{$selector}:hover::after {
+    #{$pasa}::after {
       clip-path: inset(-6px);
       transition: clip-path 220ms $e-entra;
     }
@@ -294,7 +319,7 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
       transition: opacity 100ms linear !important;
     }
     @media (hover: hover) and (pointer: fine) {
-      #{$selector}:hover::after {
+      #{$pasa}::after {
         opacity: 1;
       }
     }
@@ -302,6 +327,61 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
       #{$selector}[aria-current='page']::after {
         opacity: 1;
       }
+    }
+  }
+}
+
+// El mismo subrayado a mano en enlaces dentro de un texto, que pueden partirse en dos líneas: cada línea lleva su trazo
+// (`box-decoration-break: clone`). Va pintado en una franja de 9 px bajo el texto (relleno de abajo, que en un enlace en
+// línea no cambia la altura de línea): el fondo del color del texto, recortado con máscaras, deja ver el texto, el
+// subrayado fino de 1 px en reposo (también en táctil) y el trazo, que se dibuja al pasar el ratón como en
+// `subrayado-crece` (el fondo crece de izquierda a derecha). Con el foco de teclado se quita la máscara para que se vea
+// el contorno; queda el subrayado fino.
+@mixin subrayado-mano-texto($selector) {
+  $franja: 9px;
+  $texto: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - #{$franja}) no-repeat;
+  $fino: linear-gradient(#000 0 0) 3px calc(100% - 3px) / calc(100% - 6px) 1px no-repeat;
+  #{$selector} {
+    margin: 0 -3px;
+    padding: 0 3px $franja;
+    text-decoration: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    background:
+      linear-gradient(currentColor 0 0) 0 100% / 0 $franja no-repeat,
+      linear-gradient(currentColor 0 0) 3px calc(100% - 3px) / calc(100% - 6px) 1px no-repeat;
+    -webkit-mask:
+      $texto,
+      $fino,
+      $trazo-mano-a 0 100% / 100% $franja no-repeat;
+    mask:
+      $texto,
+      $fino,
+      $trazo-mano-a 0 100% / 100% $franja no-repeat;
+    transition: background-size 140ms $e-sale;
+  }
+  #{$selector}:nth-of-type(even) {
+    -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), $trazo-mano-b;
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), $trazo-mano-b;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    #{$selector}:hover {
+      background-size:
+        100% $franja,
+        calc(100% - 6px) 1px;
+      transition: background-size 220ms $e-entra;
+    }
+  }
+  #{$selector}:focus-visible {
+    background-size:
+      0 $franja,
+      calc(100% - 6px) 1px;
+    -webkit-mask: none;
+    mask: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #{$selector} {
+      transition: none !important;
     }
   }
 }

@@ -18,6 +18,12 @@
 @include deporte-sello-banda;
 @include flecha-t;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+// «Inscríbete directamente →» con su caja, como en la home; los de dentro de un texto, uno por línea si se parten.
+@include subrayado-crece('.ya-conoces a', $centrado: true);
+@include subrayado-mano-texto('.nota-vistazo a');
+@include subrayado-mano-texto('.fallo-acciones a');
+@include subrayado-mano-texto('.vacio a');
 @include rueda;
 
 ul {

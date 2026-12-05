@@ -12,6 +12,9 @@
 @include icono;
 @include hoja-contenido;
 @include sin-movimiento;
+// Enlaces dentro del texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el
+// ratón, uno por línea si el enlace se parte.
+@include subrayado-mano-texto('a');
 
 h2 {
   margin-top: 40px;

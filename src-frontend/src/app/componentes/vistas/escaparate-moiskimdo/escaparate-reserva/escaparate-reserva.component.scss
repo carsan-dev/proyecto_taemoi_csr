@@ -10,6 +10,9 @@
 @include suelo-tatami;
 @include flecha-t;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-crece('.donde a', $centrado: true);
+@include subrayado-crece('.ya-conoces a', $centrado: true);
 
 .reserva {
   padding: 72px 0 88px;

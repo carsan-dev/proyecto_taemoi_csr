@@ -9,6 +9,9 @@
 @include icono;
 @include hoja-contenido;
 @include sin-movimiento;
+// «Volver arriba» (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón,
+// solo bajo el texto (sin la flecha).
+@include subrayado-crece('.volver-arriba a .subraya', $centrado: true, $al-pasar: '.volver-arriba a');
 
 ol {
   margin: 0;

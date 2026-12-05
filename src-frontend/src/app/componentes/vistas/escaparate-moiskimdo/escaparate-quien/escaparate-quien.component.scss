@@ -10,6 +10,10 @@
 @include cartel;
 @include suelo-tatami;
 @include sin-movimiento;
+// Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-crece('.todas', $centrado: true);
+@include subrayado-crece('.probar', $centrado: true);
+@include subrayado-crece('.nota a', $centrado: true);
 
 .quien {
   padding: 64px 0 72px;
@@ -85,8 +89,6 @@
   background: none;
   color: #fff;
   font: 700 1rem/1.2 $f-cuerpo;
-  text-decoration: underline;
-  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -208,8 +210,6 @@
   padding: 9px 0;
   color: $negro;
   font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
   &:focus-visible {
     outline-color: $negro;
   }
@@ -224,5 +224,4 @@
 }
 .nota a.saber-mas {
   font-weight: 500;
-  text-decoration-thickness: 1px;
 }
