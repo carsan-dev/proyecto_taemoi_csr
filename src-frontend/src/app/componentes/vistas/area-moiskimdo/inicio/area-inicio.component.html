@@ -1,5 +1,5 @@
 <section class="pagina" aria-labelledby="h1-inicio">
-  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-inicio" [largo]="area.tituloConNombre()" aMano="¡Hola!" maki="saludar">
+  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-inicio" [largo]="area.tituloConNombre()" [aMano]="saludo()" maki="saludar">
     <app-area-selector-persona
       [personas]="area.personas()"
       [elegida]="area.elegida()?.id ?? null"
@@ -8,7 +8,287 @@
   </app-area-cabeza>
   <div class="contenido">
     <div class="envoltorio">
-      <app-escaparate-hoja />
+      @switch (vista()) {
+        @case ('cargando') {
+          <!-- Esqueletos sobrios con la misma rejilla (boceto `#rejilla-cargando`). -->
+          <app-area-cargando texto="Cargando tus datos…">
+            <div class="rejilla-inicio" aria-hidden="true">
+              <div class="columna">
+                <app-escaparate-hoja>
+                  <span class="esq t"></span><span class="esq c"></span><span class="esq g"></span><span class="esq l"></span><span class="esq l corta"></span>
+                </app-escaparate-hoja>
+              </div>
+              <div class="columna">
+                <app-escaparate-hoja>
+                  <span class="esq t"></span><span class="esq g"></span><span class="esq l corta"></span>
+                </app-escaparate-hoja>
+                <app-escaparate-hoja class="hoja-reto" [papel]="true">
+                  <span class="esq t"></span><span class="esq l"></span><span class="esq l corta"></span>
+                </app-escaparate-hoja>
+              </div>
+            </div>
+          </app-area-cargando>
+        }
+        @case ('error') {
+          <app-area-aviso-maki
+            icono="error"
+            titulo="No hemos podido cargar tus datos."
+            texto="Comprueba tu conexión y vuelve a intentarlo."
+            textoReintentar="Volver a intentarlo"
+            (reintentar)="reintentar()"
+          />
+        }
+        @case ('vacio') {
+          <app-area-aviso-maki icono="enlace" titulo="Tu cuenta todavía no está vinculada a ningún alumno.">
+            <p class="aviso-tel">Escríbenos o llama al <a class="tel" href="tel:+34625752354">625 752 354</a> y lo arreglamos.</p>
+          </app-area-aviso-maki>
+        }
+        @default {
+          <div #rejilla class="rejilla-inicio">
+            <div class="columna">
+              <!-- Hoja «Tu cinturón» (o el deporte sin grados) -->
+              @if (cinturon(); as c) {
+                <app-escaparate-hoja id="hoja-cinturon" role="region" aria-labelledby="h2-cinturon">
+                  <h2 class="hoja-h2" id="h2-cinturon">{{ c.tipo === 'deporte' ? c.nombreDeporte : 'Tu cinturón' }}</h2>
+                  @if (deportesActivos().length > 1) {
+                    <fieldset class="chips-deporte en-hoja">
+                      <legend class="vh">Deporte</legend>
+                      <div class="chips">
+                        @for (d of deportesActivos(); track d.deporte) {
+                          <label class="chip">
+                            <input
+                              type="radio"
+                              [name]="ids + '-deporte'"
+                              [value]="d.deporte"
+                              [checked]="d.deporte === c.codigo"
+                              (change)="elegirDeporte(d.deporte)"
+                            />
+                            <span>{{ nombreDeporte(d.deporte) }}</span>
+                          </label>
+                        }
+                      </div>
+                    </fieldset>
+                  }
+                  @if (c.tipo === 'deporte') {
+                    <p class="deporte-linea"><app-area-deporte-icono [codigo]="c.codigo" /><span>Tu deporte</span></p>
+                    @if (c.antiguedad) {
+                      <p class="antiguedad">{{ c.antiguedad }}</p>
+                    }
+                    @if (c.desde) {
+                      <p class="grado-sub">en {{ c.nombreDeporte }}, desde el {{ c.desde }}</p>
+                    }
+                  } @else {
+                    <p class="deporte-linea"><app-area-deporte-icono [codigo]="c.codigo" /><span>{{ c.nombreDeporte }}</span></p>
+                    <app-area-cinturon
+                      class="cinturon"
+                      [color1]="c.grado.color1"
+                      [color2]="c.grado.color2"
+                      [codigoGrado]="c.grado.codigo"
+                      [medias]="c.medias"
+                    />
+                    <p class="grado">{{ c.grado.nombre }}</p>
+                    @if (c.medias !== null) {
+                      <div class="bloque-rallitas">
+                        <div class="rallitas" aria-hidden="true">
+                          @for (p of c.piezas; track $index) {
+                            <span class="rallita" [class.llena]="p === 'llena'" [class.media]="p === 'media'"></span>
+                          }
+                        </div>
+                        @if (c.llevas) {
+                          <p class="cuenta-rallitas">{{ c.llevas }}</p>
+                        }
+                        @if (c.animo) {
+                          <p class="animo">{{ c.animo }}</p>
+                        }
+                      </div>
+                    }
+                    @if (c.tiempo || c.apto) {
+                      <ul class="indicadores">
+                        @if (c.tiempo; as t) {
+                          <li class="indicador" [class.bien]="t.cumplido">
+                            <span class="marca-ind">
+                              @if (t.cumplido) {
+                                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
+                              } @else {
+                                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                              }
+                            </span>
+                            <span>Tiempo en el grado: <strong>{{ t.texto }}</strong></span>
+                          </li>
+                        }
+                        @if (c.apto; as apto) {
+                          <li class="indicador bien">
+                            <span class="marca-ind">
+                              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="14" r="5.5" /><path d="M8.5 9.5 6 3h4l2 4 2-4h4l-2.5 6.5" /><path d="m10 14 1.5 1.5 2.5-3" />
+                              </svg>
+                            </span>
+                            <span>
+                              Examen:
+                              <span class="pastilla bien">
+                                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{{ apto }}
+                              </span>
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                    }
+                    @if (c.secundario) {
+                      <p class="secundario">{{ c.secundario }}</p>
+                    }
+                  }
+                </app-escaparate-hoja>
+              }
+
+              <!-- Hoja «Examen» (solo con convocatoria) -->
+              @if (examen(); as e) {
+                <app-escaparate-hoja id="hoja-examen" role="region" aria-labelledby="h2-examen">
+                  <h2 class="hoja-h2" id="h2-examen">Examen</h2>
+                  <p class="cuando">{{ e.cuando }}</p>
+                  <p class="cuando-sub">{{ e.sub }}</p>
+                  @if (e.de) {
+                    <p class="examen-de">Te examinas de: <strong>{{ e.de }}</strong></p>
+                  }
+                  <p class="examen-estado">
+                    <span class="pastilla bien">
+                      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{{ e.apuntado }}
+                    </span>
+                  </p>
+                  @if (e.mas) {
+                    <details class="mas">
+                      <summary>
+                        {{ e.mas }}
+                        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                      </summary>
+                      <ul>
+                        @for (o of e.otras; track o.clave) {
+                          <li><strong>{{ o.deporte }}</strong>{{ o.texto }}</li>
+                        }
+                      </ul>
+                    </details>
+                  }
+                  <div class="acciones-hoja">
+                    <a class="boton-contorno" routerLink="/userpage/examen" [queryParams]="area.consulta()">Ver material de examen</a>
+                  </div>
+                </app-escaparate-hoja>
+              }
+            </div>
+
+            <div class="columna">
+              <!-- Hoja «Tu próxima clase» -->
+              <app-escaparate-hoja id="hoja-clase" role="region" aria-labelledby="h2-clase">
+                <h2 class="hoja-h2" id="h2-clase">Tu próxima clase</h2>
+                @if (clase(); as cl) {
+                  <p class="cuando">{{ cl.cuando }}</p>
+                  <p class="clase-de">
+                    @if (cl.deporte) {
+                      <strong>{{ cl.deporte }}</strong>
+                    }
+                    @if (cl.deporte && cl.grupo) {
+                      ·
+                    }
+                    @if (cl.grupo) {
+                      {{ cl.grupo }}
+                    }
+                  </p>
+                  @if (cl.otras.length) {
+                    <ul class="otras-clases">
+                      @for (o of cl.otras; track o.clave) {
+                        <li>
+                          @if (o.icono) {
+                            <svg escaparateIconoDeporte class="icono" [icono]="o.icono" aria-hidden="true"></svg>
+                          }
+                          <span><strong>{{ o.deporte }}:</strong> {{ o.cuando }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <a class="enlace-flecha" routerLink="/userpage/clases" [queryParams]="area.consulta()">
+                    Ver todo el horario
+                    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </a>
+                } @else {
+                  <p class="sin-dato">Todavía no tienes clases asignadas. Pregunta en recepción.</p>
+                }
+              </app-escaparate-hoja>
+
+              <!-- Hoja «Reto de hoy» (papel, una chincheta) -->
+              @if (textoReto(); as texto) {
+                <app-escaparate-hoja id="hoja-reto" class="hoja-reto" [papel]="true" role="region" aria-labelledby="h2-reto">
+                  <img class="maki-reto" [class.celebra]="celebra()" [src]="makiReto" alt="" aria-hidden="true" width="512" height="512" />
+                  <h2 class="hoja-h2" id="h2-reto">Reto de hoy</h2>
+                  <p class="reto-texto">{{ texto }}</p>
+                  <button #origenAyuda type="button" class="enlace-ayuda" aria-haspopup="dialog" (click)="abrirAyuda(origenAyuda)">
+                    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 16.8h.01" />
+                    </svg>
+                    ¿Cómo se hace?
+                  </button>
+                  <div class="reto-fila">
+                    @if (hecho()) {
+                      <p class="reto-hecho" tabindex="-1">
+                        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
+                        Hecho hoy
+                      </p>
+                    } @else {
+                      <button
+                        type="button"
+                        class="boton-negro"
+                        [attr.aria-disabled]="area.soloLectura() ? 'true' : null"
+                        [attr.aria-describedby]="falloAlGuardar() ? idFallo : null"
+                        (click)="marcarHecho()"
+                      >
+                        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                        Hecho
+                      </button>
+                    }
+                    @if (racha(); as r) {
+                      <p class="racha">{{ r }}</p>
+                    }
+                  </div>
+                  @if (!hecho() && falloAlGuardar()) {
+                    <p class="aviso-fila" [id]="idFallo" role="alert">
+                      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+                      <span>No se ha guardado. Comprueba tu conexión y vuelve a pulsar «Hecho».</span>
+                    </p>
+                  }
+                  <a class="enlace-flecha" routerLink="/userpage/reto" [queryParams]="area.consulta()">
+                    Ver clasificación
+                    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </a>
+                </app-escaparate-hoja>
+              }
+
+              <!-- Hoja «Próximos eventos» (máximo 2; no sale sin eventos) -->
+              @if (eventos().length) {
+                <app-escaparate-hoja id="hoja-eventos" role="region" aria-labelledby="h2-eventos">
+                  <h2 class="hoja-h2" id="h2-eventos">Próximos eventos</h2>
+                  <ul class="eventos">
+                    @for (ev of eventos(); track ev.id) {
+                      <li>
+                        <span class="fecha-ev" aria-hidden="true"><span class="dia">{{ ev.dia }}</span><span class="mes">{{ ev.mes }}</span></span>
+                        <span>
+                          <span class="vh">{{ ev.dia }} de {{ ev.mesLargo }}. </span>
+                          <span class="titulo-ev">{{ ev.titulo }}</span><br />
+                          <span class="cuando-ev">{{ ev.cuando }}</span>
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                  <a class="enlace-flecha" routerLink="/eventos">
+                    Ver todos los eventos
+                    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </a>
+                </app-escaparate-hoja>
+              }
+            </div>
+          </div>
+
+          @if (textoReto(); as texto) {
+            <app-area-ayuda-reto [reto]="texto" [nombreDeporte]="nombreDeporteBusqueda()" />
+          }
+        }
+      }
     </div>
   </div>
 </section>

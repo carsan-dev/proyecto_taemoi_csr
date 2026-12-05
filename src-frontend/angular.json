@@ -234,6 +234,8 @@
               "src/app/componentes/vistas/area-moiskimdo/examen/area-examen.component.spec.ts",
               "src/app/componentes/vistas/area-moiskimdo/clases/fechas-clases.spec.ts",
               "src/app/componentes/vistas/area-moiskimdo/clases/area-clases.component.spec.ts",
+              "src/app/componentes/vistas/area-moiskimdo/inicio/inicio-vista.spec.ts",
+              "src/app/componentes/vistas/area-moiskimdo/inicio/area-inicio.component.spec.ts",
               "src/app/panel-nuevo/salud/salud-alumno.service.spec.ts",
               "src/app/panel-nuevo/salud/selector-discapacidad.component.spec.ts",
               "src/app/panel-nuevo/ficha/salud/ficha-salud.component.spec.ts",
