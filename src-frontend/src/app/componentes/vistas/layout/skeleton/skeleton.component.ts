@@ -283,13 +283,19 @@ export class SkeletonComponent implements OnInit {
     return ruta.data?.['webPlantilla'] === true;
   }
 
-  /** Una ruta que pinta su propia cabecera y su propio pie (`data.sinMarcoGlobal`). */
+  /**
+   * Una ruta que pinta su propia cabecera y su propio pie (`data.sinMarcoGlobal`). Manda la marca más cercana a la hoja:
+   * con `paramsInheritanceStrategy: 'emptyOnly'` las hijas con camino (`userpage/clases`) no heredan la `data` del padre
+   * (el marco del área nueva), así que de la raíz a la hoja se queda la última ruta que la declare.
+   */
   private rutaMarcadaSinMarcoGlobal(): boolean {
     let ruta = this.router.routerState.snapshot.root;
+    let marca: unknown = ruta.data?.['sinMarcoGlobal'];
     while (ruta.firstChild) {
       ruta = ruta.firstChild;
+      marca = ruta.data?.['sinMarcoGlobal'] ?? marca;
     }
-    return ruta.data?.['sinMarcoGlobal'] === true;
+    return marca === true;
   }
 
   private alCambiarDeRuta(url: string): void {

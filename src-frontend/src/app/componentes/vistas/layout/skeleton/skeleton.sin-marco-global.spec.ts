@@ -35,6 +35,18 @@ describe('SkeletonComponent · rutas sin el marco global (data.sinMarcoGlobal)',
         provideRouter([
           { path: 'login', component: PantallaFalsaComponent, data: { sinMarcoGlobal: true } },
           { path: 'horarios', component: PantallaFalsaComponent },
+          // Como el área nueva de usuario: la marca va en la ruta padre y sus hijas no la repiten.
+          {
+            path: 'area',
+            component: PantallaFalsaComponent,
+            data: { sinMarcoGlobal: true },
+            children: [
+              { path: '', pathMatch: 'full', component: PantallaFalsaComponent },
+              { path: 'clases', component: PantallaFalsaComponent },
+              { path: 'reto', component: PantallaFalsaComponent },
+              { path: 'con-marco', component: PantallaFalsaComponent, data: { sinMarcoGlobal: false } },
+            ],
+          },
           { path: '**', component: PantallaFalsaComponent },
         ]),
         { provide: PermisosSesionService, useValue: { obtener: () => NEVER } },
@@ -98,6 +110,35 @@ describe('SkeletonComponent · rutas sin el marco global (data.sinMarcoGlobal)',
     const marco = marcoGlobal(fixture.nativeElement as HTMLElement);
     expect(marco.cabecera).not.toBeNull();
     expect(marco.pie).not.toBeNull();
+  });
+
+  it('hijas de una ruta padre con la marca (el área nueva): sin cabecera ni pie al navegar entre ellas; al salir, vuelven', async () => {
+    await montar('/area');
+    const router = TestBed.inject(Router);
+    for (const url of ['/area', '/area/clases', '/area/reto', '/area/clases?alumnoId=3', '/area']) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      const marco = marcoGlobal(fixture.nativeElement as HTMLElement);
+      expect(fixture.componentInstance.sinMarcoGlobal()).withContext(url).toBeTrue();
+      expect(marco.cabecera).withContext(`${url}: cabecera`).toBeNull();
+      expect(marco.pie).withContext(`${url}: pie`).toBeNull();
+    }
+    await router.navigateByUrl('/horarios');
+    fixture.detectChanges();
+    expect(marcoGlobal(fixture.nativeElement as HTMLElement).cabecera).not.toBeNull();
+  });
+
+  it('carga directa de una hija del área: sin el marco global desde el principio', async () => {
+    const marco = marcoGlobal(await montar('/area/reto'));
+    expect(fixture.componentInstance.sinMarcoGlobal()).toBeTrue();
+    expect(marco.cabecera).toBeNull();
+    expect(marco.pie).toBeNull();
+  });
+
+  it('la marca más cercana a la hoja manda: una hija que dice false conserva el marco global', async () => {
+    const marco = marcoGlobal(await montar('/area/con-marco'));
+    expect(fixture.componentInstance.sinMarcoGlobal()).toBeFalse();
+    expect(marco.cabecera).not.toBeNull();
   });
 
   it('rutaSinMarcoGlobal (carga directa, antes de la primera navegación): las cinco pantallas de acceso de app.routes', () => {
@@ -175,6 +216,51 @@ describe('SkeletonComponent · rutas sin el marco global (data.sinMarcoGlobal)',
       await f.whenStable();
       f.detectChanges();
       expect(f.componentInstance.sinMarcoGlobal()).toBeFalse();
+    });
+
+    it('con la meta, tampoco en las hijas de una ruta padre con la marca', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      localStorage.setItem('cookieConsent', 'rejected');
+      TestBed.configureTestingModule({
+        imports: [SkeletonComponent],
+        providers: [
+          provideRouter([
+            {
+              path: 'userpage',
+              component: PantallaFalsaComponent,
+              data: { sinMarcoGlobal: true },
+              children: [
+                { path: '', pathMatch: 'full', component: PantallaFalsaComponent },
+                { path: 'reto', component: PantallaFalsaComponent },
+              ],
+            },
+          ]),
+          { provide: PermisosSesionService, useValue: { obtener: () => NEVER } },
+          { provide: EstilosPanelService, useValue: { cargar: () => Promise.resolve() } },
+          {
+            provide: AuthenticationService,
+            useValue: {
+              usuarioLogueadoCambio: new BehaviorSubject(false),
+              tieneAccesoAdmin: () => false,
+              tieneRolResponsable: () => false,
+              esSoloProfesor: () => false,
+            },
+          },
+        ],
+      });
+      TestBed.overrideComponent(SkeletonComponent, {
+        remove: { imports: [HeaderComponent, BotonscrollComponent] },
+        add: { imports: [HeaderFalsoComponent, BotonscrollFalsoComponent] },
+      });
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/userpage');
+      const f = TestBed.createComponent(SkeletonComponent);
+      f.detectChanges();
+      await f.whenStable();
+      await router.navigateByUrl('/userpage/reto');
+      f.detectChanges();
+      expect(f.componentInstance.sinMarcoGlobal()).toBeFalse();
+      localStorage.removeItem('cookieConsent');
     });
   });
 });

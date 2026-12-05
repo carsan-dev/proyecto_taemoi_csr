@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Route, Router, Routes } from '@angular/router';
+import { Route, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
 import { areaClasicaGuard } from './guards/area-clasica.guard';
 import { adminOnlyGuard } from './guards/admin-only.guard';
@@ -55,8 +55,8 @@ function privateRouteData(
 /**
  * Área nueva de Moiskimdo (fase 3): UNA ruta padre `userpage` con el marco del área (cabecera, navegación, pie y el
  * estado común, `AreaService`) y cada pantalla como hija perezosa. Al cambiar de pestaña solo cambia la hija: el marco y
- * su estado (personas y caché) siguen vivos. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy, que van
- * antes) y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales
+ * su estado (personas y caché) siguen vivos. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy y en
+ * `rutaCierreAreaMoiskimdo`, que van antes) y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales
  * (`rutaSinMarcoGlobal` también mira las hijas de esta ruta).
  */
 function rutaAreaMoiskimdo(): Route {
@@ -77,6 +77,33 @@ function rutaAreaMoiskimdo(): Route {
         // Los horarios de hoy son «Clases» en el área nueva: los enlaces viejos llegan ahí con su `alumnoId`.
         path: 'turnos',
         redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/userpage/clases'], { queryParams }),
+      },
+    ],
+  };
+}
+
+/** `userpage/<lo que sea>` (uno o más segmentos, también uno vacío por la barra final): consume la URL entera. */
+export function casaBajoUserpage(segmentos: UrlSegment[]): UrlMatchResult | null {
+  return segmentos.length > 1 && segmentos[0].path === 'userpage' ? { consumed: segmentos } : null;
+}
+
+/**
+ * Cierre del área nueva para el área clásica: con `areaClasicaGuard` en verdadero (web por plantilla, otra escuela,
+ * error o espera agotada del catálogo), cualquier URL bajo `/userpage` que no sea `/userpage` ni `/userpage/turnos` (las
+ * clásicas, que van antes) vuelve a `/userpage` con su consulta, y nunca sigue hasta el área nueva, que lleva el escudo
+ * y la dirección de Moiskimdo y no tiene `canMatch`. Con el guard en falso (Moiskimdo) no casa y sigue el área nueva.
+ * Sin `path` (con `matcher`): `resolverPortalContexto`, `rutaSinMarcoGlobal` y `esRutaConocida` no la miran. La
+ * redirección cuelga de una hija porque Angular no evalúa `canMatch` en una ruta con `redirectTo`.
+ */
+function rutaCierreAreaMoiskimdo(): Route {
+  return {
+    matcher: casaBajoUserpage,
+    canMatch: [areaClasicaGuard],
+    children: [
+      {
+        path: '**',
+        redirectTo: ({ queryParams, fragment }) =>
+          inject(Router).createUrlTree(['/userpage'], { queryParams, fragment: fragment ?? undefined }),
       },
     ],
   };
@@ -380,6 +407,8 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     resolve: CATALOGO_RESOLVE,
   },
+  // Con el área clásica, el resto de URL bajo /userpage vuelve a /userpage: nunca llegan al área nueva.
+  rutaCierreAreaMoiskimdo(),
   // Área nueva de Moiskimdo (fase 3): el marco del área con sus pantallas como hijas.
   rutaAreaMoiskimdo(),
   {
