@@ -35,6 +35,26 @@
   }
 }
 
+// Filas del menú móvil y del desplegable «Clases» (boceto «fase2-texto-animado», cursor): el mismo trazo a mano que el
+// menú de escritorio, solo bajo el texto (sin el sello ni la flecha) y sin línea fina en reposo, como él. El enlace
+// ocupa toda la fila, así que el trazo se dibuja al pasar por la fila; la página actual lo lleva puesto.
+@include subrayado-crece('.panel > a .subraya', $fino: false, $centrado: true, $al-pasar: '.panel > a');
+@include subrayado-crece('.clases-fila .rotulo', $fino: false, $centrado: true, $al-pasar: '.clases-fila');
+@include subrayado-crece('.clases-lista a .nombre', $fino: false, $centrado: true, $al-pasar: '.clases-lista a');
+@include subrayado-crece('.clases-movil-lista a .nombre', $fino: false, $centrado: true, $al-pasar: '.clases-movil-lista a');
+.panel > a[aria-current='page'] .subraya::after,
+.clases-lista a[aria-current='page'] .nombre::after,
+.clases-movil-lista a[aria-current='page'] .nombre::after {
+  clip-path: inset(-6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel > a[aria-current='page'] .subraya::after,
+  .clases-lista a[aria-current='page'] .nombre::after,
+  .clases-movil-lista a[aria-current='page'] .nombre::after {
+    opacity: 1;
+  }
+}
+
 .cabecera {
   position: sticky;
   top: 0;
@@ -138,11 +158,6 @@
     font-weight: 600;
     text-decoration: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    &:hover,
-    &[aria-current='page'] {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-    }
   }
   .boton {
     width: 100%;
@@ -225,11 +240,6 @@
     &:hover,
     &[aria-current='page'] {
       background: #262626;
-      .nombre {
-        text-decoration: underline;
-        text-decoration-thickness: 2px;
-        text-underline-offset: 5px;
-      }
     }
   }
 }
@@ -312,11 +322,6 @@
   font: 600 1.0625rem/1.2 $f-cuerpo;
   text-align: left;
   cursor: pointer;
-  &:hover .rotulo {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
-  }
   .flecha-giro {
     width: 22px;
     height: 22px;
@@ -338,12 +343,6 @@
     color: #fff;
     font-weight: 600;
     text-decoration: none;
-    &:hover .nombre,
-    &[aria-current='page'] .nombre {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-      text-underline-offset: 5px;
-    }
     &[aria-current='page'] {
       background: #262626;
     }

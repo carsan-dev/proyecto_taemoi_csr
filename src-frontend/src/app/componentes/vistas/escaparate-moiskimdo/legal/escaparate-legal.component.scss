@@ -74,10 +74,10 @@ p {
   text-decoration: none;
   border-top: 1px solid #e6e5df;
   line-height: 1.3;
-  &:hover {
-    text-decoration: underline;
-  }
 }
+// El título de la sección lleva el trazo a mano al pasar por la fila (el enlace ocupa toda la fila), sin línea fina en
+// reposo, como hasta ahora; el trazo va solo bajo el texto.
+@include subrayado-crece('.indice a .subraya', $fino: false, $centrado: true, $al-pasar: '.indice a');
 .indice-movil {
   margin-top: 18px;
   border: 2px solid $negro;

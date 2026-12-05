@@ -64,7 +64,7 @@
   <ol class="indice">
     @for (s of texto.secciones; track s.id) {
       <li>
-        <a [attr.href]="texto.ruta + '#' + s.id" (click)="irA($event, s.id)">{{ s.titulo }}</a>
+        <a [attr.href]="texto.ruta + '#' + s.id" (click)="irA($event, s.id)"><span class="subraya">{{ s.titulo }}</span></a>
       </li>
     }
   </ol>
