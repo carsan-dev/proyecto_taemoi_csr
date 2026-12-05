@@ -220,6 +220,13 @@ router-outlet + * {
   animation: fadeInPage 0.15s ease-out;
 }
 
+// Escaparate de Moiskimdo (data.sinMarcoGlobal; el skeleton marca el marco con .sin-marco-global): cada página trae su
+// cabecera negra y su fondo, así que un fundido desde transparente dejaría ver el fondo claro del body en cada navegación.
+.sin-marco-global #content,
+.sin-marco-global router-outlet + * {
+  animation: none;
+}
+
 // Sticky footer layout - ensures footer stays at bottom during load
 app-root {
   display: flex;

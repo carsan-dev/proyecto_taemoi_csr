@@ -209,6 +209,9 @@ describe('SkeletonComponent · web por plantilla', () => {
         expect(r.querySelector('app-footer')).withContext('sin pie global').toBeNull();
         expect(r.querySelector('app-botonscroll')).withContext('sin el botón global de subir (choca con la barra fija)').toBeNull();
         expect(r.querySelector('main#content .pagina-hoy')).withContext('la página dentro del <main>').not.toBeNull();
+        expect(r.querySelector('.container-fluid')!.classList.contains('sin-marco-global'))
+          .withContext('gancho para quitar el fundido de entrada')
+          .toBeTrue();
       }
 
       it('sin decisión guardada: sin cabecera ni pie globales, pero con el aviso de cookies', async () => {
@@ -237,6 +240,7 @@ describe('SkeletonComponent · web por plantilla', () => {
         expect(gtag).toHaveBeenCalledWith('event', 'page_view', jasmine.objectContaining({ page_path: '/home-nueva' }));
         await navegar(fixture, '/login');
         esperarHoy(fixture, '.pagina-hoy');
+        expect(raiz(fixture).querySelector('.container-fluid')!.classList.contains('sin-marco-global')).toBeFalse();
       });
     });
 
