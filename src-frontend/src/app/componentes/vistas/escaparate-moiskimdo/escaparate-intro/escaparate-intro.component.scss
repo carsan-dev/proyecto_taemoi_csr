@@ -9,7 +9,7 @@
 // Tiempos de la intro A · Cinturón (boceto «fase2-texto-animado»; DURACION_INTRO_MS = 1800, el telón acaba a los 1720):
 //   Maki entra 40–560 ms y saluda 560–940 · el nombre sale letra a letra 180–850 (420 ms cada una, 28 ms entre letras)
 //   y da el golpe (kiai) 830–990 · la banda se tiende desde los dos bordes hasta el centro 120–620 · el nudo se forma
-//   620–780 · las puntas caen con un balanceo que se apaga 700–1220 · «¡Hola!» se escribe 620–920 y «Umbrete» 920–1200
+//   620–780 · las puntas caen con un balanceo amortiguado 720–1120 (la derecha, 20 ms después) · «¡Hola!» se escribe 620–920 y «Umbrete» 920–1200
 //   · el cinturón se funde 1240–1320 · el telón se abre arriba y abajo 1260–1720.
 // Nada del nudo ni de las puntas se ve antes de que la banda llegue al centro. Solo transform, opacity y clip-path.
 // El estado sin animar es la escena final compuesta: con menos movimiento se ve quieta y se funde en 300 ms.
@@ -310,9 +310,13 @@ $dura-telon: 460ms;
     transform-origin: 50% 50%;
     animation: formar-nudo 160ms ease-out 620ms both;
   }
-  // Las puntas salen del nudo plegadas a lo largo de la banda y caen; el balanceo se apaga (−14°, 7°, −3°, 0).
+  // Las puntas caen desde el nudo (crecen hacia abajo desde su raíz) y se asientan con un balanceo amortiguado:
+  // ±7°, luego ∓3,5°, ±1,4° y 0, en 380 ms; empiezan 100 ms después que el nudo y la derecha va 20 ms detrás (boceto).
   .punta {
-    animation: 520ms linear 700ms both;
+    animation: 380ms linear 720ms both;
+  }
+  .punta.der {
+    animation-delay: 740ms;
   }
   .punta.izq {
     transform-origin: 71% 0;
@@ -337,37 +341,37 @@ $dura-telon: 460ms;
     transform: scale(1);
   }
 }
-@mixin caer($s) {
+@mixin caer($g) {
   0% {
     opacity: 0;
-    transform: rotate(#{$s * 75}deg);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4);
+    transform: scaleY(0.05) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
-  10% {
+  40% {
     opacity: 1;
-  }
-  42% {
-    transform: rotate(#{$s * -14}deg);
+    transform: scaleY(1) rotate(#{$g}deg);
     animation-timing-function: ease-in-out;
   }
-  64% {
-    transform: rotate(#{$s * 7}deg);
+  68% {
+    opacity: 1;
+    transform: scaleY(1) rotate(#{$g * -0.5}deg);
     animation-timing-function: ease-in-out;
   }
-  84% {
-    transform: rotate(#{$s * -3}deg);
+  88% {
+    opacity: 1;
+    transform: scaleY(1) rotate(#{$g * 0.2}deg);
     animation-timing-function: ease-in-out;
   }
   100% {
     opacity: 1;
-    transform: rotate(0);
+    transform: scaleY(1) rotate(0deg);
   }
 }
 @keyframes caer-izq {
-  @include caer(1);
+  @include caer(7);
 }
 @keyframes caer-der {
-  @include caer(-1);
+  @include caer(-7);
 }
 
 // ───────── Con menos movimiento ─────────

@@ -13,6 +13,8 @@
 @include formulario;
 @include error-aparece;
 
+// Se escribe una vez al verse (`escaparateEscribe`, boceto «fase2-texto-animado», manuscrita).
+@include escribe-mano('.a-mano');
 // Línea a mano encima del h1 (temporada): amarillo sobre azul, texto grande (3,8:1).
 .a-mano {
   display: inline-block;

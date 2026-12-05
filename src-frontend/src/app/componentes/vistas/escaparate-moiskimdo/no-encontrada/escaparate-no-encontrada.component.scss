@@ -16,6 +16,8 @@ ul {
   list-style: none;
 }
 
+// Se escribe una vez al verse (`escaparateEscribe`, boceto «fase2-texto-animado», manuscrita).
+@include escribe-mano('.a-mano');
 // «404» a mano sobre el h1: amarillo sobre el tablón azul, texto grande (3,8:1).
 .a-mano {
   display: inline-block;

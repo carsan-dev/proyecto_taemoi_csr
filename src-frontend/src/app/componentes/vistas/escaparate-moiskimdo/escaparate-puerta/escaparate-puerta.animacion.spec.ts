@@ -6,9 +6,12 @@ import {
   Encuadre,
   ESCENAS,
   estadoTexto,
+  FIN_JUNTA_TITULAR,
+  FIN_SALIDA_TITULAR,
   fotograma,
   FOCAL,
   HOLGURA,
+  INICIO_SALIDA_TITULAR,
   lateral,
   margenes,
   montarEscena,
@@ -486,8 +489,9 @@ describe('escaparate-puerta.animacion', () => {
       expect(estadoTexto(0).titular).toEqual({ opacidad: 1, desplazamiento: 0, junta: 0, escala: 1 });
       expect(estadoTexto(0).aviso.opacidad).toBe(1);
       expect(estadoTexto(0).nombre.opacidad).toBe(0);
-      expect(estadoTexto(0.15).titular.opacidad).toBe(0);
-      expect(estadoTexto(0.15).titular.desplazamiento).toBe(-24);
+      expect(estadoTexto(0.15).aviso.opacidad).toBe(0);
+      expect(estadoTexto(FIN_SALIDA_TITULAR).titular.opacidad).toBe(0);
+      expect(estadoTexto(FIN_SALIDA_TITULAR).titular.desplazamiento).toBe(-24);
       expect(estadoTexto(0.8).nombre.opacidad).toBe(0);
       expect(estadoTexto(1).nombre).toEqual({ opacidad: 1, escala: 1 });
       expect(estadoTexto(2)).toEqual(estadoTexto(1));
@@ -501,6 +505,20 @@ describe('escaparate-puerta.animacion', () => {
       expect(estadoTexto(0.1).titular.junta).toBe(1);
       expect(estadoTexto(0.1).titular.escala).toBeCloseTo(1.12, 5);
       expect(estadoTexto(1).titular).toEqual(jasmine.objectContaining({ junta: 1, escala: 1.12 }));
+    });
+
+    it('«PASA AL TATAMI.» se lee junta y entera, a opacidad 1, durante un tramo claro antes de irse', () => {
+      expect(FIN_JUNTA_TITULAR).toBe(0.1);
+      expect(INICIO_SALIDA_TITULAR - FIN_JUNTA_TITULAR).withContext('tramo quieto, junta y entera').toBeGreaterThanOrEqual(0.05);
+      for (let i = Math.round(FIN_JUNTA_TITULAR * 100); i <= Math.round(INICIO_SALIDA_TITULAR * 100); i++) {
+        const p = i / 100;
+        expect(estadoTexto(p).titular).withContext(`p ${p}`).toEqual({ opacidad: 1, desplazamiento: 0, junta: 1, escala: 1.12 });
+      }
+      // Mientras se junta no se desvanece.
+      expect(estadoTexto(0.05).titular.opacidad).toBe(1);
+      const media = estadoTexto((INICIO_SALIDA_TITULAR + FIN_SALIDA_TITULAR) / 2).titular.opacidad;
+      expect(media).toBeCloseTo(0.5, 5);
+      expect(estadoTexto(FIN_SALIDA_TITULAR).titular.opacidad).toBe(0);
     });
 
     it('mientras se ve algo de la fachada, el nombre aún no aparece', () => {

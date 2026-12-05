@@ -82,6 +82,12 @@ describe('EscaparateInteriorComponent (marco de las páginas interiores)', () =>
     expect(h1.querySelector('.mascara > .trozo')!.textContent).toBe('Prueba');
   });
 
+  it('las entradillas se enfocan: la de la cabeza va tras su h1 y la del cierre espera a verse', () => {
+    const h1 = el().querySelector('h1')!;
+    expect(h1.nextElementSibling!.classList).toContain('entrada');
+    expect(el().querySelector('app-escaparate-cierre .linea')!.hasAttribute('escaparatealver')).toBeTrue();
+  });
+
   it('cada hoja lleva dos chinchetas decorativas; la de papel, su clase', () => {
     const hojas = el().querySelectorAll('app-escaparate-hoja');
     expect(hojas[0].querySelectorAll('.chincheta[aria-hidden=true]').length).toBe(2);

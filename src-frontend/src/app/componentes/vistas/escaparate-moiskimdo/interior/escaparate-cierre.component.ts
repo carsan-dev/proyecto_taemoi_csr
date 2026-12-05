@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AlVerDirective } from '../texto-animado/al-ver';
+
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from './escaparate-reserva-interior.service';
 
 /** Enlace secundario del cierre («Ver tarifas →»). */
@@ -16,7 +18,7 @@ export interface EnlaceCierre {
 @Component({
   selector: 'app-escaparate-cierre',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, AlVerDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-cierre.component.html',
   styleUrl: './escaparate-cierre.component.scss',

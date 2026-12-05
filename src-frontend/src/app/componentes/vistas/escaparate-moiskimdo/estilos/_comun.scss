@@ -324,9 +324,69 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
     .espera#{$selector} path {
       stroke-dashoffset: 1;
     }
-    .en-vista #{$selector} path {
-      animation: trazo-dibuja $duracion cubic-bezier(0.45, 0, 0.2, 1) $retardo both;
+  }
+  // La animación va fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro
+  // de un @media apuntaría a un nombre que no existe. `en-vista` solo llega con movimiento (`esperarAVer`).
+  .en-vista #{$selector} path {
+    animation: trazo-dibuja $duracion cubic-bezier(0.45, 0, 0.2, 1) $retardo both;
+  }
+}
+
+// Frase a mano que se escribe (boceto «fase2-texto-animado», manuscrita y trazos): un recorte que avanza de izquierda a
+// derecha, con una curva que arranca y frena suave, como una mano. Una vez, cuando la frase (con `escaparateEscribe`) o
+// su contenedor (con `escaparateAlVer`) pasa de `espera` a `en-vista`. Dura `$duracion` (38 ms por carácter, entre 260
+// y 640; con `escaparateEscribe` lo calcula la directiva en `--dur-mano`). El recorte se quita al acabar. Sin JS o con
+// menos movimiento, la frase se ve escrita y quieta.
+@mixin escribe-mano($selector, $duracion: var(--dur-mano, 640ms), $retardo: 0ms) {
+  @keyframes escribe-mano {
+    from {
+      clip-path: inset(-0.4em 100% -0.4em -0.3em);
     }
+    to {
+      clip-path: inset(-0.4em -0.3em -0.4em -0.3em);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .espera #{$selector},
+    .espera#{$selector} {
+      clip-path: inset(-0.4em 100% -0.4em -0.3em);
+    }
+  }
+  // La animación va fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro
+  // de un @media apuntaría a un nombre que no existe. `en-vista` solo llega con movimiento (`esperarAVer`).
+  .en-vista #{$selector},
+  .en-vista#{$selector} {
+    animation: escribe-mano $duracion cubic-bezier(0.4, 0, 0.3, 1) $retardo backwards;
+  }
+}
+
+// Entradilla que se enfoca (boceto «fase2-texto-animado», títulos; solo textos pequeños): de un desenfoque de 8 px a
+// nítida con un fundido, 420 ms con la curva de entrada. Una vez, al pasar de `espera` a `en-vista` (`escaparateAlVer`
+// en la propia línea) o, con `$tras`, a la vez que el elemento anterior (su h1) y `$retardo` después. Sin JS o con menos
+// movimiento, quieta y nítida.
+@mixin entradilla-enfoca($selector, $retardo: 0ms, $tras: null) {
+  @keyframes entradilla-enfoca {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+    }
+  }
+  $espera: '.espera#{$selector}';
+  $vista: '.en-vista#{$selector}';
+  @if $tras {
+    $espera: '#{$tras}.espera ~ #{$selector}';
+    $vista: '#{$tras}.en-vista ~ #{$selector}';
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #{$espera} {
+      opacity: 0;
+      filter: blur(8px);
+    }
+  }
+  // La animación va fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro
+  // de un @media apuntaría a un nombre que no existe. `en-vista` solo llega con movimiento (`esperarAVer`).
+  #{$vista} {
+    animation: entradilla-enfoca 420ms $e-entra $retardo backwards;
   }
 }
 

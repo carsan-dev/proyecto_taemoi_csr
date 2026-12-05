@@ -178,18 +178,40 @@
   animation-delay: 680ms;
 }
 
-.mano-aviso,
 h2 {
   padding-right: 84px;
   @media (min-width: $bp-tablet) {
     padding-right: 100px;
   }
 }
+// El hueco de Maki va en el margen y la línea mide lo que su texto: así el recorte que la escribe recorre solo la frase.
 .mano-aviso {
+  width: fit-content;
+  margin-right: 84px;
   font-family: $f-mano;
   font-size: 1.25rem;
   line-height: 1.1;
   color: $azul;
+  @media (min-width: $bp-tablet) {
+    margin-right: 100px;
+  }
+}
+// En la web (boceto «fase2-texto-animado», manuscrita) «Un momento…» se escribe de izquierda a derecha cuando la nota
+// llega, a la vez que asoma Maki: 418 ms (38 ms por carácter), con la curva de la mano. Fuera de la web y con
+// movimiento reducido (`sin-movimiento`), escrita y quieta.
+@keyframes aviso-escribe {
+  from {
+    clip-path: inset(-0.4em 100% -0.4em -0.3em);
+  }
+  to {
+    clip-path: inset(-0.4em -0.3em -0.4em -0.3em);
+  }
+}
+:host-context(.escaparate-web) .mano-aviso {
+  animation: aviso-escribe 418ms cubic-bezier(0.4, 0, 0.3, 1) 280ms backwards;
+}
+:host-context(.escaparate-web) .con-retraso .mano-aviso {
+  animation-delay: 680ms;
 }
 h2 {
   margin-top: 2px;

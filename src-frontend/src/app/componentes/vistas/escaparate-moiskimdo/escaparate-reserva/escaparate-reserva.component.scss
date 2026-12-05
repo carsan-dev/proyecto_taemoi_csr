@@ -82,6 +82,8 @@
   margin-top: 12px;
   color: #e8e8e8;
 }
+// Entradilla del panel: se enfoca la primera vez que se ve (boceto «fase2-texto-animado», títulos).
+@include entradilla-enfoca('.linea');
 .donde {
   margin-top: 14px;
   color: #e8e8e8;

@@ -139,8 +139,12 @@
   .revela-palabras.espera .trozo {
     transform: translateY(1.35em);
   }
-  .revela-palabras.en-vista .trozo {
-    animation: sale-de-mascara 560ms $e-entra both;
-    animation-delay: calc(min(var(--i, 0), 7) * 50ms);
-  }
 }
+// Fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro de un @media
+// apuntaría a un nombre que no existe y el título no se movería. `en-vista` solo llega con movimiento (`esperarAVer`).
+.revela-palabras.en-vista .trozo {
+  animation: sale-de-mascara 560ms $e-entra both;
+  animation-delay: calc(min(var(--i, 0), 7) * 50ms);
+}
+// La entradilla bajo el h1 se enfoca 180 ms después de que empiece su título (boceto «fase2-texto-animado», títulos).
+@include entradilla-enfoca('.entrada', 180ms, $tras: '.revela-palabras');

@@ -51,7 +51,9 @@
     stroke-linejoin: round;
   }
 }
-@include trazo-dibuja('.flecha-mano', 360ms);
+// «¡Anímate a probar!» se escribe al verse (18 caracteres: 640 ms) y la flecha se dibuja cuando acaba la frase.
+@include escribe-mano('.mano', 640ms);
+@include trazo-dibuja('.flecha-mano', 360ms, 640ms);
 .notas {
   list-style: none;
   margin: 34px 0 0;

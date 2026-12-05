@@ -16,6 +16,8 @@ export interface OpcionesAlVer {
   /** Con menos movimiento no se anima nada: el estado final, directo. */
   readonly reducido?: boolean;
   readonly Observador?: ConstructorObservador | null;
+  /** Elemento cuya visibilidad cuenta (por defecto, el propio): p. ej. el contenedor de algo recortado del todo. */
+  readonly objetivo?: Element;
 }
 
 /** ¿Pide el sistema menos movimiento? */
@@ -46,7 +48,7 @@ export function esperarAVer(el: HTMLElement, alVer: () => void = () => undefined
     },
     { threshold: opciones.umbral ?? UMBRAL_AL_VER }
   );
-  observador.observe(el);
+  observador.observe(opciones.objetivo ?? el);
   return () => observador.disconnect();
 }
 

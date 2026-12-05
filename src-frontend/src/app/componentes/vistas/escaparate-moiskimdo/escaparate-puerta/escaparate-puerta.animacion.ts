@@ -523,20 +523,28 @@ export function tramo(p: number, a: number, b: number): number {
   return suavizar(recortar((p - a) / (b - a)));
 }
 
-/** Progreso en el que las letras del titular ya están juntas (el titular se va del todo a los 0,15). */
+/** Progreso en el que las letras del titular ya están juntas. */
 export const FIN_JUNTA_TITULAR = 0.1;
+/**
+ * Tramo en el que el titular se va (sube y se funde). Como en el boceto (juntar, quieto, irse), empieza cuando las
+ * letras ya llevan un rato juntas: entre 0,1 y 0,16 la frase se lee entera, junta y a opacidad 1.
+ */
+export const INICIO_SALIDA_TITULAR = 0.16;
+export const FIN_SALIDA_TITULAR = 0.26;
 /** Lo que crece el titular al juntarse. */
 export const CRECE_TITULAR = 0.12;
 
 export function estadoTexto(progreso: number): EstadoTexto {
   const p = recortar(progreso);
-  const salida = tramo(p, 0, 0.15);
+  const salida = tramo(p, INICIO_SALIDA_TITULAR, FIN_SALIDA_TITULAR);
+  // «Baja para entrar ↓» se va en cuanto se empieza a bajar, como siempre.
+  const salidaAviso = tramo(p, 0, 0.15);
   // Va pegado al scroll, lineal: si se para, se para; si se sube, deshace.
   const junta = recortar(p / FIN_JUNTA_TITULAR);
   const nombre = tramo(p, 0.82, 1);
   return {
     titular: { opacidad: 1 - salida, desplazamiento: -24 * salida || 0, junta, escala: 1 + CRECE_TITULAR * junta },
-    aviso: { opacidad: 1 - salida },
+    aviso: { opacidad: 1 - salidaAviso },
     nombre: { opacidad: nombre, escala: 1 + 0.06 * (1 - nombre) },
   };
 }

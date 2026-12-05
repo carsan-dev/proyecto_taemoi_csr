@@ -18,6 +18,7 @@ import { EscaparateInteriorComponent } from '../interior/escaparate-interior.com
 import { TELEFONOS } from '../contacto/datos-contacto';
 import { EscaparateBotonAvionComponent } from '../formularios/escaparate-boton-avion.component';
 import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
+import { EscribeManoDirective } from '../texto-animado/escribe-mano';
 
 /** Campos en el orden de la página: el foco va al primero que falle. */
 type Campo =
@@ -101,6 +102,7 @@ export const AVISO_SIN_NORMAS = 'No puedes enviar la solicitud hasta que se carg
     EscaparateHojaComponent,
     EscaparateBotonAvionComponent,
     MakiSaludaDirective,
+    EscribeManoDirective,
   ],
   templateUrl: './escaparate-preinscripcion.component.html',
   styleUrl: './escaparate-preinscripcion.component.scss',

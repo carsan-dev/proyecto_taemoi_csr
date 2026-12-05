@@ -245,6 +245,9 @@ describe('EscaparatePreinscripcionComponent', () => {
     it('pinta la cabeza del boceto con la temporada real y las cuatro hojas numeradas', () => {
       expect(texto(q('h1'))).toBe('Preinscripción');
       expect(texto(q('.a-mano'))).toBe('Temporada 2026-2027');
+      // Frase a mano (boceto «fase2-texto-animado»): se escribe una vez al verse, 640 ms por su largo.
+      expect(q('.a-mano')!.hasAttribute('escaparateescribe')).toBeTrue();
+      expect((q('.a-mano') as HTMLElement).style.getPropertyValue('--dur-mano')).toBe('640ms');
       expect(texto(q('.entrada'))).toBe('Solicita tu plaza para esta temporada. Te lleva unos cinco minutos.');
       expect(todos('.paso-num').map(texto)).toEqual(['1', '2', '3', '4']);
       expect(todos('.paso-cab h2').map(texto)).toEqual(['¿Quién se apunta?', 'Clase y horarios', 'Normas', 'Firma y envío']);

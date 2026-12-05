@@ -65,6 +65,20 @@ describe('esperarAVer (texto animado: una vez al asomar)', () => {
     expect(el.className).toBe('');
   });
 
+  it('con `objetivo` observa otro elemento (el contenedor) y marca el propio', () => {
+    const caja = document.createElement('div');
+    const el = document.createElement('p');
+    caja.append(el);
+    esperarAVer(el, undefined, { reducido: false, Observador: Falso, objetivo: caja });
+    const obs = ObservadorFalso.ultimo!;
+    expect(obs.observados).toEqual([caja]);
+    expect(el.classList).toContain(CLASE_ESPERA);
+    expect(caja.className).toBe('');
+    obs.asoma(true);
+    expect(el.classList).toContain(CLASE_EN_VISTA);
+    expect(caja.className).toBe('');
+  });
+
   it('devuelve cómo dejar de observar', () => {
     const el = document.createElement('h1');
     const parar = esperarAVer(el, undefined, { reducido: false, Observador: Falso });

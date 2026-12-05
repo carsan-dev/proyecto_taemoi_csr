@@ -205,6 +205,7 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/maki/maki-saluda.directive.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/texto-animado/al-ver.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/texto-animado/barajar-cifra.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/texto-animado/escribe-mano.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/disciplina/disciplinas.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/localidad/localidades.spec.ts",
