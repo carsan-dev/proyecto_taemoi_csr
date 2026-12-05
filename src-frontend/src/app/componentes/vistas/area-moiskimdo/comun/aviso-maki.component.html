@@ -1,5 +1,11 @@
 <ng-template #cuerpo>
-  <div class="aviso-maki" [class.en-hoja]="enHoja()" [class.con-maki]="imagen()">
+  <div
+    class="aviso-maki"
+    [class.en-hoja]="enHoja()"
+    [class.titular-p]="enHoja() && encabezado() === 'p'"
+    [class.con-maki]="imagen()"
+    [class.centrado]="centrado()"
+  >
     @if (imagen(); as src) {
       <img class="maki-aviso" [src]="src" alt="" aria-hidden="true" width="512" height="512" />
     } @else if (icono() === 'error') {
@@ -15,13 +21,13 @@
     <div class="aviso-texto">
       @switch (nivel()) {
         @case ('h2') {
-          <h2 class="aviso-titulo hoja-h2">{{ titulo() }}</h2>
+          <h2 class="aviso-titulo hoja-h2" [attr.role]="alerta() ? 'alert' : null">{{ titulo() }}</h2>
         }
         @case ('h3') {
-          <h3 class="aviso-titulo h3">{{ titulo() }}</h3>
+          <h3 class="aviso-titulo h3" [attr.role]="alerta() ? 'alert' : null">{{ titulo() }}</h3>
         }
         @default {
-          <p class="aviso-titulo p">{{ titulo() }}</p>
+          <p class="aviso-titulo p" [attr.role]="alerta() ? 'alert' : null">{{ titulo() }}</p>
         }
       }
       @if (texto()) {
@@ -45,7 +51,7 @@
 @if (enHoja()) {
   <ng-container [ngTemplateOutlet]="cuerpo" />
 } @else {
-  <app-escaparate-hoja class="aviso-hoja">
+  <app-escaparate-hoja class="aviso-hoja" [class.centrado]="centrado()">
     <ng-container [ngTemplateOutlet]="cuerpo" />
   </app-escaparate-hoja>
 }

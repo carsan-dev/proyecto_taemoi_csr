@@ -154,6 +154,13 @@
   > :first-child {
     margin-top: 0;
   }
+  // Tras la del primer hijo, como en el boceto: ganan aunque sean lo primero del bloque.
+  .indicadores {
+    margin-top: 14px;
+  }
+  .animo {
+    margin-top: 12px;
+  }
 }
 .cuando {
   margin-top: 16px;

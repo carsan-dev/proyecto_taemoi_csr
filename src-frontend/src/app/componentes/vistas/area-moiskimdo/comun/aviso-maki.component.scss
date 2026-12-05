@@ -15,6 +15,10 @@
     outline-color: $negro;
   }
 }
+// Centrado (boceto 2, Documentos): la hoja a todo el ancho y el aviso en medio.
+.aviso-hoja.centrado {
+  max-width: none;
+}
 // Maki pequeña a un lado del texto (encima en el móvil).
 .aviso-maki {
   display: grid;
@@ -36,14 +40,21 @@
     }
   }
 }
-// Dentro de otra hoja (bloques 3 y 4): más pequeña y con aire arriba.
+.aviso-maki.con-maki.centrado {
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 150px minmax(0, 46ch);
+    justify-content: center;
+  }
+}
+// Dentro de otra hoja, con aire arriba. Titular `h3` (bloque 3, reto): Maki más pequeña. Titular `p` (bloque 4, examen):
+// Maki de 150 px como el aviso suelto.
 .aviso-maki.en-hoja {
   margin-top: 18px;
   @media (min-width: $bp-tablet) {
-    &.con-maki {
+    &.con-maki:not(.titular-p) {
       grid-template-columns: 130px minmax(0, 1fr);
     }
-    .maki-aviso {
+    &:not(.titular-p) .maki-aviso {
       width: 130px;
       height: 130px;
     }
@@ -79,7 +90,7 @@
   margin-top: 10px;
   max-width: 46ch;
 }
-.en-hoja .aviso-sub {
+.en-hoja:not(.titular-p) .aviso-sub {
   margin-top: 8px;
 }
 .acciones-hoja {
@@ -90,4 +101,7 @@
 }
 .en-hoja .acciones-hoja {
   margin-top: 14px;
+}
+.en-hoja.titular-p .acciones-hoja {
+  margin-top: 18px;
 }

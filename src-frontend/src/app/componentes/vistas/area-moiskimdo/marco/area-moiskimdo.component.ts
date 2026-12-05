@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -46,7 +47,15 @@ export function esPaginaDelPanel(pagina: PaginaVisitada | null): pagina is Pagin
   return !!pagina && pagina.privada && !sinConsulta(pagina.url).startsWith('/userpage');
 }
 
-const SIN_SESION: SesionMenu = { gestion: false, panelSede: false, dual: false, profesor: false, capacidadMisGrupos: false };
+/**
+ * `scroll-padding-top` del documento (boceto 1, `html { scroll-padding-top }`): 76 px y, desde 960 px (cabecera y
+ * navegación pegadas arriba), 132 px; con la franja de vista previa visible, más su alto.
+ */
+export function margenDesplazamiento(escritorio: boolean, altoFranja: number): string {
+  return `${Math.round((escritorio ? 132 : 76) + altoFranja)}px`;
+}
+
+const SIN_SESION: SesionMenu ={ gestion: false, panelSede: false, dual: false, profesor: false, capacidadMisGrupos: false };
 
 /**
  * Marco del área de familias de Moiskimdo (bocetos «fase3-bloque1…4»): cabecera negra con el escudo y el menú
@@ -83,6 +92,7 @@ export class AreaMoiskimdoComponent {
   private readonly injector = inject(Injector);
   private readonly raiz = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly navegacionPrevia = inject(NavegacionPreviaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly secciones = SECCIONES_AREA;
   readonly seccion = signal<SeccionArea>(seccionDeUrl(this.router.url));
@@ -157,6 +167,8 @@ export class AreaMoiskimdoComponent {
         }
         rutaAnterior = ruta;
       });
+
+    afterNextRender(() => this.reservarDesplazamiento());
   }
 
   alternarMenu(): void {
@@ -214,6 +226,32 @@ export class AreaMoiskimdoComponent {
   /** «Configurar cookies»: vuelve a abrir el aviso de consentimiento (cuelga del skeleton). */
   configurarCookies(): void {
     this.avisoCookies.reabrir();
+  }
+
+  /**
+   * Mientras el área está abierta, el documento reserva arriba lo que tapa lo fijo (anclas y foco no quedan debajo):
+   * se recalcula al cambiar el alto de lo pegado arriba (aparece la franja, pasa a dos líneas o se cruza 960 px).
+   */
+  private reservarDesplazamiento(): void {
+    const html = globalThis.document?.documentElement;
+    const arriba = this.raiz.nativeElement.querySelector<HTMLElement>('.arriba');
+    if (!html || !arriba) {
+      return;
+    }
+    const escritorio = globalThis.matchMedia?.('(min-width: 960px)');
+    const aplicar = () => {
+      const franja = arriba.querySelector<HTMLElement>('.franja-previa');
+      html.style.scrollPaddingTop = margenDesplazamiento(!!escritorio?.matches, franja?.getBoundingClientRect().height ?? 0);
+    };
+    aplicar();
+    const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(aplicar);
+    observador?.observe(arriba);
+    escritorio?.addEventListener?.('change', aplicar);
+    this.destroyRef.onDestroy(() => {
+      observador?.disconnect();
+      escritorio?.removeEventListener?.('change', aplicar);
+      html.style.removeProperty('scroll-padding-top');
+    });
   }
 
   private enfocarTitulo(): void {

@@ -22,6 +22,11 @@
   line-height: 1.55;
   caret-color: $naranja;
   overflow-x: clip;
+  // Hojas del área (`app-escaparate-hoja`): el relleno de escritorio de los bocetos del área (desde 760 px ya es
+  // 40/36/34; la web pública usa 48/48/40 desde 960) y sin el fundido «al asomar», que los bocetos del área no tienen.
+  --hoja-padding-escritorio: 40px 36px 34px;
+  --hoja-revela-opacidad: 1;
+  --hoja-revela-desplazamiento: none;
   @media (max-width: #{$bp-escritorio - 1px}) {
     padding-bottom: calc(#{$alto-nav} + env(safe-area-inset-bottom, 0px));
   }

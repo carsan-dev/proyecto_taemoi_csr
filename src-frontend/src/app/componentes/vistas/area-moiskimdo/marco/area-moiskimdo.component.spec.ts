@@ -235,6 +235,19 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
     expect(reabrir).toHaveBeenCalled();
   });
 
+  /** Lo que reserva el boceto 1 (`html { scroll-padding-top }`): 76 px y, desde 960 px, 132 px. */
+  const base = () => (window.matchMedia('(min-width: 960px)').matches ? 132 : 76);
+  const dosFotogramas = () =>
+    new Promise<void>((listo) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(listo))));
+
+  it('scroll-padding-top del documento como el boceto 1 mientras el área está abierta; al salir, se quita', async () => {
+    const { harness } = await abrir('/userpage');
+    await dosFotogramas();
+    expect(document.documentElement.style.scrollPaddingTop).toBe(`${base()}px`);
+    await harness.navigateByUrl('/fuera');
+    expect(document.documentElement.style.scrollPaddingTop).toBe('');
+  });
+
   describe('franja de vista previa del panel', () => {
     const previa: VistaPreviaArea = { alumnoId: 99, nombreCompleto: 'Hugo Ruiz Gómez' };
 
@@ -295,6 +308,16 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
         '/userpage/examen?alumnoId=99',
         '/userpage/documentos?alumnoId=99',
       ]);
+    });
+
+    it('el scroll-padding-top del documento suma el alto de la franja', async () => {
+      roles.next(['ROLE_ADMIN']);
+      vistaPrevia.set(previa);
+      const { raiz } = await abrir('/userpage?alumnoId=99');
+      await dosFotogramas();
+      const alto = raiz.querySelector<HTMLElement>('.franja-previa')!.getBoundingClientRect().height;
+      expect(alto).toBeGreaterThan(0);
+      expect(document.documentElement.style.scrollPaddingTop).toBe(`${Math.round(base() + alto)}px`);
     });
 
     it('esPaginaDelPanel: privada y fuera del área', () => {

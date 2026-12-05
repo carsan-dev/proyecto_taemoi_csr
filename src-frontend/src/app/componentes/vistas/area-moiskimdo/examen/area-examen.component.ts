@@ -247,8 +247,11 @@ export class AreaExamenComponent {
 
   /** Fila con el aviso «No se ha podido abrir…» (una a la vez, como el boceto). */
   readonly fallo = linkedSignal<string, number | null>({ source: this.claveVista, computation: () => null });
-  /** Fila cuyo PDF se está pidiendo para el visor (no se abre dos veces). */
-  readonly abriendo = signal<number | null>(null);
+  /**
+   * Fila cuyo PDF se está pidiendo para el visor (no se abre dos veces). Se olvida al cambiar de persona o de deporte:
+   * la respuesta de antes se descarta (`ver`).
+   */
+  readonly abriendo = linkedSignal<string, number | null>({ source: this.claveVista, computation: () => null });
 
   // ───────── Visor ─────────
 
@@ -287,7 +290,10 @@ export class AreaExamenComponent {
     );
   }
 
-  /** «Ver»: el vídeo abre el visor al momento; el PDF se descarga antes (si falla, el aviso va en la fila). */
+  /**
+   * «Ver»: el vídeo abre el visor al momento; el PDF se descarga antes (si falla, el aviso va en la fila). Si mientras
+   * llega se cambia de persona o de deporte, la respuesta se descarta: ni visor ni aviso en lo que se ve ahora.
+   */
   ver(fila: FilaMaterial, indice: number, origen: HTMLElement): void {
     if (this.abriendo() !== null || !fila.urlVer) return;
     this.fallo.set(null);
@@ -295,16 +301,21 @@ export class AreaExamenComponent {
       this.abrirVisor({ fila, indice, blob: null }, origen);
       return;
     }
+    const clave = this.claveVista();
+    // También si se volvió a la misma vista: `abriendo` se olvidó al cambiar y ya no es esta fila.
+    const vigente = () => this.claveVista() === clave && this.abriendo() === indice;
     this.abriendo.set(indice);
     this.archivos
       .blob(fila.urlVer)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (blob) => {
+          if (!vigente()) return;
           this.abriendo.set(null);
           this.abrirVisor({ fila, indice, blob }, origen);
         },
         error: () => {
+          if (!vigente()) return;
           this.abriendo.set(null);
           this.fallo.set(indice);
         },

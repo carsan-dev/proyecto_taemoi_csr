@@ -191,6 +191,8 @@ describe('AreaClasesComponent', () => {
       expect(texto('app-area-selector-persona legend')).toBe('Elige a quién ver');
       expect(textos('app-area-selector-persona .chip')).toEqual(['Lucía', 'Hugo', 'Daniel']);
       expect(texto('h1#h1-clases')).toBe('Las clases de Lucía');
+      // El boceto no usa la variante larga del h1 en Clases, ni con nombre.
+      expect(raiz.querySelector('h1#h1-clases')?.classList).not.toContain('largo');
     });
 
     it('al elegir a Daniel, sale el vacío con Maki «descansar» y sin «Próximas fechas»', () => {

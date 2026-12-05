@@ -53,6 +53,34 @@ describe('AreaAvisoMakiComponent (aviso de error o de vacío)', () => {
     expect(raiz.querySelector('p.aviso-titulo')?.textContent?.trim()).toBe('Aún no hay material para tu cinturón.');
   });
 
+  it('alerta: role="alert" solo en el titular (el botón queda fuera); por defecto, sin alerta', () => {
+    let raiz = montar({
+      pose: 'dudar',
+      titulo: 'No hemos podido cargar el material de examen.',
+      textoReintentar: 'Volver a intentar',
+      enHoja: true,
+      encabezado: 'p',
+      alerta: true,
+    });
+    const alertas = raiz.querySelectorAll('[role="alert"]');
+    expect(alertas.length).toBe(1);
+    expect(alertas[0].classList).toContain('aviso-titulo');
+    expect(alertas[0].querySelector('button')).toBeNull();
+    TestBed.resetTestingModule();
+    raiz = montar({ pose: 'dudar', titulo: 'No hemos podido cargar tus clases.' });
+    expect(raiz.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('centrado: la hoja suelta lleva la clase del aviso centrado a todo el ancho; por defecto, no', () => {
+    let raiz = montar({ pose: 'leer', titulo: 'Aún no hay documentos.', centrado: true });
+    expect(raiz.querySelector('app-escaparate-hoja')?.classList).toContain('centrado');
+    expect(raiz.querySelector('.aviso-maki')?.classList).toContain('centrado');
+    TestBed.resetTestingModule();
+    raiz = montar({ pose: 'leer', titulo: 'Aún no hay documentos.' });
+    expect(raiz.querySelector('app-escaparate-hoja')?.classList).not.toContain('centrado');
+    expect(raiz.querySelector('.aviso-maki')?.classList).not.toContain('centrado');
+  });
+
   it('con icono en lugar de Maki (Inicio): icono grande decorativo y sin imagen', () => {
     const raiz = montar({ icono: 'error', titulo: 'No hemos podido cargar tus datos.', textoReintentar: 'Volver a intentarlo' });
     expect(raiz.querySelector('img')).toBeNull();

@@ -146,6 +146,11 @@ describe('AreaDocumentosComponent (pantalla Documentos, bloque 2)', () => {
     // Con 8 o menos, sin contador ni «Ver más».
     expect(raiz.querySelector('.contador')).toBeNull();
     expect(raiz.querySelector('fieldset')).toBeNull();
+    // La hoja de la lista es una región con el nombre del h1 (boceto, `section#docs-real`).
+    const hoja = raiz.querySelector('app-escaparate-hoja')!;
+    expect(hoja.getAttribute('role')).toBe('region');
+    expect(hoja.getAttribute('aria-labelledby')).toBe('h1-documentos');
+    expect(hoja.contains(raiz.querySelector('ul.documentos'))).toBeTrue();
   });
 
   it('«Ver» y «Descargar» piden el documento de la persona elegida', () => {
@@ -177,7 +182,8 @@ describe('AreaDocumentosComponent (pantalla Documentos, bloque 2)', () => {
   it('adulto: «Tus documentos», sin selector', () => {
     montar([JAVIER], { 4: listo(docsJavier()) });
     expect(texto('h1')).toBe('Tus documentos');
-    expect(raiz.querySelector('h1')?.classList).not.toContain('largo');
+    // El boceto pinta siempre la variante larga del h1 en Documentos.
+    expect(raiz.querySelector('h1')?.classList).toContain('largo');
     expect(raiz.querySelector('fieldset')).toBeNull();
     expect(nombres()).toEqual(['Ficha de inscripción 2026-2027', 'Certificado de 1.º DAN']);
   });
@@ -207,6 +213,7 @@ describe('AreaDocumentosComponent (pantalla Documentos, bloque 2)', () => {
     expect(texto('h2')).toBe('Aún no hay documentos.');
     expect(texto('.aviso-sub')).toBe('Cuando la escuela te suba alguno, aparecerá aquí.');
     expect(raiz.querySelector('ul.documentos')).toBeNull();
+    expect(raiz.querySelector('app-area-aviso-maki .aviso-maki')?.classList).toContain('centrado');
   });
 
   it('cargando: esqueletos con aria-busy y «Cargando tus documentos…» para el lector', () => {
@@ -231,8 +238,17 @@ describe('AreaDocumentosComponent (pantalla Documentos, bloque 2)', () => {
     expect(raiz.querySelector('img.maki-aviso')?.getAttribute('src')).toContain('maki-dudar-3d.webp');
     const reintentar = raiz.querySelector<HTMLButtonElement>('app-area-aviso-maki button.boton-negro')!;
     expect(reintentar.textContent?.trim()).toBe('Volver a intentar');
+    expect(raiz.querySelector('app-area-aviso-maki .aviso-maki')?.classList).toContain('centrado');
     reintentar.click();
     expect(area.reintentos.get(1)).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Volver a intentar» deja el foco en el h1 (el botón desaparece al recargar)', () => {
+    montar([HUGO], { 1: { estado: 'error' } });
+    raiz.querySelector<HTMLButtonElement>('app-area-aviso-maki button.boton-negro')!.click();
+    area.cargas.get(1)!.set({ estado: 'cargando' });
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(raiz.querySelector('h1#h1-documentos'));
   });
 
   it('error al cargar las personas: el mismo aviso, y reintentar vuelve a pedir las personas', () => {

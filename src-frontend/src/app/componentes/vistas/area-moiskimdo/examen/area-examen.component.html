@@ -5,7 +5,7 @@
       [elegida]="area.elegida()?.id ?? null"
       (elegir)="area.elegir($event)"
     />
-    @if (vista() === 'listo' && deportes().length > 1) {
+    @if (deportes().length > 1) {
       <fieldset class="selector-deporte" [class.tras-persona]="area.personas().length > 1">
         <legend class="vh">Deporte</legend>
         <div class="chips">
@@ -128,17 +128,16 @@
             <app-escaparate-hoja id="hoja-material" role="region" aria-labelledby="h2-material">
               <h2 class="hoja-h2" id="h2-material">Material para preparar</h2>
               @if (cargaMaterial()?.estado === 'error') {
-                <div role="alert">
-                  <app-area-aviso-maki
-                    pose="dudar"
-                    [enHoja]="true"
-                    encabezado="p"
-                    titulo="No hemos podido cargar el material de examen."
-                    texto="Comprueba tu conexión."
-                    textoReintentar="Volver a intentar"
-                    (reintentar)="reintentarMaterial()"
-                  />
-                </div>
+                <app-area-aviso-maki
+                  pose="dudar"
+                  [enHoja]="true"
+                  encabezado="p"
+                  [alerta]="true"
+                  titulo="No hemos podido cargar el material de examen."
+                  texto="Comprueba tu conexión."
+                  textoReintentar="Volver a intentar"
+                  (reintentar)="reintentarMaterial()"
+                />
               } @else if (filas().length === 0) {
                 <ng-container [ngTemplateOutlet]="vacio" />
               } @else {
@@ -227,6 +226,11 @@
         <app-area-visor-material [fila]="v.fila" [blob]="v.blob" (falloVideo)="alFallarVideo()" />
       } @placeholder {
         <div class="marco-visor-espera" [class.es-video]="v.fila.tipo === 'video'" aria-hidden="true"></div>
+      } @error {
+        <p class="aviso-fila en-visor" role="alert">
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+          <span>No se ha podido abrir. Inténtalo otra vez.</span>
+        </p>
       }
       @if (v.fila.tipo === 'temario' && v.fila.urlDescargar) {
         <div class="ayuda-acciones">

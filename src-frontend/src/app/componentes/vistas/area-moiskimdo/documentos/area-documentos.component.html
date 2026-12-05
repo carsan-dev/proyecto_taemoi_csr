@@ -1,5 +1,5 @@
 <section class="pagina" aria-labelledby="h1-documentos">
-  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-documentos" [largo]="area.tituloConNombre()">
+  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-documentos" [largo]="true">
     <app-area-selector-persona
       [personas]="area.personas()"
       [elegida]="area.elegida()?.id ?? null"
@@ -25,6 +25,7 @@
           @case ('error') {
             <app-area-aviso-maki
               pose="dudar"
+              [centrado]="true"
               titulo="No hemos podido cargar tus documentos."
               texto="Comprueba tu conexión."
               textoReintentar="Volver a intentar"
@@ -34,12 +35,13 @@
           @case ('vacio') {
             <app-area-aviso-maki
               pose="leer"
+              [centrado]="true"
               titulo="Aún no hay documentos."
               texto="Cuando la escuela te suba alguno, aparecerá aquí."
             />
           }
           @default {
-            <app-escaparate-hoja>
+            <app-escaparate-hoja role="region" aria-labelledby="h1-documentos">
               <ul class="documentos">
                 @for (fila of filas(); track fila.documento.id) {
                   <li [class.aparece]="fila.nueva">

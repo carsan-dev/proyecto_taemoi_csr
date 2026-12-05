@@ -34,8 +34,18 @@ export class AreaAvisoMakiComponent {
   /** Texto del botón de reintentar («Volver a intentar» / «Volver a intentarlo»); vacío, sin botón. */
   readonly textoReintentar = input('');
   readonly enHoja = input(false);
-  /** Nivel del titular dentro de otra hoja (suelto siempre es `h2`). */
+  /**
+   * Nivel del titular dentro de otra hoja (suelto siempre es `h2`). También fija las medidas de cada boceto: `h3`, las
+   * del bloque 3 (Maki de 130 px, texto a 8 px y botón a 14 px); `p`, las del bloque 4 (150 px, 10 px y 18 px).
+   */
   readonly encabezado = input<'h3' | 'p'>('h3');
+  /**
+   * Suelto: la hoja a todo el ancho y el aviso centrado (boceto 2, Documentos: `#docs-error`, `#docs-real .aviso-maki`).
+   * Por defecto, la hoja de 760 px con el aviso a la izquierda (Clases).
+   */
+  readonly centrado = input(false);
+  /** `role="alert"` solo en el titular (boceto 4, `p.aviso-titulo`): el lector lo anuncia sin leer el botón. */
+  readonly alerta = input(false);
   readonly reintentar = output<void>();
 
   readonly imagen = computed(() => {

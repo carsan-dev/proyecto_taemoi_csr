@@ -323,6 +323,57 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(textos('#hoja-material .grupo-material h3')).toEqual(['Temario', 'Vídeos']);
   });
 
+  it('varios-deportes: al elegir un deporte cuyo material aún se carga, los chips siguen y el foco no se pierde', () => {
+    abrir([lucia()], () => area.fijar('material:2:KICKBOXING', { estado: 'cargando' }));
+    const selector = raiz.querySelector('.selector-deporte')!;
+    const kick = selector.querySelectorAll<HTMLInputElement>('input')[1];
+    kick.focus();
+    kick.click();
+    fixture.detectChanges();
+    // La pantalla carga, pero el mismo fieldset sigue en su sitio con el chip elegido y el foco en él.
+    expect(raiz.querySelector('app-area-cargando')).toBeTruthy();
+    expect(raiz.querySelector('.selector-deporte')).toBe(selector);
+    expect(kick.checked).toBeTrue();
+    expect(document.activeElement).toBe(kick);
+  });
+
+  it('visor: si se cambia de deporte mientras llega el PDF, la respuesta se descarta y «Ver» deja de estar ocupado', async () => {
+    const pdf = new Subject<Blob>();
+    archivos.blob.and.returnValue(pdf);
+    abrir([lucia()]);
+    boton('Ver Temario para cinturón naranja').click();
+    fixture.detectChanges();
+    expect(boton('Ver Temario para cinturón naranja').getAttribute('aria-busy')).toBe('true');
+
+    raiz.querySelectorAll<HTMLInputElement>('.selector-deporte input')[1].click();
+    fixture.detectChanges();
+    pdf.next(new Blob(['%PDF'], { type: 'application/pdf' }));
+    pdf.complete();
+    await estable();
+    expect(dialogo()).toBeNull();
+    expect(raiz.querySelector('[aria-busy="true"]:not(app-area-cargando)')).toBeNull();
+    // En el deporte nuevo se puede abrir otro material.
+    archivos.blob.and.returnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
+    boton('Ver Temario para cinturón amarillo').click();
+    await estable();
+    expect(dialogo()).toBeTruthy();
+  });
+
+  it('visor: si se cambia de persona mientras el PDF falla, el aviso no aparece en la otra', async () => {
+    const pdf = new Subject<Blob>();
+    archivos.blob.and.returnValue(pdf);
+    abrir([lucia(), hugo()]);
+    boton('Ver Temario para cinturón naranja').click();
+    fixture.detectChanges();
+    raiz.querySelectorAll<HTMLInputElement>('app-area-selector-persona input')[1].click();
+    fixture.detectChanges();
+    pdf.error(new Error('500'));
+    await estable();
+    expect(texto('h1')).toBe('El examen de Hugo');
+    expect(raiz.querySelector('.aviso-fila')).toBeNull();
+    expect(dialogo()).toBeNull();
+  });
+
   it('apto: «Examen: Apto» (Apta en femenino) en lugar de la frase de rallitas', () => {
     const h = hugo();
     h.deportes[0] = { ...h.deportes[0], mediasRallas: 10, aptoParaExamen: true };
@@ -531,7 +582,11 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(aviso.querySelector('img')!.getAttribute('src')).toContain('maki-dudar-3d.webp');
     expect(texto('#hoja-material .aviso-titulo')).toBe('No hemos podido cargar el material de examen.');
     expect(texto('#hoja-material .aviso-sub')).toBe('Comprueba tu conexión.');
-    expect(hojaMaterial().querySelector('[role="alert"]')).toBeTruthy();
+    // Solo el titular es la alerta (como `p.aviso-titulo` del boceto); el botón queda fuera.
+    const alertas = hojaMaterial().querySelectorAll('[role="alert"]');
+    expect(alertas.length).toBe(1);
+    expect(alertas[0].classList).toContain('aviso-titulo');
+    expect(alertas[0].querySelector('button')).toBeNull();
     const reintentar = hojaMaterial().querySelector<HTMLButtonElement>('.boton-negro')!;
     expect(reintentar.textContent!.trim()).toBe('Volver a intentar');
     reintentar.click();

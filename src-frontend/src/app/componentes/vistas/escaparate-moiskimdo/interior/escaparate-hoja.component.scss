@@ -12,8 +12,9 @@
   @media (min-width: $bp-tablet) {
     padding: 40px 36px 34px;
   }
+  // El área de familias la cambia por la de sus bocetos (40/36/34) con `--hoja-padding-escritorio`.
   @media (min-width: $bp-escritorio) {
-    padding: 48px 48px 40px;
+    padding: var(--hoja-padding-escritorio, 48px 48px 40px);
   }
 }
 :host(.papel) {
@@ -44,6 +45,8 @@
 // las chinchetas), 280 ms y 60 ms entre una y otra; cada chincheta se clava (1,35 → 1) en 160 ms al acabar su hoja.
 // Pieza 2: las que quedan por debajo de la pantalla suben 16 px con un fundido en 280 ms la primera vez que asoman
 // (transición, no animación). Con movimiento reducido, solo un fundido de 100 ms y chinchetas quietas.
+// El área de familias apaga la pieza 2 (`--hoja-revela-opacidad: 1; --hoja-revela-desplazamiento: none`): sus bocetos
+// no la tienen.
 @keyframes hoja-cae {
   from {
     opacity: 0;
@@ -69,8 +72,8 @@
     animation: clavar 160ms $e-entra calc(var(--i, 0) * 60ms + 280ms) both;
   }
   :host(.revela) {
-    opacity: 0;
-    transform: translateY(16px);
+    opacity: var(--hoja-revela-opacidad, 0);
+    transform: var(--hoja-revela-desplazamiento, translateY(16px));
     transition:
       opacity 280ms $e-entra,
       transform 280ms $e-entra;
@@ -85,7 +88,7 @@
     animation: fundido 100ms linear both;
   }
   :host(.revela) {
-    opacity: 0;
+    opacity: var(--hoja-revela-opacidad, 0);
     transition: opacity 100ms linear;
   }
   :host(.revela.visto) {

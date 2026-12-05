@@ -161,12 +161,17 @@ export class AreaDocumentosComponent {
     });
   }
 
+  /**
+   * «Volver a intentar»: pide otra vez lo que falló. El botón desaparece al recargar, así que el foco pasa al `h1` de la
+   * pantalla (estable) en vez de perderse, como en Clases.
+   */
   reintentar(): void {
     if (this.area.cargaPersonas().estado === 'error') {
       this.area.reintentarPersonas();
-      return;
+    } else {
+      this.carga()?.reintentar();
     }
-    this.carga()?.reintentar();
+    this.host.nativeElement.querySelector<HTMLElement>('#h1-documentos')?.focus({ preventScroll: true });
   }
 
   ver(documento: Documento): void {
