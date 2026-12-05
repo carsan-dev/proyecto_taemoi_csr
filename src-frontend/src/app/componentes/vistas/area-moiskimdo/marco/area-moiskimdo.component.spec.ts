@@ -11,9 +11,10 @@ import { environment } from '../../../../../environments/environment';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { Capacidad, PermisosSesionService } from '../../../../servicios/authentication/permisos-sesion.service';
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
+import { NavegacionPreviaService, PaginaVisitada } from '../../../../servicios/generales/navegacion-previa.service';
 import { CLASE_WEB } from '../../escaparate-moiskimdo/marca-web';
-import { AreaService } from '../comun/area.service';
-import { AreaMoiskimdoComponent, seccionDeUrl } from './area-moiskimdo.component';
+import { AreaService, VistaPreviaArea } from '../comun/area.service';
+import { AreaMoiskimdoComponent, esPaginaDelPanel, seccionDeUrl } from './area-moiskimdo.component';
 
 @Component({ standalone: true, template: '<h1 tabindex="-1">Pantalla</h1>' })
 class PantallaFalsaComponent {}
@@ -26,6 +27,8 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
   let reabrir: jasmine.Spy;
   let nombreCuenta: ReturnType<typeof signal<string | null>>;
   let consulta: ReturnType<typeof signal<{ alumnoId?: number }>>;
+  let vistaPrevia: ReturnType<typeof signal<VistaPreviaArea | null>>;
+  let anterior: PaginaVisitada | null;
 
   // Como en app.routes: una ruta padre con el marco y las pantallas como hijas.
   const area = {
@@ -44,6 +47,8 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
     reabrir = jasmine.createSpy('reabrir');
     nombreCuenta = signal<string | null>(null);
     consulta = signal<{ alumnoId?: number }>({});
+    vistaPrevia = signal<VistaPreviaArea | null>(null);
+    anterior = null;
     auth = {
       getRoles: () => roles,
       tieneAccesoAdmin: (r: string[]) => r.includes('ROLE_ADMIN') || r.includes('ROLE_MANAGER'),
@@ -61,10 +66,11 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
         { provide: AuthenticationService, useValue: auth },
         { provide: PermisosSesionService, useValue: { capacidades: () => of(capacidades) } },
         { provide: AvisoCookiesService, useValue: { reabrir } },
+        { provide: NavegacionPreviaService, useValue: { get anterior() { return anterior; } } },
       ],
     });
     TestBed.overrideComponent(AreaMoiskimdoComponent, {
-      set: { providers: [{ provide: AreaService, useValue: { nombreCuenta, consulta } }] },
+      set: { providers: [{ provide: AreaService, useValue: { nombreCuenta, consulta, vistaPrevia } }] },
     });
   });
 
@@ -227,6 +233,76 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
     expect(textos(raiz, '.pie li')).toEqual(['Privacidad', 'Cookies', 'Aviso legal', 'Configurar cookies']);
     raiz.querySelector<HTMLButtonElement>('.pie .enlace')!.click();
     expect(reabrir).toHaveBeenCalled();
+  });
+
+  describe('franja de vista previa del panel', () => {
+    const previa: VistaPreviaArea = { alumnoId: 99, nombreCompleto: 'Hugo Ruiz Gómez' };
+
+    it('fuera de la vista previa no hay franja', async () => {
+      const { raiz } = await abrir('/userpage');
+      expect(raiz.querySelector('.franja-previa')).toBeNull();
+    });
+
+    it('en la vista previa: región «Vista previa» encima de la cabecera, con el texto exacto y «Volver al panel»', async () => {
+      roles.next(['ROLE_ADMIN']);
+      vistaPrevia.set(previa);
+      consulta.set({ alumnoId: 99 });
+      const { raiz } = await abrir('/userpage?alumnoId=99');
+      const franja = raiz.querySelector<HTMLElement>('section.franja-previa')!;
+      expect(franja).not.toBeNull();
+      expect(franja.getAttribute('aria-label')).toBe('Vista previa');
+      expect(franja.compareDocumentPosition(raiz.querySelector('.cabecera')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(franja.querySelector('.texto-previa')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Vista previa. Así ve su área Hugo Ruiz Gómez.'
+      );
+      expect(franja.querySelector('strong')?.textContent).toBe('Vista previa.');
+      expect(franja.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      const volver = franja.querySelector<HTMLAnchorElement>('a.volver-panel')!;
+      expect(volver.textContent?.trim()).toBe('Volver al panel');
+      // Sin página previa del panel: el destino del panel de la cuenta.
+      expect(volver.getAttribute('href')).toBe('/adminpage');
+      volver.click();
+      expect(auth['guardarVistaPreferida']).toHaveBeenCalledWith('admin');
+    });
+
+    it('«Volver al panel» vuelve a la pantalla del panel desde la que se abrió', async () => {
+      roles.next(['ROLE_ADMIN']);
+      vistaPrevia.set(previa);
+      anterior = { url: '/alumnos/99?pestana=datos', privada: true };
+      const { raiz, harness } = await abrir('/userpage?alumnoId=99');
+      expect(raiz.querySelector('a.volver-panel')?.getAttribute('href')).toBe('/alumnos/99?pestana=datos');
+      // Al cambiar de pestaña se conserva el origen.
+      anterior = { url: '/userpage?alumnoId=99', privada: true };
+      await harness.navigateByUrl('/userpage/clases?alumnoId=99');
+      harness.fixture.detectChanges();
+      expect(raiz.querySelector('a.volver-panel')?.getAttribute('href')).toBe('/alumnos/99?pestana=datos');
+    });
+
+    it('la franja sigue en todas las pestañas y la navegación conserva el alumnoId', async () => {
+      roles.next(['ROLE_ADMIN']);
+      vistaPrevia.set(previa);
+      consulta.set({ alumnoId: 99 });
+      const { raiz, harness } = await abrir('/userpage/clases?alumnoId=99');
+      for (const url of ['/userpage/examen?alumnoId=99', '/userpage/documentos?alumnoId=99', '/userpage/reto?alumnoId=99']) {
+        await harness.navigateByUrl(url);
+        harness.fixture.detectChanges();
+        expect(raiz.querySelector('.franja-previa')).withContext(url).not.toBeNull();
+      }
+      const enlaces = Array.from(raiz.querySelectorAll<HTMLAnchorElement>('.nav-area a')).map((a) => a.getAttribute('href'));
+      expect(enlaces).toEqual([
+        '/userpage?alumnoId=99',
+        '/userpage/clases?alumnoId=99',
+        '/userpage/examen?alumnoId=99',
+        '/userpage/documentos?alumnoId=99',
+      ]);
+    });
+
+    it('esPaginaDelPanel: privada y fuera del área', () => {
+      expect(esPaginaDelPanel({ url: '/adminpage', privada: true })).toBeTrue();
+      expect(esPaginaDelPanel({ url: '/userpage/clases', privada: true })).toBeFalse();
+      expect(esPaginaDelPanel({ url: '/', privada: false })).toBeFalse();
+      expect(esPaginaDelPanel(null)).toBeFalse();
+    });
   });
 
   it('seccionDeUrl: cada pestaña por su ruta, con o sin consulta; el reto y lo demás, Inicio', () => {

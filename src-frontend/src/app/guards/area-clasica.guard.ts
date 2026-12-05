@@ -1,14 +1,13 @@
 import { DOCUMENT } from '@angular/common';
 import { inject } from '@angular/core';
-import { CanMatchFn, Router } from '@angular/router';
-import { Observable, catchError, map, of, switchMap, take, timeout } from 'rxjs';
+import { CanMatchFn } from '@angular/router';
+import { catchError, map, of, take, timeout } from 'rxjs';
 
 import { CatalogoService } from '../features/catalogo/catalogo.service';
 import { catalogoEsLegadoTaemoi } from '../features/catalogo/legado-taemoi';
-import { AuthenticationService } from '../servicios/authentication/authentication.service';
 import { hayMetaWebPlantilla } from './web-plantilla.guard';
 
-/** Lo más que espera el guard al catálogo o a los alumnos antes de quedarse con el área clásica. */
+/** Lo más que espera el guard al catálogo antes de quedarse con el área clásica. */
 export const ESPERA_MAXIMA_AREA_CLASICA_MS = 10000;
 
 /**
@@ -21,9 +20,9 @@ export const ESPERA_MAXIMA_AREA_CLASICA_MS = 10000;
  * nueva lleva el escudo, la dirección y el teléfono de Moiskimdo: nadie de otra escuela debe verla nunca. Por eso,
  * ante cualquier duda (catálogo con error o sin respuesta), área clásica, que es la de siempre.
  *
- * «Ver como familia» del panel (`/userpage?alumnoId=` con gestión) no tiene boceto en el área nueva: si el alumno no
- * es de los de la cuenta, sigue en la clásica. Con un hijo propio (el selector del área también escribe `alumnoId`) se
- * queda en la nueva. Sin sesión da igual lo que diga: las dos rutas llevan `roleGuard`, que manda al login.
+ * «Ver como familia» del panel (`/userpage?alumnoId=` con gestión) también sigue esta regla: en Moiskimdo abre el área
+ * nueva en vista previa, fijada a ese alumno (decisión del propietario del 05/12/2026; la decide `AreaService`). Sin
+ * sesión da igual lo que diga: las dos rutas llevan `roleGuard`, que manda al login.
  *
  * Vive fuera de `area-moiskimdo/`: `app.routes.ts` lo importa de forma estática y no debe arrastrar nada del chunk.
  */
@@ -31,37 +30,12 @@ export const areaClasicaGuard: CanMatchFn = () => {
   if (hayMetaWebPlantilla(inject(DOCUMENT))) {
     return true;
   }
-  const catalogo = inject(CatalogoService);
-  const auth = inject(AuthenticationService);
-  const navegacion = inject(Router).currentNavigation();
-  const alumnoId = (navegacion?.extractedUrl ?? navegacion?.initialUrl)?.queryParamMap.get('alumnoId') ?? null;
-
-  const segunCatalogo = (): Observable<boolean> =>
-    catalogo.cargar().pipe(
+  return inject(CatalogoService)
+    .cargar()
+    .pipe(
       take(1),
-      map((datos) => !catalogoEsLegadoTaemoi(datos))
+      map((datos) => !catalogoEsLegadoTaemoi(datos)),
+      timeout({ first: ESPERA_MAXIMA_AREA_CLASICA_MS }),
+      catchError(() => of(true))
     );
-
-  const decision$: Observable<boolean> =
-    alumnoId === null
-      ? segunCatalogo()
-      : auth.resolverRolesDisponibles().pipe(
-          take(1),
-          switchMap((roles) =>
-            !auth.tieneAccesoAdmin(roles)
-              ? segunCatalogo()
-              : auth.obtenerTodosLosAlumnos().pipe(
-                  take(1),
-                  switchMap((propios) => {
-                    const esPropio = (Array.isArray(propios) ? propios : []).some((a) => String(a?.id) === alumnoId);
-                    return esPropio ? segunCatalogo() : of(true);
-                  })
-                )
-          )
-        );
-
-  return decision$.pipe(
-    timeout({ first: ESPERA_MAXIMA_AREA_CLASICA_MS }),
-    catchError(() => of(true))
-  );
 };

@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, WritableSignal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription, map, tap } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap, take, tap, throwError } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
@@ -14,6 +14,7 @@ import { RetoDiarioEstado } from '../../../../interfaces/reto-diario-estado';
 import { RetoDiarioRankingGeneral } from '../../../../interfaces/reto-diario-ranking-general';
 import { RetoDiarioRankingSemanal } from '../../../../interfaces/reto-diario-ranking-semanal';
 import { Turno } from '../../../../interfaces/turno';
+import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 
 /** Género de la ficha (`sexo` del alumno), para los textos con género («Apto/Apta»). */
 export type GeneroPersona = 'FEMENINO' | 'MASCULINO';
@@ -69,6 +70,30 @@ function nombreDeLaCuenta(usuario: unknown): string | null {
   return typeof nombre === 'string' && nombre.trim() ? nombre.trim() : null;
 }
 
+/**
+ * Vista previa del panel («Ver como familia»): gestión ve el área fijada a un alumno que no es de su cuenta. Solo
+ * lectura: nada se guarda.
+ */
+export interface VistaPreviaArea {
+  readonly alumnoId: number;
+  /** «Hugo Ruiz Gómez», para la franja «Así ve su área …». */
+  readonly nombreCompleto: string;
+}
+
+/** Lo que carga el área al entrar: sus personas y, en la vista previa del panel, el alumno fijado. */
+interface CargaInicial {
+  readonly personas: PersonaArea[];
+  readonly vistaPrevia: VistaPreviaArea | null;
+}
+
+/** La ficha de gestión (`GET /api/alumnos/{id}`) como única persona de la vista previa: sin relación, como un hijo. */
+function personaDeFicha(ficha: unknown, id: number): PersonaArea {
+  const f = (ficha ?? {}) as { nombre?: unknown; apellidos?: unknown; genero?: unknown };
+  const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const genero = f.genero === 'FEMENINO' || f.genero === 'MASCULINO' ? f.genero : null;
+  return { id, nombre: texto(f.nombre) ?? '', apellidos: texto(f.apellidos), genero, relacion: null };
+}
+
 /** Turno tal como lo manda la API a la familia: la interfaz común aún no declara el grupo. */
 export interface TurnoArea extends Turno {
   readonly grupoId?: number | null;
@@ -111,6 +136,7 @@ interface Entrada {
 @Injectable()
 export class AreaService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthenticationService);
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -125,14 +151,25 @@ export class AreaService {
    */
   readonly nombreCuenta = this.nombreCuentaLeido.asReadonly();
 
-  private readonly personasRecurso = this.recurso<PersonaArea[]>('personas', () =>
-    this.http
-      .get<PersonaArea[]>(`${this.api}/auth/user/alumnos`, this.opciones())
-      .pipe(map((personas) => (Array.isArray(personas) ? personas.filter((p) => p && typeof p.id === 'number') : [])))
-  );
+  private readonly cargaInicial = this.recurso<CargaInicial>('personas', () => this.pedirCargaInicial());
 
   /** La carga de las personas: «cargando» (esqueletos), «error» o la lista (vacía: cuenta sin alumno vinculado). */
-  readonly cargaPersonas = this.personasRecurso.estado;
+  readonly cargaPersonas = computed<EstadoCarga<PersonaArea[]>>(() => {
+    const carga = this.cargaInicial.estado();
+    return carga.estado === 'listo' ? { estado: 'listo', datos: carga.datos.personas } : carga;
+  });
+
+  /**
+   * Vista previa del panel: con `?alumnoId`, acceso de gestión (ROLE_ADMIN o ROLE_MANAGER) y un alumno que no es de la
+   * cuenta, el área se fija a ese alumno (su única persona, sin selector). `null` fuera de ella o mientras carga.
+   */
+  readonly vistaPrevia = computed<VistaPreviaArea | null>(() => {
+    const carga = this.cargaInicial.estado();
+    return carga.estado === 'listo' ? carga.datos.vistaPrevia : null;
+  });
+
+  /** En la vista previa no se guarda nada: las pantallas deshabilitan sus acciones («Hecho» del reto). */
+  readonly soloLectura = computed<boolean>(() => this.vistaPrevia() !== null);
   readonly personas = computed<readonly PersonaArea[]>(() => {
     const carga = this.cargaPersonas();
     return carga.estado === 'listo' ? carga.datos : [];
@@ -159,7 +196,7 @@ export class AreaService {
   /** Parámetros de consulta de los enlaces del área: la persona elegida, solo si hay donde elegir. */
   readonly consulta = computed<{ alumnoId?: number }>(() => {
     const elegida = this.elegida();
-    return elegida && this.personas().length > 1 ? { alumnoId: elegida.id } : {};
+    return elegida && (this.personas().length > 1 || this.vistaPrevia()) ? { alumnoId: elegida.id } : {};
   });
 
   constructor() {
@@ -181,7 +218,7 @@ export class AreaService {
 
   /** Vuelve a pedir las personas (botón «Volver a intentarlo» del aviso de error). */
   reintentarPersonas(): void {
-    this.personasRecurso.reintentar();
+    this.cargaInicial.reintentar();
   }
 
   /** Elige a quién ver y lo deja en la URL (sin nueva entrada en el historial). */
@@ -254,6 +291,10 @@ export class AreaService {
    * vuelven a pedir (como hoy). El fallo lo pinta la pantalla junto al botón.
    */
   completarReto(alumnoId: number): Observable<RetoDiarioEstado> {
+    // En la vista previa (o sin saber aún si lo es) no se escribe nada.
+    if (this.soloLectura() || this.cargaInicial.estado().estado !== 'listo') {
+      return throwError(() => new Error('Vista previa: solo lectura'));
+    }
     return this.http
       .put<RetoDiarioEstado>(`${this.api}/alumnos/${alumnoId}/reto-diario/completar`, {}, this.opciones())
       .pipe(
@@ -266,6 +307,61 @@ export class AreaService {
           }
         })
       );
+  }
+
+  /**
+   * Las personas de la cuenta y, si toca, la vista previa del panel. El `alumnoId` se lee de la URL en el momento de
+   * pedir. Una familia con un `alumnoId` ajeno se queda con sus personas (se ve la primera) y nunca pide la ficha ajena.
+   * En la vista previa, si la ficha no llega (no existe o es de otra escuela), la carga entera queda en error: no se
+   * cae a las personas propias de quien mira.
+   */
+  private pedirCargaInicial(): Observable<CargaInicial> {
+    const propias$ = this.http
+      .get<PersonaArea[]>(`${this.api}/auth/user/alumnos`, this.opciones())
+      .pipe(map((personas) => (Array.isArray(personas) ? personas.filter((p) => p && typeof p.id === 'number') : [])));
+    const normal = (personas: PersonaArea[]): CargaInicial => ({ personas, vistaPrevia: null });
+
+    return this.ruta.queryParamMap.pipe(
+      take(1),
+      map((parametros) => {
+        const id = Number(parametros.get('alumnoId'));
+        return Number.isInteger(id) && id > 0 ? id : null;
+      }),
+      switchMap((id) => {
+        if (id === null) {
+          return propias$.pipe(map(normal));
+        }
+        return propias$.pipe(
+          map((personas) => ({ personas, fallo: null as unknown })),
+          catchError((fallo: unknown) => of({ personas: null, fallo })),
+          switchMap(({ personas, fallo }) => {
+            if (personas?.some((p) => p.id === id)) {
+              return of(normal(personas));
+            }
+            return this.auth.resolverRolesDisponibles().pipe(
+              take(1),
+              switchMap((roles): Observable<CargaInicial> => {
+                if (this.auth.tieneAccesoAdmin(roles)) {
+                  return this.pedirVistaPrevia(id);
+                }
+                return personas ? of(normal(personas)) : throwError(() => fallo);
+              })
+            );
+          })
+        );
+      })
+    );
+  }
+
+  /** Ficha del alumno por id con el permiso de gestión (`GET /api/alumnos/{id}`): no carga los demás alumnos. */
+  private pedirVistaPrevia(id: number): Observable<CargaInicial> {
+    return this.http.get<unknown>(`${this.api}/alumnos/${id}`, this.opciones()).pipe(
+      map((ficha) => {
+        const persona = personaDeFicha(ficha, id);
+        const nombreCompleto = [persona.nombre, persona.apellidos].filter(Boolean).join(' ');
+        return { personas: [persona], vistaPrevia: { alumnoId: id, nombreCompleto } };
+      })
+    );
   }
 
   private opciones() {

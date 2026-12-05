@@ -2,10 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
+import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { AreaService, esPersonaPropia, generoDe, tituloPantalla } from './area.service';
 
 describe('AreaService (estado común del área de familias)', () => {
@@ -13,6 +14,8 @@ describe('AreaService (estado común del área de familias)', () => {
   let http: HttpTestingController;
   let consulta: BehaviorSubject<ParamMap>;
   let navigate: jasmine.Spy;
+  let roles: string[];
+  let resolverRoles: jasmine.Spy;
 
   /**
    * `cuenta`: respuesta de `GET /api/auth/user` (por defecto, sin nombre); `'pendiente'` la deja sin responder para que
@@ -21,6 +24,8 @@ describe('AreaService (estado común del área de familias)', () => {
   function crear(parametros: Record<string, string> = {}, cuenta: object | 'pendiente' = { id: 1, email: 'm@x.es' }): AreaService {
     consulta = new BehaviorSubject(convertToParamMap(parametros));
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
+    roles ??= ['ROLE_USER'];
+    resolverRoles = jasmine.createSpy('resolverRolesDisponibles').and.callFake(() => of(roles));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -28,6 +33,13 @@ describe('AreaService (estado común del área de familias)', () => {
         AreaService,
         { provide: ActivatedRoute, useValue: { queryParamMap: consulta } },
         { provide: Router, useValue: { navigate } },
+        {
+          provide: AuthenticationService,
+          useValue: {
+            resolverRolesDisponibles: resolverRoles,
+            tieneAccesoAdmin: (r: string[]) => r.includes('ROLE_ADMIN') || r.includes('ROLE_MANAGER'),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -43,6 +55,7 @@ describe('AreaService (estado común del área de familias)', () => {
     { id: 7, nombre: 'Hugo' },
   ];
 
+  beforeEach(() => (roles = undefined as unknown as string[]));
   afterEach(() => http.verify());
 
   it('pide las personas de la cuenta con el error tratado en la pantalla y elige la primera', () => {
@@ -229,6 +242,105 @@ describe('AreaService (estado común del área de familias)', () => {
     expect(area.titulo('clases')).toBe('Las clases de Alex');
     expect(area.esCuentaPropia()).toBeFalse();
     expect(area.generoElegida()).toBe('MASCULINO');
+  });
+
+  describe('vista previa del panel («Ver como familia»: gestión con el alumnoId de un alumno ajeno)', () => {
+    const ficha = { id: 99, nombre: 'Hugo', apellidos: 'Ruiz Gómez', genero: 'MASCULINO', email: 'no@x.es' };
+
+    function abrirVistaPrevia(): AreaService {
+      roles = ['ROLE_ADMIN'];
+      const area = crear({ alumnoId: '99' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      const peticion = http.expectOne(`${api}/alumnos/99`);
+      expect(peticion.request.method).toBe('GET');
+      expect(peticion.request.withCredentials).toBeTrue();
+      expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      peticion.flush(ficha);
+      return area;
+    }
+
+    it('la única persona es ese alumno, sin selector, tratado como hijo y con alumnoId en los enlaces', () => {
+      const area = abrirVistaPrevia();
+      expect(area.personas()).toEqual([{ id: 99, nombre: 'Hugo', apellidos: 'Ruiz Gómez', genero: 'MASCULINO', relacion: null }]);
+      expect(area.elegida()?.id).toBe(99);
+      expect(area.vistaPrevia()).toEqual({ alumnoId: 99, nombreCompleto: 'Hugo Ruiz Gómez' });
+      expect(area.soloLectura()).toBeTrue();
+      expect(area.titulo('inicio')).toBe('El área de Hugo');
+      expect(area.tituloConNombre()).toBeTrue();
+      expect(area.consulta()).toEqual({ alumnoId: 99 });
+      area.elegir(3);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(area.elegida()?.id).toBe(99);
+    });
+
+    it('MANAGER también entra en vista previa', () => {
+      roles = ['ROLE_MANAGER'];
+      const area = crear({ alumnoId: '99' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush([]);
+      http.expectOne(`${api}/alumnos/99`).flush({ id: 99, nombre: 'Lucía', apellidos: null, genero: 'FEMENINO' });
+      expect(area.vistaPrevia()).toEqual({ alumnoId: 99, nombreCompleto: 'Lucía' });
+      expect(area.generoElegida()).toBe('FEMENINO');
+    });
+
+    it('sin escrituras: «Hecho» se niega sin llamar a la API', () => {
+      const area = abrirVistaPrevia();
+      let fallo: unknown;
+      area.completarReto(99).subscribe({ error: (e) => (fallo = e) });
+      http.expectNone(`${api}/alumnos/99/reto-diario/completar`);
+      expect(fallo).toBeDefined();
+    });
+
+    it('si el alumno no existe o no es de la escuela: estado de error del área, sin caer a los propios', () => {
+      roles = ['ROLE_ADMIN', 'ROLE_USER'];
+      const area = crear({ alumnoId: '99' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      http.expectOne(`${api}/alumnos/99`).flush('x', { status: 404, statusText: 'Not Found' });
+      expect(area.cargaPersonas().estado).toBe('error');
+      expect(area.personas()).toEqual([]);
+      expect(area.elegida()).toBeNull();
+      expect(area.vistaPrevia()).toBeNull();
+      area.reintentarPersonas();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      http.expectOne(`${api}/alumnos/99`).flush(ficha);
+      expect(area.vistaPrevia()?.nombreCompleto).toBe('Hugo Ruiz Gómez');
+    });
+
+    it('gestión + familia con el alumnoId de un hijo propio: el área normal, sin pedir roles ni ficha', () => {
+      roles = ['ROLE_ADMIN', 'ROLE_USER'];
+      const area = crear({ alumnoId: '7' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      http.expectNone(`${api}/alumnos/7`);
+      expect(resolverRoles).not.toHaveBeenCalled();
+      expect(area.vistaPrevia()).toBeNull();
+      expect(area.soloLectura()).toBeFalse();
+      expect(area.personas().length).toBe(2);
+    });
+
+    it('gestión sin alumnos propios que leer (la lista falla) y alumnoId: vista previa igualmente', () => {
+      roles = ['ROLE_ADMIN'];
+      const area = crear({ alumnoId: '99' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush('x', { status: 500, statusText: 'Error' });
+      http.expectOne(`${api}/alumnos/99`).flush(ficha);
+      expect(area.vistaPrevia()?.alumnoId).toBe(99);
+    });
+
+    it('una familia (sin gestión) con un alumnoId ajeno: sus personas, sin pedir la ficha ajena', () => {
+      roles = ['ROLE_USER'];
+      const area = crear({ alumnoId: '99' });
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      http.expectNone(`${api}/alumnos/99`);
+      expect(area.vistaPrevia()).toBeNull();
+      expect(area.soloLectura()).toBeFalse();
+      expect(area.elegida()?.id).toBe(3);
+    });
+
+    it('fuera de la vista previa «Hecho» escribe para una persona de la cuenta', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      expect(area.soloLectura()).toBeFalse();
+      area.completarReto(3).subscribe();
+      http.expectOne(`${api}/alumnos/3/reto-diario/completar`).flush({ racha: 1, completadoHoy: true, fechaCompletado: null });
+    });
   });
 });
 

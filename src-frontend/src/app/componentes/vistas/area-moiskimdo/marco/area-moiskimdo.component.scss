@@ -32,11 +32,69 @@ ul {
   list-style: none;
 }
 
-// ───────── Cabecera del área (la de la web, sólida, con otro contenido) ─────────
-.cabecera {
+// ───────── Lo fijo arriba: franja de vista previa (si la hay), cabecera y, desde 960 px, la navegación ─────────
+// Van en un solo bloque pegado: así lo de debajo no depende del alto de la franja (una o dos líneas). Hasta 959 px la
+// navegación sigue fija abajo (`position: fixed` no se ve afectado por el bloque pegado).
+.arriba {
   position: sticky;
   top: 0;
   z-index: 40;
+}
+
+// ───────── Franja de vista previa del panel («Ver como familia») ─────────
+// Tira fina de papel con texto negro. Si no cabe en una línea, «Volver al panel» baja a la segunda (no se parte).
+.franja-previa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  padding: 4px 12px 4px 20px;
+  background: $papel;
+  color: $negro;
+  font: 400 0.875rem/1.35 $f-cuerpo;
+  @media (min-width: $bp-escritorio) {
+    padding: 4px 32px;
+  }
+  strong {
+    font-weight: 700;
+  }
+}
+.texto-previa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  .ojo {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+}
+.volver-panel {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 32px;
+  margin-left: auto;
+  white-space: nowrap;
+  color: $negro;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  // El anillo amarillo de la web no se ve sobre el papel: aquí, negro.
+  &:focus-visible {
+    outline: 3px solid $negro;
+    outline-offset: 2px;
+  }
+}
+
+// ───────── Cabecera del área (la de la web, sólida, con otro contenido) ─────────
+.cabecera {
+  position: relative;
+  z-index: 2;
   height: 60px;
   display: flex;
   align-items: center;
@@ -228,10 +286,9 @@ ul {
     height: 26px;
   }
   @media (min-width: $bp-escritorio) {
-    position: sticky;
-    top: 60px;
+    position: relative;
     bottom: auto;
-    z-index: 35;
+    z-index: 1;
     box-shadow: 0 6px 16px rgba(8, 16, 40, 0.28);
     border-top: 1px solid #2a2a2a;
     padding-bottom: 0;

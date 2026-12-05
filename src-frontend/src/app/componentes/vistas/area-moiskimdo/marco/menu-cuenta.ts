@@ -20,6 +20,11 @@ export interface SesionMenu {
   readonly capacidadMisGrupos: boolean;
 }
 
+/** La vista que no es la de familia: el panel para gestión y responsable de sede; si no, «Mis grupos». */
+export function destinoPanel(sesion: SesionMenu): string {
+  return sesion.gestion || sesion.panelSede ? '/adminpage' : '/mis-grupos';
+}
+
 export interface OpcionesMenuCuenta {
   readonly misGrupos: boolean;
   readonly miCaja: boolean;
@@ -33,7 +38,7 @@ export interface OpcionesMenuCuenta {
  * «Mis grupos» (profesor + familia, decisión 439).
  */
 export function opcionesMenuCuenta(sesion: SesionMenu): OpcionesMenuCuenta {
-  const destino = sesion.gestion || sesion.panelSede ? '/adminpage' : '/mis-grupos';
+  const destino = destinoPanel(sesion);
   const cambioAProfesor = sesion.dual && destino === '/mis-grupos';
   return {
     misGrupos: sesion.profesor && sesion.capacidadMisGrupos && !cambioAProfesor,

@@ -1,3 +1,14 @@
+<!-- Franja de vista previa, cabecera y (desde 960 px) navegación van juntas y fijas arriba. -->
+<div class="arriba">
+@if (area.vistaPrevia(); as previa) {
+  <section class="franja-previa" aria-label="Vista previa">
+    <p class="texto-previa">
+      <svg class="icono ojo" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
+      <span><strong>Vista previa.</strong> Así ve su área {{ previa.nombreCompleto }}.</span>
+    </p>
+    <a class="volver-panel" [routerLink]="volverAlPanel()" (click)="alVolverAlPanel()">Volver al panel</a>
+  </section>
+}
 <header class="cabecera" (keydown.escape)="alEscape()">
   <a class="marca" routerLink="/">
     <img
@@ -84,6 +95,7 @@
     }
   </ul>
 </nav>
+</div>
 
 <!-- La pantalla: un div, no un <main> (el skeleton ya lo pone alrededor de todo). -->
 <div class="pantalla">

@@ -88,30 +88,37 @@ describe('areaClasicaGuard (área de usuario: clásica o la nueva de Moiskimdo)'
     expect(valor).toBeTrue();
   }));
 
-  it('«Ver como familia» del panel (alumnoId ajeno con gestión): área clásica, sin mirar el catálogo', async () => {
+  it('«Ver como familia» del panel (alumnoId ajeno con gestión) en Moiskimdo: el área nueva (vista previa)', async () => {
+    roles = ['ROLE_ADMIN'];
+    conUrl({ alumnoId: '99' });
+    cargar.and.returnValue(of(catalogo(true)));
+    expect(await resultado()).toBeFalse();
+    expect(alumnosPropios).not.toHaveBeenCalled();
+  });
+
+  it('«Ver como familia» con la meta de la web por plantilla: área clásica', async () => {
+    quitarMeta = ponerMetaWebPlantilla();
     roles = ['ROLE_ADMIN'];
     conUrl({ alumnoId: '99' });
     cargar.and.returnValue(of(catalogo(true)));
     expect(await resultado()).toBeTrue();
-    expect(cargar).not.toHaveBeenCalled();
   });
 
-  it('gestión + familia con el alumnoId de un hijo propio (el selector del área): el área nueva', async () => {
-    roles = ['ROLE_ADMIN', 'ROLE_USER'];
-    conUrl({ alumnoId: '7' });
-    cargar.and.returnValue(of(catalogo(true)));
-    expect(await resultado()).toBeFalse();
-  });
-
-  it('gestión con alumnoId y sin poder leer sus alumnos: área clásica', async () => {
+  it('«Ver como familia» en otra escuela (no legado): área clásica', async () => {
     roles = ['ROLE_MANAGER'];
-    conUrl({ alumnoId: '7' });
-    alumnosPropios.and.returnValue(throwError(() => new Error('500')));
-    cargar.and.returnValue(of(catalogo(true)));
+    conUrl({ alumnoId: '99' });
+    cargar.and.returnValue(of(catalogo(false)));
     expect(await resultado()).toBeTrue();
   });
 
-  it('una familia con alumnoId no es la vista previa del panel: decide el catálogo', async () => {
+  it('«Ver como familia» con el catálogo en error: área clásica', async () => {
+    roles = ['ROLE_ADMIN'];
+    conUrl({ alumnoId: '99' });
+    cargar.and.returnValue(throwError(() => new Error('500')));
+    expect(await resultado()).toBeTrue();
+  });
+
+  it('una familia con alumnoId: decide el catálogo', async () => {
     roles = ['ROLE_USER'];
     conUrl({ alumnoId: '99' });
     cargar.and.returnValue(of(catalogo(true)));

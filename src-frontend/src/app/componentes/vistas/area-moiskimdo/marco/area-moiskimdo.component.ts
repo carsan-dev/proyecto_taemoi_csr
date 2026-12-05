@@ -10,15 +10,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet, UrlTree } from '@angular/router';
 import { filter, map, of, switchMap, take } from 'rxjs';
 
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { Capacidad, PermisosSesionService, pidePermisos } from '../../../../servicios/authentication/permisos-sesion.service';
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
+import { NavegacionPreviaService, PaginaVisitada } from '../../../../servicios/generales/navegacion-previa.service';
 import { marcarWeb } from '../../escaparate-moiskimdo/marca-web';
 import { AreaService } from '../comun/area.service';
-import { SesionMenu, opcionesMenuCuenta } from './menu-cuenta';
+import { SesionMenu, destinoPanel, opcionesMenuCuenta } from './menu-cuenta';
 
 /** Pestañas de la navegación del área (la pantalla del reto no tiene: marca Inicio). */
 export type SeccionArea = 'inicio' | 'clases' | 'examen' | 'documentos';
@@ -40,6 +41,11 @@ export function seccionDeUrl(url: string): SeccionArea {
   return SECCIONES_AREA.find((s) => s.id !== 'inicio' && ruta === s.ruta)?.id ?? 'inicio';
 }
 
+/** ¿La página anterior es una del panel desde la que se abrió la vista previa? Privada y fuera del área. */
+export function esPaginaDelPanel(pagina: PaginaVisitada | null): pagina is PaginaVisitada {
+  return !!pagina && pagina.privada && !sinConsulta(pagina.url).startsWith('/userpage');
+}
+
 const SIN_SESION: SesionMenu = { gestion: false, panelSede: false, dual: false, profesor: false, capacidadMisGrupos: false };
 
 /**
@@ -53,6 +59,10 @@ const SIN_SESION: SesionMenu = { gestion: false, panelSede: false, dual: false, 
  * anuncia); en la carga directa y al cambiar solo de persona (`?alumnoId`) no se mueve. Marca el body como página de
  * la web (`marcarWeb()`): el aviso de cookies sale con el aspecto de
  * la web, el que se aprobó.
+ *
+ * En la vista previa del panel («Ver como familia», `AreaService.vistaPrevia`) pinta encima de la cabecera la franja
+ * «Vista previa. Así ve su área …» con «Volver al panel»: a la pantalla del panel desde la que se abrió o, si no se
+ * sabe, al destino del panel de la cuenta (el del cambio de vista del menú).
  */
 @Component({
   selector: 'app-area-moiskimdo',
@@ -72,6 +82,7 @@ export class AreaMoiskimdoComponent {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly raiz = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly navegacionPrevia = inject(NavegacionPreviaService);
 
   readonly secciones = SECCIONES_AREA;
   readonly seccion = signal<SeccionArea>(seccionDeUrl(this.router.url));
@@ -85,6 +96,15 @@ export class AreaMoiskimdoComponent {
   readonly etiquetaCuenta = computed(() => {
     const nombre = this.area.nombreCuenta();
     return nombre ? `Cuenta de ${nombre}` : 'Cuenta';
+  });
+
+  /** La pantalla del panel desde la que se llegó al área (se mira en la primera navegación), si se sabe. */
+  private readonly paginaDelPanel = signal<string | null>(null);
+
+  /** «Volver al panel»: la pantalla del panel de origen o, sin ella, el destino del panel de la cuenta. */
+  readonly volverAlPanel = computed<string | UrlTree>(() => {
+    const pagina = this.paginaDelPanel();
+    return pagina ? this.router.parseUrl(pagina) : destinoPanel(this.sesion());
   });
 
   private readonly botonCuenta = viewChild<ElementRef<HTMLButtonElement>>('botonCuenta');
@@ -126,6 +146,10 @@ export class AreaMoiskimdoComponent {
       )
       .subscribe((e) => {
         const ruta = sinConsulta(e.urlAfterRedirects);
+        if (rutaAnterior === null) {
+          const anterior = this.navegacionPrevia.anterior;
+          this.paginaDelPanel.set(esPaginaDelPanel(anterior) ? anterior.url : null);
+        }
         this.seccion.set(seccionDeUrl(e.urlAfterRedirects));
         this.menuAbierto.set(false);
         if (rutaAnterior === null ? desdeOtraPagina : ruta !== rutaAnterior) {
@@ -168,6 +192,11 @@ export class AreaMoiskimdoComponent {
     this.menuAbierto.set(false);
     this.auth.guardarVistaPreferida('admin');
     void this.router.navigate([destino]);
+  }
+
+  /** «Volver al panel» deja recordada la vista del panel, como el cambio de vista del menú. */
+  alVolverAlPanel(): void {
+    this.auth.guardarVistaPreferida('admin');
   }
 
   /** «Cerrar sesión» sin avisos emergentes (como el panel nuevo): se nota al llegar a la web pública. */
