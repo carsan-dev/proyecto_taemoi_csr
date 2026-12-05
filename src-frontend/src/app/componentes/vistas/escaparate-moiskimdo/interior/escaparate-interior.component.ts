@@ -27,6 +27,7 @@ export const BARRA_DESDE_PX = 260;
  *
  * ```html
  * <app-escaparate-interior titulo="Horarios" entrada="…" [enlacesCierre]="[{ texto: 'Ver tarifas →', ruta: '/tarifas' }]">
+ *   <a antesTitulo>…</a>                        <!-- opcional: antes del h1 (volver a eventos, a mi área) -->
  *   <fieldset cabeza>…</fieldset>               <!-- opcional: va bajo la entrada, sobre el azul -->
  *   <figure cabezaFoto>…</figure>               <!-- opcional, con [conFoto]="true": a la derecha del título -->
  *   <app-escaparate-hoja>…</app-escaparate-hoja>
@@ -62,6 +63,11 @@ export class EscaparateInteriorComponent {
    * la página proyecta con el atributo `cabezaFoto`.
    */
   readonly conFoto = input(false);
+  /**
+   * Títulos largos (boceto «fase2-bloque3»): `pagina` para el h1 de Eventos y `evento` para el título de un evento,
+   * más pequeños que el de las páginas de una palabra. Vacío, el tamaño de siempre.
+   */
+  readonly tituloLargo = input<'' | 'pagina' | 'evento'>('');
   /** Barra fija del móvil con «Pide tu clase gratis» (Contacto no la lleva). */
   readonly barraReserva = input(true);
 

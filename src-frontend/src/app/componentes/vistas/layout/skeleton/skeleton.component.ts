@@ -54,11 +54,18 @@ export function esRutaConocida(url: string): boolean {
  * ¿La URL abre una ruta de primer nivel que trae su propia cabecera y su propio pie (`data.sinMarcoGlobal`, la home
  * nueva de Moiskimdo)? Solo para la carga directa, antes de que acabe la primera navegación: así no asoman la cabecera y
  * el pie globales mientras llega la página. Se ignoran las rutas con `canMatch` (la web por plantilla también es `''`).
- * `config`: la del router (en la aplicación, `app.routes`).
+ * `config`: la del router (en la aplicación, `app.routes`). Los segmentos `:param` casan con cualquier valor
+ * (`eventos/:eventoId` con `/eventos/39`).
  */
 export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolean {
-  const ruta = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean).join('/');
-  return config.some((r) => r.path === ruta && !r.canMatch && r.data?.['sinMarcoGlobal'] === true);
+  const segmentos = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean);
+  const casa = (path: string) => {
+    const partes = path.split('/').filter(Boolean);
+    return partes.length === segmentos.length && partes.every((p, i) => p.startsWith(':') || p === segmentos[i]);
+  };
+  return config.some(
+    (r) => r.path !== undefined && casa(r.path) && !r.canMatch && r.data?.['sinMarcoGlobal'] === true
+  );
 }
 
 /** Recordatorio global (sin cuenta ni email) de que la última sesión de este navegador era del panel nuevo. */

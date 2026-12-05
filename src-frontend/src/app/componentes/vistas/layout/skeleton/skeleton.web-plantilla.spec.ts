@@ -254,7 +254,10 @@ describe('SkeletonComponent · web por plantilla', () => {
       expect(rutaSinMarcoGlobal('/defensa-personal-femenina')).toBeTrue();
       expect(rutaSinMarcoGlobal('/aljarafe')).toBeTrue();
       expect(rutaSinMarcoGlobal('/sevilla')).toBeTrue();
-      expect(rutaSinMarcoGlobal('/eventos')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/eventos')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/eventos/39')).toBeTrue();
+      expect(rutaSinMarcoGlobal('/eventos/39/otra')).toBeFalse();
+      expect(rutaSinMarcoGlobal('/alumnosEditar/5')).toBeFalse();
       expect(rutaSinMarcoGlobal('/adminpage')).toBeFalse();
       // Con la config que se le pase (la del router): sin la marca, o con canMatch (la plantilla), no.
       expect(rutaSinMarcoGlobal('/', [{ path: '', component: PaginaHoyComponent }])).toBeFalse();

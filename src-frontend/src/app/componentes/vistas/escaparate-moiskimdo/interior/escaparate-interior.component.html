@@ -1,10 +1,13 @@
 <app-escaparate-cabecera [solida]="true" [marcaEnlace]="true" />
 <main>
-  <section class="pagina" [attr.aria-labelledby]="idTitulo()">
-    <div class="cabeza" [class.con-foto]="conFoto()">
+  <section class="pagina" [attr.aria-labelledby]="titulo() ? idTitulo() : null">
+    <div class="cabeza" [class.con-foto]="conFoto()" [class.titulo-largo]="tituloLargo() === 'pagina'" [class.titulo-evento]="tituloLargo() === 'evento'">
       <div class="envoltorio cabeza-rejilla">
         <div class="cabeza-texto">
-          <h1 class="titulo" [id]="idTitulo()">{{ titulo() }}</h1>
+          <ng-content select="[antesTitulo]" />
+          @if (titulo()) {
+            <h1 class="titulo" [id]="idTitulo()">{{ titulo() }}</h1>
+          }
           @if (entrada()) {
             <p class="entrada">{{ entrada() }}</p>
           }
