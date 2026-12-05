@@ -30,9 +30,13 @@ export const SECCIONES_AREA: readonly { readonly id: SeccionArea; readonly texto
   { id: 'documentos', texto: 'Documentos', ruta: '/userpage/documentos' },
 ];
 
+function sinConsulta(url: string): string {
+  return (url.split(/[?#]/)[0] || '/').replace(/\/+$/, '');
+}
+
 /** La pestaña de una URL del área (`/userpage/reto` y lo desconocido, Inicio). */
 export function seccionDeUrl(url: string): SeccionArea {
-  const ruta = (url.split(/[?#]/)[0] || '/').replace(/\/+$/, '');
+  const ruta = sinConsulta(url);
   return SECCIONES_AREA.find((s) => s.id !== 'inicio' && ruta === s.ruta)?.id ?? 'inicio';
 }
 
@@ -41,11 +45,13 @@ const SIN_SESION: SesionMenu = { gestion: false, panelSede: false, dual: false, 
 /**
  * Marco del área de familias de Moiskimdo (bocetos «fase3-bloque1…4»): cabecera negra con el escudo y el menú
  * «Cuenta», navegación del área (barra fija abajo hasta 959 px, pegada bajo la cabecera desde 960), la pantalla (ruta
- * hija) y el pie corto. Provee el estado común (`AreaService`). Cada pantalla es una ruta de primer nivel con este marco
- * (`rutaAreaMoiskimdo` de `app.routes.ts`), con `sinMarcoGlobal`: el skeleton no pinta la cabecera ni el pie viejos.
+ * hija) y el pie corto. Provee el estado común (`AreaService`). Es la ruta padre `userpage` (`rutaAreaMoiskimdo` de
+ * `app.routes.ts`) con las pantallas como hijas: al cambiar de pestaña este marco y su `AreaService` siguen vivos. Lleva
+ * `sinMarcoGlobal`: el skeleton no pinta la cabecera ni el pie viejos.
  *
- * Al llegar desde otra pantalla, el foco va al `h1` de la nueva (el lector de pantalla la anuncia); en la carga
- * directa no se mueve. Marca el body como página de la web (`marcarWeb()`): el aviso de cookies sale con el aspecto de
+ * Al llegar a una pantalla desde otra (del área o de fuera), el foco va al `h1` de la nueva (el lector de pantalla la
+ * anuncia); en la carga directa y al cambiar solo de persona (`?alumnoId`) no se mueve. Marca el body como página de
+ * la web (`marcarWeb()`): el aviso de cookies sale con el aspecto de
  * la web, el que se aprobó.
  */
 @Component({
@@ -108,22 +114,24 @@ export class AreaMoiskimdoComponent {
         })
       );
 
-    // Cada pantalla trae su marco: el que se crea durante una navegación posterior a la primera llega «desde otra
-    // pantalla» y lleva el foco a su h1 al acabar. Los cambios de persona (solo `?alumnoId`) no lo mueven.
-    const desdeOtraPantalla = this.router.navigated;
-    let primera = true;
+    // El foco va al h1 cuando cambia la pantalla: en la primera navegación, solo si el marco se crea viniendo de otra
+    // página (no en la carga directa); después, cuando cambia la ruta sin contar la consulta (cambiar de persona solo
+    // toca `?alumnoId` y no lo mueve).
+    const desdeOtraPagina = this.router.navigated;
+    let rutaAnterior: string | null = null;
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed()
       )
       .subscribe((e) => {
+        const ruta = sinConsulta(e.urlAfterRedirects);
         this.seccion.set(seccionDeUrl(e.urlAfterRedirects));
         this.menuAbierto.set(false);
-        if (primera && desdeOtraPantalla) {
+        if (rutaAnterior === null ? desdeOtraPagina : ruta !== rutaAnterior) {
           afterNextRender(() => this.enfocarTitulo(), { injector: this.injector });
         }
-        primera = false;
+        rutaAnterior = ruta;
       });
   }
 

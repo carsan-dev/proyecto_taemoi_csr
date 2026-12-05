@@ -114,9 +114,28 @@ describe('SkeletonComponent · rutas sin el marco global (data.sinMarcoGlobal)',
     for (const url of ['/userpage', '/userpage?alumnoId=3', '/userpage/clases', '/userpage/examen', '/userpage/documentos', '/userpage/reto', '/userpage/turnos']) {
       expect(rutaSinMarcoGlobal(url)).withContext(url).toBeTrue();
     }
+    // Lo que no es una pantalla del área no cuenta (como con las rutas planas de antes).
+    for (const url of ['/userpage/no-existe', '/userpage/clases/3']) {
+      expect(rutaSinMarcoGlobal(url)).withContext(url).toBeFalse();
+    }
     // Si solo hubiera la ruta clásica (con su canMatch), la carga directa pintaría el marco global, como hoy.
     const soloClasica = [{ path: 'userpage', canMatch: [() => true], data: { sinMarcoGlobal: true } }];
     expect(rutaSinMarcoGlobal('/userpage', soloClasica)).toBeFalse();
+  });
+
+  it('rutaSinMarcoGlobal con una ruta padre: sus hijas declaradas cuentan solo si el padre lleva la marca y no lleva canMatch', () => {
+    const hijas = [{ path: '', pathMatch: 'full' as const, component: PantallaFalsaComponent }, { path: 'clases', component: PantallaFalsaComponent }, { path: 'ficha/:id', component: PantallaFalsaComponent }];
+    const padre = [{ path: 'area', data: { sinMarcoGlobal: true }, children: hijas }];
+    for (const url of ['/area', '/area/clases', '/area/clases?x=1', '/area/ficha/4']) {
+      expect(rutaSinMarcoGlobal(url, padre)).withContext(url).toBeTrue();
+    }
+    for (const url of ['/area/otra', '/area/clases/2', '/otra/clases']) {
+      expect(rutaSinMarcoGlobal(url, padre)).withContext(url).toBeFalse();
+    }
+    expect(rutaSinMarcoGlobal('/area/clases', [{ ...padre[0], canMatch: [() => true] }])).toBeFalse();
+    expect(rutaSinMarcoGlobal('/area/clases', [{ ...padre[0], data: {} }])).toBeFalse();
+    // Hijas perezosas (loadChildren) no se miran: no se conocen sin descargarlas.
+    expect(rutaSinMarcoGlobal('/area/clases', [{ path: 'area', data: { sinMarcoGlobal: true }, loadChildren: () => Promise.resolve(hijas) }])).toBeFalse();
   });
 
   describe('área de usuario con la meta de la web por plantilla (Sierra Sur)', () => {

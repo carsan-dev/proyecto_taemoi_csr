@@ -7,8 +7,8 @@ import { AreaSelectorPersonaComponent } from '../comun/selector-persona.componen
 
 /**
  * Pantalla Documentos (bloque 2) del área de familias. Provisional (pieza F0): la cabeza con su `h1` y una hoja vacía; la rellena
- * la pieza F3 sin tocar `app.routes.ts`. El título lleva el nombre de la persona elegida (sin saber aún si la
- * cuenta es de la familia o del propio alumno, hueco H1 del plan).
+ * la pieza F3 sin tocar `app.routes.ts`. El título sale de `AreaService.titulo` (por persona: de
+ * un hijo o de la propia cuenta).
  */
 @Component({
   selector: 'app-area-documentos',
@@ -21,8 +21,5 @@ import { AreaSelectorPersonaComponent } from '../comun/selector-persona.componen
 export class AreaDocumentosComponent {
   readonly area = inject(AreaService);
 
-  readonly titulo = computed(() => {
-    const p = this.area.elegida();
-    return p ? `Documentos de ${p.nombre}` : 'Tus documentos';
-  });
+  readonly titulo = computed(() => this.area.titulo('documentos'));
 }

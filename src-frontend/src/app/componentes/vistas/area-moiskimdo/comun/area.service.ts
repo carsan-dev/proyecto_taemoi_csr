@@ -15,11 +15,58 @@ import { RetoDiarioRankingGeneral } from '../../../../interfaces/reto-diario-ran
 import { RetoDiarioRankingSemanal } from '../../../../interfaces/reto-diario-ranking-semanal';
 import { Turno } from '../../../../interfaces/turno';
 
-/** Una persona del selector: un alumno vinculado a la cuenta (`GET /api/auth/user/alumnos`). */
+/** Género de la ficha (`sexo` del alumno), para los textos con género («Apto/Apta»). */
+export type GeneroPersona = 'FEMENINO' | 'MASCULINO';
+
+/** Relación de la cuenta con la ficha (`usuario_alumno`): la propia del alumno o la de su familia. */
+export type RelacionPersona = 'PROPIO' | 'TUTOR';
+
+/**
+ * Una persona del selector: un alumno vinculado a la cuenta (`GET /api/auth/user/alumnos`). `genero` y `relacion` solo
+ * llegan si hay dato (la API omite la clave si no).
+ */
 export interface PersonaArea {
   readonly id: number;
   readonly nombre: string;
   readonly apellidos?: string | null;
+  readonly genero?: GeneroPersona | null;
+  readonly relacion?: RelacionPersona | null;
+}
+
+/** Pantallas del área con título por persona (plan, A.1 punto 13). */
+export type PantallaArea = 'inicio' | 'clases' | 'examen' | 'documentos' | 'reto';
+
+const TITULOS: Record<PantallaArea, { readonly propio: string; readonly de: (nombre: string) => string }> = {
+  inicio: { propio: 'Tu área', de: (n) => `El área de ${n}` },
+  clases: { propio: 'Tus clases', de: (n) => `Las clases de ${n}` },
+  examen: { propio: 'Tu examen', de: (n) => `El examen de ${n}` },
+  documentos: { propio: 'Tus documentos', de: (n) => `Documentos de ${n}` },
+  reto: { propio: 'Tu reto', de: (n) => `El reto de ${n}` },
+};
+
+/** ¿La ficha es la de la propia cuenta? Solo con relación PROPIO; sin dato, se trata como la de un hijo. */
+export function esPersonaPropia(persona: PersonaArea | null | undefined): boolean {
+  return persona?.relacion === 'PROPIO';
+}
+
+/** Género de la persona para los textos; sin dato (o sin persona), masculino (decisión 513 d). */
+export function generoDe(persona: PersonaArea | null | undefined): GeneroPersona {
+  return persona?.genero === 'FEMENINO' ? 'FEMENINO' : 'MASCULINO';
+}
+
+/**
+ * Título de una pantalla para la persona: «Las clases de Hugo» si es un hijo (o sin dato de relación), «Tus clases» si
+ * es la propia cuenta o aún no hay persona.
+ */
+export function tituloPantalla(pantalla: PantallaArea, persona: PersonaArea | null | undefined): string {
+  const titulo = TITULOS[pantalla];
+  return persona && !esPersonaPropia(persona) ? titulo.de(persona.nombre) : titulo.propio;
+}
+
+/** Nombre corto de la cuenta en la respuesta de `GET /api/auth/user`, si lo trae. */
+function nombreDeLaCuenta(usuario: unknown): string | null {
+  const nombre = (usuario as { nombre?: unknown } | null)?.nombre;
+  return typeof nombre === 'string' && nombre.trim() ? nombre.trim() : null;
 }
 
 /** Turno tal como lo manda la API a la familia: la interfaz común aún no declara el grupo. */
@@ -58,8 +105,8 @@ interface Entrada {
  *
  * Todas las peticiones llevan `ERROR_HANDLED_LOCALLY`: el fallo se pinta dentro de la pantalla (aviso con Maki y
  * «Volver a intentar»), nunca con el diálogo del interceptor. Vive en el chunk del área, no en `EndpointsService`
- * (bundle inicial). La caché vive lo que vive el marco: cada pantalla es una ruta con su marco, así que al cambiar de
- * pestaña se vuelve a pedir (la persona elegida sigue, por la URL).
+ * (bundle inicial). La caché vive lo que vive el marco, que es la ruta padre de las pantallas: se conserva al cambiar de
+ * pestaña y se pierde al salir del área (cerrar sesión lleva a la web; cambiar de escuela pasa por otra ruta o recarga).
  */
 @Injectable()
 export class AreaService {
@@ -70,11 +117,13 @@ export class AreaService {
   private readonly api = environment.apiUrl;
   private readonly cache = new Map<string, Entrada>();
 
+  private readonly nombreCuentaLeido = signal<string | null>(null);
+
   /**
-   * Nombre corto de la cuenta para el botón «Cuenta» («Marta»). Hoy la API no lo da a la familia (hueco H2): se queda
-   * vacío y el botón dice «Cuenta». No se usa la parte del correo antes de la @.
+   * Nombre corto de la cuenta para el botón «Cuenta» («Marta»), de `GET /api/auth/user` (`nombre`). Si no llega (o la
+   * petición falla), `null` y el botón dice solo «Cuenta». No se usa la parte del correo antes de la @.
    */
-  readonly nombreCuenta = signal<string | null>(null);
+  readonly nombreCuenta = this.nombreCuentaLeido.asReadonly();
 
   private readonly personasRecurso = this.recurso<PersonaArea[]>('personas', () =>
     this.http
@@ -98,6 +147,15 @@ export class AreaService {
     return personas.find((p) => p.id === pedida) ?? personas[0] ?? null;
   });
 
+  /** ¿La persona elegida es la propia cuenta (relación PROPIO)? Si no, o sin dato, es un hijo. */
+  readonly esCuentaPropia = computed<boolean>(() => esPersonaPropia(this.elegida()));
+
+  /** Género de la persona elegida para los textos; sin dato, masculino. */
+  readonly generoElegida = computed<GeneroPersona>(() => generoDe(this.elegida()));
+
+  /** ¿El título lleva nombre («Las clases de Hugo»)? Para la clase `largo` de la cabeza. */
+  readonly tituloConNombre = computed<boolean>(() => !!this.elegida() && !this.esCuentaPropia());
+
   /** Parámetros de consulta de los enlaces del área: la persona elegida, solo si hay donde elegir. */
   readonly consulta = computed<{ alumnoId?: number }>(() => {
     const elegida = this.elegida();
@@ -110,6 +168,15 @@ export class AreaService {
       this.pedida.set(Number.isInteger(id) && id > 0 ? id : null);
     });
     this.destroyRef.onDestroy(() => this.cache.forEach((e) => e.suscripcion?.unsubscribe()));
+    this.http
+      .get<unknown>(`${this.api}/auth/user`, this.opciones())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (usuario) => this.nombreCuentaLeido.set(nombreDeLaCuenta(usuario)), error: () => undefined });
+  }
+
+  /** Título de una pantalla para la persona elegida («Las clases de Hugo» / «Tus clases»). Se puede leer en un `computed`. */
+  titulo(pantalla: PantallaArea): string {
+    return tituloPantalla(pantalla, this.elegida());
   }
 
   /** Vuelve a pedir las personas (botón «Volver a intentarlo» del aviso de error). */

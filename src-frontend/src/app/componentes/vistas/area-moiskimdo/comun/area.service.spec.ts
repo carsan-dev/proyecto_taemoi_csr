@@ -6,7 +6,7 @@ import { BehaviorSubject } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
-import { AreaService } from './area.service';
+import { AreaService, esPersonaPropia, generoDe, tituloPantalla } from './area.service';
 
 describe('AreaService (estado común del área de familias)', () => {
   const api = environment.apiUrl;
@@ -14,7 +14,11 @@ describe('AreaService (estado común del área de familias)', () => {
   let consulta: BehaviorSubject<ParamMap>;
   let navigate: jasmine.Spy;
 
-  function crear(parametros: Record<string, string> = {}): AreaService {
+  /**
+   * `cuenta`: respuesta de `GET /api/auth/user` (por defecto, sin nombre); `'pendiente'` la deja sin responder para que
+   * el test la mire.
+   */
+  function crear(parametros: Record<string, string> = {}, cuenta: object | 'pendiente' = { id: 1, email: 'm@x.es' }): AreaService {
     consulta = new BehaviorSubject(convertToParamMap(parametros));
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     TestBed.configureTestingModule({
@@ -27,7 +31,11 @@ describe('AreaService (estado común del área de familias)', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    return TestBed.inject(AreaService);
+    const area = TestBed.inject(AreaService);
+    if (cuenta !== 'pendiente') {
+      http.expectOne(`${api}/auth/user`).flush(cuenta);
+    }
+    return area;
   }
 
   const personas = [
@@ -161,9 +169,80 @@ describe('AreaService (estado común del área de familias)', () => {
     http.expectOne((r) => r.url.endsWith('/alumnos/3/reto-diario/ranking-semanal')).flush({ top: [] });
   });
 
-  it('el nombre de la cuenta empieza vacío (la API aún no lo da a la familia)', () => {
-    const area = crear();
+  it('nombre de la cuenta: el de GET /api/auth/user si viene, con el error tratado en la pantalla', () => {
+    const area = crear({}, 'pendiente');
     http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
     expect(area.nombreCuenta()).toBeNull();
+    const cuenta = http.expectOne(`${api}/auth/user`);
+    expect(cuenta.request.withCredentials).toBeTrue();
+    expect(cuenta.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    cuenta.flush({ id: 1, email: 'm@x.es', nombre: ' Marta ' });
+    expect(area.nombreCuenta()).toBe('Marta');
+  });
+
+  it('sin nombre en la respuesta, vacío o con error: null (el botón dice «Cuenta»); nunca el correo', () => {
+    for (const respuesta of [{ id: 1, email: 'marta@x.es' }, { nombre: '  ' }, { nombre: 5 }]) {
+      TestBed.resetTestingModule();
+      const area = crear({}, respuesta);
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      expect(area.nombreCuenta()).withContext(JSON.stringify(respuesta)).toBeNull();
+    }
+    TestBed.resetTestingModule();
+    const area = crear({}, 'pendiente');
+    http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+    http.expectOne(`${api}/auth/user`).flush('x', { status: 500, statusText: 'Error' });
+    expect(area.nombreCuenta()).toBeNull();
+  });
+
+  it('persona con género y relación: los campos de la API llegan al modelo', () => {
+    const area = crear();
+    http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 3, nombre: 'Lucía', apellidos: 'Pérez', genero: 'FEMENINO', relacion: 'TUTOR' }]);
+    expect(area.elegida()).toEqual({ id: 3, nombre: 'Lucía', apellidos: 'Pérez', genero: 'FEMENINO', relacion: 'TUTOR' });
+    expect(area.generoElegida()).toBe('FEMENINO');
+    expect(area.esCuentaPropia()).toBeFalse();
+  });
+
+  it('títulos: de un hijo con su nombre; de la propia cuenta, «Tu…»; siguen a la persona elegida', () => {
+    const area = crear();
+    http.expectOne(`${api}/auth/user/alumnos`).flush([
+      { id: 3, nombre: 'Hugo', relacion: 'TUTOR', genero: 'MASCULINO' },
+      { id: 7, nombre: 'Marta', relacion: 'PROPIO', genero: 'FEMENINO' },
+    ]);
+    const deHugo = (['inicio', 'clases', 'documentos', 'reto', 'examen'] as const).map((p) => area.titulo(p));
+    expect(deHugo).toEqual(['El área de Hugo', 'Las clases de Hugo', 'Documentos de Hugo', 'El reto de Hugo', 'El examen de Hugo']);
+    expect(area.esCuentaPropia()).toBeFalse();
+    expect(area.tituloConNombre()).toBeTrue();
+    expect(area.generoElegida()).toBe('MASCULINO');
+    area.elegir(7);
+    const propios = (['inicio', 'clases', 'documentos', 'reto', 'examen'] as const).map((p) => area.titulo(p));
+    expect(propios).toEqual(['Tu área', 'Tus clases', 'Tus documentos', 'Tu reto', 'Tu examen']);
+    expect(area.esCuentaPropia()).toBeTrue();
+    expect(area.tituloConNombre()).toBeFalse();
+    expect(area.generoElegida()).toBe('FEMENINO');
+  });
+
+  it('sin relación ni género: como un hijo y en masculino; sin persona, «Tu…»', () => {
+    const area = crear();
+    expect(area.titulo('clases')).toBe('Tus clases');
+    expect(area.tituloConNombre()).toBeFalse();
+    http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 3, nombre: 'Alex' }]);
+    expect(area.titulo('clases')).toBe('Las clases de Alex');
+    expect(area.esCuentaPropia()).toBeFalse();
+    expect(area.generoElegida()).toBe('MASCULINO');
+  });
+});
+
+describe('títulos y género por persona (funciones puras)', () => {
+  it('tituloPantalla, esPersonaPropia y generoDe', () => {
+    expect(tituloPantalla('reto', { id: 1, nombre: 'Hugo', relacion: 'TUTOR' })).toBe('El reto de Hugo');
+    expect(tituloPantalla('reto', { id: 1, nombre: 'Hugo', relacion: 'PROPIO' })).toBe('Tu reto');
+    expect(tituloPantalla('examen', { id: 1, nombre: 'Hugo', relacion: null })).toBe('El examen de Hugo');
+    expect(tituloPantalla('inicio', null)).toBe('Tu área');
+    expect(esPersonaPropia({ id: 1, nombre: 'H', relacion: 'PROPIO' })).toBeTrue();
+    expect(esPersonaPropia({ id: 1, nombre: 'H' })).toBeFalse();
+    expect(esPersonaPropia(null)).toBeFalse();
+    expect(generoDe({ id: 1, nombre: 'L', genero: 'FEMENINO' })).toBe('FEMENINO');
+    expect(generoDe({ id: 1, nombre: 'L', genero: null })).toBe('MASCULINO');
+    expect(generoDe(undefined)).toBe('MASCULINO');
   });
 });

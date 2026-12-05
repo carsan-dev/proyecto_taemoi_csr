@@ -7,8 +7,8 @@ import { AreaSelectorPersonaComponent } from '../comun/selector-persona.componen
 
 /**
  * Pantalla Reto y clasificación (bloque 3; sin pestaña propia: la navegación marca Inicio) del área de familias. Provisional (pieza F0): la cabeza con su `h1` y una hoja vacía; la rellena
- * la pieza F4 sin tocar `app.routes.ts`. El título lleva el nombre de la persona elegida (sin saber aún si la
- * cuenta es de la familia o del propio alumno, hueco H1 del plan).
+ * la pieza F4 sin tocar `app.routes.ts`. El título sale de `AreaService.titulo` (por persona: de
+ * un hijo o de la propia cuenta).
  */
 @Component({
   selector: 'app-area-reto',
@@ -21,8 +21,5 @@ import { AreaSelectorPersonaComponent } from '../comun/selector-persona.componen
 export class AreaRetoComponent {
   readonly area = inject(AreaService);
 
-  readonly titulo = computed(() => {
-    const p = this.area.elegida();
-    return p ? `El reto de ${p.nombre}` : 'Tu reto';
-  });
+  readonly titulo = computed(() => this.area.titulo('reto'));
 }

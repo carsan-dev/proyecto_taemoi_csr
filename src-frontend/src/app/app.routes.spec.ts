@@ -51,7 +51,7 @@ import { EstilosPanelService } from './panel-nuevo/estilos-panel.service';
 import { AuthenticationService } from './servicios/authentication/authentication.service';
 import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { PermisosSesionService } from './servicios/authentication/permisos-sesion.service';
@@ -477,50 +477,68 @@ describe('app routes', () => {
 
 /**
  * Área de usuario (fase 3): las rutas de hoy (`/userpage`, `/userpage/turnos`) quedan para el área clásica con
- * `areaClasicaGuard` y van antes; las del área nueva de Moiskimdo van detrás, sin `canMatch`, con su marco y su pantalla.
+ * `areaClasicaGuard` y van antes; el área nueva de Moiskimdo va detrás, sin `canMatch`: UNA ruta padre con su marco y
+ * las pantallas como hijas (el marco y su estado siguen vivos al cambiar de pestaña).
  */
 describe('app routes · área de usuario clásica y área nueva de Moiskimdo', () => {
   const PANTALLAS: [string, Type<unknown>][] = [
-    ['userpage', AreaInicioComponent],
-    ['userpage/clases', AreaClasesComponent],
-    ['userpage/examen', AreaExamenComponent],
-    ['userpage/documentos', AreaDocumentosComponent],
-    ['userpage/reto', AreaRetoComponent],
+    ['', AreaInicioComponent],
+    ['clases', AreaClasesComponent],
+    ['examen', AreaExamenComponent],
+    ['documentos', AreaDocumentosComponent],
+    ['reto', AreaRetoComponent],
   ];
-  const nuevas = () => routes.filter((r) => r.path?.startsWith('userpage') && !r.canMatch && r.redirectTo === undefined);
+  const nuevas = () => routes.filter((r) => r.path?.startsWith('userpage') && !r.canMatch);
+  const area = () => nuevas()[0];
   const clasica = (path: string) => routes.find((r) => r.path === path && r.canMatch?.includes(areaClasicaGuard))!;
 
-  it('las dos rutas de hoy llevan areaClasicaGuard, su pantalla de siempre y van antes que las nuevas', async () => {
+  it('las dos rutas de hoy llevan areaClasicaGuard, su pantalla de siempre y van antes que la nueva', async () => {
     const vieja = clasica('userpage');
     const turnos = clasica('userpage/turnos');
     expect(vieja.canMatch).toEqual([areaClasicaGuard]);
     expect(turnos.canMatch).toEqual([areaClasicaGuard]);
     expect(await vieja.loadComponent!()).toBe(VistaPrincipalUserComponent);
     expect(await turnos.loadComponent!()).toBe(TurnosUsuarioComponent);
-    const primeraNueva = Math.min(...nuevas().map((r) => routes.indexOf(r)));
-    expect(routes.indexOf(vieja)).toBeLessThan(primeraNueva);
-    expect(routes.indexOf(turnos)).toBeLessThan(primeraNueva);
+    expect(routes.indexOf(vieja)).toBeLessThan(routes.indexOf(area()));
+    expect(routes.indexOf(turnos)).toBeLessThan(routes.indexOf(area()));
   });
 
-  it('cinco pantallas nuevas: sin canMatch, sin marco global, portal user, roleGuard, catálogo, el marco y su pantalla perezosa', async () => {
-    expect(nuevas().map((r) => r.path)).toEqual(PANTALLAS.map(([p]) => p));
+  it('una sola ruta padre: sin canMatch, sin marco global, portal user, roleGuard, catálogo y el marco', async () => {
+    expect(nuevas().length).toBe(1);
+    const ruta = area();
+    expect(ruta.path).toBe('userpage');
+    expect(ruta.canMatch).toBeUndefined();
+    expect(ruta.data?.['sinMarcoGlobal']).toBeTrue();
+    expect(ruta.data?.['portalContext']).toBe('user');
+    expect(ruta.data?.['requiredRoles']).toEqual(['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_USER']);
+    expect(ruta.canActivate).toEqual([roleGuard]);
+    expect(ruta.resolve?.['catalogo']).toBe(catalogoResolver);
+    expect(await ruta.loadComponent!()).toBe(AreaMoiskimdoComponent);
+  });
+
+  it('hijas: las cinco pantallas perezosas (Inicio exacta) y turnos como redirección', async () => {
+    const hijas = area().children!;
+    expect(hijas.map((h) => h.path)).toEqual([...PANTALLAS.map(([p]) => p), 'turnos']);
     for (const [path, pantalla] of PANTALLAS) {
-      const ruta = nuevas().find((r) => r.path === path)!;
-      expect(ruta.canMatch).withContext(path).toBeUndefined();
-      expect(ruta.data?.['sinMarcoGlobal']).withContext(path).toBeTrue();
-      expect(ruta.data?.['portalContext']).withContext(path).toBe('user');
-      expect(ruta.data?.['requiredRoles']).withContext(path).toEqual(['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_USER']);
-      expect(ruta.canActivate).withContext(path).toEqual([roleGuard]);
-      expect(ruta.resolve?.['catalogo']).withContext(path).toBe(catalogoResolver);
-      expect(await ruta.loadComponent!()).withContext(path).toBe(AreaMoiskimdoComponent);
-      expect(ruta.children?.length).withContext(path).toBe(1);
-      expect(ruta.children![0].path).withContext(path).toBe('');
-      expect(await ruta.children![0].loadComponent!()).withContext(path).toBe(pantalla);
-      expect(resolverPortalContexto(`/${path}`)).withContext(path).toBe('user');
+      const hija = hijas.find((h) => h.path === path)!;
+      expect(hija.canMatch).withContext(path).toBeUndefined();
+      expect(await hija.loadComponent!()).withContext(path).toBe(pantalla);
     }
+    expect(hijas[0].pathMatch).toBe('full');
+    expect(hijas.find((h) => h.path === 'turnos')!.redirectTo).toEqual(jasmine.any(Function));
+  });
+
+  it('resolverPortalContexto: todas las URL del área siguen en el portal user; lo que no es hija, no', () => {
+    for (const url of ['/userpage', '/userpage?alumnoId=3', '/userpage/clases', '/userpage/examen', '/userpage/documentos', '/userpage/reto', '/userpage/reto#x', '/userpage/turnos']) {
+      expect(resolverPortalContexto(url)).withContext(url).toBe('user');
+    }
+    expect(resolverPortalContexto('/userpage/no-existe')).toBe('public');
+    expect(resolverPortalContexto('/userpage/clases/3')).toBe('public');
   });
 
   describe('al navegar (guards de rol y catálogo fuera; el área clásica según un guard falso)', () => {
+    @Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
+    class Marco {}
     @Component({ standalone: true, template: '<p class="clasica">clásica</p>' })
     class Clasica {}
     @Component({ standalone: true, template: '<p class="nueva">nueva</p>' })
@@ -532,13 +550,12 @@ describe('app routes · área de usuario clásica y área nueva de Moiskimdo', (
       const tabla: Routes = routes
         .filter((r) => r.path?.startsWith('userpage'))
         .map((r) => {
-          if (r.redirectTo !== undefined) {
-            return { ...r };
-          }
           const base = { path: r.path, data: r.data };
-          return r.canMatch?.includes(areaClasicaGuard)
-            ? { ...base, canMatch: [() => esClasica], component: Clasica }
-            : { ...base, component: Nueva };
+          if (r.canMatch?.includes(areaClasicaGuard)) {
+            return { ...base, canMatch: [() => esClasica], component: Clasica };
+          }
+          const hijas = r.children!.map((h) => (h.redirectTo !== undefined ? { ...h } : { path: h.path, pathMatch: h.pathMatch, component: Nueva }));
+          return { ...base, component: Marco, children: hijas };
         });
       TestBed.configureTestingModule({ providers: [provideRouter(tabla)] });
       return RouterTestingHarness.create();
@@ -546,11 +563,13 @@ describe('app routes · área de usuario clásica y área nueva de Moiskimdo', (
 
     const texto = (harness: RouterTestingHarness) => (harness.routeNativeElement as HTMLElement).textContent?.trim();
 
-    it('Moiskimdo (guard en falso): /userpage abre el área nueva y /userpage/turnos va a Clases con su alumnoId', async () => {
+    it('Moiskimdo (guard en falso): /userpage y sus pantallas abren el área nueva y /userpage/turnos va a Clases con su alumnoId', async () => {
       esClasica = false;
       const harness = await montar();
-      await harness.navigateByUrl('/userpage');
-      expect(texto(harness)).toBe('nueva');
+      for (const url of ['/userpage', '/userpage/clases', '/userpage/examen', '/userpage/documentos', '/userpage/reto']) {
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('nueva');
+      }
       await harness.navigateByUrl('/userpage/turnos?alumnoId=3');
       expect(TestBed.inject(Router).url).toBe('/userpage/clases?alumnoId=3');
       expect(texto(harness)).toBe('nueva');

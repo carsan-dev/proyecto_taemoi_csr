@@ -1,5 +1,5 @@
 <section class="pagina" aria-labelledby="h1-inicio">
-  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-inicio" [largo]="!!area.elegida()" aMano="¡Hola!" maki="saludar">
+  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-inicio" [largo]="area.tituloConNombre()" aMano="¡Hola!" maki="saludar">
     <app-area-selector-persona
       [personas]="area.personas()"
       [elegida]="area.elegida()?.id ?? null"

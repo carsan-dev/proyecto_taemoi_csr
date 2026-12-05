@@ -7,7 +7,7 @@ import { HeaderComponent } from '../header/header.component';
 import { BotonscrollComponent } from '../../../generales/botonscroll/botonscroll.component';
 import { CommonModule, DOCUMENT, Location } from '@angular/common';
 import { borrarCookiesGa, cargarScriptGtag, urlSinToken } from '../../../../utils/analitica.util';
-import { resolverPortalContexto, routes } from '../../../../app.routes';
+import { casaConHijaDeclarada, resolverPortalContexto, routes } from '../../../../app.routes';
 import { PermisosSesionService } from '../../../../servicios/authentication/permisos-sesion.service';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { EstilosPanelService } from '../../../../panel-nuevo/estilos-panel.service';
@@ -57,7 +57,8 @@ export function esRutaConocida(url: string, config: Routes = routes): boolean {
  * el pie globales mientras llega la página. Se ignoran las rutas con `canMatch` (la web por plantilla también es `''`).
  * `config`: la del router (en la aplicación, `app.routes`). Los segmentos `:param` casan con cualquier valor
  * (`eventos/:eventoId` con `/eventos/39`). Una URL que solo casa con el comodín sin `canMatch` (la página no encontrada
- * de Moiskimdo) cuenta si ese comodín lleva la marca.
+ * de Moiskimdo) cuenta si ese comodín lleva la marca. Una ruta de primer nivel con la marca, sin `canMatch` y con hijas
+ * declaradas (el área nueva de usuario: `userpage` + `clases`, `reto`…) también cuenta para las URL de sus hijas.
  */
 export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolean {
   const segmentos = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean);
@@ -67,7 +68,13 @@ export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolea
   };
   const comodin = config.find((r) => r.path === '**' && !r.canMatch);
   return (
-    config.some((r) => r.path !== undefined && casa(r.path) && !r.canMatch && r.data?.['sinMarcoGlobal'] === true) ||
+    config.some(
+      (r) =>
+        r.path !== undefined &&
+        (casa(r.path) || casaConHijaDeclarada(r, url)) &&
+        !r.canMatch &&
+        r.data?.['sinMarcoGlobal'] === true
+    ) ||
     (comodin?.data?.['sinMarcoGlobal'] === true && !esRutaConocida(url, config))
   );
 }

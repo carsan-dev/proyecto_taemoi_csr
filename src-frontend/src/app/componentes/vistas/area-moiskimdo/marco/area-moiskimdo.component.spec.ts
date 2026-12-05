@@ -1,9 +1,13 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { By } from '@angular/platform-browser';
 import { BehaviorSubject, of } from 'rxjs';
 
+import { environment } from '../../../../../environments/environment';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { Capacidad, PermisosSesionService } from '../../../../servicios/authentication/permisos-sesion.service';
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
@@ -23,7 +27,15 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
   let nombreCuenta: ReturnType<typeof signal<string | null>>;
   let consulta: ReturnType<typeof signal<{ alumnoId?: number }>>;
 
-  const conMarco = (path: string) => ({ path, component: AreaMoiskimdoComponent, children: [{ path: '', component: PantallaFalsaComponent }] });
+  // Como en app.routes: una ruta padre con el marco y las pantallas como hijas.
+  const area = {
+    path: 'userpage',
+    component: AreaMoiskimdoComponent,
+    children: [
+      { path: '', pathMatch: 'full' as const, component: PantallaFalsaComponent },
+      ...['clases', 'examen', 'documentos', 'reto'].map((path) => ({ path, component: PantallaFalsaComponent })),
+    ],
+  };
 
   beforeEach(() => {
     roles = new BehaviorSubject<string[]>(['ROLE_USER']);
@@ -45,14 +57,7 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
     };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          conMarco('userpage'),
-          conMarco('userpage/clases'),
-          conMarco('userpage/examen'),
-          conMarco('userpage/documentos'),
-          conMarco('userpage/reto'),
-          { path: '**', component: PantallaFalsaComponent },
-        ]),
+        provideRouter([area, { path: '**', component: PantallaFalsaComponent }]),
         { provide: AuthenticationService, useValue: auth },
         { provide: PermisosSesionService, useValue: { capacidades: () => of(capacidades) } },
         { provide: AvisoCookiesService, useValue: { reabrir } },
@@ -194,6 +199,26 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
     expect(document.activeElement).toBe(h1);
   });
 
+  it('con el marco vivo: cada cambio de pantalla lleva el foco al h1 nuevo; cambiar solo de persona, no', async () => {
+    const { harness } = await abrir('/userpage');
+    const marco = harness.fixture.debugElement.query(By.directive(AreaMoiskimdoComponent)).componentInstance;
+    for (const url of ['/userpage/clases', '/userpage/reto', '/userpage']) {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await harness.navigateByUrl(url);
+      harness.fixture.detectChanges();
+      await harness.fixture.whenStable();
+      const raiz = harness.fixture.nativeElement as HTMLElement;
+      expect(document.activeElement).withContext(url).toBe(raiz.querySelector('.pantalla h1'));
+      expect(harness.fixture.debugElement.query(By.directive(AreaMoiskimdoComponent)).componentInstance).withContext(url).toBe(marco);
+    }
+    const boton = (harness.fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.boton-cuenta')!;
+    boton.focus();
+    await harness.navigateByUrl('/userpage?alumnoId=7');
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(boton);
+  });
+
   it('pie corto: escudo de 56 px, dirección, legales y «Configurar cookies» reabre el aviso', async () => {
     const { raiz } = await abrir('/userpage');
     expect(raiz.querySelector('.pie .firma')?.textContent?.trim()).toBe("Moi's Kim Do");
@@ -210,5 +235,101 @@ describe('AreaMoiskimdoComponent (marco del área de familias)', () => {
     expect(seccionDeUrl('/userpage/examen')).toBe('examen');
     expect(seccionDeUrl('/userpage/documentos#x')).toBe('documentos');
     expect(seccionDeUrl('/userpage/reto')).toBe('inicio');
+  });
+});
+
+/**
+ * El marco es la ruta padre de las pantallas: al cambiar de pestaña no se vuelve a crear, ni su `AreaService` (las
+ * personas no se vuelven a pedir y la caché sigue). Al salir del área, los dos se destruyen (cerrar sesión o cambiar de
+ * escuela salen del área).
+ */
+describe('AreaMoiskimdoComponent · un marco y un AreaService vivos mientras se navega por el área', () => {
+  const api = environment.apiUrl;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: 'userpage',
+            component: AreaMoiskimdoComponent,
+            children: [
+              { path: '', pathMatch: 'full', component: PantallaFalsaComponent },
+              ...['clases', 'examen', 'documentos', 'reto'].map((path) => ({ path, component: PantallaFalsaComponent })),
+            ],
+          },
+          { path: 'fuera', component: PantallaFalsaComponent },
+        ]),
+        {
+          provide: AuthenticationService,
+          useValue: {
+            getRoles: () => of(['ROLE_USER']),
+            tieneAccesoAdmin: () => false,
+            tieneAccesoDual: () => false,
+            tieneRolProfesor: () => false,
+            marcarVistaPreferidaSegunRuta: () => undefined,
+            usuarioLogueadoCambio: of(true),
+          },
+        },
+        { provide: PermisosSesionService, useValue: { capacidades: () => of([]) } },
+        { provide: AvisoCookiesService, useValue: { reabrir: () => undefined } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    document.body.classList.remove(CLASE_WEB);
+  });
+
+  const marcoDe = (harness: RouterTestingHarness) => harness.fixture.debugElement.query(By.directive(AreaMoiskimdoComponent));
+  const servicioDe = (harness: RouterTestingHarness) => marcoDe(harness).injector.get(AreaService);
+
+  it('de Inicio a Clases, Reto y Documentos: el mismo marco, el mismo AreaService y las personas una sola vez', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/userpage');
+    http.expectOne(`${api}/auth/user`).flush({ id: 1, email: 'm@x.es', nombre: 'Marta' });
+    http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 3, nombre: 'Lucía' }, { id: 7, nombre: 'Hugo' }]);
+    const marco = marcoDe(harness).componentInstance;
+    const servicio = servicioDe(harness);
+    servicio.elegir(7);
+    await harness.fixture.whenStable();
+    for (const url of ['/userpage/clases?alumnoId=7', '/userpage/reto?alumnoId=7', '/userpage/documentos?alumnoId=7']) {
+      await harness.navigateByUrl(url);
+      expect(marcoDe(harness).componentInstance).withContext(url).toBe(marco);
+      expect(servicioDe(harness)).withContext(url).toBe(servicio);
+    }
+    http.expectNone(`${api}/auth/user/alumnos`);
+    expect(servicio.elegida()?.id).toBe(7);
+    expect(servicio.nombreCuenta()).toBe('Marta');
+  });
+
+  it('elegir persona en una pantalla hija se queda en esa pantalla con su alumnoId', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/userpage/clases');
+    http.expectOne(`${api}/auth/user`).flush({});
+    http.expectOne(`${api}/auth/user/alumnos`).flush([{ id: 3, nombre: 'Lucía' }, { id: 7, nombre: 'Hugo' }]);
+    servicioDe(harness).elegir(7);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/userpage/clases?alumnoId=7');
+  });
+
+  it('al salir del área el AreaService se destruye: corta lo pendiente y al volver pide todo de nuevo', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/userpage');
+    http.expectOne(`${api}/auth/user`).flush({});
+    const personas = http.expectOne(`${api}/auth/user/alumnos`);
+    const servicio = servicioDe(harness);
+    await harness.navigateByUrl('/fuera');
+    expect(personas.cancelled).toBeTrue();
+    expect(marcoDe(harness)).toBeNull();
+    await harness.navigateByUrl('/userpage');
+    http.expectOne(`${api}/auth/user`).flush({});
+    http.expectOne(`${api}/auth/user/alumnos`).flush([]);
+    expect(servicioDe(harness)).not.toBe(servicio);
   });
 });

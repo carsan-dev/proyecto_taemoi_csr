@@ -53,19 +53,32 @@ function privateRouteData(
 }
 
 /**
- * Una pantalla del área nueva de Moiskimdo (fase 3): el marco del área (cabecera, navegación, pie y el estado común)
- * con la pantalla como hija perezosa. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy, que van antes)
- * y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales.
+ * Área nueva de Moiskimdo (fase 3): UNA ruta padre `userpage` con el marco del área (cabecera, navegación, pie y el
+ * estado común, `AreaService`) y cada pantalla como hija perezosa. Al cambiar de pestaña solo cambia la hija: el marco y
+ * su estado (personas y caché) siguen vivos. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy, que van
+ * antes) y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales
+ * (`rutaSinMarcoGlobal` también mira las hijas de esta ruta).
  */
-function rutaAreaMoiskimdo(path: string, pantalla: NonNullable<Route['loadComponent']>): Route {
+function rutaAreaMoiskimdo(): Route {
   return {
-    path,
+    path: 'userpage',
     data: { ...privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'), sinMarcoGlobal: true },
     loadComponent: () =>
       import('./componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component').then(m => m.AreaMoiskimdoComponent),
     canActivate: [roleGuard],
     resolve: CATALOGO_RESOLVE,
-    children: [{ path: '', loadComponent: pantalla }],
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: () => import('./componentes/vistas/area-moiskimdo/inicio/area-inicio.component').then(m => m.AreaInicioComponent) },
+      { path: 'clases', loadComponent: () => import('./componentes/vistas/area-moiskimdo/clases/area-clases.component').then(m => m.AreaClasesComponent) },
+      { path: 'examen', loadComponent: () => import('./componentes/vistas/area-moiskimdo/examen/area-examen.component').then(m => m.AreaExamenComponent) },
+      { path: 'documentos', loadComponent: () => import('./componentes/vistas/area-moiskimdo/documentos/area-documentos.component').then(m => m.AreaDocumentosComponent) },
+      { path: 'reto', loadComponent: () => import('./componentes/vistas/area-moiskimdo/reto/area-reto.component').then(m => m.AreaRetoComponent) },
+      {
+        // Los horarios de hoy son «Clases» en el área nueva: los enlaces viejos llegan ahí con su `alumnoId`.
+        path: 'turnos',
+        redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/userpage/clases'], { queryParams }),
+      },
+    ],
   };
 }
 
@@ -92,9 +105,30 @@ function coincideRuta(routePath: string, url: string): boolean {
   return routeSegments.every((segment, index) => segment.startsWith(':') || segment === urlSegments[index]);
 }
 
+/**
+ * ¿Casa la URL con una ruta de primer nivel que declara sus hijas (`children`, no perezosas) como prefijo, y el resto
+ * con alguna de esas hijas? (El área nueva de usuario: `userpage` + `clases`.) Los segmentos `:param` casan con
+ * cualquier valor; una hija `''` casa con el resto vacío.
+ */
+export function casaConHijaDeclarada(route: Route, url: string): boolean {
+  if (!route.path || route.path === '**' || !route.children?.length) {
+    return false;
+  }
+  const partes = route.path.split('/').filter(Boolean);
+  const segmentos = normalizarRuta(url).split('/').filter(Boolean);
+  if (partes.length > segmentos.length || !partes.every((p, i) => p.startsWith(':') || p === segmentos[i])) {
+    return false;
+  }
+  const resto = segmentos.slice(partes.length).join('/');
+  return route.children.some((hija) => hija.path !== undefined && hija.path !== '**' && coincideRuta(hija.path, resto));
+}
+
 export function resolverPortalContexto(url: string): PortalContext {
   const rutaNormalizada = normalizarRuta(url);
-  const matchingRoute = routes.find((route) => route.path && coincideRuta(route.path, rutaNormalizada));
+  // En el orden de la tabla: la ruta padre del área va antes que los comodines `**`, que casan con todo.
+  const matchingRoute = routes.find(
+    (route) => route.path && (coincideRuta(route.path, rutaNormalizada) || casaConHijaDeclarada(route, rutaNormalizada))
+  );
   const routeData = matchingRoute?.data as AppRouteData | undefined;
   return routeData?.portalContext ?? 'public';
 }
@@ -346,18 +380,8 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     resolve: CATALOGO_RESOLVE,
   },
-  // Área nueva de Moiskimdo (fase 3): una ruta por pantalla, cada una con el marco del área y su pantalla perezosa.
-  rutaAreaMoiskimdo('userpage', () => import('./componentes/vistas/area-moiskimdo/inicio/area-inicio.component').then(m => m.AreaInicioComponent)),
-  rutaAreaMoiskimdo('userpage/clases', () => import('./componentes/vistas/area-moiskimdo/clases/area-clases.component').then(m => m.AreaClasesComponent)),
-  rutaAreaMoiskimdo('userpage/examen', () => import('./componentes/vistas/area-moiskimdo/examen/area-examen.component').then(m => m.AreaExamenComponent)),
-  rutaAreaMoiskimdo('userpage/documentos', () => import('./componentes/vistas/area-moiskimdo/documentos/area-documentos.component').then(m => m.AreaDocumentosComponent)),
-  rutaAreaMoiskimdo('userpage/reto', () => import('./componentes/vistas/area-moiskimdo/reto/area-reto.component').then(m => m.AreaRetoComponent)),
-  {
-    // Los horarios de hoy son «Clases» en el área nueva: los enlaces viejos llegan ahí con su `alumnoId`.
-    path: 'userpage/turnos',
-    data: { ...privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'), sinMarcoGlobal: true },
-    redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/userpage/clases'], { queryParams }),
-  },
+  // Área nueva de Moiskimdo (fase 3): el marco del área con sus pantallas como hijas.
+  rutaAreaMoiskimdo(),
   {
     path: 'alumnosListar',
     canMatch: [estilosPanelGuard],
