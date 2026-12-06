@@ -7,6 +7,7 @@ import {
   DURACION_SALTO_MS,
   EscaparateIntroComponent,
 } from './escaparate-intro.component';
+import { EscaparateIntroService } from './escaparate-intro.service';
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 
 describe('EscaparateIntroComponent', () => {
@@ -252,6 +253,42 @@ describe('EscaparateIntroComponent', () => {
       tick(300);
       fixture.destroy();
       expect(enEspera()).toBeFalse();
+    }));
+  });
+
+  describe('dice a la puerta cuándo está en pantalla (para que prepare su interior al acabar)', () => {
+    const enCurso = () => TestBed.inject(EscaparateIntroService).enCurso();
+
+    it('en curso mientras está en pantalla; acabada al retirarse sola', fakeAsync(() => {
+      const { fixture } = montar();
+      expect(enCurso()).toBeTrue();
+      tick(DURACION_INTRO_MS - 1);
+      expect(enCurso()).toBeTrue();
+      tick(1);
+      fixture.detectChanges();
+      expect(enCurso()).toBeFalse();
+    }));
+
+    it('acabada al saltarla, en cuanto se retira', fakeAsync(() => {
+      montar();
+      tick(200);
+      globalThis.dispatchEvent(new Event('pointerdown'));
+      expect(enCurso()).toBeTrue();
+      tick(DURACION_SALTO_MS);
+      expect(enCurso()).toBeFalse();
+    }));
+
+    it('sin intro (segunda visita) nunca está en curso', fakeAsync(() => {
+      sessionStorage.setItem(CLAVE_INTRO_VISTA, '1');
+      montar();
+      expect(enCurso()).toBeFalse();
+    }));
+
+    it('si se destruye a mitad, acaba', fakeAsync(() => {
+      const { fixture } = montar();
+      tick(300);
+      fixture.destroy();
+      expect(enCurso()).toBeFalse();
     }));
   });
 

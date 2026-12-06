@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
+import { EscaparateIntroService } from './escaparate-intro.service';
 
 /** Marca de la sesión: la introducción ya se vio y no se repite hasta cerrar la pestaña. */
 export const CLAVE_INTRO_VISTA = 'moiskimdo.escaparate.intro-vista';
@@ -73,7 +74,8 @@ function paginaDesplazada(): boolean {
  * quieta 800 ms con la escena completa antes de abrirse y dura 2,6 s, se salta con cualquier gesto y se retira del DOM al acabar. Con menos movimiento es un fundido de 300 ms de la
  * escena final, quieta. No se muestra con ahorro de datos ni si se llega con la página ya desplazada. Es decorativa:
  * oculta a los lectores de pantalla y sin nada enfocable. Mientras está en pantalla retiene el aviso de cookies, que sale
- * al retirarse (sola o saltada).
+ * al retirarse (sola o saltada). También lo dice a la puerta (`EscaparateIntroService`), que deja para entonces las fotos
+ * grandes del interior.
  */
 @Component({
   selector: 'app-escaparate-intro',
@@ -85,6 +87,7 @@ function paginaDesplazada(): boolean {
 export class EscaparateIntroComponent implements OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly avisoCookies = inject(AvisoCookiesService);
+  private readonly estado = inject(EscaparateIntroService);
 
   /** El nombre, letra a letra. */
   readonly palabras = letrasPorPalabra("Moi's Kim Do");
@@ -108,6 +111,7 @@ export class EscaparateIntroComponent implements OnDestroy {
     }
     marcarVista();
     this.avisoCookies.retener();
+    this.estado.empezar();
     this.visible.set(true);
     afterNextRender(() => this.empezar());
   }
@@ -149,10 +153,11 @@ export class EscaparateIntroComponent implements OnDestroy {
     this.visible.set(false);
   }
 
-  /** Deja de escuchar y de contar, y suelta el aviso de cookies si lo tenía retenido. */
+  /** Deja de escuchar y de contar, y suelta el aviso de cookies (y avisa a la puerta) si estaba en pantalla. */
   private limpiar(): void {
     if (this.visible()) {
       this.avisoCookies.soltar();
+      this.estado.acabar();
     }
     clearTimeout(this.temporizador);
     this.temporizador = undefined;

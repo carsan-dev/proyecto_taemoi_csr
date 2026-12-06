@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { EscaparateIntroService } from '../escaparate-intro/escaparate-intro.service';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import {
   baseFachada,
@@ -75,7 +76,8 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
  *
  * Las dos fotos del interior se piden en reposo tras la carga, una detrás de otra, y cada una se decodifica
  * (`img.decode()`) antes de darla por lista; mientras falta alguna, la cámara no pasa de la fachada (por el hueco solo se
- * ve el fondo oscuro). Con las dos listas, los tres planos llevan `will-change` ya arriba, antes del primer scroll, y lo
+ * ve el fondo oscuro). Si la introducción de la home está en pantalla, no se piden hasta que acaba: pedirlas,
+ * decodificarlas y subirlas a la GPU mientras se tiende el cinturón le daba paradas de 150–250 ms. Con las dos listas, los tres planos llevan `will-change` ya arriba, antes del primer scroll, y lo
  * conservan hasta llegar al final: así el navegador sube las fotos grandes a la GPU mientras se mira la portada y no en
  * los primeros fotogramas del recorrido (en frío daban tirones de 100–200 ms; medido con trazas de Chrome). Con menos movimiento o ahorro de datos no hay
  * recorrido: la fachada fija con el titular y el botón, sin entrada animada, y el interior (umbral y tatami) fijo tras el
@@ -92,6 +94,7 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
 })
 export class EscaparatePuertaComponent implements OnDestroy {
   private readonly reserva = inject(EscaparateReservaService);
+  private readonly intro = inject(EscaparateIntroService);
   private readonly zone = inject(NgZone);
 
   private readonly puerta = viewChild.required<ElementRef<HTMLElement>>('puerta');
@@ -157,7 +160,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
           this.colocarLetrasTitular();
           // Con la letra buena las líneas pueden cambiar: se vuelven a colocar al cargar las fuentes.
           globalThis.document?.fonts?.ready.then(() => !this.destruido && this.colocarLetrasTitular());
-          this.pedirFotosTrasCarga();
+          // Tras la introducción, si está en pantalla (sin ella, enseguida).
+          this.intro.alAcabar(() => this.pedirFotosTrasCarga());
         });
       }
     }

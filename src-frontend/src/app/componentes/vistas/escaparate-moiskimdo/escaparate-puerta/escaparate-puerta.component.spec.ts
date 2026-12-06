@@ -2,6 +2,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { EscaparateIntroService } from '../escaparate-intro/escaparate-intro.service';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { baseFachada, CONSULTA_MOVIL, fotograma, montarEscena, relativaABase } from './escaparate-puerta.animacion';
 import { EscaparatePuertaComponent } from './escaparate-puerta.component';
@@ -32,11 +33,13 @@ describe('EscaparatePuertaComponent', () => {
   /** `img.decode()` de las fotos del interior: por defecto termina enseguida. */
   let decodificar: jasmine.Spy;
 
-  function montar() {
+  /** `antes`: lo que haya que hacer con el módulo ya configurado y antes de crear la puerta (p. ej., la intro en pantalla). */
+  function montar(antes?: () => void) {
     TestBed.configureTestingModule({
       imports: [EscaparatePuertaComponent],
       providers: [EscaparateReservaService, provideRouter([])],
     });
+    antes?.();
     const fixture = TestBed.createComponent(EscaparatePuertaComponent);
     fixture.detectChanges();
     const raiz: HTMLElement = fixture.nativeElement;
@@ -44,8 +47,8 @@ describe('EscaparatePuertaComponent', () => {
   }
 
   /** Monta con un escenario medido (como tras el primer `progreso()` de la home); por defecto, 1440×900. */
-  function montarMedido(ancho = 1440, alto = 900) {
-    const montado = montar();
+  function montarMedido(ancho = 1440, alto = 900, antes?: () => void) {
+    const montado = montar(antes);
     medir(montado.raiz, ancho, alto);
     return montado;
   }
@@ -182,6 +185,48 @@ describe('EscaparatePuertaComponent', () => {
     expect(raiz.querySelectorAll('.plano').length).toBe(3);
     expect(raiz.querySelector('.ventana, [srcset*="puerta-abierta"]')).toBeNull();
     fixture.destroy();
+  });
+
+  it('con la introducción en pantalla no pide, ni decodifica ni prepara el interior: lo hace al acabar ella', async () => {
+    const { fixture, componente, raiz } = montarMedido(1440, 900, () => TestBed.inject(EscaparateIntroService).empezar());
+    const intro = TestBed.inject(EscaparateIntroService);
+    componente.pintar(0);
+    await esperar();
+    expect(enReposo.length).withContext('no espera al reposo mientras se anima el cinturón').toBe(0);
+    expect(raiz.querySelector('.umbral img')).toBeNull();
+    expect(decodificar).not.toHaveBeenCalled();
+    expect(capa(raiz, '.fachada').style.willChange).toBe('');
+    intro.acabar();
+    await esperar();
+    expect(enReposo.length).withContext('al acabar, en el primer reposo').toBe(1);
+    enReposo[0]();
+    fixture.detectChanges();
+    for (const paso of PASOS) {
+      await llega(raiz, paso);
+      fixture.detectChanges();
+    }
+    expect(decodificar).toHaveBeenCalledTimes(2);
+    expect(capa(raiz, '.fachada').style.willChange).withContext('preparada antes del primer scroll').toBe('transform, opacity');
+    fixture.destroy();
+  });
+
+  it('sin introducción (ya vista en la sesión) prepara el interior enseguida, en el primer reposo', async () => {
+    const { fixture } = montar();
+    expect(TestBed.inject(EscaparateIntroService).enCurso()).toBeFalse();
+    await esperar();
+    expect(enReposo.length).toBe(1);
+    fixture.destroy();
+  });
+
+  it('si se destruye con la introducción en pantalla, al acabar ella no pide nada', async () => {
+    const { fixture, raiz } = montar(() => TestBed.inject(EscaparateIntroService).empezar());
+    const intro = TestBed.inject(EscaparateIntroService);
+    await esperar();
+    fixture.destroy();
+    intro.acabar();
+    await esperar();
+    expect(enReposo.length).toBe(0);
+    expect(raiz.querySelector('.umbral img')).toBeNull();
   });
 
   it('mientras falta una foto del interior la cámara no pasa de la fachada; al llegar, repinta sin esperar al scroll', async () => {
