@@ -20,7 +20,8 @@ export type Rect = readonly [number, number, number, number];
 /**
  * Una foto colocada como plano. `ancho` y `alto` son los de la foto original; `margen`, lo que el fichero añade por
  * cada lado para que ningún encuadre deje ver su borde, y `margenAlto`, el de arriba y abajo si es distinto. El
- * elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS y el componente lo escala.
+ * elemento mide (ancho + 2·margen) × (alto + 2·margenAlto) px CSS (en el umbral y el tatami, entre REDUCCION_INTERIOR)
+ * y el componente lo escala.
  *
  * `fundido` dice qué hay en el margen de cada lado [izquierda, derecha, arriba, abajo]: con un valor mayor que 0, una
  * penumbra lisa casi negra (rgb 20, 16, 13) en la que la foto se funde a lo largo de esos píxeles por dentro de la
@@ -449,6 +450,35 @@ export function fotograma(
  */
 export function baseFachada(escena: Escena): Capa {
   return colocar(escena, escena.fachada, [0, 0], 0, [0, 0]) as Capa;
+}
+
+/** Las fotos del interior, que la hoja de estilos dibuja en una caja reducida. */
+export type PlanoInterior = 'umbral' | 'tatami';
+
+/**
+ * Cuánto se reduce la caja del umbral y del tatami respecto a su fichero en px de foto (la hoja de estilos usa las
+ * mismas medidas). Con `will-change` el navegador rasteriza cada plano a su caja (1 px CSS por px de foto, por los px
+ * de pantalla de cada px CSS), y luego lo escala hacia abajo: en móvil el tatami ocupaba 8010 × 15525 px de pantalla,
+ * más memoria de la GPU de la que hay, y el navegador desalojaba teselas de la cabecera y del titular. Con la caja
+ * reducida se pinta igual (la escala se multiplica por lo mismo), y rasterizada sigue teniendo al menos los píxeles de
+ * la foto mayor que se sirve: en móvil (fotos de 1080 px, pantallas de 2 px o más por px CSS), 4; en escritorio (1 px
+ * por px CSS), el tatami 2 (2400 px para su foto de 2560) y el umbral nada, porque su foto mayor llega a 3848 px y en
+ * pantalla se ve ampliado.
+ */
+export const REDUCCION_INTERIOR: Readonly<Record<Encuadre, Readonly<Record<PlanoInterior, number>>>> = {
+  escritorio: { umbral: 1, tatami: 2 },
+  movil: { umbral: 4, tatami: 4 },
+};
+
+/** Caja (ancho, alto) en px CSS de un plano reducido `reduccion` veces: su fichero, márgenes incluidos, entre `reduccion`. */
+export function cajaInterior(p: Plano, reduccion: number): Par {
+  const [mx, my] = margenes(p);
+  return [(p.ancho + 2 * mx) / reduccion, (p.alto + 2 * my) / reduccion];
+}
+
+/** Dónde pone la hoja de estilos el umbral o el tatami: arriba a la izquierda, con su caja reducida. */
+export function baseInterior(escena: Escena, plano: PlanoInterior): Capa {
+  return { x: 0, y: 0, escala: 1 / REDUCCION_INTERIOR[escena.encuadre][plano], visible: true };
 }
 
 /** La capa como transformación de una caja que la hoja de estilos ya coloca en `base` (origen arriba a la izquierda). */

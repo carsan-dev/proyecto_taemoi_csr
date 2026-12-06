@@ -65,7 +65,9 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   height: 100%;
   max-width: none;
 }
-// El umbral y el tatami no se ven hasta que llegan y el componente los coloca.
+// El umbral y el tatami no se ven hasta que llegan y el componente los coloca. Su caja es su fichero en px de foto
+// reducido REDUCCION_INTERIOR veces (cajaInterior), para que rasterizados no agoten la memoria de la GPU del móvil; el
+// componente multiplica la escala por lo mismo, así que se ven igual.
 .umbral,
 .tatami {
   opacity: 0;
@@ -75,8 +77,8 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   height: 4240px;
 }
 .tatami {
-  width: 4800px;
-  height: 3248px;
+  width: 2400px;
+  height: 1624px;
 }
 // La fachada empieza ya en su encuadre (el fotograma 0 del clip): cubre el escenario con `mirada` en el centro y un
 // 4 % de aumento (por la holgura del balanceo, 1,04 × 1,006). --s: píxeles de pantalla por píxel de la foto.
@@ -97,12 +99,12 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
     @include fachada-inicial(1848, 4000, 180, 950, 1820);
   }
   .umbral {
-    width: 2488px;
-    height: 5600px;
+    width: 622px;
+    height: 1400px;
   }
   .tatami {
-    width: 2848px;
-    height: 5520px;
+    width: 712px;
+    height: 1380px;
   }
 }
 

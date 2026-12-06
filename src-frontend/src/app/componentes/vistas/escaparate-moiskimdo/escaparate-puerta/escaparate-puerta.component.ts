@@ -17,6 +17,7 @@ import { EscaparateIntroService } from '../escaparate-intro/escaparate-intro.ser
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import {
   baseFachada,
+  baseInterior,
   Capa,
   CONSULTA_MOVIL,
   Encuadre,
@@ -53,9 +54,6 @@ const redondear = (v: number, decimales: number) => {
 
 const transformar = (t: Capa) =>
   `translate(${redondear(t.x, 2)}px, ${redondear(t.y, 2)}px) scale(${redondear(t.escala, 5)})`;
-
-/** Caja de partida del umbral y del tatami: su tamaño en px de foto, arriba a la izquierda (hoja de estilos). */
-const SIN_BASE: Capa = { x: 0, y: 0, escala: 1, visible: true };
 
 /** `navigator.connection` (Network Information API) aún no está en los tipos de TypeScript. */
 type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
@@ -301,9 +299,10 @@ export class EscaparatePuertaComponent implements OnDestroy {
     if (!this.anchoEscenario || !this.altoEscenario) {
       return;
     }
-    const f = fotograma(this.escenaActual(), 0, TODAS_LISTAS, false);
-    this.pintarPlano(this.umbral()?.nativeElement.style, f.umbral, SIN_BASE);
-    this.pintarPlano(this.tatami()?.nativeElement.style, f.tatami, SIN_BASE);
+    const escena = this.escenaActual();
+    const f = fotograma(escena, 0, TODAS_LISTAS, false);
+    this.pintarPlano(this.umbral()?.nativeElement.style, f.umbral, baseInterior(escena, 'umbral'));
+    this.pintarPlano(this.tatami()?.nativeElement.style, f.tatami, baseInterior(escena, 'tatami'));
   }
 
   /**
@@ -420,8 +419,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
     }
 
     this.pintarPlano(capas.fachada, f.fachada, baseFachada(escena));
-    this.pintarPlano(capas.umbral, f.umbral, SIN_BASE, this.listas.umbral);
-    this.pintarPlano(capas.tatami, f.tatami, SIN_BASE, this.listas.tatami);
+    this.pintarPlano(capas.umbral, f.umbral, baseInterior(escena, 'umbral'), this.listas.umbral);
+    this.pintarPlano(capas.tatami, f.tatami, baseInterior(escena, 'tatami'), this.listas.tatami);
     this.penumbra().nativeElement.style.opacity = `${redondear(f.penumbra, 3)}`;
     this.destello().nativeElement.style.opacity = `${redondear(f.destello, 3)}`;
 

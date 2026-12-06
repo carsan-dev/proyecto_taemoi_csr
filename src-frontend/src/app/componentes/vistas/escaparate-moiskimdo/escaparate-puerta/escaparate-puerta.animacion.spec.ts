@@ -1,6 +1,8 @@
 import {
   BALANCEO_PX,
   baseFachada,
+  baseInterior,
+  cajaInterior,
   capaEn,
   DURACION,
   Encuadre,
@@ -19,6 +21,7 @@ import {
   profundidad,
   progresoPuerta,
   rectEnPantalla,
+  REDUCCION_INTERIOR,
   relativaABase,
   SEPARACION_REAL,
   suavizar,
@@ -481,6 +484,60 @@ describe('escaparate-puerta.animacion', () => {
         expect(fotograma(e, p, undefined, false).balanceo).toEqual([0, 0]);
       }
       expect(FINOS.some((p) => Math.abs(fotograma(e, p).balanceo[1]) > 1)).toBeTrue();
+    });
+  });
+
+  describe('cajas del umbral y del tatami', () => {
+    /** Ancho de la foto más grande que se sirve de cada plano (srcset de la plantilla). */
+    const FOTO_MAYOR: Record<Encuadre, Record<'umbral' | 'tatami', number>> = {
+      escritorio: { umbral: 3848, tatami: 2560 },
+      movil: { umbral: 1080, tatami: 1080 },
+    };
+
+    for (const encuadre of ['escritorio', 'movil'] as const) {
+      it(`${encuadre}: la caja es el fichero reducido, en px enteros, con su misma proporción y sin perder la foto`, () => {
+        for (const plano of ['umbral', 'tatami'] as const) {
+          const k = REDUCCION_INTERIOR[encuadre][plano];
+          expect(k).withContext(plano).toBeGreaterThanOrEqual(1);
+          const [ancho, alto] = cajaInterior(ESCENAS[encuadre][plano], k);
+          const [anchoFichero, altoFichero] = cajaInterior(ESCENAS[encuadre][plano], 1);
+          expect(Number.isInteger(ancho) && Number.isInteger(alto)).withContext(`${plano}: ${ancho}×${alto}`).toBeTrue();
+          expect(ancho * k).toBe(anchoFichero);
+          expect(alto * k).toBe(altoFichero);
+          // Rasterizada a 1:1 con 2 px de pantalla por px CSS (los móviles; el escritorio, a 1), la caja tiene al menos los
+          // píxeles de la foto mayor: reducirla no le quita detalle.
+          const dpr = encuadre === 'movil' ? 2 : 1;
+          expect(ancho * dpr).withContext(plano).toBeGreaterThanOrEqual(FOTO_MAYOR[encuadre][plano] * 0.9);
+        }
+      });
+    }
+
+    it('en móvil las dos cajas, rasterizadas a 2,8125 px por px CSS, se quedan en una fracción de las de antes', () => {
+      for (const plano of ['umbral', 'tatami'] as const) {
+        const area = (k: number) => {
+          const [a, b] = cajaInterior(ESCENAS.movil[plano], k);
+          return a * b * 2.8125 ** 2;
+        };
+        expect(area(1) / 1e6).withContext(plano).toBeGreaterThan(100);
+        expect(area(REDUCCION_INTERIOR.movil[plano]) / 1e6).withContext(plano).toBeLessThan(10);
+      }
+    });
+
+    it('la base del interior es la caja reducida: la escala pintada es la de la cámara por la reducción, en el mismo sitio', () => {
+      for (const { encuadre, ancho, alto } of PANTALLAS) {
+        const e = montarEscena(encuadre, ancho, alto);
+        for (const p of [0, 0.5, 0.9]) {
+          const f = fotograma(e, p);
+          for (const plano of ['umbral', 'tatami'] as const) {
+            const k = REDUCCION_INTERIOR[encuadre][plano];
+            expect(baseInterior(e, plano)).toEqual({ x: 0, y: 0, escala: 1 / k, visible: true });
+            const r = relativaABase(f[plano], baseInterior(e, plano));
+            expect(r.x).toBeCloseTo(f[plano].x, 10);
+            expect(r.y).toBeCloseTo(f[plano].y, 10);
+            expect(r.escala).toBeCloseTo(f[plano].escala * k, 12);
+          }
+        }
+      }
     });
   });
 
