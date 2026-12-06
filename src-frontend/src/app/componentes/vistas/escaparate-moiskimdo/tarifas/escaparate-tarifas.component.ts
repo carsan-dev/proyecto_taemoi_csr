@@ -85,6 +85,5 @@ export class EscaparateTarifasComponent {
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
     { texto: 'Contactar →', ruta: '/contacto' },
-    { texto: 'Preinscripción online →', ruta: '/preinscripcion' },
   ];
 }

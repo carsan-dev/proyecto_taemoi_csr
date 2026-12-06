@@ -104,10 +104,10 @@ describe('EscaparateTarifasComponent', () => {
     });
   });
 
-  it('el pie de la hoja lleva a contacto y el cierre a horarios, contacto y preinscripción', () => {
+  it('el pie de la hoja lleva a contacto y el cierre a horarios y contacto (la preinscripción ya es su botón gemelo)', () => {
     expect(el().querySelector('.pie-hoja a')!.getAttribute('href')).toBe('/contacto');
     const cierre = todos('app-escaparate-cierre .otros a').map((a) => a.getAttribute('href'));
-    expect(cierre).toEqual(['/horarios', '/contacto', '/preinscripcion']);
+    expect(cierre).toEqual(['/horarios', '/contacto']);
   });
 
   it('lleva la barra fija del móvil', () => {

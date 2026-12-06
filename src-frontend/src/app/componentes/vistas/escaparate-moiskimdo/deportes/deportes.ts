@@ -3,8 +3,8 @@ import { QuienEscaparate } from '../escaparate-reserva.service';
 import { precioTexto, tarifaDe } from '../tarifas/tarifas';
 
 /**
- * Clave de cada deporte de la web: las cinco filas de la home (`escaparate-grupos` y `escaparate-quien`) y
- * Acondicionamiento físico, que no sale en la home.
+ * Clave de cada deporte de la web: las seis filas de la home (`escaparate-grupos` y `escaparate-quien`), con
+ * Acondicionamiento físico la última.
  */
 export type ClaveDeporte = FilaGrupo;
 

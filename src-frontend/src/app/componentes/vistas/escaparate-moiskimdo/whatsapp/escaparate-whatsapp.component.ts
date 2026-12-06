@@ -85,6 +85,8 @@ export class EscaparateWhatsappComponent {
 
   /** La página dice que toca verlo (la misma regla que la barra fija del móvil). */
   readonly visible = input(false);
+  /** Otro Maki está a la vista (el cierre de una página interior, o el de «Quién» o «Primera clase» en la home): no salen dos. */
+  readonly ocultar = input(false);
   /** Mensaje ya escrito: el genérico o el del deporte de la página. */
   readonly mensaje = input(MENSAJE_WHATSAPP_GENERICO);
 
@@ -99,6 +101,7 @@ export class EscaparateWhatsappComponent {
   readonly mostrar = computed(
     () =>
       this.visible() &&
+      !this.ocultar() &&
       !this.rutaExcluida() &&
       !this.avisos.enPantalla() &&
       !this.avisos.enEspera() &&

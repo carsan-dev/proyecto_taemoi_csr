@@ -10,10 +10,11 @@ import { EscaparateWhatsappComponent, RUTAS_SIN_WHATSAPP } from './escaparate-wh
 @Component({
   standalone: true,
   imports: [EscaparateWhatsappComponent],
-  template: `<app-escaparate-whatsapp [visible]="visible()" [mensaje]="mensaje()" />`,
+  template: `<app-escaparate-whatsapp [visible]="visible()" [ocultar]="ocultar()" [mensaje]="mensaje()" />`,
 })
 class AnfitrionComponent {
   readonly visible = signal(true);
+  readonly ocultar = signal(false);
   readonly mensaje = signal("Hola, quiero información sobre las clases de Moi's Kim Do.");
 }
 
@@ -88,6 +89,16 @@ describe('EscaparateWhatsappComponent (botón flotante de WhatsApp del escritori
     avisos.soltar();
     harness.detectChanges();
     expect(visible()).withContext('ya ha decidido').toBeTrue();
+  });
+
+  it('se aparta mientras otro Maki está a la vista (cierre interior, «Quién», «Primera clase») y vuelve después', () => {
+    anfitrion().ocultar.set(true);
+    harness.detectChanges();
+    expect(visible()).withContext('otro Maki a la vista').toBeFalse();
+    expect(flotante()!.hasAttribute('inert')).toBeTrue();
+    anfitrion().ocultar.set(false);
+    harness.detectChanges();
+    expect(visible()).toBeTrue();
   });
 
   it('no está en la preinscripción ni en contacto', async () => {

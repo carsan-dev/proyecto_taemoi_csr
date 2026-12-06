@@ -15,7 +15,7 @@ export interface TurnoPublico {
   fijo?: boolean;
 }
 
-/** Clave de cada deporte de la web: las cinco filas de la home y Acondicionamiento físico (no sale en la home). */
+/** Clave de cada deporte de la web: las seis filas de la home, con Acondicionamiento físico la última. */
 export type FilaGrupo = 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf' | 'acondicionamiento';
 
 /** Grupo de los turnos fijos de Acondicionamiento físico: negativo, para no chocar con un `grupoId` real. */

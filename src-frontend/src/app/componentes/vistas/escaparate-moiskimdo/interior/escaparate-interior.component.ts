@@ -108,8 +108,11 @@ export class EscaparateInteriorComponent {
   readonly palabrasTitulo = computed(() => this.titulo().trim().split(/\s+/).filter(Boolean));
 
   readonly barraVisible = signal(false);
+  /** El cierre (con su Maki) está en pantalla: el botón flotante de WhatsApp se aparta para que no coincidan dos Makis. */
+  readonly cierreVisible = signal(false);
 
   private readonly pie = viewChild(EscaparatePieComponent, { read: ElementRef });
+  private readonly cierre = viewChild(EscaparateCierreComponent, { read: ElementRef });
   private pieVisible = false;
   private pendiente = false;
   private hojasColgadas = 0;
@@ -164,6 +167,16 @@ export class EscaparateInteriorComponent {
           medir();
         });
         observador.observe(pie.nativeElement);
+        this.destroyRef.onDestroy(() => observador.disconnect());
+      }
+      const cierre = this.cierre();
+      if (cierre && typeof IntersectionObserver !== 'undefined') {
+        const observador = new IntersectionObserver(([e]) => {
+          if (e.isIntersecting !== this.cierreVisible()) {
+            this.zone.run(() => this.cierreVisible.set(e.isIntersecting));
+          }
+        });
+        observador.observe(cierre.nativeElement);
         this.destroyRef.onDestroy(() => observador.disconnect());
       }
     });

@@ -83,6 +83,8 @@ export class EscaparateMoiskimdoComponent {
    * botón flotante de WhatsApp.
    */
   readonly barraVisible = signal(false);
+  /** Un Maki de «Quién» o «Primera clase» está en pantalla: el botón flotante de WhatsApp se aparta. */
+  readonly makiVisible = signal(false);
 
   private pendiente = false;
   private usuarioLogueado = false;
@@ -168,14 +170,27 @@ export class EscaparateMoiskimdoComponent {
     const ancla = this.reserva.anclaReserva;
     const reservaLejos = !ancla || ancla.getBoundingClientRect().top > globalThis.innerHeight * 0.75;
     const barra = pasada && reservaLejos;
+    const maki = this.hayMakiEnPantalla();
     puerta.pintar(progreso);
-    if (pasada === this.puertaPasada() && barra === this.barraVisible()) {
+    if (pasada === this.puertaPasada() && barra === this.barraVisible() && maki === this.makiVisible()) {
       return;
     }
     // Solo cuando algo cambia se vuelve a la zona para repintar.
     this.zone.run(() => {
       this.puertaPasada.set(pasada);
       this.barraVisible.set(barra);
+      this.makiVisible.set(maki);
+    });
+  }
+
+  /** ¿Se ve algún otro Maki de la home (el de «Quién viene» o el de «Primera clase»)? Nunca dos a la vez. */
+  private hayMakiEnPantalla(): boolean {
+    const alto = globalThis.innerHeight;
+    return Array.from(
+      document.querySelectorAll('app-escaparate-quien img.maki, app-escaparate-primera-clase .maki-pasos img')
+    ).some((img) => {
+      const r = img.getBoundingClientRect();
+      return r.height > 0 && r.bottom > 0 && r.top < alto;
     });
   }
 }
