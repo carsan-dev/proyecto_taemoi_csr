@@ -4,7 +4,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { EscaparateHorariosComponent, MS_QUITAR_SALE } from './escaparate-horarios.component';
-import { CLASE_SALIENTE, MS_CRUCE } from './fundido-cruzado';
+import { CLASE_SALIENTE, MS_CRUCE, MS_CRUCE_REDUCIDO } from './fundido-cruzado';
 import { TurnoApi } from './turnos-horario';
 
 const t = (id: number, dia: string, inicio: string, fin: string, tipoGrupo: string, extra: Partial<TurnoApi> = {}): TurnoApi => ({
@@ -40,7 +40,16 @@ describe('EscaparateHorariosComponent', () => {
   // Sin la copia que se desvanece al filtrar (fundido cruzado): solo la lista de verdad.
   const todos = (sel: string) =>
     Array.from(el().querySelectorAll<HTMLElement>(sel)).filter((e) => !e.closest(`.${CLASE_SALIENTE}`));
-  const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // Los fundidos usan la Web Animations API, que avanza con los fotogramas del navegador y no con el reloj de
+  // setTimeout: con el runner cargado (CI) un fotograma puede llegar tarde y una espera fija no basta. Se espera al
+  // evento «finish» de la propia animación (su manejador `onfinish` ya ha corrido, porque se registró antes).
+  const animacionDe = (e: HTMLElement): Animation => {
+    const anims = e.getAnimations();
+    expect(anims.length).withContext('una sola animación en marcha').toBe(1);
+    return anims[0];
+  };
+  const alAcabar = (a: Animation) => new Promise<void>((r) => a.addEventListener('finish', () => r(), { once: true }));
+  const menosMovimiento = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const texto = (sel: string) => el().querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const visibles = (sel: string) => todos(sel).filter((e) => !e.hidden);
   const deporte = (clase: string) => el().querySelector<HTMLButtonElement>(`button.deporte.${clase}`)!;
@@ -221,7 +230,9 @@ describe('EscaparateHorariosComponent', () => {
         .withContext('tal como estaba: todos')
         .toBe(6);
       expect(el().querySelector('.resultado')!.classList).toContain('cruzando');
-      await esperar(MS_CRUCE + 80);
+      const sale = animacionDe(copia);
+      expect(sale.effect!.getTiming().duration).toBe(menosMovimiento() ? MS_CRUCE_REDUCIDO : MS_CRUCE);
+      await alAcabar(sale);
       expect(el().querySelector(`.${CLASE_SALIENTE}`)).toBeNull();
       expect(el().querySelector('.resultado')!.classList).not.toContain('cruzando');
     });
@@ -232,7 +243,9 @@ describe('EscaparateHorariosComponent', () => {
       expect(quitar().hidden).toBeFalse();
       pulsar(quitar());
       expect(quitar().hidden).withContext('mientras se va').toBeFalse();
-      await esperar(MS_QUITAR_SALE + 80);
+      const sale = animacionDe(quitar());
+      expect(sale.effect!.getTiming().duration).toBe(MS_QUITAR_SALE);
+      await alAcabar(sale);
       fixture.detectChanges();
       expect(quitar().hidden).toBeTrue();
     });
