@@ -24,7 +24,15 @@ export const PROFESORES: readonly Profesor[] = [
     },
   },
   { nombre: 'Rafael Castaño Conejo', cargo: 'Defensa personal femenina', danes: 4 },
-  { nombre: 'Minerva Teodoro Sanz', cargo: 'Instructora de Pilates', danes: null },
+  {
+    nombre: 'Minerva Teodoro Sanz',
+    cargo: 'Instructora de Pilates',
+    danes: null,
+    foto: {
+      src: 'assets/media/profesora_minerva.webp',
+      alt: 'Minerva Teodoro Sanz, instructora de Pilates, sentada con un jersey azul y sus apuntes',
+    },
+  },
   {
     nombre: 'Moisés Sánchez Román',
     cargo: 'Preparador físico',

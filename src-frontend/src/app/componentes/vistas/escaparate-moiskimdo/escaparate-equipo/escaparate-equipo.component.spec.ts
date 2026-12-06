@@ -48,15 +48,20 @@ describe('EscaparateEquipoComponent', () => {
     }
   });
 
-  it('usa las fotos de Lola y Moisés Román y el hueco «Retrato pendiente» en las demás', () => {
+  it('usa las fotos de Lola, Minerva y Moisés Román y el hueco «Retrato pendiente» en las demás', () => {
     const foto = tarjetas()[1].querySelector('img');
     expect(foto?.getAttribute('src')).toBe('assets/media/profesora_podio.webp');
     expect(foto?.getAttribute('alt')).toBe(
       'Lola Román Ruíz, presidenta del club, con dobok, cinturón negro y medalla en el podio'
     );
+    const fotoMinerva = tarjetas()[3].querySelector('img');
+    expect(fotoMinerva?.getAttribute('src')).toBe('assets/media/profesora_minerva.webp');
+    expect(fotoMinerva?.getAttribute('alt')).toBe(
+      'Minerva Teodoro Sanz, instructora de Pilates, sentada con un jersey azul y sus apuntes'
+    );
     const fotoMoises = tarjetas()[4].querySelector('img');
     expect(fotoMoises?.getAttribute('src')).toBe('assets/media/profesor_moises_roman.webp');
     expect(fotoMoises?.getAttribute('alt')).toBe('Moisés Sánchez Román, preparador físico, con dobok');
-    expect(fixture.nativeElement.querySelectorAll('.huecos .retrato:not(img)').length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.huecos .retrato:not(img)').length).toBe(2);
   });
 });
