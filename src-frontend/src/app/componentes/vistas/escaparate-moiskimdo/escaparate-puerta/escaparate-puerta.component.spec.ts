@@ -68,6 +68,43 @@ describe('EscaparatePuertaComponent', () => {
     }
   }
 
+  /**
+   * Reloj y fotogramas simulados para la inercia (que mide el tiempo con `performance.now`): el test avanza los
+   * fotogramas a mano, así que lo que comprueba no depende de lo cargada que esté la máquina.
+   */
+  function relojSimulado() {
+    let ahora = 1000;
+    let siguienteId = 0;
+    const cola = new Map<number, FrameRequestCallback>();
+    spyOn(performance, 'now').and.callFake(() => ahora);
+    const raf = spyOn(globalThis, 'requestAnimationFrame').and.callFake((llamar: FrameRequestCallback) => {
+      cola.set(++siguienteId, llamar);
+      return siguienteId;
+    });
+    spyOn(globalThis, 'cancelAnimationFrame').and.callFake((id: number) => {
+      cola.delete(id);
+    });
+    /** Un fotograma de 60 Hz: avanza el reloj y ejecuta lo que se pidió para él. */
+    const fotograma = () => {
+      ahora += 1000 / 60;
+      const pedidos = [...cola.values()];
+      cola.clear();
+      pedidos.forEach((llamar) => llamar(ahora));
+    };
+    return {
+      raf,
+      fotograma,
+      /** Avanza fotogramas mientras haya alguno pedido, hasta `limite` ms; devuelve los ms simulados que han pasado. */
+      hastaAsentarse(limite = 3000): number {
+        const inicio = ahora;
+        while (cola.size && ahora - inicio < limite) {
+          fotograma();
+        }
+        return ahora - inicio;
+      },
+    };
+  }
+
   const capa = (raiz: HTMLElement, selector: string) => raiz.querySelector<HTMLElement>(selector)!;
   const propiedades = (el: HTMLElement) => Array.from({ length: el.style.length }, (_, i) => el.style.item(i));
 
@@ -289,9 +326,11 @@ describe('EscaparatePuertaComponent', () => {
       expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('transform, opacity');
     }
     // Volver arriba del todo no las quita: el siguiente recorrido no tiene que volver a prepararlas.
+    const reloj = relojSimulado();
     componente.pintar(0.3);
     componente.pintar(0);
-    await esperar(900);
+    expect(reloj.raf).withContext('la inercia ha corrido').toHaveBeenCalled();
+    expect(reloj.hastaAsentarse()).withContext('se asienta en 0').toBeLessThan(1000);
     expect(capa(raiz, '.umbral').style.willChange).toBe('transform, opacity');
     fixture.destroy();
   });
@@ -356,8 +395,10 @@ describe('EscaparatePuertaComponent', () => {
     }
 
     // La inercia lleva lo pintado hasta el final; al asentarse en 1 ya no hace falta.
+    const reloj = relojSimulado();
     componente.pintar(1);
-    await esperar(900);
+    expect(capa(raiz, '.fachada').style.willChange).withContext('aún en camino').toBe('transform, opacity');
+    expect(reloj.hastaAsentarse()).toBeLessThan(1000);
     for (const selector of ['.fachada', '.umbral', '.tatami']) {
       expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('');
     }
@@ -383,19 +424,20 @@ describe('EscaparatePuertaComponent', () => {
   it('con inercia: tras un salto, lo pintado persigue al progreso, llega en menos de 1 s y el bucle se para', async () => {
     const { fixture, componente, raiz } = montarMedido();
     componente.pintar(0);
-    await esperar(300);
-    const raf = spyOn(globalThis, 'requestAnimationFrame').and.callThrough();
+    const reloj = relojSimulado();
     componente.pintar(1);
     const nombre = () => Number(capa(raiz, '.texto-b').style.opacity);
     // Al principio del salto aún no se ve el nombre del final (no salta al final).
     expect(nombre()).toBe(0);
-    expect(raf).toHaveBeenCalled();
-    await esperar(900);
+    expect(reloj.raf).toHaveBeenCalled();
+    expect(reloj.hastaAsentarse()).toBeLessThan(1000);
     expect(nombre()).toBe(1);
     expect(capa(raiz, '.texto-a').style.opacity).toBe('0');
-    const llamadas = raf.calls.count();
-    await esperar(200);
-    expect(raf.calls.count()).withContext('el bucle se para al asentarse').toBe(llamadas);
+    const llamadas = reloj.raf.calls.count();
+    for (let i = 0; i < 12; i++) {
+      reloj.fotograma();
+    }
+    expect(reloj.raf.calls.count()).withContext('el bucle se para al asentarse').toBe(llamadas);
     fixture.destroy();
   });
 
