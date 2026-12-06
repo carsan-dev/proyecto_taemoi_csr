@@ -407,7 +407,11 @@ $trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
   // El relleno del trazo mide 8 px (arriba de la franja): su último píxel, en un enlace de dos líneas, caía sobre el
   // texto de la línea siguiente y dejaba ahí una raya suelta. El trazo no llega a esa fila.
   $relleno: 8px;
-  $texto: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - #{$franja}) no-repeat;
+  // La máscara de un enlace partido en dos líneas se aplica al conjunto: la zona del texto de la segunda línea, cuya caja
+  // sube unos píxeles sobre la primera (la altura de línea es menor que la caja), dejaba ver ahí el final del trazo de la
+  // primera como una barra recta. La zona del texto empieza $margen-arriba más abajo (por encima de las tildes).
+  $margen-arriba: 3px;
+  $texto: linear-gradient(#000 0 0) 0 #{$margen-arriba} / 100% calc(100% - #{$franja + $margen-arriba}) no-repeat;
   // La máscara de la raya fina se desvanece con la misma variable: si no, deja pasar el relleno de la franja del trazo y
   // la raya se queda aunque su capa de fondo ya sea transparente.
   $fino-capa: linear-gradient(color-mix(in srgb, #000 var(--raya-fino), transparent) 0 0);
