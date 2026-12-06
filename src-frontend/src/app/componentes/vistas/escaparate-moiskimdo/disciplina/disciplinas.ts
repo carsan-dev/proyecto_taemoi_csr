@@ -111,12 +111,12 @@ const variantes = (nombre: string, anchos: readonly number[]): string =>
  * (`PROFESORES`, fuente única). El cargo dice «<nombre>, <función><unión>cinturón negro <danes>.º DAN.» (con «DAN» pegado
  * al grado: no se queda solo en la línea siguiente); sin danes (Pilates), solo «<nombre>, <función>.».
  */
-function profesorDe(nombre: string, funcion: string, union = ', ', texto = ''): ProfesorDisciplina {
+function profesorDe(nombre: string, funcion: string, union = ', ', texto = '', conGrado = true): ProfesorDisciplina {
   const ficha = PROFESORES.find((p) => p.nombre === nombre);
   if (!ficha?.foto) {
     throw new Error(`Sin ficha con foto en el equipo: ${nombre}`);
   }
-  const grado = ficha.danes == null ? '' : `${union}cinturón negro ${ficha.danes}.º DAN`;
+  const grado = ficha.danes == null || !conGrado ? '' : `${union}cinturón negro ${ficha.danes}.º DAN`;
   return {
     nombre: ficha.nombre,
     cargo: `${ficha.nombre}, ${funcion}${grado}.`,
@@ -130,6 +130,12 @@ function profesorDe(nombre: string, funcion: string, union = ', ', texto = ''): 
 const MAESTRO_Y_AYUDANTE: readonly ProfesorDisciplina[] = [
   profesorDe('Moisés Sánchez Fajardo', 'maestro y director de la escuela'),
   profesorDe('Rafael Castaño Conejo', 'ayuda en las clases'),
+];
+
+/** Kickboxing: los mismos, sin grado (los danes son de taekwondo; el maestro no quiere ponerlos aquí). */
+const MAESTRO_Y_AYUDANTE_KICK: readonly ProfesorDisciplina[] = [
+  profesorDe('Moisés Sánchez Fajardo', 'maestro y director de la escuela, con muchos años de experiencia', ', ', '', false),
+  profesorDe('Rafael Castaño Conejo', 'ayuda en las clases, con años de experiencia en artes marciales', ', ', '', false),
 ];
 
 /** Anchos de las fotos de cabeza: se ven a 500 px como mucho (hasta 960 px en pantallas 2x). */
@@ -240,7 +246,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     notaCuando: '',
     cuantoPorCasos: null,
     preinscripcion: true,
-    profesores: MAESTRO_Y_AYUDANTE,
+    profesores: MAESTRO_Y_AYUDANTE_KICK,
     notaCuanto: '',
     como: [
       {

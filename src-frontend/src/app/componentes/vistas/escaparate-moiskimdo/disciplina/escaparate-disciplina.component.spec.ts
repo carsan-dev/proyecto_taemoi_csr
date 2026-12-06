@@ -376,10 +376,12 @@ describe('EscaparateDisciplinaComponent', () => {
         'assets/media/profesor_moises_fajardo_puno.webp',
         'assets/media/profesor_rafael_castano.webp',
       ]);
-      expect(Array.from(profe.querySelectorAll('.cargo')).map(limpio)).toEqual([
-        'Moisés Sánchez Fajardo, maestro y director de la escuela, cinturón negro 6.º DAN.',
-        'Rafael Castaño Conejo, ayuda en las clases, cinturón negro 4.º DAN.',
+      const cargos = Array.from(profe.querySelectorAll('.cargo')).map(limpio);
+      expect(cargos).toEqual([
+        'Moisés Sánchez Fajardo, maestro y director de la escuela, con muchos años de experiencia.',
+        'Rafael Castaño Conejo, ayuda en las clases, con años de experiencia en artes marciales.',
       ]);
+      expect(cargos.some((c) => c.includes('DAN'))).toBe(false);
       expect(fixture.componentInstance.contacto).toEqual(CONTACTO_ESCUELA);
     });
 
