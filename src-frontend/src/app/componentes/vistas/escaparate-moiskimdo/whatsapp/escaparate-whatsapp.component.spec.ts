@@ -5,16 +5,16 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
-import { EscaparateWhatsappComponent, RUTAS_SIN_WHATSAPP } from './escaparate-whatsapp.component';
+import { EscaparateWhatsappComponent, RUTAS_SIN_WHATSAPP, UMBRAL_SCROLL_WHATSAPP } from './escaparate-whatsapp.component';
 
 @Component({
   standalone: true,
   imports: [EscaparateWhatsappComponent],
-  template: `<app-escaparate-whatsapp [visible]="visible()" [ocultar]="ocultar()" [mensaje]="mensaje()" />`,
+  template: `<app-escaparate-whatsapp [visible]="visible()" [ocultarMaki]="ocultarMaki()" [mensaje]="mensaje()" />`,
 })
 class AnfitrionComponent {
   readonly visible = signal(true);
-  readonly ocultar = signal(false);
+  readonly ocultarMaki = signal(false);
   readonly mensaje = signal("Hola, quiero información sobre las clases de Moi's Kim Do.");
 }
 
@@ -91,14 +91,19 @@ describe('EscaparateWhatsappComponent (botón flotante de WhatsApp del escritori
     expect(visible()).withContext('ya ha decidido').toBeTrue();
   });
 
-  it('se aparta mientras otro Maki está a la vista (cierre interior, «Quién», «Primera clase») y vuelve después', () => {
-    anfitrion().ocultar.set(true);
+  it('con otro Maki a la vista el botón se queda y solo se esconde el Maki del botón (nada parpadea)', () => {
+    anfitrion().ocultarMaki.set(true);
     harness.detectChanges();
-    expect(visible()).withContext('otro Maki a la vista').toBeFalse();
-    expect(flotante()!.hasAttribute('inert')).toBeTrue();
-    anfitrion().ocultar.set(false);
+    expect(visible()).withContext('el botón sigue visible').toBeTrue();
+    expect(flotante()!.hasAttribute('inert')).toBeFalse();
+    expect(flotante()!.classList).toContain('sin-maki');
+    anfitrion().ocultarMaki.set(false);
     harness.detectChanges();
-    expect(visible()).toBeTrue();
+    expect(flotante()!.classList).not.toContain('sin-maki');
+  });
+
+  it('en las páginas interiores sale a los 250 px de scroll', () => {
+    expect(UMBRAL_SCROLL_WHATSAPP).toBe(250);
   });
 
   it('no está en la preinscripción ni en contacto', async () => {

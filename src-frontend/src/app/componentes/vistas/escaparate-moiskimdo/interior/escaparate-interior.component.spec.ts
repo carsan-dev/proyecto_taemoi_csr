@@ -128,19 +128,21 @@ describe('EscaparateInteriorComponent (marco de las páginas interiores)', () =>
     expect(cierre.querySelector('img.maki')!.getAttribute('src')).toContain('maki-invitar');
   });
 
-  it('el botón flotante de WhatsApp se aparta mientras el cierre (con su Maki) está en pantalla', () => {
+  it('el botón flotante de WhatsApp sale con el scroll y, con el cierre (y su Maki) a la vista, solo se esconde su Maki', () => {
     const interior = harness.routeDebugElement!.query(By.directive(EscaparateInteriorComponent))
       .componentInstance as EscaparateInteriorComponent;
     const flotante = () => el().querySelector('app-escaparate-whatsapp .flotante')!;
-    interior.barraVisible.set(true);
+    expect(flotante().classList).withContext('sin scroll').not.toContain('es-visible');
+    interior.flotanteVisible.set(true);
     harness.detectChanges();
     expect(flotante().classList).toContain('es-visible');
     interior.cierreVisible.set(true);
     harness.detectChanges();
-    expect(flotante().classList).not.toContain('es-visible');
+    expect(flotante().classList).withContext('el botón se queda').toContain('es-visible');
+    expect(flotante().classList).toContain('sin-maki');
     interior.cierreVisible.set(false);
     harness.detectChanges();
-    expect(flotante().classList).toContain('es-visible');
+    expect(flotante().classList).not.toContain('sin-maki');
   });
 
   it('pie de la home y barra fija del móvil, oculta al llegar (no tabulable)', () => {

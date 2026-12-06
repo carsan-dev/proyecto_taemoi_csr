@@ -49,8 +49,33 @@ export function mensajeWhatsAppDeporte(nombre: string): string {
   return `Hola, quiero información sobre ${enFrase}.`;
 }
 
-/** Enlace oficial de WhatsApp (`wa.me`), con el mensaje ya escrito si lo hay. */
-export function enlaceWhatsApp(mensaje?: string): string {
-  const base = `https://wa.me/${WHATSAPP_ESCUELA}`;
+/** Quién atiende una página concreta cuando no es la escuela en general: su teléfono y su número de WhatsApp. */
+export interface ContactoPagina {
+  readonly telefono: Telefono;
+  /** Formato internacional sin «+». */
+  readonly whatsapp: string;
+}
+
+/** El contacto general de la escuela (el primer teléfono y el WhatsApp de siempre). */
+export const CONTACTO_ESCUELA: ContactoPagina = { telefono: TELEFONOS[0], whatsapp: WHATSAPP_ESCUELA };
+
+/** Acondicionamiento físico lo lleva solo Moisés Sánchez Román: todo el contacto de su página va a su número. */
+export const CONTACTO_ACONDICIONAMIENTO: ContactoPagina = {
+  telefono: { texto: '695 61 30 28', href: 'tel:+34695613028' },
+  whatsapp: '34695613028',
+};
+
+/** Contacto propio de las disciplinas que no atiende la escuela en general (por clave de disciplina). */
+const CONTACTO_POR_DISCIPLINA: Readonly<Record<string, ContactoPagina>> = {
+  acondicionamiento: CONTACTO_ACONDICIONAMIENTO,
+};
+
+export function contactoDeDisciplina(clave: string): ContactoPagina {
+  return CONTACTO_POR_DISCIPLINA[clave] ?? CONTACTO_ESCUELA;
+}
+
+/** Enlace oficial de WhatsApp (`wa.me`), con el mensaje ya escrito si lo hay y el número de la escuela salvo que se dé otro. */
+export function enlaceWhatsApp(mensaje?: string, numero: string = WHATSAPP_ESCUELA): string {
+  const base = `https://wa.me/${numero}`;
   return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
 }

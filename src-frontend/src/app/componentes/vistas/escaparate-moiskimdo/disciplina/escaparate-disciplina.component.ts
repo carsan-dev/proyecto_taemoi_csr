@@ -25,7 +25,7 @@ import { EscaparateInteriorComponent } from '../interior/escaparate-interior.com
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
 import { Tarifa, importeVariante, precioTexto, tarifaDe } from '../tarifas/tarifas';
 import { IconoWhatsappComponent } from '../whatsapp/icono-whatsapp.component';
-import { TELEFONOS, enlaceWhatsApp, mensajeWhatsAppDeporte } from '../contacto/datos-contacto';
+import { ContactoPagina, Telefono, contactoDeDisciplina, enlaceWhatsApp, mensajeWhatsAppDeporte } from '../contacto/datos-contacto';
 import { DISCIPLINAS, Disciplina, ORDEN_DISCIPLINAS, esClaveDisciplina } from './disciplinas';
 import { SemanaDeporte, semanaDeDisciplina } from './semana-disciplina';
 
@@ -82,7 +82,9 @@ export class EscaparateDisciplinaComponent {
   /** Las edades de sus filas, para la banda («4 a 12 años · desde 13 años»). */
   readonly edades: string;
   readonly otras: readonly OtraDisciplina[];
-  readonly telefono = TELEFONOS[0];
+  /** Quién atiende esta página: la escuela o, en Acondicionamiento, su profesor. */
+  readonly contacto: ContactoPagina;
+  readonly telefono: Telefono;
 
   readonly rutaReserva = RUTA_RESERVA;
   readonly fragmentoReserva = FRAGMENTO_RESERVA;
@@ -111,6 +113,8 @@ export class EscaparateDisciplinaComponent {
     const clave = inject(ActivatedRoute).snapshot.data[DATO_DISCIPLINA];
     this.d = DISCIPLINAS[esClaveDisciplina(clave) ? clave : 'taekwondo'];
     this.principal = deporte(this.d.principal);
+    this.contacto = contactoDeDisciplina(this.d.clave);
+    this.telefono = this.contacto.telefono;
     this.filas = this.d.filas.map((c) => ({ deporte: deporte(c), linea: this.d.lineas[c] ?? '', tarifa: tarifaDe(c) }));
     this.edades = this.filas.map((f) => f.deporte.edad).join(' · ');
     const porCasos = this.d.cuantoPorCasos;
@@ -137,7 +141,7 @@ export class EscaparateDisciplinaComponent {
     const codigo = disciplinaDeEtiquetaHorario(this.principal.etiquetaHorario);
     this.paramsInscripcion = codigo ? { deporte: codigo } : null;
     this.mensajeWhatsApp = mensajeWhatsAppDeporte(this.principal.nombre);
-    this.whatsapp = enlaceWhatsApp(this.mensajeWhatsApp);
+    this.whatsapp = enlaceWhatsApp(this.mensajeWhatsApp, this.contacto.whatsapp);
     this.cargar();
   }
 

@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { MENSAJE_WHATSAPP_GENERICO, enlaceWhatsApp } from '../contacto/datos-contacto';
+import { MENSAJE_WHATSAPP_GENERICO, WHATSAPP_ESCUELA, enlaceWhatsApp } from '../contacto/datos-contacto';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { IconoWhatsappComponent } from '../whatsapp/icono-whatsapp.component';
 
@@ -43,7 +43,10 @@ export class EscaparateBarraReservaComponent {
   /** Mensaje ya escrito de WhatsApp: el genérico o el del deporte de la página. */
   readonly mensajeWhatsApp = input(MENSAJE_WHATSAPP_GENERICO);
 
-  readonly whatsapp = computed(() => enlaceWhatsApp(this.mensajeWhatsApp()));
+  /** Número de WhatsApp (el de la escuela salvo que la página lo cambie). */
+  readonly numeroWhatsApp = input(WHATSAPP_ESCUELA);
+
+  readonly whatsapp = computed(() => enlaceWhatsApp(this.mensajeWhatsApp(), this.numeroWhatsApp()));
 
   constructor() {
     // Mientras se ve, el aviso de cookies (que cuelga del skeleton) sube justo encima de ella.

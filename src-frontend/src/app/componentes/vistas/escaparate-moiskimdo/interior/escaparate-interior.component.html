@@ -41,6 +41,12 @@
     [inscripcion]="inscripcion()"
     [paramsInscripcion]="paramsInscripcion()"
     [mensajeWhatsApp]="mensajeWhatsApp()"
+    [numeroWhatsApp]="numeroWhatsApp()"
   />
 }
-<app-escaparate-whatsapp [visible]="barraVisible()" [ocultar]="cierreVisible()" [mensaje]="mensajeWhatsApp()" />
+<app-escaparate-whatsapp
+  [visible]="flotanteVisible()"
+  [ocultarMaki]="cierreVisible()"
+  [mensaje]="mensajeWhatsApp()"
+  [numero]="numeroWhatsApp()"
+/>

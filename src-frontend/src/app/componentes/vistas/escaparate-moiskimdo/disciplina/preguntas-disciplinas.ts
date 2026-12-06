@@ -1,4 +1,4 @@
-import { TELEFONOS, telefonoSinCortes } from '../contacto/datos-contacto';
+import { CONTACTO_ACONDICIONAMIENTO, telefonoSinCortes } from '../contacto/datos-contacto';
 import { importeVariante, tarifaDe } from '../tarifas/tarifas';
 
 /** Las cinco páginas de disciplina de la web de Moiskimdo. */
@@ -160,7 +160,7 @@ export const PREGUNTAS_DISCIPLINA: Readonly<Record<ClaveDisciplina, readonly Pre
     },
     {
       pregunta: '¿Cómo pruebo una clase gratis?',
-      respuesta: `Pide tu clase gratis en la web o llámanos al ${TELEFONOS.map(telefonoSinCortes).join(' o al ')}.`,
+      respuesta: `Pide tu clase gratis en la web o llámanos al ${telefonoSinCortes(CONTACTO_ACONDICIONAMIENTO.telefono)}.`,
     },
   ],
 };

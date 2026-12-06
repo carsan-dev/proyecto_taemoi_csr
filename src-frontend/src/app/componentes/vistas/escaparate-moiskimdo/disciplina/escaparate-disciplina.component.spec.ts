@@ -282,7 +282,7 @@ describe('EscaparateDisciplinaComponent', () => {
         const whatsapp = hijos[1] as HTMLAnchorElement;
         expect(whatsapp.classList).toContain('boton-contorno');
         expect(whatsapp.getAttribute('href')).toBe(
-          `https://wa.me/34625752354?text=${encodeURIComponent('Hola, quiero información sobre acondicionamiento físico.')}`
+          `https://wa.me/34695613028?text=${encodeURIComponent('Hola, quiero información sobre acondicionamiento físico.')}`
         );
         expect(whatsapp.getAttribute('target')).toBe('_blank');
         expect(whatsapp.getAttribute('rel')).toBe('noopener noreferrer');
@@ -296,7 +296,7 @@ describe('EscaparateDisciplinaComponent', () => {
         const cierre = el().querySelector('app-escaparate-cierre')!;
         expect(cierre.querySelector('a[href^="/preinscripcion"]')).toBeNull();
         expect(limpio(cierre.querySelector('.boton-gemelo'))).toBe('Escríbenos por WhatsApp');
-        expect(cierre.querySelector('.boton-gemelo')!.getAttribute('href')).toContain('https://wa.me/34625752354?text=');
+        expect(cierre.querySelector('.boton-gemelo')!.getAttribute('href')).toContain('https://wa.me/34695613028?text=');
         const barra = el().querySelector('app-escaparate-barra-reserva')!;
         expect(barra.querySelector('a.inscribete')).toBeNull();
         expect(barra.querySelector('a.whatsapp')).not.toBeNull();
@@ -383,5 +383,36 @@ describe('EscaparateDisciplinaComponent', () => {
     const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
     enlace('Ver horarios y plazas libres').click();
     expect(router.serializeUrl(navegar.calls.mostRecent().args[0] as never)).toBe('/horarios?deporte=kickboxing');
+  });
+
+  describe('contacto de la página', () => {
+    const contacto = () => ({
+      tel: Array.from(el().querySelectorAll('a[href^="tel:"]')).map((a) => a.getAttribute('href')),
+      wa: Array.from(el().querySelectorAll('a[href^="https://wa.me/"]')).map((a) => a.getAttribute('href')!.split('?')[0]),
+    });
+
+    it('Acondicionamiento: todo el contacto va a Moisés Sánchez Román (695 61 30 28)', () => {
+      turnos$ = () => throwError(() => new Error('red'));
+      crear('acondicionamiento');
+      const a = el().querySelector('.fallo a[href^="tel:"]')!;
+      expect(a.getAttribute('href')).toBe('tel:+34695613028');
+      expect(limpio(a)).toBe('695 61 30 28');
+      const c = contacto();
+      expect(c.tel.length).toBeGreaterThan(0);
+      expect(new Set(c.tel.filter((h) => h !== null))).toEqual(new Set(['tel:+34695613028']));
+      expect(new Set(c.wa)).toEqual(new Set(['https://wa.me/34695613028']));
+      expect(el().querySelector('app-escaparate-whatsapp a')!.getAttribute('href')).toContain('https://wa.me/34695613028?text=');
+      expect(el().querySelector('app-escaparate-barra-reserva a.whatsapp')!.getAttribute('href')).toContain(
+        'https://wa.me/34695613028?text='
+      );
+    });
+
+    it('Pilates: los números de la escuela', () => {
+      turnos$ = () => throwError(() => new Error('red'));
+      crear('pilates');
+      expect(el().querySelector('.fallo a[href^="tel:"]')!.getAttribute('href')).toBe('tel:+34625752354');
+      expect(new Set(contacto().wa)).toEqual(new Set(['https://wa.me/34625752354']));
+      expect(new Set(contacto().tel.filter((h) => h !== 'tel:+34625752354' && h !== 'tel:+34625753952')).size).toBe(0);
+    });
   });
 });

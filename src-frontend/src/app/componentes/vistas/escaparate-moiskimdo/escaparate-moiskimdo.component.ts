@@ -85,6 +85,8 @@ export class EscaparateMoiskimdoComponent {
   readonly barraVisible = signal(false);
   /** Un Maki de «Quién» o «Primera clase» está en pantalla: el botón flotante de WhatsApp se aparta. */
   readonly makiVisible = signal(false);
+  /** El botón flotante de WhatsApp sale al acabar la animación de la puerta y se va con la reserva y el pie. */
+  readonly flotanteVisible = signal(false);
 
   private pendiente = false;
   private usuarioLogueado = false;
@@ -171,8 +173,15 @@ export class EscaparateMoiskimdoComponent {
     const reservaLejos = !ancla || ancla.getBoundingClientRect().top > globalThis.innerHeight * 0.75;
     const barra = pasada && reservaLejos;
     const maki = this.hayMakiEnPantalla();
+    // Solo al acabar la animación de la puerta (sin recorrido, con menos movimiento, ya está acabada).
+    const flotante = (progreso === null || progreso >= 1) && reservaLejos;
     puerta.pintar(progreso);
-    if (pasada === this.puertaPasada() && barra === this.barraVisible() && maki === this.makiVisible()) {
+    if (
+      pasada === this.puertaPasada() &&
+      barra === this.barraVisible() &&
+      maki === this.makiVisible() &&
+      flotante === this.flotanteVisible()
+    ) {
       return;
     }
     // Solo cuando algo cambia se vuelve a la zona para repintar.
@@ -180,6 +189,7 @@ export class EscaparateMoiskimdoComponent {
       this.puertaPasada.set(pasada);
       this.barraVisible.set(barra);
       this.makiVisible.set(maki);
+      this.flotanteVisible.set(flotante);
     });
   }
 

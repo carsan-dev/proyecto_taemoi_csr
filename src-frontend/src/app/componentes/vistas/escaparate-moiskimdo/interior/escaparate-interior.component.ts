@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { MENSAJE_WHATSAPP_GENERICO, enlaceWhatsApp } from '../contacto/datos-contacto';
+import { MENSAJE_WHATSAPP_GENERICO, WHATSAPP_ESCUELA, enlaceWhatsApp } from '../contacto/datos-contacto';
 import { EscaparateBarraReservaComponent } from '../escaparate-barra-reserva/escaparate-barra-reserva.component';
 import { EscaparateCabeceraComponent } from '../escaparate-cabecera/escaparate-cabecera.component';
 import { EscaparatePieComponent } from '../escaparate-pie/escaparate-pie.component';
@@ -20,6 +20,7 @@ import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { AlVerDirective } from '../texto-animado/al-ver';
 import { marcarWeb } from '../marca-web';
 import { EscaparateWhatsappComponent } from '../whatsapp/escaparate-whatsapp.component';
+import { UMBRAL_SCROLL_WHATSAPP } from '../whatsapp/escaparate-whatsapp.component';
 import { EnlaceCierre, EscaparateCierreComponent, GemeloCierre } from './escaparate-cierre.component';
 import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
 
@@ -99,7 +100,10 @@ export class EscaparateInteriorComponent {
   /** Mensaje ya escrito de WhatsApp (barra, botón flotante y gemelo del cierre). */
   readonly mensajeWhatsApp = input(MENSAJE_WHATSAPP_GENERICO);
 
-  readonly whatsapp = computed(() => enlaceWhatsApp(this.mensajeWhatsApp()));
+  /** Número de WhatsApp de la página: el de la escuela salvo que la atienda otra persona (Acondicionamiento físico). */
+  readonly numeroWhatsApp = input(WHATSAPP_ESCUELA);
+
+  readonly whatsapp = computed(() => enlaceWhatsApp(this.mensajeWhatsApp(), this.numeroWhatsApp()));
   readonly gemeloCierre = computed<GemeloCierre>(() =>
     !this.gemelos() ? null : this.inscripcion() ? 'inscribete' : 'whatsapp'
   );
@@ -108,7 +112,9 @@ export class EscaparateInteriorComponent {
   readonly palabrasTitulo = computed(() => this.titulo().trim().split(/\s+/).filter(Boolean));
 
   readonly barraVisible = signal(false);
-  /** El cierre (con su Maki) está en pantalla: el botón flotante de WhatsApp se aparta para que no coincidan dos Makis. */
+  /** El botón flotante de WhatsApp sale a los `UMBRAL_SCROLL_WHATSAPP` px, antes que la barra del móvil. */
+  readonly flotanteVisible = signal(false);
+  /** El cierre (con su Maki) está en pantalla: el Maki del botón flotante de WhatsApp se esconde tras el botón (nunca dos Makis). */
   readonly cierreVisible = signal(false);
 
   private readonly pie = viewChild(EscaparatePieComponent, { read: ElementRef });
@@ -144,8 +150,12 @@ export class EscaparateInteriorComponent {
   private vigilarBarra(): void {
     const medir = () => {
       const ver = !this.pieVisible && (globalThis.scrollY ?? 0) > (globalThis.innerHeight ?? 0);
-      if (ver !== this.barraVisible()) {
-        this.zone.run(() => this.barraVisible.set(ver));
+      const flotante = !this.pieVisible && (globalThis.scrollY ?? 0) > UMBRAL_SCROLL_WHATSAPP;
+      if (ver !== this.barraVisible() || flotante !== this.flotanteVisible()) {
+        this.zone.run(() => {
+          this.barraVisible.set(ver);
+          this.flotanteVisible.set(flotante);
+        });
       }
     };
     const alMover = () => {

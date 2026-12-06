@@ -15,12 +15,15 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
-import { MENSAJE_WHATSAPP_GENERICO, enlaceWhatsApp } from '../contacto/datos-contacto';
+import { MENSAJE_WHATSAPP_GENERICO, WHATSAPP_ESCUELA, enlaceWhatsApp } from '../contacto/datos-contacto';
 import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
 import { IconoWhatsappComponent } from './icono-whatsapp.component';
 
 /** Páginas sin el botón: la preinscripción (ya está inscribiéndose) y contacto (WhatsApp ya está en la página). */
 export const RUTAS_SIN_WHATSAPP: readonly string[] = ['/preinscripcion', '/contacto'];
+
+/** Scroll (px) desde el que sale el botón: WhatsApp es una acción de apoyo (contacto) y aparece pronto, no tras el primer pantallazo. */
+export const UMBRAL_SCROLL_WHATSAPP = 250;
 
 /** Margen alrededor del botón (y de Maki) dentro del que un elemento enfocado se considera tapado. */
 const MARGEN_FOCO = 8;
@@ -39,8 +42,8 @@ function seTocan(a: DOMRect, b: DOMRect, margen: number): boolean {
  * Botón flotante de WhatsApp del escritorio (desde 960 px; en el móvil WhatsApp va en la barra fija), abajo a la
  * derecha, con Maki asomando por detrás como si te lo diera. Un enlace normal a `wa.me`, sin scripts de terceros.
  *
- * Cuándo se ve lo decide la página con `visible`, igual que la barra del móvil (tras el primer pantallazo y mientras no
- * se ve la reserva ni el pie). Además: no sale mientras el aviso de cookies está en pantalla o retenido (que no coincidan
+ * Cuándo se ve lo decide la página con `visible`: en la home, al acabar la animación de la puerta; en las interiores, a
+ * los `UMBRAL_SCROLL_WHATSAPP` px de scroll; y nunca mientras se ve la reserva o el pie. Además: no sale mientras el aviso de cookies está en pantalla o retenido (que no coincidan
  * dos Makis), no está en `RUTAS_SIN_WHATSAPP` y se aparta si el foco cae debajo de él (WCAG 2.2, 2.4.11).
  */
 @Component({
@@ -50,7 +53,7 @@ function seTocan(a: DOMRect, b: DOMRect, margen: number): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!rutaExcluida()) {
-      <div class="flotante" [class.es-visible]="mostrar()" [attr.inert]="mostrar() ? null : ''">
+      <div class="flotante" [class.es-visible]="mostrar()" [class.sin-maki]="ocultarMaki()" [attr.inert]="mostrar() ? null : ''">
         <img
           class="maki"
           escaparateMakiSaluda
@@ -85,12 +88,18 @@ export class EscaparateWhatsappComponent {
 
   /** La página dice que toca verlo (la misma regla que la barra fija del móvil). */
   readonly visible = input(false);
-  /** Otro Maki está a la vista (el cierre de una página interior, o el de «Quién» o «Primera clase» en la home): no salen dos. */
-  readonly ocultar = input(false);
+  /**
+   * Otro Maki está a la vista (el cierre de una página interior, o el de «Quién» o «Primera clase» en la home): solo se
+   * esconde el Maki del botón, que se mete detrás de él. El botón se queda: así no hay dos Makis y nada parpadea.
+   */
+  readonly ocultarMaki = input(false);
   /** Mensaje ya escrito: el genérico o el del deporte de la página. */
   readonly mensaje = input(MENSAJE_WHATSAPP_GENERICO);
 
-  readonly enlace = computed(() => enlaceWhatsApp(this.mensaje()));
+  /** Número de WhatsApp (el de la escuela salvo que la página lo cambie). */
+  readonly numero = input(WHATSAPP_ESCUELA);
+
+  readonly enlace = computed(() => enlaceWhatsApp(this.mensaje(), this.numero()));
 
   private readonly ruta = signal(rutaSinParametros(this.router.url));
   readonly rutaExcluida = computed(() => RUTAS_SIN_WHATSAPP.includes(this.ruta()));
@@ -101,7 +110,6 @@ export class EscaparateWhatsappComponent {
   readonly mostrar = computed(
     () =>
       this.visible() &&
-      !this.ocultar() &&
       !this.rutaExcluida() &&
       !this.avisos.enPantalla() &&
       !this.avisos.enEspera() &&
