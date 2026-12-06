@@ -70,11 +70,7 @@
               ]
             },
             "allowedCommonJsDependencies": [
-              "sweetalert2",
-              "leaflet",
-              "leaflet-routing-machine",
-              "leaflet-control-geocoder",
-              "leaflet-minimap"
+              "sweetalert2"
             ]
           },
           "configurations": {
@@ -111,11 +107,7 @@
               "aot": true,
               "extractLicenses": true,
               "allowedCommonJsDependencies": [
-                "sweetalert2",
-                "leaflet",
-                "leaflet-routing-machine",
-                "leaflet-minimap",
-                "leaflet-control-geocoder"
+                "sweetalert2"
               ]
             },
             "development": {
@@ -290,8 +282,6 @@
               "src/app/panel-nuevo/material-examen/material-examen.component.spec.ts",
               "src/app/panel-nuevo/material-examen/material-bloque.component.spec.ts",
               "src/app/panel-nuevo/material-examen/material-menu.component.spec.ts",
-              "src/app/componentes/vistas/eventos/evento-detalle/evento-fotos-galeria.component.spec.ts",
-              "src/app/componentes/vistas/eventos/evento-detalle/evento-fotos-visor.component.spec.ts",
               "src/app/componentes/vistas/eventos/eventos-vista.component.spec.ts",
               "src/app/panel-nuevo/productos/productos-vista.spec.ts",
               "src/app/panel-nuevo/productos/productos.component.spec.ts",
@@ -356,7 +346,6 @@
               "src/app/panel-nuevo/alumnos/herramientas/generar-informe-panel.component.spec.ts",
               "src/app/panel-nuevo/visor-pdf/visor-pdf.component.spec.ts",
               "src/app/panel-nuevo/carga/lecturas-panel.service.spec.ts",
-              "src/app/componentes/vistas/escaparate-principal/escaparate-principal.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-moiskimdo.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-reserva.service.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-reserva/solicitud-clase-prueba.spec.ts",
@@ -480,7 +469,6 @@
               "src/app/servicios/generales/scroll-lock.service.spec.ts",
               "src/app/servicios/endpoints/endpoints.service.spec.ts",
               "src/app/panel-nuevo/ficha/ficha-alumno-base.spec.ts",
-              "src/app/componentes/vistas/horarios/horarios.component.spec.ts",
               "src/app/componentes/vistas/vista-principal-user/turnos-usuario/turnos-usuario.component.spec.ts",
               "src/app/componentes/endpoints/listado-alumnos/herramientas-alumnos/herramientas-alumnos.dias.spec.ts",
               "src/app/utils/dias-semana.util.spec.ts",

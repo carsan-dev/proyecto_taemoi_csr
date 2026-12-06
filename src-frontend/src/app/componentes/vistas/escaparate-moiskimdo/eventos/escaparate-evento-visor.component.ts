@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 
 import { ScrollLockRelease, ScrollLockService } from '../../../../servicios/generales/scroll-lock.service';
-import { urlFotoConAncho } from '../../eventos/evento-detalle/evento-fotos-url';
+import { urlFotoConAncho } from './evento-fotos-url';
 import { IconoEventoComponent } from './icono-evento.component';
 
 /** Una foto del visor: la URL de la API (sin `?w=`) y su texto alternativo. */

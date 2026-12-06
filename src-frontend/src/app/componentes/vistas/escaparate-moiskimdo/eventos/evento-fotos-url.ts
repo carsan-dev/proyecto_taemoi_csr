@@ -6,8 +6,3 @@ export function urlFotoConAncho(url: string, ancho: number): string {
   }
   return `${url}${url.includes('?') ? '&' : '?'}w=${valor}`;
 }
-
-/** «1 foto» / «24 fotos». */
-export function textoNumeroFotos(total: number): string {
-  return total === 1 ? '1 foto' : `${total} fotos`;
-}
