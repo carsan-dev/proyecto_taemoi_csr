@@ -98,7 +98,7 @@ describe('EscaparateLocalidadComponent', () => {
       expect(el().textContent).not.toMatch(/CONFIRMAR|PENDIENTE|no está en Sevilla/i);
     });
 
-    it('Aljarafe: razones con los días de taekwondo calculados y Pilates como única clase de mañana', () => {
+    it('Aljarafe: razones con los días de taekwondo calculados y Pilates como única clase de mañana entre semana', () => {
       crear('aljarafe');
       expect(todos('.razones li').map(limpio)).toEqual([
         // Sin la competición del jueves.
@@ -108,7 +108,7 @@ describe('EscaparateLocalidadComponent', () => {
         'Sin permanencia: te das de baja cuando lo necesites.',
       ]);
       expect(texto('.nota p')).toBe(
-        'Es la única clase de mañana: martes de 10:00 a 11:15 y jueves de 10:00 a 11:15. Si tienes las mañanas libres, conoce Pilates Balance.'
+        'Entre semana es la única clase de mañana: martes de 10:00 a 11:15 y jueves de 10:00 a 11:15. Si tienes las mañanas libres, conoce Pilates Balance.'
       );
       const conoce = todos('.nota a').find((a) => limpio(a) === 'conoce Pilates Balance')!;
       expect(conoce.getAttribute('href')).toBe('/pilates');

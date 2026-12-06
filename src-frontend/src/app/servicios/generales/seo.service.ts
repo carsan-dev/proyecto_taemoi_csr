@@ -447,7 +447,7 @@ export class SeoService {
               {
                 question: 'Que clases de artes marciales ofreceis en el Aljarafe y Sevilla?',
                 answer:
-                  'Ofrecemos clases de taekwondo, kickboxing light, pilates balance y defensa personal femenina para ninos, jovenes y adultos de todos los niveles.',
+                  'Ofrecemos clases de taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento fisico para ninos, jovenes y adultos de todos los niveles.',
               },
               {
                 question: 'Hay clases de taekwondo para ninos en Umbrete?',

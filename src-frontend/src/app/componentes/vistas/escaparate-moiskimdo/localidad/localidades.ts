@@ -99,7 +99,7 @@ export const LOCALIDADES: Readonly<Record<ClaveLocalidad, Localidad>> = {
       nota: {
         titulo: 'Por la mañana, Pilates Balance',
         texto: [
-          'Es la única clase de mañana: ',
+          'Entre semana es la única clase de mañana: ',
           calculo('pilates-unica-manana'),
           '. Si tienes las mañanas libres, ',
           enlace('conoce Pilates Balance', '/pilates'),

@@ -11,7 +11,7 @@ const BASE_URL = 'https://moiskimdo.es';
  export const SEO_DEFAULTS: Required<Pick<SeoMeta, 'title' | 'description' | 'ogImage'>> = {
   title: "Moi's Kim Do Umbrete | Taekwondo, Kickboxing, Pilates y Defensa Personal",
   description:
-    "Moi's Kim Do es tu escuela de artes marciales en Umbrete. Clases de taekwondo, kickboxing, pilates y defensa personal para niños, jóvenes y adultos.",
+    "Moi's Kim Do es tu escuela de artes marciales en Umbrete. Taekwondo, kickboxing, pilates, defensa personal y acondicionamiento físico para niños y adultos.",
   ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
 };
 
@@ -23,14 +23,14 @@ export const SEO_ROUTES = {
   aljarafe: {
     title: "Taekwondo y kickboxing en el Aljarafe | Moi's Kim Do",
     description:
-      'Escuela de artes marciales en Umbrete (Aljarafe): taekwondo desde 4 años, kickboxing, pilates y defensa personal femenina. Primera clase gratis.',
+      'Escuela en Umbrete (Aljarafe): taekwondo desde 4 años, kickboxing, pilates, defensa personal femenina y acondicionamiento físico. Primera clase gratis.',
     canonical: `${BASE_URL}/aljarafe`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },
   sevilla: {
     title: "Taekwondo y kickboxing cerca de Sevilla | Moi's Kim Do",
     description:
-      'Taekwondo, kickboxing, pilates y defensa personal en Umbrete, en el Aljarafe, cerca de Sevilla capital. Sin permanencia y primera clase gratis.',
+      'Taekwondo, kickboxing, pilates, defensa personal y acondicionamiento físico en Umbrete (Aljarafe), cerca de Sevilla. Sin permanencia. Primera clase gratis.',
     canonical: `${BASE_URL}/sevilla`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },
@@ -86,7 +86,7 @@ export const SEO_ROUTES = {
   contacto: {
     title: "Contacto Moi's Kim Do | Escuela de Artes Marciales en Umbrete (Sevilla)",
     description:
-      "Contacta con Moi's Kim Do en Umbrete (Sevilla y Aljarafe) para informacion de taekwondo, kickboxing, pilates y defensa personal femenina.",
+      "Contacta con Moi's Kim Do en Umbrete (Sevilla y Aljarafe) para informacion de taekwondo, kickboxing, pilates, defensa personal y acondicionamiento fisico.",
     canonical: `${BASE_URL}/contacto`,
     ogImage: `${BASE_URL}/assets/media/recepcion_escuela.webp`,
   },
@@ -114,7 +114,7 @@ export const SEO_ROUTES = {
   tarifas: {
     title: "Tarifas y Precios | Clases de Artes Marciales en Umbrete (Sevilla) - Moi's Kim Do",
     description:
-      'Consulta las tarifas de taekwondo, kickboxing, pilates y defensa personal femenina en Umbrete (Sevilla). Descuentos familiares y primera clase gratuita.',
+      'Tarifas de taekwondo, kickboxing, pilates, defensa personal y acondicionamiento fisico en Umbrete (Sevilla). Descuentos familiares y primera clase gratis.',
     canonical: `${BASE_URL}/tarifas`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },

@@ -129,8 +129,24 @@ describe('Datos de las páginas de localidad', () => {
     const r = textoLlano(PREGUNTAS_LOCALIDAD.sevilla[2].respuesta).replace(/\u00a0/g, ' ');
     expect(r).toBe(
       'Taekwondo infantil (4 a 12 años), desde 30 € al mes; Taekwondo (desde 13 años), desde 32 €; Kickboxing Light, ' +
-        '32 €; Pilates Balance, desde 30 €, y Defensa personal femenina, 25 €. Son dos clases por semana y no hay permanencia.'
+        '32 €; Pilates Balance, desde 30 €; Defensa personal femenina, 25 €, y Acondicionamiento físico, desde 20 €. Son ' +
+        'dos clases por semana (en Acondicionamiento físico, una o dos) y no hay permanencia.'
     );
+  });
+
+  it('las respuestas sobre la hora cuentan Acondicionamiento físico el sábado por la mañana', () => {
+    const aljarafe = textoLlano(PREGUNTAS_LOCALIDAD.aljarafe[4].respuesta);
+    expect(aljarafe).toBe(
+      'Taekwondo, Kickboxing Light y Defensa personal femenina son por la tarde; Pilates Balance, por la mañana, y ' +
+        'Acondicionamiento físico, por la tarde y el sábado por la mañana. Las horas de cada grupo están en Horarios.'
+    );
+    const sevilla = textoLlano(PREGUNTAS_LOCALIDAD.sevilla[4].respuesta);
+    expect(sevilla).toBe(
+      'Sí. Las clases son por la tarde, hasta última hora. Por la mañana solo hay Pilates Balance, entre semana, y ' +
+        'Acondicionamiento físico, el sábado. Tienes las horas exactas en Horarios.'
+    );
+    expect(sevilla).not.toMatch(/única de mañana/);
+    expect(textoLlano(PREGUNTAS_LOCALIDAD.sevilla[3].respuesta)).toMatch(/^Sí. Las cinco disciplinas /);
   });
 
   it('las respuestas sin horas remiten a Horarios con un enlace', () => {
@@ -188,11 +204,11 @@ describe('SEO de las páginas de localidad', () => {
   it('title y description del boceto, dentro de los límites (60 y 155)', () => {
     expect(SEO_ROUTES.aljarafe.title).toBe("Taekwondo y kickboxing en el Aljarafe | Moi's Kim Do");
     expect(SEO_ROUTES.aljarafe.description).toBe(
-      'Escuela de artes marciales en Umbrete (Aljarafe): taekwondo desde 4 años, kickboxing, pilates y defensa personal femenina. Primera clase gratis.'
+      'Escuela en Umbrete (Aljarafe): taekwondo desde 4 años, kickboxing, pilates, defensa personal femenina y acondicionamiento físico. Primera clase gratis.'
     );
     expect(SEO_ROUTES.sevilla.title).toBe("Taekwondo y kickboxing cerca de Sevilla | Moi's Kim Do");
     expect(SEO_ROUTES.sevilla.description).toBe(
-      'Taekwondo, kickboxing, pilates y defensa personal en Umbrete, en el Aljarafe, cerca de Sevilla capital. Sin permanencia y primera clase gratis.'
+      'Taekwondo, kickboxing, pilates, defensa personal y acondicionamiento físico en Umbrete (Aljarafe), cerca de Sevilla. Sin permanencia. Primera clase gratis.'
     );
     for (const s of [SEO_ROUTES.aljarafe, SEO_ROUTES.sevilla]) {
       expect(s.title.length).toBeLessThanOrEqual(60);
@@ -225,6 +241,25 @@ describe('SEO de las páginas de localidad', () => {
       ]);
     });
   }
+
+  it('las descripciones que enumeran las clases incluyen Acondicionamiento físico, dentro de 155', () => {
+    for (const s of [SEO_ROUTES.home, SEO_ROUTES.aljarafe, SEO_ROUTES.sevilla, SEO_ROUTES.contacto, SEO_ROUTES.tarifas]) {
+      expect(s.description).withContext(s.description).toMatch(/acondicionamiento f[ií]sico/);
+      expect(s.description.length).withContext(s.description).toBeLessThanOrEqual(155);
+    }
+  });
+
+  it('la FAQ de la home sobre las clases incluye acondicionamiento fisico', () => {
+    const esquemas = seo['getRouteSchemas']('/inicio') as Esquema[];
+    const faq = esquemas.find((e) => e['@type'] === 'FAQPage') as {
+      mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }>;
+    };
+    const clases = faq.mainEntity.find((q) => q.name.startsWith('Que clases'))!;
+    expect(clases.acceptedAnswer.text).toBe(
+      'Ofrecemos clases de taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento ' +
+        'fisico para ninos, jovenes y adultos de todos los niveles.'
+    );
+  });
 
   it('areaServed: Umbrete, Sevilla, Aljarafe, provincia, Andalucía con tilde y los pueblos confirmados', () => {
     const area = (seo['getAreaServed']() as Array<{ '@type': string; name: string }>).map((a) => `${a['@type']}:${a.name}`);
