@@ -120,7 +120,7 @@ export class EscaparateInteriorComponent {
   readonly barraVisible = signal(false);
   /** El botón flotante de WhatsApp sale a los `UMBRAL_SCROLL_WHATSAPP` px, antes que la barra del móvil. */
   readonly flotanteVisible = signal(false);
-  /** El cierre (con su Maki) está en pantalla: el Maki del botón flotante de WhatsApp se esconde tras el botón (nunca dos Makis). */
+  /** El cierre (con su Maki) está en pantalla: se esconden el Maki del botón flotante y el de la barra del móvil (nunca dos Makis). */
   readonly cierreVisible = signal(false);
 
   private readonly pie = viewChild(EscaparatePieComponent, { read: ElementRef });

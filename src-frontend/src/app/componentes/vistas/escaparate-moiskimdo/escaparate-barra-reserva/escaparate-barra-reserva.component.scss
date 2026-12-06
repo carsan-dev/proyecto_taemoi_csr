@@ -92,6 +92,61 @@
   }
 }
 
+// Maki asomado sobre el botón de WhatsApp, agarrado al borde de arriba de la barra. En el webp (784 × 840) el cuerpo acaba
+// en un corte recto al 94,05 % del alto: esa línea coincide con el borde de la barra, así que el cuerpo sale de detrás
+// y solo los dedos montan sobre ella. Va con la barra (es su hijo): entra y sale con ella.
+$maki-ancho: 56px; // el cuerpo, a la línea del borde, mide lo que el botón (52 px)
+$maki-alto: 60px; // 56 × 840 / 784
+$maki-linea: 0.9405;
+// Recorte de la imagen: sin tocar arriba ni a los lados (hueco para el rebote); abajo, nada (los dedos se ven).
+$maki-recorte-fuera: inset(-25% -25% 0 -25%);
+// Escondido: baja todo su alto y el recorte sube con él, de modo que siempre corta en el borde de la barra y el cuerpo
+// no se ve a través de ella (100 % del alto + lo que queda bajo la línea).
+$maki-recorte-dentro: inset(-25% -25% #{(2 - $maki-linea) * 100%} -25%);
+
+.maki-asoma {
+  position: absolute;
+  // Centrado sobre el botón (52 px, a 12 px del borde derecho).
+  right: calc(12px - (#{$maki-ancho} - 52px) / 2);
+  bottom: calc(100% - #{$maki-alto} * (1 - #{$maki-linea}));
+  width: $maki-ancho;
+  height: $maki-alto;
+  // Decorativo: nunca tapa ni recibe un toque.
+  pointer-events: none;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    // Escondido tras la barra. Se mete como el Maki del flotante del escritorio: 200 ms, ease-out.
+    translate: 0 100%;
+    clip-path: $maki-recorte-dentro;
+    transition:
+      translate 200ms ease-out,
+      clip-path 200ms ease-out;
+  }
+  // Asoma un poco después de que llegue la barra, con el rebote corto del flotante.
+  &.es-visible img {
+    translate: 0 0;
+    clip-path: $maki-recorte-fuera;
+    transition:
+      translate 360ms cubic-bezier(0.34, 1.45, 0.64, 1) 140ms,
+      clip-path 360ms cubic-bezier(0.34, 1.45, 0.64, 1) 140ms;
+  }
+}
+
+// Con movimiento reducido no se desplaza: está en su sitio o no está (sin transición, por `sin-movimiento`).
+@media (prefers-reduced-motion: reduce) {
+  .maki-asoma img {
+    translate: none;
+    clip-path: none;
+    opacity: 0;
+  }
+  .maki-asoma.es-visible img {
+    opacity: 1;
+  }
+}
+
 // Con movimiento reducido no se desplaza: aparece y se va con un fundido de 100 ms (más específico que `sin-movimiento`).
 @media (prefers-reduced-motion: reduce) {
   .barra {
