@@ -78,8 +78,9 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
  * (`img.decode()`) antes de darla por lista; mientras falta alguna, la cámara no pasa de la fachada (por el hueco solo se
  * ve el fondo oscuro). Si la introducción de la home está en pantalla, no se piden hasta que acaba: pedirlas,
  * decodificarlas y subirlas a la GPU mientras se tiende el cinturón le daba paradas de 150–250 ms. Con las dos listas, los tres planos llevan `will-change` ya arriba, antes del primer scroll, y lo
- * conservan hasta llegar al final: así el navegador sube las fotos grandes a la GPU mientras se mira la portada y no en
- * los primeros fotogramas del recorrido (en frío daban tirones de 100–200 ms; medido con trazas de Chrome). Con menos movimiento o ahorro de datos no hay
+ * conservan siempre, también al llegar al final: así el navegador sube las fotos grandes a la GPU mientras se mira la
+ * portada y no en los primeros fotogramas del recorrido (en frío daban tirones de 100–200 ms; medido con trazas de
+ * Chrome), y al asentarse no se rehacen las capas (eso dejaba en Android un fotograma sin el tatami). Con menos movimiento o ahorro de datos no hay
  * recorrido: la fachada fija con el titular y el botón, sin entrada animada, y el interior (umbral y tatami) fijo tras el
  * hueco, colocado una sola vez como en el fotograma 0.
  */
@@ -407,9 +408,11 @@ export class EscaparatePuertaComponent implements OnDestroy {
       tatami: this.tatami()?.nativeElement.style,
     };
 
-    // Durante el recorrido y, con el interior listo, también arriba del todo (preparadas antes del primer scroll); al
-    // final se quitan para que el tatami quieto se pinte nítido.
-    this.prepararCapas(p < 1 && (p > 0 || this.interiorListo()));
+    // Con el interior listo, desde arriba del todo (preparadas antes del primer scroll) y, una vez en marcha, ya siempre:
+    // también al asentarse en el final. Soltarlas ahí rehacía la capa del escenario y Chrome en Android pintaba un
+    // fotograma sin ella (el tatami desaparecía con el recorrido ya quieto); el tatami quieto se ve igual de nítido con
+    // su capa.
+    this.prepararCapas(p > 0 || this.interiorListo());
     if (p > 0 && !this.avisoQuieto) {
       // El vaivén es el único bucle: se para con el primer scroll y no vuelve.
       this.avisoQuieto = true;
