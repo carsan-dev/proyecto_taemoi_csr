@@ -40,7 +40,9 @@ let yaHaSalido = false;
       <img
         class="maki-aviso"
         escaparateMakiSaluda
-        src="assets/media/escaparate/maki-invitar-3d.webp"
+        src="assets/media/escaparate/maki-invitar-3d-240.webp"
+        srcset="assets/media/escaparate/maki-invitar-3d-160.webp 160w, assets/media/escaparate/maki-invitar-3d-240.webp 240w, assets/media/escaparate/maki-invitar-3d-400.webp 400w, assets/media/escaparate/maki-invitar-3d.webp 512w"
+        sizes="(min-width: 760px) 88px, 72px"
         alt=""
         width="512"
         height="512"

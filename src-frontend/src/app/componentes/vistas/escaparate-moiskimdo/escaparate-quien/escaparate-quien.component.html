@@ -34,18 +34,30 @@
             <article class="nota" [hidden]="!visible(nota)">
               <div class="foto-nota">
                 @if (nota.imagen; as imagen) {
-                  <img [src]="imagen.src" [alt]="imagen.alt" [attr.width]="imagen.ancho" [attr.height]="imagen.alto" loading="lazy" />
+                  <img
+                    [src]="imagen.src"
+                    [attr.srcset]="imagen.srcset"
+                    [attr.sizes]="sizesFoto"
+                    [alt]="imagen.alt"
+                    [attr.width]="imagen.ancho"
+                    [attr.height]="imagen.alto"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 } @else {
                   <div class="sin-foto">Foto de kickboxing pendiente</div>
                 }
                 @if (nota.maki) {
                   <img
                     class="maki"
-                    src="assets/media/escaparate/maki-saludar-3d.webp"
+                    src="assets/media/escaparate/maki-saludar-3d-240.webp"
+                    srcset="assets/media/escaparate/maki-saludar-3d-160.webp 160w, assets/media/escaparate/maki-saludar-3d-240.webp 240w"
+                    sizes="(min-width: 760px) 104px, 76px"
                     alt="Maki, la mascota de Moi's Kim Do"
                     width="512"
                     height="512"
                     loading="lazy"
+                    decoding="async"
                   />
                 }
               </div>

@@ -86,11 +86,13 @@ describe('EscaparateNoEncontradaComponent (404 de la web de Moiskimdo)', () => {
 
     it('Maki buscando, decorativa, sin mover el layout', () => {
       const maki = el().querySelector<HTMLImageElement>('app-escaparate-hoja img.maki-buscar')!;
-      expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-buscar-3d.webp');
+      expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-buscar-3d-240.webp');
+      expect(maki.getAttribute('srcset')).toContain('assets/media/escaparate/maki-buscar-3d-400.webp 400w');
       expect(maki.getAttribute('alt')).toBe('');
       expect(maki.getAttribute('width')).toBe('512');
       expect(maki.getAttribute('height')).toBe('512');
-      expect(maki.getAttribute('loading')).toBe('lazy');
+      // Se ve sin bajar: sin carga diferida.
+      expect(maki.getAttribute('loading')).toBeNull();
       expect(el().querySelector('.pendiente')).toBeNull();
     });
 

@@ -8,6 +8,8 @@ export type { ClaveDisciplina, PreguntaFrecuente } from './preguntas-disciplinas
 /** Foto real de la escuela (`src/assets/media`), con sus medidas para reservar el hueco. */
 export interface FotoDisciplina {
   readonly src: string;
+  /** Variantes por ancho (`<nombre>-<ancho>.webp`); sin ella, solo `src`. El `sizes` lo pone la plantilla. */
+  readonly srcset?: string;
   readonly alt: string;
   readonly ancho: number;
   readonly alto: number;
@@ -97,6 +99,15 @@ export interface Disciplina {
 
 const MEDIA = 'assets/media/';
 
+/** `srcset` de las variantes reducidas `<nombre>-<ancho>.webp` de una foto de `assets/media`. */
+const variantes = (nombre: string, anchos: readonly number[]): string =>
+  anchos.map((a) => `${MEDIA}${nombre}-${a}.webp ${a}w`).join(', ');
+
+/** Anchos de las fotos de cabeza: se ven a 500 px como mucho (hasta 960 px en pantallas 2x). */
+const ANCHOS_CABEZA = [480, 720, 960] as const;
+/** Anchos de las fotos del tablón: se ven a 360 px como mucho. */
+const ANCHOS_TABLON = [360, 720] as const;
+
 /**
  * Las cinco páginas de disciplina de la web de Moiskimdo (boceto aprobado «fase2-bloque2»; Acondicionamiento físico,
  * «fase2-acondicionamiento»): una sola plantilla
@@ -116,7 +127,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     tituloLargo: false,
     entrada: "Disciplina y técnica. Clases para todas las edades en Club Moi's Kim Do.",
     foto: {
-      src: MEDIA + 'taekwondo_banner.webp',
+      src: MEDIA + 'taekwondo_banner-720.webp',
+      srcset: variantes('taekwondo_banner', ANCHOS_CABEZA),
       alt: "Alumnos y alumnas de taekwondo de Moi's Kim Do en el tatami de Umbrete",
       ancho: 3699,
       alto: 2252,
@@ -186,7 +198,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     tituloLargo: false,
     entrada: "Cardio y técnica. Entrena con seguridad en Club Moi's Kim Do.",
     foto: {
-      src: MEDIA + 'kickboxing_grupo.webp',
+      src: MEDIA + 'kickboxing_grupo-720.webp',
+      srcset: variantes('kickboxing_grupo', ANCHOS_CABEZA),
       alt: "Grupo de kickboxing light de Moi's Kim Do con guantes y protecciones en el tatami de Umbrete",
       ancho: 1280,
       alto: 960,
@@ -229,12 +242,19 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     // Las de la página vieja, hasta que llegue una buena de kickboxing.
     fotos: [
       {
-        src: MEDIA + 'principiante_vs_avanzado.webp',
+        src: MEDIA + 'principiante_vs_avanzado-360.webp',
+        srcset: variantes('principiante_vs_avanzado', ANCHOS_TABLON),
         alt: 'Clase de kickboxing en Umbrete para todos los niveles',
         ancho: 1533,
         alto: 1006,
       },
-      { src: MEDIA + 'enfrentamiento.webp', alt: 'Entrenamiento de kickboxing light en Umbrete', ancho: 1920, alto: 1080 },
+      {
+        src: MEDIA + 'enfrentamiento-360.webp',
+        srcset: variantes('enfrentamiento', ANCHOS_TABLON),
+        alt: 'Entrenamiento de kickboxing light en Umbrete',
+        ancho: 1920,
+        alto: 1080,
+      },
       { src: MEDIA + 'carretilla_flexion.webp', alt: 'Trabajo de fuerza en kickboxing light en Umbrete', ancho: 606, alto: 709 },
     ],
     preguntas: PREGUNTAS_DISCIPLINA.kickboxing,
@@ -249,7 +269,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     tituloLargo: false,
     entrada: "Postura y movilidad. Clases guiadas para todos los niveles en Club Moi's Kim Do.",
     foto: {
-      src: MEDIA + 'pilates_clase_fitball.webp',
+      src: MEDIA + 'pilates_clase_fitball-720.webp',
+      srcset: variantes('pilates_clase_fitball', ANCHOS_CABEZA),
       alt: 'Clase de pilates de pie con fitballs en el tatami: varias alumnas hacen ejercicios en la sala',
       ancho: 1280,
       alto: 960,
@@ -322,7 +343,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     tituloLargo: false,
     entrada: "Seguridad y confianza. Clases prácticas en Club Moi's Kim Do, en Umbrete y el Aljarafe.",
     foto: {
-      src: MEDIA + 'dp_grupo.webp',
+      src: MEDIA + 'dp_grupo-720.webp',
+      srcset: variantes('dp_grupo', ANCHOS_CABEZA),
       alt: 'Grupo de mujeres en una clase de defensa personal con el maestro',
       ancho: 2800,
       alto: 2100,
@@ -363,15 +385,23 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       },
     ],
     fotos: [
-      { src: MEDIA + 'dp_patada.webp', alt: 'Entrenamiento de defensa personal femenina en Umbrete', ancho: 4000, alto: 3000 },
       {
-        src: MEDIA + 'dp_agarre.webp',
+        src: MEDIA + 'dp_patada-360.webp',
+        srcset: variantes('dp_patada', ANCHOS_TABLON),
+        alt: 'Entrenamiento de defensa personal femenina en Umbrete',
+        ancho: 4000,
+        alto: 3000,
+      },
+      {
+        src: MEDIA + 'dp_agarre-360.webp',
+        srcset: variantes('dp_agarre', ANCHOS_TABLON),
         alt: 'Entrenamiento personalizado de defensa personal femenina en Umbrete',
         ancho: 3042,
         alto: 2160,
       },
       {
-        src: MEDIA + 'defensa_personal_banner.webp',
+        src: MEDIA + 'defensa_personal_banner-360.webp',
+        srcset: variantes('defensa_personal_banner', ANCHOS_TABLON),
         alt: "Grupo de defensa personal femenina de Moi's Kim Do en el tatami de Umbrete",
         ancho: 3866,
         alto: 2252,
@@ -390,7 +420,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     tituloLargo: true,
     entrada: "Fuerza, resistencia y movilidad. Niños, jóvenes y adultos entrenan juntos en Club Moi's Kim Do.",
     foto: {
-      src: MEDIA + 'acondicionamiento_banner.webp',
+      src: MEDIA + 'acondicionamiento_banner-720.webp',
+      srcset: variantes('acondicionamiento_banner', ANCHOS_CABEZA),
       alt: "Grupo de acondicionamiento físico de Moi's Kim Do, niños, jóvenes y adultos, en el tatami de Umbrete",
       ancho: 1280,
       alto: 960,
@@ -457,7 +488,9 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     // Fotogramas de los vídeos de clase, recortados a 4:3.
     fotos: [
       {
-        src: MEDIA + 'acondicionamiento_1.webp',
+        src: MEDIA + 'acondicionamiento_1-360.webp',
+        // El original (720 px) ya es la variante grande.
+        srcset: `${variantes('acondicionamiento_1', [240, 360])}, ${MEDIA}acondicionamiento_1.webp 720w`,
         alt: 'Alumnos haciendo planchas laterales con el brazo arriba mientras el profesor los corrige',
         ancho: 720,
         alto: 540,
@@ -469,7 +502,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
         alto: 540,
       },
       {
-        src: MEDIA + 'acondicionamiento_3.webp',
+        src: MEDIA + 'acondicionamiento_3-360.webp',
+        srcset: variantes('acondicionamiento_3', ANCHOS_TABLON),
         alt: "Alumno en plancha lateral con el brazo arriba en el tatami de Moi's Kim Do",
         ancho: 960,
         alto: 720,

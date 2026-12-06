@@ -60,7 +60,7 @@ describe('EscaparateAvisoCookiesComponent (aviso de cookies de la web de Moiskim
   it('chincheta y Maki decorativas; Maki es la del cierre', () => {
     expect(aviso().querySelector('.chincheta')!.getAttribute('aria-hidden')).toBe('true');
     const maki = aviso().querySelector<HTMLImageElement>('img.maki-aviso')!;
-    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-invitar-3d.webp');
+    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-invitar-3d-240.webp');
     expect(maki.getAttribute('alt')).toBe('');
     expect(maki.getAttribute('width')).toBe('512');
     expect(maki.getAttribute('height')).toBe('512');

@@ -73,7 +73,13 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(texto('h1')).toBe('Kickboxing Light en Umbrete, Aljarafe');
       expect(texto('.entrada')).toBe("Cardio y técnica. Entrena con seguridad en Club Moi's Kim Do.");
       const img = el().querySelector<HTMLImageElement>('.foto-cabeza img')!;
-      expect(img.getAttribute('src')).toBe('assets/media/kickboxing_grupo.webp');
+      expect(img.getAttribute('src')).toBe('assets/media/kickboxing_grupo-720.webp');
+      expect(img.getAttribute('srcset')).toBe(
+        'assets/media/kickboxing_grupo-480.webp 480w, assets/media/kickboxing_grupo-720.webp 720w, ' +
+          'assets/media/kickboxing_grupo-960.webp 960w',
+      );
+      expect(img.getAttribute('sizes')).toBe('(min-width: 960px) 460px, min(500px, calc(100vw - 75px))');
+      expect(img.getAttribute('fetchpriority')).toBe('high');
       expect(img.getAttribute('width')).toBe('1280');
       expect(img.getAttribute('height')).toBe('960');
       expect(img.getAttribute('loading')).toBeNull();
@@ -227,7 +233,7 @@ describe('EscaparateDisciplinaComponent', () => {
         expect(texto('h1')).toBe('Acondicionamiento físico en Umbrete');
         expect(el().querySelector('.cabeza')!.classList).toContain('titulo-palabra');
         expect(el().querySelector('.foto-cabeza img')!.getAttribute('src')).toBe(
-          'assets/media/acondicionamiento_banner.webp',
+          'assets/media/acondicionamiento_banner-720.webp',
         );
         expect(texto('.foto-cabeza figcaption')).toBe('Todas las edades, en el mismo tatami');
       });
@@ -316,10 +322,17 @@ describe('EscaparateDisciplinaComponent', () => {
 
       it('tres fotos en el tablón, siete preguntas y las otras cuatro clases', () => {
         expect(todos('.tablon-fotos img').map((i) => i.getAttribute('src'))).toEqual([
-          'assets/media/acondicionamiento_1.webp',
+          'assets/media/acondicionamiento_1-360.webp',
           'assets/media/acondicionamiento_2.webp',
-          'assets/media/acondicionamiento_3.webp',
+          'assets/media/acondicionamiento_3-360.webp',
         ]);
+        // La foto sin variantes va sin srcset ni sizes; la última, impar, ocupa todo el ancho en el móvil.
+        expect(todos('.tablon-fotos img').map((i) => i.getAttribute('sizes'))).toEqual([
+          '(min-width: 760px) min(360px, calc(33.3vw - 60px)), calc(50vw - 52px)',
+          null,
+          '(min-width: 760px) min(360px, calc(33.3vw - 60px)), calc(100vw - 75px)',
+        ]);
+        expect(todos('.tablon-fotos img')[1].getAttribute('srcset')).toBeNull();
         expect(todos('.preguntas details').length).toBe(7);
         expect(todos('.otras a').map((a) => a.getAttribute('href'))).toEqual([
           '/taekwondo',

@@ -86,6 +86,16 @@ export class EscaparateDisciplinaComponent {
   readonly contacto: ContactoPagina;
   readonly telefono: Telefono;
 
+  /**
+   * Ancho al que se ve la foto de cabeza (medido): a lo ancho de la página menos márgenes y marco, con tope de 500 px;
+   * en escritorio, en su columna, unos 460 px.
+   */
+  readonly sizesCabeza = '(min-width: 960px) 460px, min(500px, calc(100vw - 75px))';
+  /** Fotos del tablón: dos columnas en el móvil y tres desde tableta, con tope de 360 px. */
+  readonly sizesTablon = '(min-width: 760px) min(360px, calc(33.3vw - 60px)), calc(50vw - 52px)';
+  /** La última foto impar del tablón ocupa todo el ancho en el móvil. */
+  readonly sizesTablonAncha = '(min-width: 760px) min(360px, calc(33.3vw - 60px)), calc(100vw - 75px)';
+
   readonly rutaReserva = RUTA_RESERVA;
   readonly fragmentoReserva = FRAGMENTO_RESERVA;
   /** La reserva de la home con la clase de esta disciplina ya elegida (Taekwondo, sin elegir: hay dos). */

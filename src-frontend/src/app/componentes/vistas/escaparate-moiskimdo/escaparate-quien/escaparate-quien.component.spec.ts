@@ -32,7 +32,9 @@ describe('EscaparateQuienComponent', () => {
     expect(verTodas()).toBeUndefined();
     expect(raiz.textContent).not.toContain('Foto de kickboxing pendiente');
     const kick = notas()[2].querySelector<HTMLImageElement>('.foto-nota img')!;
-    expect(kick.getAttribute('src')).toBe('assets/media/kickboxing_quien_viene.webp');
+    expect(kick.getAttribute('src')).toBe('assets/media/kickboxing_quien_viene-240.webp');
+    expect(kick.getAttribute('srcset')).toContain('assets/media/kickboxing_quien_viene-720.webp 720w');
+    expect(kick.getAttribute('sizes')).toBeTruthy();
     expect(kick.getAttribute('width')).toBe('1280');
     expect(kick.getAttribute('height')).toBe('960');
     expect(kick.alt).toContain('kickboxing');
@@ -101,7 +103,8 @@ describe('EscaparateQuienComponent', () => {
     expect(nota.querySelector('h3')?.textContent).toBe('Acondicionamiento físico');
     expect(nota.querySelector('.edad')?.textContent).toBe('todas las edades');
     const foto = nota.querySelector<HTMLImageElement>('.foto-nota img')!;
-    expect(foto.getAttribute('src')).toBe('assets/media/acondicionamiento_1.webp');
+    expect(foto.getAttribute('src')).toBe('assets/media/acondicionamiento_1-240.webp');
+    expect(foto.getAttribute('srcset')).toContain('assets/media/acondicionamiento_1.webp 720w');
     expect(foto.getAttribute('width')).toBe('720');
     expect(foto.getAttribute('height')).toBe('540');
     expect(foto.alt.length).toBeGreaterThan(20);

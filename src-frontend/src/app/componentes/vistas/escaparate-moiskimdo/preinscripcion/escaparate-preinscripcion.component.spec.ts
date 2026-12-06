@@ -896,7 +896,8 @@ describe('EscaparatePreinscripcionComponent', () => {
       pintar();
       expect(q('.resultado')!.closest('app-escaparate-hoja')!.classList).toContain('cuelga');
       const maki = q<HTMLImageElement>('.resultado img.maki-salta')!;
-      expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-celebrar-3d.webp');
+      expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-celebrar-3d-240.webp');
+      expect(maki.getAttribute('sizes')).toBe('80px');
       expect(maki.getAttribute('loading')).toBe('lazy');
       expect(maki.getAttribute('width')).toBe('512');
       expect(maki.getAttribute('height')).toBe('512');

@@ -65,7 +65,11 @@ describe('EscaparateWhatsappComponent (botón flotante de WhatsApp del escritori
 
   it('Maki asoma detrás, decorativo (alt vacío) y es la imagen del aviso de cookies', () => {
     const maki = flotante()!.querySelector<HTMLImageElement>('img.maki')!;
-    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-invitar-3d.webp');
+    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-invitar-3d-240.webp');
+    expect(maki.getAttribute('srcset')).toContain('assets/media/escaparate/maki-invitar-3d-160.webp 160w');
+    expect(maki.getAttribute('sizes')).toBe('104px');
+    // Fijo en pantalla: en escritorio queda sobre el pliegue, así que no espera a la carga diferida.
+    expect(maki.getAttribute('loading')).toBeNull();
     expect(maki.getAttribute('alt')).toBe('');
   });
 

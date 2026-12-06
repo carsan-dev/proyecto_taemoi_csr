@@ -52,7 +52,11 @@ describe('EscaparateIntroComponent', () => {
     expect(intro).not.toBeNull();
     expect(intro!.getAttribute('aria-hidden')).toBe('true');
     const maki = intro!.querySelector('img') as HTMLImageElement;
-    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-saludar-3d.webp');
+    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-saludar-3d-240.webp');
+    // Es el LCP de la home en el móvil.
+    expect(maki.getAttribute('fetchpriority')).toBe('high');
+    expect(maki.getAttribute('loading')).toBeNull();
+    expect(maki.getAttribute('sizes')).toBe('clamp(132px, 16vw, 196px)');
     expect(maki.getAttribute('alt')).toBe('');
     expect(intro!.querySelector('.hola')!.textContent!.trim()).toBe('¡Hola!');
     expect(intro!.querySelector('.nombre-intro')!.textContent!.trim()).toBe("Moi's Kim Do");

@@ -14,6 +14,8 @@
     <span class="chincheta" aria-hidden="true"></span>
     <img
       [src]="d.foto.src"
+      [attr.srcset]="d.foto.srcset ?? null"
+      [attr.sizes]="d.foto.srcset ? sizesCabeza : null"
       [alt]="d.foto.alt"
       [attr.width]="d.foto.ancho"
       [attr.height]="d.foto.alto"
@@ -231,7 +233,16 @@
       @for (f of d.fotos; track f.src) {
         <figure class="foto sin-pie">
           <span class="chincheta" aria-hidden="true"></span>
-          <img [src]="f.src" [alt]="f.alt" [attr.width]="f.ancho" [attr.height]="f.alto" loading="lazy" decoding="async" />
+          <img
+            [src]="f.src"
+            [attr.srcset]="f.srcset ?? null"
+            [attr.sizes]="f.srcset ? ($last && $count % 2 === 1 ? sizesTablonAncha : sizesTablon) : null"
+            [alt]="f.alt"
+            [attr.width]="f.ancho"
+            [attr.height]="f.alto"
+            loading="lazy"
+            decoding="async"
+          />
         </figure>
       }
     </div>

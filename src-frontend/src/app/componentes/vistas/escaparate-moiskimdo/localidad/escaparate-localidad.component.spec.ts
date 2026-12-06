@@ -192,7 +192,8 @@ describe('EscaparateLocalidadComponent', () => {
       ]);
       expect(el().querySelector('iframe')).toBeNull();
       const foto = el().querySelector<HTMLImageElement>('.foto img')!;
-      expect(foto.getAttribute('src')).toBe('assets/media/fachada_escuela.webp');
+      expect(foto.getAttribute('src')).toBe('assets/media/fachada_escuela-720.webp');
+      expect(foto.getAttribute('srcset')).toContain('assets/media/fachada_escuela-1280.webp 1280w');
       expect(foto.alt).toBe("Fachada de la escuela Moi's Kim Do en Umbrete");
       expect(todos('.llegar li').map((li) => limpio(li.querySelector('b')))).toEqual(['En coche', 'Aparcar']);
     });

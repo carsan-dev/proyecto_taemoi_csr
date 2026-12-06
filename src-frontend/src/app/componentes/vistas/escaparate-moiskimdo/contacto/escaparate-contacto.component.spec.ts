@@ -74,12 +74,14 @@ describe('EscaparateContactoComponent', () => {
       expect(todos('.hoja-h2').map(texto)).toEqual(['Cómo llegar', 'Llama o escribe', 'Escríbenos un mensaje']);
     });
 
-    it('foto de la fachada con medidas, carga diferida y texto alternativo; sin mapa incrustado', () => {
+    it('foto de la fachada con medidas, variantes por ancho y texto alternativo; sin mapa incrustado', () => {
       const img = q<HTMLImageElement>('.foto img')!;
       expect(img.getAttribute('src')).toMatch(/\.webp$/);
       expect(img.getAttribute('width')).toBeTruthy();
       expect(img.getAttribute('height')).toBeTruthy();
-      expect(img.getAttribute('loading')).toBe('lazy');
+      // Se ve sin bajar (en el móvil y en escritorio): sin carga diferida.
+      expect(img.getAttribute('loading')).toBeNull();
+      expect(img.getAttribute('srcset')).toContain('assets/media/fachada_escuela-480.webp 480w');
       expect(img.alt).toBe("Fachada de la escuela Moi's Kim Do");
       expect(q('iframe')).toBeNull();
       const mapa = q<HTMLAnchorElement>('a.mapa')!;
