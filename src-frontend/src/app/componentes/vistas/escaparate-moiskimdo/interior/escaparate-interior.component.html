@@ -7,7 +7,7 @@
           <ng-content select="[antesTitulo]" />
           @if (titulo()) {
             <!-- Revelado por palabras (boceto «fase2-texto-animado»): cada una sale de su máscara la primera vez que se ve. -->
-            <h1 class="titulo revela-palabras" [id]="idTitulo()" [attr.aria-label]="titulo()" escaparateAlVer>
+            <h1 class="titulo revela-palabras" [id]="idTitulo()" [attr.aria-label]="titulo()" escaparateAlVer (visto)="alVerTitulo()">
               @for (p of palabrasTitulo(); track $index) {<span class="mascara" aria-hidden="true"><span class="trozo" [style.--i]="$index">{{ p }}</span></span>@if (!$last) {{{ ' ' }}}}
             </h1>
           }

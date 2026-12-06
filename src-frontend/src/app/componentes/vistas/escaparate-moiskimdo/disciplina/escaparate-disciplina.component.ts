@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  NgZone,
   computed,
   inject,
   signal,
@@ -23,6 +24,7 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
+import { FinDeEntrada } from '../interior/fin-de-entrada';
 import { Tarifa, importeVariante, precioTexto, tarifaDe } from '../tarifas/tarifas';
 import { IconoWhatsappComponent } from '../whatsapp/icono-whatsapp.component';
 import { ContactoPagina, Telefono, contactoDeDisciplina, enlaceWhatsApp, mensajeWhatsAppDeporte } from '../contacto/datos-contacto';
@@ -67,11 +69,16 @@ interface OtraDisciplina {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-disciplina.component.html',
   styleUrl: './escaparate-disciplina.component.scss',
+  // La misma que usa el marco: el horario se pinta al acabar la entrada de la cabecera.
+  providers: [FinDeEntrada],
 })
 export class EscaparateDisciplinaComponent {
   private readonly endpoints = inject(EndpointsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly zone = inject(NgZone);
+  private readonly finDeEntrada = inject(FinDeEntrada);
   private carga?: Subscription;
+  private cancelarPintado: () => void = () => undefined;
   private readonly cuando = viewChild<ElementRef<HTMLElement>>('cuando');
 
   readonly d: Disciplina;
@@ -153,6 +160,7 @@ export class EscaparateDisciplinaComponent {
     this.mensajeWhatsApp = mensajeWhatsAppDeporte(this.principal.nombre);
     this.whatsapp = enlaceWhatsApp(this.mensajeWhatsApp, this.contacto.whatsapp);
     this.cargar();
+    this.destroyRef.onDestroy(() => this.cancelarPintado());
   }
 
   /** «Volver a intentar»: el botón desaparece al recargar; el foco pasa al bloque de «Cuándo». */
@@ -163,6 +171,7 @@ export class EscaparateDisciplinaComponent {
 
   cargar(): void {
     this.carga?.unsubscribe();
+    this.cancelarPintado();
     this.estado.set('cargando');
     // Como Horarios: frescos y sin el diálogo de error del interceptor (el fallo se pinta aquí).
     this.carga = this.endpoints
@@ -172,11 +181,24 @@ export class EscaparateDisciplinaComponent {
         next: (turnos: TurnoApi[]) => {
           // Aquí no se pintan plazas: el límite común no hace falta.
           // Con el horario fijo de Acondicionamiento físico mientras su grupo no esté en la base.
-          this.turnos.set(prepararTurnos(conHorarioFijo(Array.isArray(turnos) ? turnos : []), 0));
-          this.estado.set('listo');
+          const listos = prepararTurnos(conHorarioFijo(Array.isArray(turnos) ? turnos : []), 0);
+          this.pintar(() => {
+            this.turnos.set(listos);
+            this.estado.set('listo');
+          });
         },
-        error: () => this.estado.set('error'),
+        error: () => this.pintar(() => this.estado.set('error')),
       });
+  }
+
+  /**
+   * Pinta el resultado de la carga al acabar la entrada de la cabecera: pintar el horario es una tarea larga del hilo
+   * principal que, en plena entrada, da un tirón a la entradilla. Mientras, el esqueleto guarda el sitio (el bloque cae
+   * al borde de la primera pantalla en escritorio y fuera en el móvil: sin saltos). Con menos movimiento, al momento.
+   */
+  private pintar(fn: () => void): void {
+    this.cancelarPintado();
+    this.cancelarPintado = this.finDeEntrada.cuandoTermine(() => this.zone.run(fn));
   }
 
   /** «desde 13 años» → «Desde 13 años» (etiqueta de «Cuánto» cuando hay varias filas). */

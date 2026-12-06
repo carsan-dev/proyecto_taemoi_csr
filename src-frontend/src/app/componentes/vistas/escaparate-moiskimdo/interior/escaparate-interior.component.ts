@@ -23,6 +23,7 @@ import { EscaparateWhatsappComponent } from '../whatsapp/escaparate-whatsapp.com
 import { UMBRAL_SCROLL_WHATSAPP } from '../whatsapp/escaparate-whatsapp.component';
 import { EnlaceCierre, EscaparateCierreComponent, GemeloCierre } from './escaparate-cierre.component';
 import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
+import { FinDeEntrada } from './fin-de-entrada';
 
 /** Hojas que se cuelgan al llegar a la página (boceto «fase2-movimiento», pieza 1): el resto aparece sin más. */
 export const HOJAS_QUE_SE_CUELGAN = 3;
@@ -54,7 +55,11 @@ export const HOJAS_QUE_SE_CUELGAN = 3;
     EscaparateWhatsappComponent,
     AlVerDirective,
   ],
-  providers: [{ provide: EscaparateReservaService, useClass: EscaparateReservaInteriorService }],
+  providers: [
+    { provide: EscaparateReservaService, useClass: EscaparateReservaInteriorService },
+    // La de la página si la provee (para aplazar lo suyo hasta el mismo momento); si no, una propia.
+    { provide: FinDeEntrada, useFactory: () => inject(FinDeEntrada, { skipSelf: true, optional: true }) ?? new FinDeEntrada() },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-interior.component.html',
   styleUrl: './escaparate-interior.component.scss',
@@ -62,6 +67,7 @@ export const HOJAS_QUE_SE_CUELGAN = 3;
 export class EscaparateInteriorComponent {
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly finDeEntrada = inject(FinDeEntrada);
 
   /** El h1 visible (corto). */
   readonly titulo = input.required<string>();
@@ -132,6 +138,11 @@ export class EscaparateInteriorComponent {
     });
   }
 
+  /** El h1 se ha visto y empieza su entrada (con menos movimiento no se llama). */
+  alVerTitulo(): void {
+    this.zone.runOutsideAngular(() => this.finDeEntrada.empieza());
+  }
+
   /**
    * Turno de una hoja que se pinta con la página para colgarse (pieza 1): 0, 1 y 2 para las tres primeras; `null` para
    * las demás y para las que llegan después (al filtrar o al enviar un formulario no se cuelga nada).
@@ -145,7 +156,9 @@ export class EscaparateInteriorComponent {
 
   /**
    * Barra fija del móvil (pieza 8): sale cuando ya se ha bajado una pantalla y se aparta al llegar al pie. Fuera de la
-   * zona: solo se vuelve a ella cuando la barra cambia.
+   * zona: solo se vuelve a ella cuando la barra cambia. Se mide al llegar, antes de que empiece la entrada de la
+   * cabecera, y luego al principio de un fotograma (`requestAnimationFrame`). Lo que avisa el pie durante la entrada se
+   * mide al acabar ella: leer `scrollY` desde su aviso obligaba a maquetar la página entera en plena animación.
    */
   private vigilarBarra(): void {
     const medir = () => {
@@ -158,6 +171,8 @@ export class EscaparateInteriorComponent {
         });
       }
     };
+    /** La entrada de la cabecera ha acabado (hasta entonces el aviso del pie solo apunta si se ve). */
+    let lista = false;
     const alMover = () => {
       if (this.pendiente) {
         return;
@@ -174,7 +189,9 @@ export class EscaparateInteriorComponent {
       if (pie && typeof IntersectionObserver !== 'undefined') {
         const observador = new IntersectionObserver(([e]) => {
           this.pieVisible = e.isIntersecting;
-          medir();
+          if (lista) {
+            alMover();
+          }
         });
         observador.observe(pie.nativeElement);
         this.destroyRef.onDestroy(() => observador.disconnect());
@@ -192,5 +209,14 @@ export class EscaparateInteriorComponent {
     });
     this.destroyRef.onDestroy(() => globalThis.removeEventListener('scroll', alMover));
     medir();
+    // Con menos movimiento la entrada ya ha terminado: el pie se atiende desde el principio.
+    this.destroyRef.onDestroy(
+      this.finDeEntrada.cuandoTermine(() => {
+        if (!lista) {
+          lista = true;
+          alMover();
+        }
+      })
+    );
   }
 }

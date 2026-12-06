@@ -1,11 +1,14 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { TurnoApi } from '../horarios/turnos-horario';
+import { DURACION_ENTRADA_MS, ESPERA_MAXIMA_ENTRADA_MS, OPCIONES_FIN_DE_ENTRADA, OpcionesFinDeEntrada } from '../interior/fin-de-entrada';
 import { ClaveDisciplina, DISCIPLINAS } from './disciplinas';
 import { DATO_DISCIPLINA, EscaparateDisciplinaComponent } from './escaparate-disciplina.component';
+import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
+import { By } from '@angular/platform-browser';
 
 const t = (dia: string, inicio: string, fin: string, tipoGrupo: string): TurnoApi => ({
   diaSemana: dia,
@@ -37,11 +40,13 @@ describe('EscaparateDisciplinaComponent', () => {
   const texto = (sel: string) => limpio(el().querySelector(sel));
   const enlace = (texto: string) => todos('a').find((a) => limpio(a) === texto) as HTMLAnchorElement;
 
-  function crear(clave: ClaveDisciplina | string): void {
+  /** Por defecto, como con menos movimiento: sin entrada animada que esperar, los turnos se pintan al llegar. */
+  function crear(clave: ClaveDisciplina | string, entrada: OpcionesFinDeEntrada = { reducido: true }): void {
     obtenerTurnosDTO = jasmine.createSpy('obtenerTurnosDTO').and.callFake(() => turnos$());
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: OPCIONES_FIN_DE_ENTRADA, useValue: entrada },
         { provide: EndpointsService, useValue: { obtenerTurnosDTO } },
         { provide: ActivatedRoute, useValue: { snapshot: { data: { [DATO_DISCIPLINA]: clave } } } },
       ],
@@ -381,6 +386,36 @@ describe('EscaparateDisciplinaComponent', () => {
     expect(el().querySelector('.fallo')).toBeNull();
     expect(cuando()).toEqual(['Lunes 20:15 – 21:15', 'Miércoles 20:00 – 21:00']);
     expect(document.activeElement).toBe(el().querySelector('.col-cuando'));
+  });
+
+  describe('con movimiento: la entrada de la cabecera va primero', () => {
+    it('los turnos que llegan durante la entrada esperan a que acabe, con el esqueleto guardando el sitio', fakeAsync(() => {
+      turnos$ = () => of(TURNOS);
+      crear('kickboxing', {});
+      expect(el().querySelector('.col-cuando .esqueleto')).withContext('durante la entrada').not.toBeNull();
+      expect(cuando()).toEqual([]);
+      tick(ESPERA_MAXIMA_ENTRADA_MS);
+      fixture.detectChanges();
+      expect(el().querySelector('.col-cuando .esqueleto')).toBeNull();
+      expect(cuando()).toEqual(['Lunes 20:15 – 21:15', 'Miércoles 20:00 – 21:00']);
+      flush();
+    }));
+
+    it('la entrada acaba a los DURACION_ENTRADA_MS de verse el h1; lo que llega después se pinta al momento', fakeAsync(() => {
+      const turnos = new Subject<TurnoApi[]>();
+      turnos$ = () => turnos;
+      crear('kickboxing', {});
+      const interior = fixture.debugElement.query(By.directive(EscaparateInteriorComponent)).componentInstance as EscaparateInteriorComponent;
+      interior.alVerTitulo();
+      tick(DURACION_ENTRADA_MS - 1);
+      turnos.next(TURNOS);
+      fixture.detectChanges();
+      expect(cuando()).withContext('aún en la entrada').toEqual([]);
+      tick(1);
+      fixture.detectChanges();
+      expect(cuando()).toEqual(['Lunes 20:15 – 21:15', 'Miércoles 20:00 – 21:00']);
+      flush();
+    }));
   });
 
   it('sin turnos de ese deporte: lo dice como Horarios', () => {
