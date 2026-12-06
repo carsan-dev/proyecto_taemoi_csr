@@ -668,6 +668,7 @@ export class VistaPrincipalUserComponent implements OnInit, OnDestroy {
     if (deporte.includes('kickboxing')) return 'Kickboxing';
     if (deporte.includes('pilates')) return 'Pilates';
     if (deporte.includes('defensa personal')) return 'Defensa Personal Femenina';
+    if (deporte.includes('acondicion')) return 'Acondicionamiento físico';
     return 'Otro';
   }
 

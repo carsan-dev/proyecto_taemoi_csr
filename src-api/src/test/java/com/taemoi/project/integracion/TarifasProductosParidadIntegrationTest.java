@@ -214,24 +214,51 @@ class TarifasProductosParidadIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	/**
+	 * Tarifas de acondicionamiento físico que añade V32_13 (no existían en TarifaConfig): código -> importe, en el orden
+	 * de tarifa.orden, detrás de las diez heredadas.
+	 */
+	private static final Map<String, String> ACONDICIONAMIENTO_V32_13 = new LinkedHashMap<>();
+
+	static {
+		ACONDICIONAMIENTO_V32_13.put("ACONDICIONAMIENTO_1_DIA", "25.00");
+		ACONDICIONAMIENTO_V32_13.put("ACONDICIONAMIENTO_2_DIAS", "40.00");
+		ACONDICIONAMIENTO_V32_13.put("ACONDICIONAMIENTO_1_DIA_OTRO", "20.00");
+		ACONDICIONAMIENTO_V32_13.put("ACONDICIONAMIENTO_2_DIAS_OTRO", "30.00");
+	}
+
+	/**
 	 * Mismas tarifas e importes que TarifaConfig (con la subida de V32_10); desde V30, en el orden de tarifa.orden (el de
-	 * crear-alumno).
+	 * crear-alumno). Detrás, las cuatro de acondicionamiento físico de V32_13, con sus importes literales.
 	 */
 	@Test
 	void listado_igualQueObtenerTodasLasCuantias_enElOrdenDeV30() {
 		TenantContext.ejecutarCon(ORG_TAEMOI, () -> {
 			Map<TipoTarifa, Double> legado = tarifaConfig.obtenerTodasLasCuantias();
-			List<Tarifa> nuevas = tarifas.listarActivas();
+			List<Tarifa> todas = tarifas.listarActivas();
+			List<String> heredadas = List.of("ADULTO", "ADULTO_GRUPO", "FAMILIAR", "INFANTIL", "INFANTIL_GRUPO",
+					"HERMANOS", "PADRES_HIJOS", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA");
+			List<String> esperadas = new ArrayList<>(heredadas);
+			esperadas.addAll(ACONDICIONAMIENTO_V32_13.keySet());
+			assertEquals(esperadas, todas.stream().map(Tarifa::getCodigo).toList());
+
+			List<Tarifa> nuevas = todas.subList(0, heredadas.size());
 			assertEquals(java.util.Set.copyOf(legado.keySet().stream().map(Enum::name).toList()),
 					java.util.Set.copyOf(nuevas.stream().map(Tarifa::getCodigo).toList()));
-			assertEquals(List.of("ADULTO", "ADULTO_GRUPO", "FAMILIAR", "INFANTIL", "INFANTIL_GRUPO", "HERMANOS",
-					"PADRES_HIJOS", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA"),
-					nuevas.stream().map(Tarifa::getCodigo).toList());
 			assertEquals(nuevas.size(), legado.size());
 			for (Tarifa t : nuevas) {
 				TipoTarifa tipo = TipoTarifa.valueOf(t.getCodigo());
 				igualImporte(trasV32_10(tipo, legado.get(tipo)), t.getImporte(), t.getCodigo());
 				assertTrue(tarifaConfig.tieneCuantiaDefinida(TipoTarifa.valueOf(t.getCodigo())));
+			}
+
+			for (Tarifa t : todas.subList(heredadas.size(), todas.size())) {
+				assertEquals(new BigDecimal(ACONDICIONAMIENTO_V32_13.get(t.getCodigo())), t.getImporte(), t.getCodigo());
+				assertNull(t.getImporteAdulto(), t.getCodigo());
+				assertNull(t.getImporteMenor(), t.getCodigo());
+				assertTrue(tarifas.admiteDisciplina(t.getCodigo(), "ACONDICIONAMIENTO"), t.getCodigo());
+				assertFalse(tarifas.admiteDisciplina(t.getCodigo(), "PILATES"), t.getCodigo());
+				assertThrows(IllegalArgumentException.class, () -> TipoTarifa.valueOf(t.getCodigo()),
+						"no es del enum heredado: " + t.getCodigo());
 			}
 		});
 	}

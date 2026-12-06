@@ -809,6 +809,56 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 		assertEquals("El grado no es válido para Kickboxing.", error.getMessage());
 	}
 
+	/**
+	 * V32_13: ACONDICIONAMIENTO tiene plantilla activa (la configuración pública responde) y finalizar su preinscripción
+	 * con una de sus tarifas crea la inscripción sin grado, con esa tarifa y su cuantía. Una tarifa de otra disciplina
+	 * no vale para ella, ni la suya para PILATES.
+	 */
+	@Test
+	void finalizarPreinscripcionDeAcondicionamiento_aceptaSuTarifa_yRechazaLaDeOtraDisciplina() {
+		Map<String, Object> configuracion = TenantContext.calcularCon(ORG_TAEMOI,
+				() -> preinscripcionService.configuracion("ACONDICIONAMIENTO"));
+		assertEquals(1, configuracion.get("version"));
+
+		String referencia = preinscripcionPendiente("ACONDICIONAMIENTO", "Acondicionamiento preinscripcion");
+		var datos = new FinalizarPreinscripcionRequest.DatosAltaDeporte("ACONDICIONAMIENTO_1_DIA_OTRO", 20.0,
+				RolFamiliar.NINGUNO, null, null, null);
+		TenantContext.ejecutarCon(ORG_TAEMOI, () -> preinscripcionService.finalizar(referencia, new FinalizarPreinscripcionRequest(
+				FinalizarPreinscripcionRequest.AccionAlumno.CREAR_NUEVO, null, Set.of(), false, null, datos)));
+		Long alumnoId = jdbc.queryForObject("SELECT alumno_id FROM preinscripcion WHERE referencia = ?", Long.class,
+				referencia);
+		try {
+			Map<String, Object> fila = jdbc.queryForMap("""
+					SELECT t.codigo AS tarifa, ad.cuantia_tarifa, ad.grado_id, ad.activo FROM alumno_deporte ad
+					JOIN disciplina d ON d.id = ad.disciplina_id LEFT JOIN tarifa t ON t.id = ad.tarifa_id
+					WHERE ad.alumno_id = ? AND d.codigo = 'ACONDICIONAMIENTO'""", alumnoId);
+			assertEquals("ACONDICIONAMIENTO_1_DIA_OTRO", fila.get("tarifa"));
+			assertEquals(20.0, ((Number) fila.get("cuantia_tarifa")).doubleValue());
+			assertNull(fila.get("grado_id"));
+		} finally {
+			// No dejar una inscripcion activa de ACONDICIONAMIENTO que altere otros tests (p. ej. la distribucion).
+			jdbc.update("DELETE FROM alumno_deporte WHERE alumno_id = ?", alumnoId);
+		}
+
+		String conPilates = preinscripcionPendiente("ACONDICIONAMIENTO", "Acondicionamiento preinscripcion 2");
+		var tarifaDePilates = new FinalizarPreinscripcionRequest.DatosAltaDeporte("PILATES", 30.0, RolFamiliar.NINGUNO,
+				null, null, null);
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+				() -> TenantContext.ejecutarCon(ORG_TAEMOI, () -> preinscripcionService.finalizar(conPilates,
+						new FinalizarPreinscripcionRequest(FinalizarPreinscripcionRequest.AccionAlumno.CREAR_NUEVO, null,
+								Set.of(), false, null, tarifaDePilates))));
+		assertEquals("La tarifa no corresponde al deporte seleccionado.", error.getMessage());
+
+		String pilates = preinscripcionPendiente("PILATES", "Pilates preinscripcion acondicionamiento");
+		var tarifaDeAcondicionamiento = new FinalizarPreinscripcionRequest.DatosAltaDeporte("ACONDICIONAMIENTO_2_DIAS",
+				40.0, RolFamiliar.NINGUNO, null, null, null);
+		error = assertThrows(IllegalArgumentException.class,
+				() -> TenantContext.ejecutarCon(ORG_TAEMOI, () -> preinscripcionService.finalizar(pilates,
+						new FinalizarPreinscripcionRequest(FinalizarPreinscripcionRequest.AccionAlumno.CREAR_NUEVO, null,
+								Set.of(), false, null, tarifaDeAcondicionamiento))));
+		assertEquals("La tarifa no corresponde al deporte seleccionado.", error.getMessage());
+	}
+
 	// =============================================================================
 	// Disciplinas sin grados
 	// =============================================================================
@@ -1004,7 +1054,9 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 				() -> alumnoDeporteService.obtenerDistribucionActivaPorDeporte());
 		assertTrue(distribucion.get("KICKBOXING") >= 1);
 		List<String> orden = new ArrayList<>(distribucion.keySet());
-		List<String> catalogo = List.of("TAEKWONDO", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA");
+		List<String> catalogo = jdbc.queryForList(
+				"SELECT codigo FROM disciplina WHERE organizacion_id = 1 ORDER BY orden, id", String.class);
+		assertTrue(catalogo.containsAll(List.of("TAEKWONDO", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA")));
 		assertEquals(catalogo.stream().filter(orden::contains).toList(), orden, "orden del catálogo");
 		Long esperadoKb = jdbc.queryForObject("""
 				SELECT COUNT(*) FROM alumno_deporte ad JOIN disciplina dd ON dd.id = ad.disciplina_id

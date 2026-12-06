@@ -152,6 +152,7 @@ const DISCIPLINA_POR_ETIQUETA_HORARIO: Readonly<Record<string, string>> = {
   kickboxing: 'KICKBOXING',
   pilates: 'PILATES',
   defensa: 'DEFENSA_PERSONAL_FEMENINA',
+  acondicionamiento: 'ACONDICIONAMIENTO',
 };
 
 /**

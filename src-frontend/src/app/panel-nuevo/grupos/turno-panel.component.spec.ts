@@ -74,10 +74,10 @@ describe('TurnoPanelComponent (3m-3)', () => {
     expect(host.querySelector('#turno-tipo')).toBeNull();
   });
 
-  it('conserva los siete valores exactos y exige tipo solo al crear con grupo', () => {
+  it('conserva los ocho valores exactos y exige tipo solo al crear con grupo', () => {
     const panel = iniciar();
     expect(TIPOS_TURNO).toEqual(['Taekwondo Infantil', 'Taekwondo Joven', 'Taekwondo Adulto', 'Kickboxing',
-      'Pilates', 'Defensa Personal Femenina', 'Competición']);
+      'Pilates', 'Acondicionamiento físico', 'Defensa Personal Femenina', 'Competición']);
     horario(panel);
     expect(panel.form.valid).toBeTrue();
     panel.form.controls.grupoId.setValue('1');
@@ -85,7 +85,7 @@ describe('TurnoPanelComponent (3m-3)', () => {
     fixture.detectChanges();
     expect(panel.form.invalid).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('El tipo de grupo es obligatorio');
-    expect(fixture.nativeElement.querySelectorAll('#turno-tipo option').length).toBe(8);
+    expect(fixture.nativeElement.querySelectorAll('#turno-tipo option').length).toBe(9);
     panel.form.controls.tipoGrupo.setValue('TAEKWONDO');
     expect(panel.form.invalid).toBeTrue();
     panel.form.controls.tipoGrupo.setValue('Taekwondo Infantil');
