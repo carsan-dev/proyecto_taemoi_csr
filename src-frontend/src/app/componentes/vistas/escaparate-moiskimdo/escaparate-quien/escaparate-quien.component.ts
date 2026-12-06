@@ -101,7 +101,8 @@ const NOTAS: readonly NotaClase[] = [
   },
   {
     clase: 'acondicionamiento',
-    titulo: 'Acondicionamiento físico',
+    // Con guion opcional: en el móvil «Acondicionamiento» no cabe en la columna de texto y parte con guion.
+    titulo: 'Acondiciona­miento físico',
     edad: 'desde 12 años',
     linea: 'Fuerza y movilidad, todos juntos y cada uno a su nivel.',
     para: ['yo', 'peque'],

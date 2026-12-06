@@ -21,7 +21,9 @@ describe('EscaparateQuienComponent', () => {
   });
 
   const notas = () => Array.from(raiz.querySelectorAll<HTMLElement>('article.nota'));
-  const visibles = () => notas().filter((n) => !n.hidden).map((n) => n.querySelector('h3')?.textContent);
+  /** Título de la nota como se lee, sin los guiones opcionales (U+00AD) que solo se ven al partir. */
+  const tituloLeido = (nota: HTMLElement) => nota.querySelector('h3')?.textContent?.replace(/­/g, '');
+  const visibles = () => notas().filter((n) => !n.hidden).map(tituloLeido);
   const radio = (valor: string) => raiz.querySelector<HTMLInputElement>(`input[value="${valor}"]`)!;
   const verTodas = () =>
     Array.from(raiz.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver todas las clases'));
@@ -100,7 +102,9 @@ describe('EscaparateQuienComponent', () => {
 
   it('la sexta nota es Acondicionamiento físico, con la foto de su página y un texto alternativo descriptivo', () => {
     const nota = notas()[5];
-    expect(nota.querySelector('h3')?.textContent).toBe('Acondicionamiento físico');
+    expect(tituloLeido(nota)).toBe('Acondicionamiento físico');
+    // En el móvil «Acondicionamiento» no cabe en la columna de texto: parte con guion en vez de salirse de la nota.
+    expect(nota.querySelector('h3')?.textContent).toBe('Acondiciona­miento físico');
     expect(nota.querySelector('.edad')?.textContent).toBe('desde 12 años');
     const foto = nota.querySelector<HTMLImageElement>('.foto-nota img')!;
     expect(foto.getAttribute('src')).toBe('assets/media/acondicionamiento_1-240.webp');
