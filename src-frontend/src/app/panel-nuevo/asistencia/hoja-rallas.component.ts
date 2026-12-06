@@ -25,7 +25,7 @@ import { PasoRallas } from '../../interfaces/asistencia';
 let siguienteId = 0;
 
 /** La nota bajo los pasos con las 5 rallas y ya apto. */
-export const NOTA_RALLAS_SE_QUEDAN = 'Las rallas se quedan hasta que cambie de grado.';
+export const NOTA_RALLAS_SE_QUEDAN = 'Las rayas se quedan hasta que cambie de grado.';
 
 /**
  * Hoja de rallas de Pasar lista (decisiones 510-513; boceto `boceto-rallas-cinturon.html`, estados hoja-0 a hoja-5). Se

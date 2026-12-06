@@ -9,7 +9,7 @@ import { AvisosService } from '../avisos/avisos.service';
 import { ConfirmacionService } from '../dialogo/confirmacion.service';
 import { PasosRallasService, TEXTOS_RALLAS } from './pasos-rallas.service';
 
-describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 513 y 514)', () => {
+describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513 y 514)', () => {
   let servicio: PasosRallasService;
   let http: HttpTestingController;
   let avisos: jasmine.SpyObj<AvisosService>;
@@ -58,9 +58,9 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     const poner = jasmine.createSpy('poner');
     const enCurso = jasmine.createSpy('enCurso');
     paso(4, 2, poner, enCurso);
-    http.expectOne(url).flush({ mensaje: 'No caben más rallas.' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(url).flush({ mensaje: 'No caben más rayas.' }, { status: 409, statusText: 'Conflict' });
     expect(poner.calls.allArgs()).toEqual([[6], [4]]);
-    expect(avisos.error).toHaveBeenCalledWith('No caben más rallas.');
+    expect(avisos.error).toHaveBeenCalledWith('No caben más rayas.');
     expect(enCurso).toHaveBeenCalledWith(false);
   });
 
@@ -74,7 +74,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     expect(enCurso).not.toHaveBeenCalled();
   });
 
-  it('apto: confirma con los textos de Pasar lista y, si sale bien, deja apta y las rallas en 10', async () => {
+  it('apto: confirma con los textos de Pasar lista y, si sale bien, deja apta y las rayas en 10', async () => {
     const poner = jasmine.createSpy('poner');
     confirmar.and.callFake(async (o: { ejecutar: () => unknown }) => {
       const r = o.ejecutar();
@@ -85,7 +85,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     const o = confirmar.calls.mostRecent().args[0];
     expect(o.titulo).toBe('¿Marcar a Lucía apta para examen?');
     expect(o.mensaje).toEqual([
-      { fuerte: 'Lucía Prueba' }, ' quedará apta para examen en Taekwondo. Las rallas se quedan hasta que cambie de grado.',
+      { fuerte: 'Lucía Prueba' }, ' quedará apta para examen en Taekwondo. Las rayas se quedan hasta que cambie de grado.',
     ]);
     expect(o.accion).toBe('Marcar apta');
     expect(o.nombre).toBe('rallas-apto');
@@ -158,9 +158,9 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     await esperarDialogo();
 
     const o = confirmar.calls.mostRecent().args[0];
-    expect(o.titulo).toBe('¿Quitar media ralla a Lucía?');
+    expect(o.titulo).toBe('¿Quitar media raya a Lucía?');
     expect(o.mensaje).toEqual([
-      { fuerte: 'Lucía Prueba' }, ' se quedará con 4 y media de 5 rallas y dejará de estar apta para examen en Taekwondo.',
+      { fuerte: 'Lucía Prueba' }, ' se quedará con 4 y media de 5 rayas y dejará de estar apta para examen en Taekwondo.',
     ]);
     expect(o.aviso.titulo).toBeUndefined();
     expect(o.aviso.lineas.length).toBe(2);
@@ -191,7 +191,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     http.expectOne(alQuitar).flush(estado({ pases: [pase], convocatorias: [convocatoria] }));
     await esperarDialogo();
     expect(cuerpo).toEqual({ paso: -2, confirmarQuitarApto: true, pasesABorrar: [55], convocatoriasASalir: [9] });
-    expect(confirmar.calls.mostRecent().args[0].titulo).toBe('¿Quitar una ralla a Lucía?');
+    expect(confirmar.calls.mostRecent().args[0].titulo).toBe('¿Quitar una raya a Lucía?');
   });
 
   it('quitar desde 10 siendo apta sin pases: confirma sin aviso y con el botón del paso, no destructivo', async () => {
@@ -202,10 +202,10 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     await esperarDialogo();
     const o = confirmar.calls.mostRecent().args[0];
     expect(o.mensaje).toEqual([
-      { fuerte: 'Lucía Prueba' }, ' se quedará con 4 de 5 rallas y dejará de estar apta para examen en Taekwondo.',
+      { fuerte: 'Lucía Prueba' }, ' se quedará con 4 de 5 rayas y dejará de estar apta para examen en Taekwondo.',
     ]);
     expect(o.aviso).toBeUndefined();
-    expect(o.accion).toBe('Quitar una ralla');
+    expect(o.accion).toBe('Quitar una raya');
     expect(o.destructivo).toBeFalse();
     expect(poner).toHaveBeenCalledWith(8, false);
     expect(avisos.exito).toHaveBeenCalledWith('Lucía ya no está apta para examen.');
@@ -217,7 +217,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rallas (decisiones 51
     http.expectOne(alQuitar).flush(estado({ aptoParaExamen: false, convocatorias: [{ ...convocatoria, cargoId: null, concepto: null, importe: null }] }));
     await esperarDialogo();
     const o = confirmar.calls.mostRecent().args[0];
-    expect(o.mensaje).toEqual([{ fuerte: 'Lucía Prueba' }, ' se quedará con 4 y media de 5 rallas.']);
+    expect(o.mensaje).toEqual([{ fuerte: 'Lucía Prueba' }, ' se quedará con 4 y media de 5 rayas.']);
     expect(o.aviso.titulo).toBeUndefined();
     expect(o.aviso.lineas).toEqual([['Se le sacará de la convocatoria del 12/12/2026']]);
     expect(o.accion).toBe('Quitar y sacar de la convocatoria');

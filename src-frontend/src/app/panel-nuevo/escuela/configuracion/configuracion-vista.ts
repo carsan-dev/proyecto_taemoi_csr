@@ -5,7 +5,7 @@
 export type SeccionConfiguracion = 'turno' | 'rallas' | 'legal';
 export const SECCIONES: ReadonlyArray<{ clave: SeccionConfiguracion; titulo: string }> = [
   { clave: 'turno', titulo: 'Alumnos por turno' },
-  { clave: 'rallas', titulo: 'Rallas hacia el examen' },
+  { clave: 'rallas', titulo: 'Rayas hacia el examen' },
   { clave: 'legal', titulo: 'Avisos legales y cookies' },
 ];
 

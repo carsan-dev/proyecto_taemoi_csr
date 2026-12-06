@@ -8,7 +8,7 @@ import {
   tiempoEnGrado,
 } from './rallitas';
 
-describe('Área de Moiskimdo · rallitas, tiempo en el grado y racha', () => {
+describe('Área de Moiskimdo · rayitas, tiempo en el grado y racha', () => {
   describe('mediasVisibles', () => {
     it('pinta las medias solo con aplicaRallas verdadero y grado sin rayas doradas', () => {
       expect(mediasVisibles({ grado: 'AMARILLO', mediasRallas: 7, aplicaRallas: true })).toBe(7);
@@ -16,7 +16,7 @@ describe('Área de Moiskimdo · rallitas, tiempo en el grado y racha', () => {
       expect(mediasVisibles({ grado: 'NARANJA_VERDE', mediasRallas: 12, aplicaRallas: true })).toBe(10);
     });
 
-    it('sin dato del API, sin rallas en la disciplina o en PUM/DAN no hay fila', () => {
+    it('sin dato del API, sin rayas en la disciplina o en PUM/DAN no hay fila', () => {
       expect(mediasVisibles({ grado: 'AMARILLO' })).toBeNull();
       expect(mediasVisibles({ grado: 'AMARILLO', mediasRallas: 7 })).toBeNull();
       expect(mediasVisibles({ grado: 'AMARILLO', mediasRallas: null, aplicaRallas: true })).toBeNull();
@@ -40,17 +40,17 @@ describe('Área de Moiskimdo · rallitas, tiempo en el grado y racha', () => {
   });
 
   it('«Llevas …» con los textos del boceto 1; no sale con 0 ni sin dato', () => {
-    expect(textoLlevas(1)).toBe('Llevas media rallita de 5');
-    expect(textoLlevas(2)).toBe('Llevas 1 rallita de 5');
-    expect(textoLlevas(3)).toBe('Llevas 1 rallita y media de 5');
-    expect(textoLlevas(4)).toBe('Llevas 2 rallitas de 5');
-    expect(textoLlevas(7)).toBe('Llevas 3 rallitas y media de 5');
+    expect(textoLlevas(1)).toBe('Llevas media rayita de 5');
+    expect(textoLlevas(2)).toBe('Llevas 1 rayita de 5');
+    expect(textoLlevas(3)).toBe('Llevas 1 rayita y media de 5');
+    expect(textoLlevas(4)).toBe('Llevas 2 rayitas de 5');
+    expect(textoLlevas(7)).toBe('Llevas 3 rayitas y media de 5');
     expect(textoLlevas(0)).toBeNull();
     expect(textoLlevas(null)).toBeNull();
   });
 
   it('ánimo: los textos exactos del boceto 1, en masculino y femenino', () => {
-    expect(textoAnimoRallitas(0, null)).toBe('Aún no tienes rallitas. Las primeras llegan pronto.');
+    expect(textoAnimoRallitas(0, null)).toBe('Aún no tienes rayitas. Las primeras llegan pronto.');
     expect(textoAnimoRallitas(9, 'MASCULINO')).toBe('Te falta media para estar listo para el examen.');
     expect(textoAnimoRallitas(8, 'MASCULINO')).toBe('Te falta 1 para estar listo para el examen.');
     expect(textoAnimoRallitas(7, 'MASCULINO')).toBe('Te falta 1 y media para estar listo para el examen.');

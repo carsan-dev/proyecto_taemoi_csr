@@ -462,8 +462,8 @@ describe('ConfirmacionService y DialogoComponent (8b-D1, diálogo y hoja)', () =
 
   itSinReloj('aviso: bloque en tono de atención con su título y una línea por elemento, descrito por el diálogo', async () => {
     const promesa = abrir({
-      titulo: '¿Quitar media ralla a Lucía?',
-      mensaje: [{ fuerte: 'Lucía Prueba' }, ' se quedará con 4 y media de 5 rallas.'],
+      titulo: '¿Quitar media raya a Lucía?',
+      mensaje: [{ fuerte: 'Lucía Prueba' }, ' se quedará con 4 y media de 5 rayas.'],
       aviso: {
         titulo: 'También se borrará su pase pendiente de cobro:',
         lineas: [['Pase con derecho a examen - TAEKWONDO — 30,00 €'], ['Se le sacará de la convocatoria del 12/12/2026']],

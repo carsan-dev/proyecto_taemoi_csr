@@ -140,7 +140,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
 
   // ------------------------------------------------------------------ lecturas y distribuciones
 
-  it('al entrar pide el límite y las rallas (sin la lectura de cuentas) con ERROR_HANDLED_LOCALLY', () => {
+  it('al entrar pide el límite y las rayas (sin la lectura de cuentas) con ERROR_HANDLED_LOCALLY', () => {
     crear(375);
     const [l] = peticiones(LIMITE);
     expect(l.request.urlWithParams).toBe(LIMITE);
@@ -153,18 +153,18 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     expect(texto(el().querySelector('h1'))).toBe('Configuración');
   });
 
-  it('a 375 (P1): las rallas y «Alumnos por turno» seguidas, sin índice; «Avisos legales y cookies» queda en el menú de la cuenta', () => {
+  it('a 375 (P1): las rayas y «Alumnos por turno» seguidas, sin índice; «Avisos legales y cookies» queda en el menú de la cuenta', () => {
     cargar(375);
     expect(el().querySelector('[role="tablist"]')).toBeNull();
     const secciones = Array.from(el().querySelectorAll('.conf__seccion')).map((s) => texto(s.querySelector('h2')));
-    expect(secciones).toEqual(['Rallas hacia el examen', 'Alumnos por turno']);
+    expect(secciones).toEqual(['Rayas hacia el examen', 'Alumnos por turno']);
   });
 
-  it('desde 768 (P2): índice con Alumnos por turno, Rallas hacia el examen y Avisos legales y cookies, y sin rastro de roles', () => {
+  it('desde 768 (P2): índice con Alumnos por turno, Rayas hacia el examen y Avisos legales y cookies, y sin rastro de roles', () => {
     cargar(768);
     const tabs = Array.from(el().querySelectorAll('[role="tab"]'));
     expect(tabs.map((t) => [texto(t), t.getAttribute('aria-selected')])).toEqual([
-      ['Alumnos por turno', 'true'], ['Rallas hacia el examen', 'false'], ['Avisos legales y cookies', 'false'],
+      ['Alumnos por turno', 'true'], ['Rayas hacia el examen', 'false'], ['Avisos legales y cookies', 'false'],
     ]);
     expect(el().querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).toBe('vertical');
     const visibles = () => Array.from(el().querySelectorAll('.conf__seccion')).map((s) => texto(s.querySelector('h2')));
@@ -340,12 +340,12 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
   const interruptor = (deporte: string): HTMLButtonElement => seccionRallas().querySelector<HTMLButtonElement>(`[data-rallas="${deporte}"]`)!;
   const barra = (): HTMLElement | null => el().querySelector<HTMLElement>('.conf__cambios');
 
-  it('rallas: un interruptor por disciplina, con las notas del boceto, el ejemplo y sin barra mientras no hay cambios', () => {
+  it('rayas: un interruptor por disciplina, con las notas del boceto, el ejemplo y sin barra mientras no hay cambios', () => {
     cargar(375);
-    expect(texto(el().querySelector('.conf__subtitulo'))).toBe('Los ajustes de la escuela: cuántos alumnos caben en un turno y las rallas hacia el examen.');
+    expect(texto(el().querySelector('.conf__subtitulo'))).toBe('Los ajustes de la escuela: cuántos alumnos caben en un turno y las rayas hacia el examen.');
     const notas = Array.from(seccionRallas().querySelectorAll('.conf__seccion-nota')).map((n) => texto(n));
     expect(notas).toEqual([
-      'Rallas negras en el cinturón al pasar lista. Con 5 rallas, el alumno queda listo para examen. Se activan por disciplina.',
+      'Rayas negras en el cinturón al pasar lista. Con 5 rayas, el alumno queda listo para examen. Se activan por disciplina.',
       'Las dan y las quitan el propietario, la gestión, el responsable de la sede y el profesor titular del grupo. El ayudante solo las ve.',
     ]);
     expect(interruptor('TAEKWONDO').getAttribute('role')).toBe('switch');
@@ -358,14 +358,14 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     expect(barra()).toBeNull();
   });
 
-  it('rallas: apagar una activa marca «Modificado», da la nota de que no se borran y saca la barra de cambios; Descartar vuelve atrás', () => {
+  it('rayas: apagar una activa marca «Modificado», da la nota de que no se borran y saca la barra de cambios; Descartar vuelve atrás', () => {
     cargar(375);
     interruptor('TAEKWONDO').click();
     fixture.detectChanges();
     expect(interruptor('TAEKWONDO').getAttribute('aria-checked')).toBe('false');
     expect(texto(interruptor('TAEKWONDO').querySelector('b'))).toBe('Taekwondo Modificado');
     expect(texto(seccionRallas().querySelector('.conf__aviso-rallas'))).toBe(
-      'Las rallas que ya tienen los alumnos de Taekwondo no se borran: dejan de verse hasta que vuelvas a activarlas.'
+      'Las rayas que ya tienen los alumnos de Taekwondo no se borran: dejan de verse hasta que vuelvas a activarlas.'
     );
     expect(texto(barra()!.querySelector('strong'))).toBe('1 cambio sin guardar');
     interruptor('KICKBOXING').click();
@@ -379,7 +379,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     expect(interruptor('TAEKWONDO').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('rallas: Guardar envía solo las que cambian y deja lo que devuelve el API', async () => {
+  it('rayas: Guardar envía solo las que cambian y deja lo que devuelve el API', async () => {
     cargar(375);
     interruptor('KICKBOXING').click();
     fixture.detectChanges();
@@ -391,10 +391,10 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     await esperar();
     expect(barra()).toBeNull();
     expect(interruptor('KICKBOXING').getAttribute('aria-checked')).toBe('true');
-    expect(avisos()).toEqual([{ tipo: 'exito', texto: 'Rallas guardadas.' }]);
+    expect(avisos()).toEqual([{ tipo: 'exito', texto: 'Rayas guardadas.' }]);
   });
 
-  it('rallas: si guardar falla, se avisa y lo elegido se queda', async () => {
+  it('rayas: si guardar falla, se avisa y lo elegido se queda', async () => {
     cargar(375);
     interruptor('KICKBOXING').click();
     fixture.detectChanges();
@@ -405,7 +405,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     expect(texto(barra()!.querySelector('strong'))).toBe('1 cambio sin guardar');
   });
 
-  it('rallas: sin permiso (403) la sección no existe, ni en el índice', () => {
+  it('rayas: sin permiso (403) la sección no existe, ni en el índice', () => {
     crear(768);
     peticiones(LIMITE).forEach((r) => r.flush(36));
     peticiones(RALLAS).forEach((r) => r.flush({ mensaje: 'x' }, { status: 403, statusText: 'Forbidden' }));
@@ -414,12 +414,12 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     expect(texto(el().querySelector('.conf__subtitulo'))).toBe('Los ajustes de la escuela: cuántos alumnos caben en un turno.');
   });
 
-  it('rallas: si no se pueden leer, bloque de error con «Reintentar»', () => {
+  it('rayas: si no se pueden leer, bloque de error con «Reintentar»', () => {
     crear(375);
     peticiones(LIMITE).forEach((r) => r.flush(36));
     peticiones(RALLAS)[0].flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
-    expect(texto(seccionRallas().querySelector('.pn-bloque-error'))).toContain('No se han podido leer las rallas.');
+    expect(texto(seccionRallas().querySelector('.pn-bloque-error'))).toContain('No se han podido leer las rayas.');
     boton(seccionRallas(), 'Reintentar').click();
     fixture.detectChanges();
     peticiones(RALLAS)[0].flush(DISCIPLINAS);

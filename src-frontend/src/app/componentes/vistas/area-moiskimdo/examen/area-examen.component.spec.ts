@@ -251,7 +251,7 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(siguiente.querySelectorAll('rect[fill="#000"]').length).toBe(0);
     expect(texto('#hoja-cinturon .cuando')).toBe('Examen el 23 de enero');
     expect(texto('#hoja-cinturon .animo')).toBe('Te falta 1 y media para estar listo para el examen.');
-    expect(texto('#hoja-cinturon .enlace-flecha')).toBe('Ver mis rallitas');
+    expect(texto('#hoja-cinturon .enlace-flecha')).toBe('Ver mis rayitas');
     expect(raiz.querySelector('#hoja-cinturon .enlace-flecha')!.getAttribute('href')).toBe('/userpage');
     expect(raiz.querySelector('#hoja-cinturon .indicadores')).toBeNull();
   });
@@ -278,7 +278,7 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(raiz.querySelector('.docs-mas')).toBeNull();
   });
 
-  it('adulto: «Tu examen» (cuenta propia), 1.º DAN → 2.º DAN con rayas doradas y sin frase de rallitas', () => {
+  it('adulto: «Tu examen» (cuenta propia), 1.º DAN → 2.º DAN con rayas doradas y sin frase de rayitas', () => {
     abrir([javier()]);
     expect(texto('h1')).toBe('Tu examen');
     expect(raiz.querySelector('h1')!.classList).not.toContain('largo');
@@ -302,7 +302,7 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(texto('h1')).toBe('El examen de Daniel');
     expect(pasos()).toEqual(['Ahora Blanco', 'El siguiente Blanco-amarillo']);
     expect(raiz.querySelector('#hoja-cinturon .cuando')).toBeNull();
-    expect(texto('#hoja-cinturon .animo')).toBe('Aún no tienes rallitas. Las primeras llegan pronto.');
+    expect(texto('#hoja-cinturon .animo')).toBe('Aún no tienes rayitas. Las primeras llegan pronto.');
     expect(textos('.doc-nombre')[0]).toBe('Temario para cinturón blanco-amarillo');
   });
 
@@ -376,7 +376,7 @@ describe('AreaExamenComponent (bloque 4, pestaña Examen)', () => {
     expect(dialogo()).toBeNull();
   });
 
-  it('apto: «Examen: Apto» (Apta en femenino) en lugar de la frase de rallitas', () => {
+  it('apto: «Examen: Apto» (Apta en femenino) en lugar de la frase de rayitas', () => {
     const h = hugo();
     h.deportes[0] = { ...h.deportes[0], mediasRallas: 10, aptoParaExamen: true };
     abrir([h]);

@@ -322,7 +322,7 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 	 */
 	public void reflejarMediasRallas(int medias) {
 		if (medias < ReglaRallas.MINIMO || medias > ReglaRallas.MAXIMO) {
-			throw new IllegalStateException("Medias rallas fuera de rango: " + medias);
+			throw new IllegalStateException("Medias rayas fuera de rango: " + medias);
 		}
 		this.mediasRallas = medias;
 	}

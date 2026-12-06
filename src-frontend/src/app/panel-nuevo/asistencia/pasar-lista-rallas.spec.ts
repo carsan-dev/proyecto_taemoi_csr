@@ -33,7 +33,7 @@ function alumno(
   };
 }
 
-describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', () => {
+describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', () => {
   let fixture: ComponentFixture<PasarListaComponent>;
   let http: HttpTestingController;
   let avisos: jasmine.SpyObj<AvisosService>;
@@ -102,17 +102,17 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     fixture.nativeElement.remove();
   });
 
-  it('cabecera: «Toca el cinturón para dar o quitar rallas.»; la punta es un botón aparte de la fila con su etiqueta', () => {
+  it('cabecera: «Toca el cinturón para dar o quitar rayas.»; la punta es un botón aparte de la fila con su etiqueta', () => {
     crear();
     arrancar({ alumnos: [alumno(1, 'Adrián', { medias: 5 }), alumno(2, 'Beto')] });
-    expect(texto(el().querySelector('[data-ayuda-rallas]'))).toBe('Toca el cinturón para dar o quitar rallas.');
+    expect(texto(el().querySelector('[data-ayuda-rallas]'))).toBe('Toca el cinturón para dar o quitar rayas.');
     const b = cinto(0);
     expect(b.tagName).toBe('BUTTON');
     expect(b.closest('.pasar-lista__fila')).toBeNull();
-    expect(b.getAttribute('aria-label')).toBe('Rallas de Adrián Prueba: 2 y media de 5 rallas');
+    expect(b.getAttribute('aria-label')).toBe('Rayas de Adrián Prueba: 2 y media de 5 rayas');
     expect(b.getAttribute('aria-haspopup')).toBe('dialog');
     expect(b.querySelectorAll('pn-cinturon [data-ralla]').length).toBe(3);
-    expect(texto(items()[0].querySelector('.pasar-lista__grado'))).toContain(', 2 y media de 5 rallas');
+    expect(texto(items()[0].querySelector('.pasar-lista__grado'))).toContain(', 2 y media de 5 rayas');
   });
 
   it('la punta es un botón sin el aspecto nativo: sin relieve ni fondo gris, objetivo de 44 px y marco fino', () => {
@@ -127,17 +127,17 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     expect(getComputedStyle(b.querySelector('.pasar-lista__cinto-marco')!).borderTopWidth).toBe('1px');
   });
 
-  it('ayudante: ve las rallas sin botón y la frase del boceto', () => {
+  it('ayudante: ve las rayas sin botón y la frase del boceto', () => {
     crear();
     arrancar({ puedeCambiarRallas: false, alumnos: [alumno(1, 'Adrián', { medias: 4, puede: false })] });
-    expect(texto(el().querySelector('[data-ayuda-rallas]'))).toBe('Ves las rallas; solo las cambian el titular y la escuela.');
+    expect(texto(el().querySelector('[data-ayuda-rallas]'))).toBe('Ves las rayas; solo las cambian el titular y la escuela.');
     expect(cinto(0).tagName).toBe('SPAN');
     expect(cinto(0).getAttribute('aria-hidden')).toBe('true');
     expect(cinto(0).querySelectorAll('[data-ralla]').length).toBe(2);
     expect(el().querySelector('button.pasar-lista__cinto')).toBeNull();
   });
 
-  it('sin grado: punta vacía y sin hoja; PUM/DAN o disciplina sin rallas: cinturón sin rallas y sin hoja', () => {
+  it('sin grado: punta vacía y sin hoja; PUM/DAN o disciplina sin rayas: cinturón sin rayas y sin hoja', () => {
     crear();
     arrancar({
       alumnos: [
@@ -154,7 +154,7 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     expect(cinto(2).tagName).toBe('BUTTON');
   });
 
-  it('sin nadie con rallas no hay frase de rallas en la cabecera', () => {
+  it('sin nadie con rayas no hay frase de rayas en la cabecera', () => {
     crear();
     arrancar({ alumnos: [alumno(1, 'Nora', { aplica: false })] });
     expect(el().querySelector('[data-ayuda-rallas]')).toBeNull();
@@ -188,9 +188,9 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     arrancar({ alumnos: [alumno(1, 'Adrián', { medias: 4 })] });
     abrir(0);
     expect(hoja()!.open).toBeTrue();
-    expect(cuenta()).toBe('2 de 5 rallas');
+    expect(cuenta()).toBe('2 de 5 rayas');
     pulsar(1);
-    expect(cuenta()).toBe('2 y media de 5 rallas');
+    expect(cuenta()).toBe('2 y media de 5 rayas');
     const post = http.expectOne(`${base('profesor')}/alumnos/1/rallas`);
     expect(post.request.method).toBe('POST');
     expect(post.request.body).toEqual({ paso: 1 });
@@ -199,12 +199,12 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     http.expectNone(`${base('profesor')}/alumnos/1/rallas`);
     post.flush({ alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 5, aptoParaExamen: false });
     fixture.detectChanges();
-    expect(cuenta()).toBe('2 y media de 5 rallas');
+    expect(cuenta()).toBe('2 y media de 5 rayas');
     expect(cinto(0).querySelectorAll('[data-ralla]').length).toBe(3);
     pulsar(2);
     http.expectOne(`${base('profesor')}/alumnos/1/rallas`).flush({ alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 7, aptoParaExamen: false });
     fixture.detectChanges();
-    expect(cuenta()).toBe('3 y media de 5 rallas');
+    expect(cuenta()).toBe('3 y media de 5 rayas');
   });
 
   it('si el paso falla (409 o red), se deshace y se avisa', () => {
@@ -212,21 +212,21 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     arrancar({ alumnos: [alumno(1, 'Adrián', { medias: 9 })] }, 'gestion');
     abrir(0);
     pulsar(1);
-    expect(cuenta()).toBe('5 de 5 rallas');
-    http.expectOne(`${base('gestion')}/alumnos/1/rallas`).flush({ mensaje: 'No caben más rallas: el máximo son 5.' }, { status: 409, statusText: 'Conflict' });
+    expect(cuenta()).toBe('5 de 5 rayas');
+    http.expectOne(`${base('gestion')}/alumnos/1/rallas`).flush({ mensaje: 'No caben más rayas: el máximo son 5.' }, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
-    expect(cuenta()).toBe('4 y media de 5 rallas');
-    expect(avisos.error).toHaveBeenCalledWith('No caben más rallas: el máximo son 5.');
+    expect(cuenta()).toBe('4 y media de 5 rayas');
+    expect(avisos.error).toHaveBeenCalledWith('No caben más rayas: el máximo son 5.');
     pulsar(-1);
     http.expectOne(`${base('gestion')}/alumnos/1/rallas`).error(new ProgressEvent('error'));
     fixture.detectChanges();
-    expect(cuenta()).toBe('4 y media de 5 rallas');
+    expect(cuenta()).toBe('4 y media de 5 rayas');
     expect(avisos.error).toHaveBeenCalledWith('No hay conexión con el servidor. Comprueba la cobertura y vuelve a intentarlo.');
     pulsar(-1);
     http.expectOne(`${base('gestion')}/alumnos/1/rallas`).flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
-    expect(cuenta()).toBe('4 y media de 5 rallas');
-    expect(avisos.error).toHaveBeenCalledWith('No se ha podido guardar la ralla. Inténtalo de nuevo.');
+    expect(cuenta()).toBe('4 y media de 5 rayas');
+    expect(avisos.error).toHaveBeenCalledWith('No se ha podido guardar la raya. Inténtalo de nuevo.');
   });
 
   it('un paso deshabilitado no llama al API', () => {
@@ -236,10 +236,10 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     pulsar(-1);
     pulsar(-2);
     http.expectNone(`${base('profesor')}/alumnos/1/rallas`);
-    expect(cuenta()).toBe('Sin rallas');
+    expect(cuenta()).toBe('Sin rayas');
   });
 
-  it('con 10 medias, «Marcar apta para examen» cierra la hoja, confirma y deja apta con las rallas en 10', async () => {
+  it('con 10 medias, «Marcar apta para examen» cierra la hoja, confirma y deja apta con las rayas en 10', async () => {
     crear();
     arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO' })] });
     confirmar.and.callFake(() => {
@@ -253,7 +253,7 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     const opciones = confirmar.calls.mostRecent().args[0];
     expect(opciones.titulo).toBe('¿Marcar a Lucía apta para examen?');
     expect(opciones.mensaje).toEqual([
-      { fuerte: 'Lucía Prueba' }, ' quedará apta para examen en Taekwondo. Las rallas se quedan hasta que cambie de grado.',
+      { fuerte: 'Lucía Prueba' }, ' quedará apta para examen en Taekwondo. Las rayas se quedan hasta que cambie de grado.',
     ]);
     expect(opciones.accion).toBe('Marcar apta');
     expect(avisos.exito).toHaveBeenCalledWith('Lucía queda apta para examen en Taekwondo.');
@@ -277,10 +277,10 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     crear();
     arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO', apto: true })] });
     abrir(0);
-    expect(cuenta()).toBe('5 de 5 rallas');
+    expect(cuenta()).toBe('5 de 5 rayas');
     expect(texto(hoja()!.querySelector('[data-apto-estado]'))).toBe('Apta para examen');
     expect(hoja()!.querySelector('[data-apto]')).toBeNull();
-    expect(texto(hoja()!.querySelector('.rallas-hoja__nota'))).toBe('Las rallas se quedan hasta que cambie de grado.');
+    expect(texto(hoja()!.querySelector('.rallas-hoja__nota'))).toBe('Las rayas se quedan hasta que cambie de grado.');
     expect(hoja()!.querySelector('[data-paso="-1"]')!.getAttribute('aria-disabled')).toBeNull();
     expect(hoja()!.querySelector('[data-paso="-2"]')!.getAttribute('aria-disabled')).toBeNull();
     expect(hoja()!.querySelector('[data-paso="1"]')!.getAttribute('aria-disabled')).toBe('true');
@@ -297,16 +297,16 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     abrir(0);
     pulsar(-1);
     // Sin optimismo: sigue en 5 hasta que el servidor conteste.
-    expect(cuenta()).toBe('5 de 5 rallas');
+    expect(cuenta()).toBe('5 de 5 rayas');
     http.expectOne(`${base('profesor')}/alumnos/1/rallas/al-quitar`).flush({
       alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true, pases: [pase], convocatorias: [],
     });
     await fixture.whenStable();
     fixture.detectChanges();
     const opciones = confirmar.calls.mostRecent().args[0];
-    expect(opciones.titulo).toBe('¿Quitar media ralla a Lucía?');
+    expect(opciones.titulo).toBe('¿Quitar media raya a Lucía?');
     expect(opciones.accion).toBe('Quitar y borrar el pase');
-    expect(cuenta()).toBe('4 y media de 5 rallas');
+    expect(cuenta()).toBe('4 y media de 5 rayas');
     expect(hoja()!.querySelector('[data-apto-estado]')).toBeNull();
     expect(avisos.exito).toHaveBeenCalledWith('Lucía ya no está apta para examen. Se ha borrado su pase pendiente.');
   });
@@ -314,12 +314,12 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
   it('si «Marcar apto» falla, se avisa y no cambia nada', async () => {
     crear();
     arrancar({ alumnos: [alumno(1, 'Marcos', { medias: 10 })] });
-    confirmar.and.resolveTo({ confirmado: true, valor: null, error: new HttpErrorResponse({ status: 409, error: { mensaje: 'Solo se marca apto desde aquí con las 5 rallas.' } }) });
+    confirmar.and.resolveTo({ confirmado: true, valor: null, error: new HttpErrorResponse({ status: 409, error: { mensaje: 'Solo se marca apto desde aquí con las 5 rayas.' } }) });
     abrir(0);
     hoja()!.querySelector<HTMLButtonElement>('[data-apto]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(avisos.error).toHaveBeenCalledWith('Solo se marca apto desde aquí con las 5 rallas.');
+    expect(avisos.error).toHaveBeenCalledWith('Solo se marca apto desde aquí con las 5 rayas.');
     expect(texto(items()[0].querySelector('[data-listo]'))).toBe('Listo para examen');
   });
 
@@ -329,7 +329,7 @@ describe('PasarListaComponent · rallas hacia el examen (decisiones 510-513)', (
     arrancar({ clase: festiva, alumnos: [alumno(1, 'Adrián', { medias: 3 })] });
     expect(el().querySelector('.pasar-lista__lista')).toBeNull();
     expect(el().querySelector('pn-cinturon')).toBeNull();
-    expect(texto(el().querySelector('[data-festivo-rallas]'))).toBe('Sin lista no hay cinturones: las rallas se dan en otra clase.');
+    expect(texto(el().querySelector('[data-festivo-rallas]'))).toBe('Sin lista no hay cinturones: las rayas se dan en otra clase.');
   });
 
   it('a 320 px, una fila ausente con motivo y cinturón no se sale ni se solapa', () => {

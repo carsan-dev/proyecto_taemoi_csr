@@ -2,7 +2,7 @@
   <div class="conf__pagina">
     <header class="conf__cabecera">
       <h1 class="conf__titulo">Configuración</h1>
-      <p class="conf__subtitulo">{{ verRallas ? 'Los ajustes de la escuela: cuántos alumnos caben en un turno y las rallas hacia el examen.' : 'Los ajustes de la escuela: cuántos alumnos caben en un turno.' }}</p>
+      <p class="conf__subtitulo">{{ verRallas ? 'Los ajustes de la escuela: cuántos alumnos caben en un turno y las rayas hacia el examen.' : 'Los ajustes de la escuela: cuántos alumnos caben en un turno.' }}</p>
     </header>
 
     @if (ancho) {
@@ -63,16 +63,16 @@
 <!-- ================================================================== Rallas hacia el examen -->
 <ng-template #rallasSeccion>
   <section class="conf__seccion" data-seccion="rallas" aria-labelledby="conf-titulo-rallas">
-    <h2 class="conf__seccion-titulo" id="conf-titulo-rallas">Rallas hacia el examen</h2>
-    <p class="conf__seccion-nota conf__seccion-nota--junta">Rallas negras en el cinturón al pasar lista. Con 5 rallas, el alumno queda listo para examen. Se activan por disciplina.</p>
+    <h2 class="conf__seccion-titulo" id="conf-titulo-rallas">Rayas hacia el examen</h2>
+    <p class="conf__seccion-nota conf__seccion-nota--junta">Rayas negras en el cinturón al pasar lista. Con 5 rayas, el alumno queda listo para examen. Se activan por disciplina.</p>
     <p class="conf__seccion-nota conf__seccion-nota--junta">Las dan y las quitan el propietario, la gestión, el responsable de la sede y el profesor titular del grupo. El ayudante solo las ve.</p>
 
     @if (cargandoRallas) {
-    <pn-esqueleto etiqueta="Cargando las rallas">
+    <pn-esqueleto etiqueta="Cargando las rayas">
       <div class="conf__esqueleto-campo"><span></span><span></span></div>
     </pn-esqueleto>
     } @else if (errorRallas) {
-    <pn-bloque-error titulo="No se han podido leer las rallas." (reintentar)="cargarRallas()" />
+    <pn-bloque-error titulo="No se han podido leer las rayas." (reintentar)="cargarRallas()" />
     } @else {
     <ul class="conf__interruptores">
       @for (d of disciplinasRallas ?? []; track d.deporte) {
@@ -89,7 +89,7 @@
         <p class="conf__aviso-rallas" role="note">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5M12 7.5h.01"></path></svg>
-          <span>Las rallas que ya tienen los alumnos de {{ d.nombre }} no se borran: dejan de verse hasta que vuelvas a activarlas.</span>
+          <span>Las rayas que ya tienen los alumnos de {{ d.nombre }} no se borran: dejan de verse hasta que vuelvas a activarlas.</span>
         </p>
         }
       </li>

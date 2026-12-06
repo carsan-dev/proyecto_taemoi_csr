@@ -251,7 +251,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     jasmine.clock().uninstall();
   });
 
-  it('nino: cabeza de familia, Tu cinturón con rallitas, próxima clase, reto y eventos', () => {
+  it('nino: cabeza de familia, Tu cinturón con rayitas, próxima clase, reto y eventos', () => {
     nino();
     pintar();
 
@@ -273,7 +273,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     );
     expect(piezas).toEqual(['llena', 'llena', 'llena', 'media', 'vacia']);
     expect(raiz().querySelector('.rallitas')!.getAttribute('aria-hidden')).toBe('true');
-    expect(texto('.cuenta-rallitas')).toBe('Llevas 3 rallitas y media de 5');
+    expect(texto('.cuenta-rallitas')).toBe('Llevas 3 rayitas y media de 5');
     expect(texto('.animo')).toBe('Te falta 1 y media para estar listo para el examen.');
     expect(textos('.indicador')).toEqual(['Tiempo en el grado: te faltan 2 meses']);
     expect(texto('.secundario')).toBe('Cinturón desde el 14/06/2026 · 2 años en la escuela');
@@ -336,7 +336,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(radio('Taekwondo')!.checked).toBeTrue();
     expect(textos('#hoja-cinturon legend')).toEqual(['Deporte']);
     expect(texto('.grado')).toBe('Amarillo-naranja');
-    expect(texto('.cuenta-rallitas')).toBe('Llevas 2 rallitas de 5');
+    expect(texto('.cuenta-rallitas')).toBe('Llevas 2 rayitas de 5');
     expect(texto('.animo')).toBe('Te faltan 3 para estar lista para el examen.');
     expect(textos('.indicador')).toEqual(['Tiempo en el grado: cumplido']);
     expect(raiz().querySelector('.indicador')!.classList).toContain('bien');
@@ -390,7 +390,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(texto('.secundario')).toBe('Cinturón desde el 07/01/2027 · Recién llegado a la escuela');
   });
 
-  it('listo: rallitas completas, Apta y examen en femenino', () => {
+  it('listo: rayitas completas, Apta y examen en femenino', () => {
     area.personasListas([LUCIA]);
     alumno(
       2,
@@ -403,7 +403,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     pintar();
 
     expect(textos('.rallita.llena').length).toBe(5);
-    expect(texto('.cuenta-rallitas')).toBe('Llevas 5 rallitas de 5');
+    expect(texto('.cuenta-rallitas')).toBe('Llevas 5 rayitas de 5');
     expect(texto('.animo')).toBe('¡Las tienes todas! Ya estás lista.');
     expect(textos('.indicador')).toEqual(['Tiempo en el grado: cumplido', 'Examen: Apta']);
     expect(texto('.indicador .pastilla')).toBe('Apta');
@@ -443,11 +443,11 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(raiz().querySelectorAll('.rallita').length).toBe(5);
     expect(raiz().querySelectorAll('.rallita.llena, .rallita.media').length).toBe(0);
     expect(hay('.cuenta-rallitas')).toBeFalse();
-    expect(texto('.animo')).toBe('Aún no tienes rallitas. Las primeras llegan pronto.');
+    expect(texto('.animo')).toBe('Aún no tienes rayitas. Las primeras llegan pronto.');
     expect(textos('.indicador')).toEqual(['Tiempo en el grado: te faltan 4 meses']);
   });
 
-  it('dan: cuenta propia, «¡Hola, Javier!» y «Tu área»; PUM/DAN sin fila ni textos de rallitas', () => {
+  it('dan: cuenta propia, «¡Hola, Javier!» y «Tu área»; PUM/DAN sin fila ni textos de rayitas', () => {
     area.nombreCuenta.set('Javier');
     area.personasListas([JAVIER]);
     alumno(
@@ -501,30 +501,30 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     expect(hay('#hoja-clase')).toBeTrue();
   });
 
-  it('casi: los singulares (1 rallita, 1 mes, 1 día)', () => {
+  it('casi: los singulares (1 rayita, 1 mes, 1 día)', () => {
     area.personasListas([HUGO]);
     alumno(1, [tkdHugo({ mediasRallas: 8, mesesParaCumplirTiempo: 1 })], [TURNO_TKD], [], PENDIENTE(1));
     pintar();
 
-    expect(texto('.cuenta-rallitas')).toBe('Llevas 4 rallitas de 5');
+    expect(texto('.cuenta-rallitas')).toBe('Llevas 4 rayitas de 5');
     expect(texto('.animo')).toBe('Te falta 1 para estar listo para el examen.');
     expect(textos('.indicador')).toEqual(['Tiempo en el grado: te falta 1 mes']);
     expect(texto('.racha')).toBe('Llevas 1 día seguido');
   });
 
-  it('media rallita y «1 rallita y media» en singular', () => {
+  it('media rayita y «1 rayita y media» en singular', () => {
     area.personasListas([HUGO]);
     alumno(1, [tkdHugo({ mediasRallas: 1 })], [TURNO_TKD], [], PENDIENTE());
     pintar();
-    expect(texto('.cuenta-rallitas')).toBe('Llevas media rallita de 5');
+    expect(texto('.cuenta-rallitas')).toBe('Llevas media rayita de 5');
     expect(texto('.animo')).toBe('Te faltan 4 y media para estar listo para el examen.');
 
     area.poner('deportes:1', [tkdHugo({ mediasRallas: 3 })]);
     pintar();
-    expect(texto('.cuenta-rallitas')).toBe('Llevas 1 rallita y media de 5');
+    expect(texto('.cuenta-rallitas')).toBe('Llevas 1 rayita y media de 5');
   });
 
-  it('sin datos nuevos de la API (rallitas, meses, fecha de grado): no se pinta nada inventado', () => {
+  it('sin datos nuevos de la API (rayitas, meses, fecha de grado): no se pinta nada inventado', () => {
     area.personasListas([HUGO]);
     alumno(1, [inscripcion('TAEKWONDO', 'AMARILLO', { fechaGrado: null, fechaAltaInicial: null, fechaAlta: null })], [TURNO_TKD], [], PENDIENTE());
     pintar();

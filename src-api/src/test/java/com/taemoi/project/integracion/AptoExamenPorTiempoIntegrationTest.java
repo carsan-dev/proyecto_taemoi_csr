@@ -347,7 +347,7 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 				() -> alumnoDeportes.actualizarGradoPorCodigo(alumno, "TAEKWONDO", "NARANJA_VERDE"));
 		assertTrue(quitado(ad), "mismo grado: no limpia el indicador");
 		assertFalse(apto(ad));
-		assertEquals(6, medias(ad), "mismo grado: las rallas tampoco se tocan");
+		assertEquals(6, medias(ad), "mismo grado: las rayas tampoco se tocan");
 
 		// Aunque pasen los meses, la tarea sigue sin ponerlo hasta un cambio real de grado.
 		jdbc.update("UPDATE alumno_deporte SET fecha_grado = ? WHERE id = ?", Date.valueOf(hoy.minusMonths(5)), ad);
@@ -458,18 +458,18 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 		AptoExamenPorTiempoService.Resultado sinRallas = servicio.marcarAptosPorTiempo(p.org);
 		assertEquals(4, sinRallas.candidatas());
 		assertEquals(1, sinRallas.marcadas());
-		assertTrue(apto(control), "control: grado de color sin rallas, basta el tiempo");
-		assertFalse(apto(pum), "1º PUM sin rallas");
-		assertFalse(apto(dan), "1º DAN sin rallas");
-		assertFalse(apto(danConDiez), "1º DAN sin rallas, con 10 medias guardadas");
+		assertTrue(apto(control), "control: grado de color sin rayas, basta el tiempo");
+		assertFalse(apto(pum), "1º PUM sin rayas");
+		assertFalse(apto(dan), "1º DAN sin rayas");
+		assertFalse(apto(danConDiez), "1º DAN sin rayas, con 10 medias guardadas");
 
 		rallas(p, true);
 		AptoExamenPorTiempoService.Resultado conRallas = servicio.marcarAptosPorTiempo(p.org);
 		assertEquals(3, conRallas.candidatas());
 		assertEquals(0, conRallas.marcadas());
-		assertFalse(apto(pum), "1º PUM con rallas");
-		assertFalse(apto(dan), "1º DAN con rallas");
-		assertFalse(apto(danConDiez), "1º DAN con rallas y 10 medias");
+		assertFalse(apto(pum), "1º PUM con rayas");
+		assertFalse(apto(dan), "1º DAN con rayas");
+		assertFalse(apto(danConDiez), "1º DAN con rayas y 10 medias");
 		assertFalse(quitado(pum));
 	}
 
@@ -505,11 +505,11 @@ class AptoExamenPorTiempoIntegrationTest extends MySqlIntegrationTest {
 		long pum = inscripcion(g, nacidoMenor, g.pum, leida);
 		long dan = inscripcion(g, nacidoAdulto, g.dan, leida);
 		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 10 WHERE id IN (?, ?)", pum, dan);
-		assertEquals(0, marcar(g.org, pum, g.pum, leida), "PUM sin rallas");
-		assertEquals(0, marcar(g.org, dan, g.dan, leida), "DAN sin rallas");
+		assertEquals(0, marcar(g.org, pum, g.pum, leida), "PUM sin rayas");
+		assertEquals(0, marcar(g.org, dan, g.dan, leida), "DAN sin rayas");
 		rallas(g, true);
-		assertEquals(0, marcar(g.org, pum, g.pum, leida), "PUM con rallas y 10 medias");
-		assertEquals(0, marcar(g.org, dan, g.dan, leida), "DAN con rallas y 10 medias");
+		assertEquals(0, marcar(g.org, pum, g.pum, leida), "PUM con rayas y 10 medias");
+		assertEquals(0, marcar(g.org, dan, g.dan, leida), "DAN con rayas y 10 medias");
 		assertFalse(apto(pum));
 		assertFalse(apto(dan));
 		rallas(g, false);

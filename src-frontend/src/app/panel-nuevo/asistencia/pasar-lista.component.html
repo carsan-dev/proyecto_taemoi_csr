@@ -13,7 +13,7 @@
         @if (!sinAlumnos && !festivo) {
           <p class="pasar-lista__secundario">Toca a quien ha venido. Sin marcar cuenta como falta.</p>
           @if (hayRallas && !cargandoLista && !error) {
-            <p class="pasar-lista__secundario" data-ayuda-rallas>{{ puedeCambiarRallas ? 'Toca el cinturón para dar o quitar rallas.' : 'Ves las rallas; solo las cambian el titular y la escuela.' }}</p>
+            <p class="pasar-lista__secundario" data-ayuda-rallas>{{ puedeCambiarRallas ? 'Toca el cinturón para dar o quitar rayas.' : 'Ves las rayas; solo las cambian el titular y la escuela.' }}</p>
           }
         }
       }
@@ -61,7 +61,7 @@
         }
       </div>
       @if (hayRallas) {
-        <p class="pasar-lista__secundario pasar-lista__festivo-rallas" data-festivo-rallas>Sin lista no hay cinturones: las rallas se dan en otra clase.</p>
+        <p class="pasar-lista__secundario pasar-lista__festivo-rallas" data-festivo-rallas>Sin lista no hay cinturones: las rayas se dan en otra clase.</p>
       }
     } @else if (sinAlumnos) {
       <pn-bloque-vacio [titulo]="textos.sinAlumnos" />

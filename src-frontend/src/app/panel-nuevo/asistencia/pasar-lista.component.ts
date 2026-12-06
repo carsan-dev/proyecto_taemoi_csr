@@ -437,7 +437,7 @@ export class PasarListaComponent implements OnInit, ConCambiosSinGuardar {
   }
 
   etiquetaCinto(alumno: AlumnoDeLista): string {
-    return `Rallas de ${nombreCompleto(alumno.nombre, alumno.apellidos)}: ${textoOcultoRallas(this.mediasDe(alumno) ?? 0)}`;
+    return `Rayas de ${nombreCompleto(alumno.nombre, alumno.apellidos)}: ${textoOcultoRallas(this.mediasDe(alumno) ?? 0)}`;
   }
 
   get alumnoHoja(): AlumnoDeLista | null {

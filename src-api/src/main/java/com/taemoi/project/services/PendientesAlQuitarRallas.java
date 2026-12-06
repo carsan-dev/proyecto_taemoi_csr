@@ -168,7 +168,7 @@ public class PendientesAlQuitarRallas {
 	public Pendientes bloquearYConfirmar(Long inscripcionId, Long alumnoId, String disciplina, String codigoGrado,
 			Collection<Long> pasesConfirmados, Collection<Long> convocatoriasConfirmadas) {
 		if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-			throw new IllegalStateException("Quitar los pendientes de las rallas exige una transacción en curso.");
+			throw new IllegalStateException("Quitar los pendientes de las rayas exige una transacción en curso.");
 		}
 		Pendientes antes = buscar(inscripcionId, alumnoId, disciplina, codigoGrado);
 		exigirConfirmados(antes, pasesConfirmados, convocatoriasConfirmadas);

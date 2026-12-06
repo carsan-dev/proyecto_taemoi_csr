@@ -30,7 +30,7 @@
           @if (falta) {<span class="rallas-hoja__falta">{{ falta }}</span>}
         </div>
       </div>
-      <div class="rallas-hoja__pasos" role="group" aria-label="Cambiar rallas" [attr.aria-busy]="enCurso ? 'true' : null">
+      <div class="rallas-hoja__pasos" role="group" aria-label="Cambiar rayas" [attr.aria-busy]="enCurso ? 'true' : null">
         @for (p of pasos; track p.paso) {
         <button type="button" class="rallas-hoja__paso" [attr.data-paso]="p.paso" [attr.aria-label]="p.etiqueta"
           [attr.aria-disabled]="bloqueado(p.paso) ? 'true' : null" (click)="dar(p.paso)">{{ p.texto }}</button>
@@ -41,7 +41,7 @@
       <p class="rallas-hoja__completa" role="status">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.8 2.8L16.5 9.5"></path></svg>
-        <span><strong>{{ nombreCorto }}</strong> ha completado sus 5 rallas.</span>
+        <span><strong>{{ nombreCorto }}</strong> ha completado sus 5 rayas.</span>
       </p>
       @if (!esApto) {
       <button type="button" class="rallas-hoja__apto" data-apto [attr.aria-disabled]="enCurso ? 'true' : null" (click)="marcarApto()">{{ textoAptoBoton }}</button>

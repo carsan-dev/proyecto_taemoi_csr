@@ -29,7 +29,7 @@ function ficha(deportes: DeporteDelAlumno[], grupo: Partial<GrupoCompartido> = {
   };
 }
 
-describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)', () => {
+describe('FichaProfesorPanelComponent · rayas desde la ficha (decisión 514)', () => {
   let fixture: ComponentFixture<FichaProfesorPanelComponent>;
   let http: HttpTestingController;
   let avisos: jasmine.SpyObj<AvisosService>;
@@ -96,7 +96,7 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     expect(b).not.toBeNull();
     expect(b.getAttribute('aria-haspopup')).toBe('dialog');
     expect(b.getAttribute('aria-expanded')).toBe('false');
-    expect(b.getAttribute('aria-label')).toBe('Rallas de Ana Prueba Ficticia: 2 y media de 5 rallas');
+    expect(b.getAttribute('aria-label')).toBe('Rayas de Ana Prueba Ficticia: 2 y media de 5 rayas');
     expect(b.querySelectorAll('pn-cinturon [data-ralla]').length).toBe(3);
     const css = getComputedStyle(b);
     expect(css.borderTopWidth).toBe('0px');
@@ -104,10 +104,10 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     expect(b.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(getComputedStyle(b.querySelector('.ficha__punta-marco')!).borderTopWidth).toBe('1px');
-    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('2 y media de 5 rallas');
+    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('2 y media de 5 rayas');
   });
 
-  it('solo lectura: ayudante, otra disciplina, sin grado, sin rallas o sin grupo de origen', () => {
+  it('solo lectura: ayudante, otra disciplina, sin grado, sin rayas o sin grupo de origen', () => {
     crear(ficha([deporte()], { puedeCambiarRallas: false }));
     expect(punta()).toBeNull();
     expect(bloqueDe('Taekwondo').querySelector('pn-cinturon.ficha__cinto')).not.toBeNull();
@@ -144,7 +144,7 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     expect(punta()!.getAttribute('aria-expanded')).toBe('true');
     expect(texto(hoja()!.querySelector('h2'))).toBe('Ana Prueba Ficticia');
     expect(texto(hoja()!.querySelector('.rallas-hoja__sub'))).toMatch(/^Taekwondo · /);
-    expect(cuenta()).toBe('2 de 5 rallas');
+    expect(cuenta()).toBe('2 de 5 rayas');
     hoja()!.querySelector<HTMLButtonElement>('.rallas-hoja__cerrar')!.click();
     fixture.detectChanges();
     expect(hoja()).toBeNull();
@@ -165,13 +165,13 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     crear(ficha([deporte()]));
     abrir();
     pulsar(1);
-    expect(cuenta()).toBe('2 y media de 5 rallas');
+    expect(cuenta()).toBe('2 y media de 5 rayas');
     const req = http.expectOne(url);
     expect(req.request.body).toEqual({ paso: 1 });
     req.flush({ alumnoId: 3, deporte: 'TAEKWONDO', mediasRallas: 5, aptoParaExamen: false });
     fixture.detectChanges();
-    expect(cuenta()).toBe('2 y media de 5 rallas');
-    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('2 y media de 5 rallas');
+    expect(cuenta()).toBe('2 y media de 5 rayas');
+    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('2 y media de 5 rayas');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 5, apto: false });
   });
 
@@ -179,11 +179,11 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     crear(ficha([deporte()]));
     abrir();
     pulsar(2);
-    expect(cuenta()).toBe('3 de 5 rallas');
-    http.expectOne(url).flush({ mensaje: 'No caben más rallas: el máximo son 5.' }, { status: 409, statusText: 'Conflict' });
+    expect(cuenta()).toBe('3 de 5 rayas');
+    http.expectOne(url).flush({ mensaje: 'No caben más rayas: el máximo son 5.' }, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
-    expect(cuenta()).toBe('2 de 5 rallas');
-    expect(avisos.error).toHaveBeenCalledWith('No caben más rallas: el máximo son 5.');
+    expect(cuenta()).toBe('2 de 5 rayas');
+    expect(avisos.error).toHaveBeenCalledWith('No caben más rayas: el máximo son 5.');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 4 });
   });
 
@@ -193,11 +193,11 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     pulsar(-1);
     pulsar(-2);
     http.expectNone(url);
-    expect(cuenta()).toBe('Sin rallas');
-    expect(texto(hoja()!.querySelector('.rallas-hoja__nota'))).toBe('Aún no tiene rallas.');
+    expect(cuenta()).toBe('Sin rayas');
+    expect(texto(hoja()!.querySelector('.rallas-hoja__nota'))).toBe('Aún no tiene rayas.');
   });
 
-  it('con 10 medias, «Marcar apta» cierra la hoja, confirma y deja apta con las rallas en 10', async () => {
+  it('con 10 medias, «Marcar apta» cierra la hoja, confirma y deja apta con las rayas en 10', async () => {
     crear(ficha([deporte({ mediasRallas: 10 })], {}, 'FEMENINO'));
     confirmar.and.callFake(() => {
       expect(hoja()).toBeNull();
@@ -212,11 +212,11 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     const opciones = confirmar.calls.mostRecent().args[0];
     expect(opciones.titulo).toBe('¿Marcar a Ana apta para examen?');
     expect(opciones.mensaje).toEqual([
-      { fuerte: 'Ana Prueba Ficticia' }, ' quedará apta para examen en Taekwondo. Las rallas se quedan hasta que cambie de grado.',
+      { fuerte: 'Ana Prueba Ficticia' }, ' quedará apta para examen en Taekwondo. Las rayas se quedan hasta que cambie de grado.',
     ]);
     expect(avisos.exito).toHaveBeenCalledWith('Ana queda apta para examen en Taekwondo.');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 10, apto: true });
-    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('5 de 5 rallas');
+    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('5 de 5 rayas');
     // Al volver a abrir la hoja: la etiqueta de apta en lugar del botón.
     abrir();
     expect(texto(hoja()!.querySelector('[data-apto-estado]'))).toBe('Apta para examen');
@@ -244,25 +244,25 @@ describe('FichaProfesorPanelComponent · rallas desde la ficha (decisión 514)',
     await fixture.whenStable();
     fixture.detectChanges();
     const opciones = confirmar.calls.mostRecent().args[0];
-    expect(opciones.titulo).toBe('¿Quitar una ralla a Ana?');
+    expect(opciones.titulo).toBe('¿Quitar una raya a Ana?');
     expect(opciones.mensaje).toEqual([
-      { fuerte: 'Ana Prueba Ficticia' }, ' se quedará con 4 de 5 rallas y dejará de estar apta para examen en Taekwondo.',
+      { fuerte: 'Ana Prueba Ficticia' }, ' se quedará con 4 de 5 rayas y dejará de estar apta para examen en Taekwondo.',
     ]);
-    expect(opciones.accion).toBe('Quitar una ralla');
-    expect(cuenta()).toBe('4 de 5 rallas');
+    expect(opciones.accion).toBe('Quitar una raya');
+    expect(cuenta()).toBe('4 de 5 rayas');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 8, apto: false });
     expect(avisos.exito).toHaveBeenCalledWith('Ana ya no está apta para examen.');
   });
 
   it('si «Marcar apto» falla, se avisa y no cambia nada', async () => {
     crear(ficha([deporte({ mediasRallas: 10 })]));
-    confirmar.and.resolveTo({ confirmado: true, valor: null, error: new HttpErrorResponse({ status: 409, error: { mensaje: 'Solo se marca apto desde aquí con las 5 rallas.' } }) });
+    confirmar.and.resolveTo({ confirmado: true, valor: null, error: new HttpErrorResponse({ status: 409, error: { mensaje: 'Solo se marca apto desde aquí con las 5 rayas.' } }) });
     abrir();
     hoja()!.querySelector<HTMLButtonElement>('[data-apto]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(avisos.error).toHaveBeenCalledWith('Solo se marca apto desde aquí con las 5 rallas.');
+    expect(avisos.error).toHaveBeenCalledWith('Solo se marca apto desde aquí con las 5 rayas.');
     expect(cambios).toEqual([]);
-    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('5 de 5 rallas');
+    expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('5 de 5 rayas');
   });
 });

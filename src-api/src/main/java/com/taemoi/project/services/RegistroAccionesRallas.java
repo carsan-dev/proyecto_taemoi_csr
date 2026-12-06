@@ -99,6 +99,6 @@ public class RegistroAccionesRallas {
 		if (valor == null) {
 			return "NINGUNO";
 		}
-		throw new IllegalStateException("Valor no admitido en el registro de rallas: " + nombre);
+		throw new IllegalStateException("Valor no admitido en el registro de rayas: " + nombre);
 	}
 }

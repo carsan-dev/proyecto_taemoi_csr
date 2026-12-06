@@ -1822,7 +1822,7 @@ public class PDFServiceImpl implements PDFService {
 	}
 
 	/** Leyenda de las rallas en la celda «Grado» (texto aprobado); solo si alguna fila de la página lleva rallas. */
-	static final String LEYENDA_RALLAS = "Rallas en la celda Grado: cada raya negra es una ralla; media raya, media ralla.";
+	static final String LEYENDA_RALLAS = "Rayas en la celda Grado: cada trazo negro es una raya; medio trazo, media raya.";
 
 	/** Hasta cuántos alumnos la columna festiva es una sola celda con texto: más filas pueden pasar de página. */
 	private static final int FILAS_CON_TEXTO_FESTIVO = 40;
