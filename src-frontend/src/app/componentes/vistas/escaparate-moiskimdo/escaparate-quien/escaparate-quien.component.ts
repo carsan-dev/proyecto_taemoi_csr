@@ -67,7 +67,7 @@ const NOTAS: readonly NotaClase[] = [
   {
     clase: 'pilates',
     titulo: 'Pilates Balance',
-    edad: 'adultos',
+    edad: 'personas adultas',
     linea: 'Fuerza y espalda, a tu ritmo.',
     para: ['yo'],
     imagen: {

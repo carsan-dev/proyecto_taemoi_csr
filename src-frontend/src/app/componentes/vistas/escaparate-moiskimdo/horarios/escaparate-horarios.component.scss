@@ -444,7 +444,15 @@ legend {
   font-weight: 800;
   font-size: 1rem;
   line-height: 1.2;
+  // El nombre se parte en líneas («Acondicionamiento / físico») en vez de recortarse en columnas estrechas.
+  > span {
+    min-width: 0;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+    overflow-wrap: break-word;
+  }
   .icono {
+    flex: none;
     width: 22px;
     height: 22px;
   }

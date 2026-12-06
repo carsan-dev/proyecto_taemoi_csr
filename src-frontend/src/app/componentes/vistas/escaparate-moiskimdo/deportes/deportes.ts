@@ -74,7 +74,7 @@ export const DEPORTES: readonly Deporte[] = [
   {
     clave: 'pilates',
     nombre: 'Pilates Balance',
-    edad: 'adultos',
+    edad: 'personas adultas',
     precio: precioTexto(tarifaDe('pilates')),
     para: ['yo'],
     icono: 'equilibrio',

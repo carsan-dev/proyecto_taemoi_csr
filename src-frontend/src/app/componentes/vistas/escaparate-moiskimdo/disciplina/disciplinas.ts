@@ -154,7 +154,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
         titulo: '¿Es taekwondo para mí?',
         parrafos: [
           'Sí. Tenemos clases para niños, jóvenes y adultos, desde iniciación hasta avanzado. Entrena a tu ritmo y gana flexibilidad, resistencia y equilibrio.',
-          'Estamos en Umbrete y recibimos alumnado del Aljarafe sevillano.',
+          'Estamos en Umbrete. Vengas de donde vengas, eres bienvenido.',
         ],
         claves: ['Mejora física y flexibilidad', 'Libera el estrés'],
       },

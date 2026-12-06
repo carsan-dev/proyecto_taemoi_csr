@@ -32,7 +32,7 @@ export class EscaparateGruposComponent {
     { clave: 'tkd-inf', nombre: 'Taekwondo infantil', detalle: '4 a 12 años', precio: 'desde 30 €/mes' },
     { clave: 'tkd', nombre: 'Taekwondo', detalle: 'desde 13 años', precio: 'desde 32 €/mes' },
     { clave: 'kick', nombre: 'Kickboxing Light', detalle: 'desde 12 años', precio: '32 €/mes' },
-    { clave: 'pilates', nombre: 'Pilates Balance', detalle: 'adultos', precio: 'desde 30 €/mes' },
+    { clave: 'pilates', nombre: 'Pilates Balance', detalle: 'personas adultas', precio: 'desde 30 €/mes' },
     { clave: 'dpf', nombre: 'Defensa personal femenina', detalle: 'adultas', precio: '25 €/mes' },
   ];
 

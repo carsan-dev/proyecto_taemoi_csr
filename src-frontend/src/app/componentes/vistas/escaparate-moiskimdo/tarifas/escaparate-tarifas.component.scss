@@ -34,6 +34,14 @@ dd {
   gap: 4px 16px;
   align-items: baseline;
   padding: 18px 0;
+  // Hasta 420 px la cifra deja al nombre ~110-190 px y «Acondicionamiento físico» + etiqueta pasa de 2 líneas: el nombre ocupa
+  // todo el ancho y la cifra baja a la fila de la edad.
+  @media (max-width: 420px) {
+    grid-template-areas:
+      'n n'
+      'e i'
+      'r r';
+  }
   border-bottom: 1px solid #d9d8d2;
   &:first-child {
     border-top: 2px solid $negro;
@@ -48,10 +56,6 @@ dd {
   }
   h3 {
     grid-area: n;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
     font-family: $f-titulo;
     font-weight: 800;
     font-size: clamp(1.3rem, 5vw, 1.6rem);
@@ -127,6 +131,9 @@ dd {
 // Rótulo a mano sobre cinta amarilla, como las notas de la home.
 .etiqueta-mano {
   display: inline-block;
+  margin-left: 12px;
+  white-space: nowrap;
+  vertical-align: middle;
   padding: 4px 10px 3px;
   background: $amarillo;
   color: $negro;

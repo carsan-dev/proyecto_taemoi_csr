@@ -144,7 +144,7 @@ describe('EscaparateLocalidadComponent', () => {
           clase: 'd-pilates',
           icono: true,
           nombre: 'Pilates Balance',
-          edad: 'adultos',
+          edad: 'personas adultas',
           precio: 'desde 30 €/mes',
           horas: 'Martes 10:00 – 11:15 · Jueves 10:00 – 11:15',
         },

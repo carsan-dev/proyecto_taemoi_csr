@@ -28,7 +28,8 @@ export interface Tarifa {
   readonly importe: number;
   /** «desde»: el precio depende del grupo (o de la variante). */
   readonly desde: boolean;
-  readonly popular?: boolean;
+  /** Rótulo opcional junto al nombre en la página de Tarifas («Más popular», «Recién llegado»). */
+  readonly etiqueta?: string;
   /** Cifras por caso y días por semana; solo las clases que las tienen (Acondicionamiento físico). */
   readonly variantes?: readonly VarianteTarifa[];
 }
@@ -54,7 +55,7 @@ export const TARIFAS: readonly Tarifa[] = [
     rasgos: 'Grupos reducidos · Instructores certificados',
     importe: 30,
     desde: true,
-    popular: true,
+    etiqueta: 'Más popular',
   },
   {
     clave: 'tkd',
@@ -75,7 +76,7 @@ export const TARIFAS: readonly Tarifa[] = [
   {
     clave: 'pilates',
     nombre: 'Pilates Balance',
-    edad: 'adultos',
+    edad: 'personas adultas',
     rasgos: 'Flexibilidad de horarios · Entrenamiento personalizado',
     importe: 30,
     desde: true,
@@ -97,6 +98,7 @@ export const TARIFAS: readonly Tarifa[] = [
     importe: Math.min(...VARIANTES_ACONDICIONAMIENTO.map((v) => v.importe)),
     desde: true,
     variantes: VARIANTES_ACONDICIONAMIENTO,
+    etiqueta: 'Recién llegado',
   },
 ];
 

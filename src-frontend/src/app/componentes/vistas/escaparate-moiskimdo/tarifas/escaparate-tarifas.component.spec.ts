@@ -34,7 +34,7 @@ describe('EscaparateTarifasComponent', () => {
       { nombre: 'Taekwondo infantil', edad: '4 a 12 años', importe: 'desde 30 €/mes' },
       { nombre: 'Taekwondo adulto', edad: 'desde 13 años', importe: 'desde 32 €/mes' },
       { nombre: 'Kickboxing Light', edad: 'desde 12 años', importe: '32 €/mes' },
-      { nombre: 'Pilates Balance', edad: 'adultos', importe: 'desde 30 €/mes' },
+      { nombre: 'Pilates Balance', edad: 'personas adultas', importe: 'desde 30 €/mes' },
       { nombre: 'Defensa personal femenina', edad: 'adultas', importe: '25 €/mes' },
       { nombre: 'Acondicionamiento físico', edad: 'todas las edades', importe: 'desde 20 €/mes' },
     ]);
@@ -66,11 +66,12 @@ describe('EscaparateTarifasComponent', () => {
     expect(texto(cifras[0])).toBe('30 €');
   });
 
-  it('«Más popular» solo en taekwondo infantil', () => {
+  it('etiquetas: «Más popular» en taekwondo infantil y «Recién llegado» en acondicionamiento físico', () => {
     const etiquetas = todos('.etiqueta-mano');
-    expect(etiquetas.length).toBe(1);
-    expect(texto(etiquetas[0])).toBe('Más popular');
-    expect(etiquetas[0].closest('.precio-fila')!.querySelector('.nombre')!.textContent!.trim()).toBe('Taekwondo infantil');
+    expect(etiquetas.map((e) => texto(e))).toEqual(['Más popular', 'Recién llegado']);
+    expect(
+      etiquetas.map((e) => e.closest('.precio-fila')!.querySelector('.nombre')!.textContent!.trim()),
+    ).toEqual(['Taekwondo infantil', 'Acondicionamiento físico']);
   });
 
   it('descuentos y «Lo que conviene saber» sin cifras inventadas ni huecos pendientes', () => {

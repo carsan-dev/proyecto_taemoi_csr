@@ -47,7 +47,7 @@
     border-bottom: 1px solid #3a3a3a;
     font-variant-numeric: tabular-nums;
     @media (min-width: $bp-escritorio) {
-      grid-template-columns: 2fr 3fr auto;
+      grid-template-columns: 2fr 3fr 8.5rem;
     }
   }
   b {
@@ -88,6 +88,9 @@
   font-weight: 700;
   color: $amarillo;
   white-space: nowrap;
+  @media (min-width: $bp-escritorio) {
+    justify-self: end;
+  }
 }
 .notas {
   margin-top: 16px;

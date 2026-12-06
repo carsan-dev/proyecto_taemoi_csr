@@ -12,8 +12,8 @@
           <li class="precio-fila">
             <h3>
               <span class="nombre">{{ t.nombre }}</span>
-              @if (t.popular) {
-                <span class="etiqueta-mano">Más popular</span>
+              @if (t.etiqueta) {
+                <span class="etiqueta-mano">{{ t.etiqueta }}</span>
               }
             </h3>
             <p class="edad">{{ t.edad }}</p>

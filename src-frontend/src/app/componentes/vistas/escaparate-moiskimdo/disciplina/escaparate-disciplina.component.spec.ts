@@ -199,7 +199,7 @@ describe('EscaparateDisciplinaComponent', () => {
       ]);
       expect(otras.map((a) => limpio(a.querySelector('small')))).toEqual([
         '4 a 12 años · desde 13 años · desde 30 €/mes',
-        'adultos · desde 30 €/mes',
+        'personas adultas · desde 30 €/mes',
         'adultas · 25 €/mes',
         'todas las edades · desde 20 €/mes',
       ]);
