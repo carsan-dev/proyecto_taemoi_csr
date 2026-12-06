@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { enlaceWhatsApp } from '../contacto/datos-contacto';
+import { MAPA_ESCUELA, enlaceWhatsApp } from '../contacto/datos-contacto';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { AlVerDirective } from '../texto-animado/al-ver';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
@@ -33,6 +33,8 @@ export class EscaparateReservaComponent {
 
   /** «Prefiero WhatsApp»: el número de la escuela, sin mensaje (como siempre). */
   readonly whatsapp = enlaceWhatsApp();
+  /** «Cómo llegar»: la ficha de la escuela en Google Maps. */
+  readonly mapa = MAPA_ESCUELA;
 
   constructor() {
     afterNextRender(() => this.reserva.registrarAncla(this.ancla().nativeElement));

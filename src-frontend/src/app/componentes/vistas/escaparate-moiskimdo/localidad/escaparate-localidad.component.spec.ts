@@ -194,7 +194,7 @@ describe('EscaparateLocalidadComponent', () => {
       expect(texto('.direccion')).toBe("Moi's Kim Do Calle Parada de la Cigüeña 36 41806 Umbrete, Sevilla");
       const mapa = el().querySelector<HTMLAnchorElement>('a.mapa')!;
       expect(limpio(mapa)).toBe('Cómo llegar en Google Maps');
-      expect(mapa.href).toBe('https://www.google.com/maps/search/?api=1&query=37.3682568,-6.1607791');
+      expect(mapa.href).toBe('https://maps.google.com/?cid=10210107733786484991');
       expect(mapa.target).toBe('_blank');
       expect(mapa.rel).toContain('noopener');
       expect(todos('.vias a').map((a) => [limpio(a), a.getAttribute('href')])).toEqual([
