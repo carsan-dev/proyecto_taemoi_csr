@@ -83,7 +83,7 @@ export class EscaparateMoiskimdoComponent {
    * botón flotante de WhatsApp.
    */
   readonly barraVisible = signal(false);
-  /** Un Maki de «Quién» o «Primera clase» está en pantalla: el botón flotante de WhatsApp se aparta. */
+  /** Un Maki de «Quién» o «Primera clase» está en pantalla: se esconden el del botón flotante y el de la barra del móvil. */
   readonly makiVisible = signal(false);
   /** El botón flotante de WhatsApp sale al acabar la animación de la puerta y se va con la reserva y el pie. */
   readonly flotanteVisible = signal(false);
