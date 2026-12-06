@@ -3,13 +3,13 @@ import {
 } from './rallas-textos';
 
 describe('rallas-textos (decisiones 510-513, textos del boceto aprobado)', () => {
-  it('la cuenta: «Sin rallas», «Media ralla de 5», «2 y media de 5 rallas», «5 de 5 rallas»', () => {
-    expect(textoCuentaRallas(0)).toBe('Sin rallas');
-    expect(textoCuentaRallas(1)).toBe('Media ralla de 5');
-    expect(textoCuentaRallas(2)).toBe('1 de 5 rallas');
-    expect(textoCuentaRallas(5)).toBe('2 y media de 5 rallas');
-    expect(textoCuentaRallas(9)).toBe('4 y media de 5 rallas');
-    expect(textoCuentaRallas(10)).toBe('5 de 5 rallas');
+  it('la cuenta: «Sin rayas», «Media raya de 5», «2 y media de 5 rayas», «5 de 5 rayas»', () => {
+    expect(textoCuentaRallas(0)).toBe('Sin rayas');
+    expect(textoCuentaRallas(1)).toBe('Media raya de 5');
+    expect(textoCuentaRallas(2)).toBe('1 de 5 rayas');
+    expect(textoCuentaRallas(5)).toBe('2 y media de 5 rayas');
+    expect(textoCuentaRallas(9)).toBe('4 y media de 5 rayas');
+    expect(textoCuentaRallas(10)).toBe('5 de 5 rayas');
   });
 
   it('lo que falta para el examen', () => {
@@ -21,9 +21,9 @@ describe('rallas-textos (decisiones 510-513, textos del boceto aprobado)', () =>
   });
 
   it('el texto para el lector de pantalla', () => {
-    expect(textoOcultoRallas(0)).toBe('sin rallas');
-    expect(textoOcultoRallas(1)).toBe('media ralla de 5');
-    expect(textoOcultoRallas(5)).toBe('2 y media de 5 rallas');
+    expect(textoOcultoRallas(0)).toBe('sin rayas');
+    expect(textoOcultoRallas(1)).toBe('media raya de 5');
+    expect(textoOcultoRallas(5)).toBe('2 y media de 5 rayas');
   });
 
   it('listo/lista y apto/apta según el género; sin dato, en masculino', () => {
@@ -44,14 +44,14 @@ describe('rallas-textos (decisiones 510-513, textos del boceto aprobado)', () =>
   });
 
   it('la nota de los pasos', () => {
-    expect(notaPasos(0)).toBe('Aún no tiene rallas.');
-    expect(notaPasos(1)).toBe('Solo tiene media ralla.');
-    expect(notaPasos(9)).toBe('Solo cabe media ralla más.');
+    expect(notaPasos(0)).toBe('Aún no tiene rayas.');
+    expect(notaPasos(1)).toBe('Solo tiene media raya.');
+    expect(notaPasos(9)).toBe('Solo cabe media raya más.');
     expect(notaPasos(5)).toBe('');
     expect(notaPasos(10)).toBe('');
   });
 
-  it('las medias solo se pintan si las rallas se usan', () => {
+  it('las medias solo se pintan si las rayas se usan', () => {
     expect(mediasVisibles({ mediasRallas: 3, aplicaRallas: true })).toBe(3);
     expect(mediasVisibles({ mediasRallas: 3, aplicaRallas: false })).toBeNull();
     expect(mediasVisibles({ mediasRallas: null, aplicaRallas: true })).toBeNull();

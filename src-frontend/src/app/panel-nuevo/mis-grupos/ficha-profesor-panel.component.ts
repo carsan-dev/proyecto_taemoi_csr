@@ -414,7 +414,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
   }
 
   etiquetaCinto(d: DeporteDelAlumno): string {
-    return `Rallas de ${this.nombre}: ${textoOcultoRallas(mediasVisibles(d) ?? 0)}`;
+    return `Rayas de ${this.nombre}: ${textoOcultoRallas(mediasVisibles(d) ?? 0)}`;
   }
 
   get deporteHoja(): DeporteDelAlumno | null {

@@ -62,20 +62,20 @@ import jakarta.persistence.EntityManager;
 public class RallasService {
 
 	public static final String PASO_NO_VALIDO = "El paso no es válido: −2, −1, +1 o +2.";
-	public static final String SOLO_TITULAR = "Las rallas solo las cambian el titular del grupo y la escuela.";
+	public static final String SOLO_TITULAR = "Las rayas solo las cambian el titular del grupo y la escuela.";
 	public static final String GRUPO_NO_EXISTE = AsistenciaService.GRUPO_NO_EXISTE;
 	public static final String ALUMNO_NO_ES_DEL_GRUPO = AsistenciaService.ALUMNO_NO_ES_DEL_GRUPO;
 	public static final String SIN_DISCIPLINA = "El alumno no tiene la disciplina de este grupo.";
-	public static final String DESACTIVADAS = "Las rallas no están activas en esta disciplina.";
+	public static final String DESACTIVADAS = "Las rayas no están activas en esta disciplina.";
 	public static final String SIN_GRADO = "El alumno no tiene grado en esta disciplina.";
-	public static final String GRADO_SIN_RALLAS = "Su grado no lleva rallas.";
-	public static final String NO_HAY_TANTAS = "No tiene tantas rallas para quitar.";
-	public static final String NO_CABEN = "No caben más rallas: el máximo son 5.";
-	public static final String SOLO_CON_CINCO = "Solo se marca apto desde aquí con las 5 rallas.";
+	public static final String GRADO_SIN_RALLAS = "Su grado no lleva rayas.";
+	public static final String NO_HAY_TANTAS = "No tiene tantas rayas para quitar.";
+	public static final String NO_CABEN = "No caben más rayas: el máximo son 5.";
+	public static final String SOLO_CON_CINCO = "Solo se marca apto desde aquí con las 5 rayas.";
 	public static final String CAMBIO_A_LA_VEZ = "El grado ha cambiado mientras tanto. Vuelve a abrir la hoja.";
 	public static final String DISCIPLINA_SIN_RALLAS = "La disciplina no existe o no tiene grados.";
 	public static final String CONFIGURACION_VACIA = "Indica al menos una disciplina.";
-	public static final String CONFIRMAR_QUITAR_APTO = "Al quitar rallas deja de estar apto para examen y se borra lo "
+	public static final String CONFIRMAR_QUITAR_APTO = "Al quitar rayas deja de estar apto para examen y se borra lo "
 			+ "pendiente de su examen. Confírmalo para seguir.";
 	public static final String PASES_CAMBIARON = PendientesAlQuitarRallas.PASES_CAMBIARON;
 	public static final String PASE_NO_SE_BORRA = PendientesAlQuitarRallas.PASE_NO_SE_BORRA;

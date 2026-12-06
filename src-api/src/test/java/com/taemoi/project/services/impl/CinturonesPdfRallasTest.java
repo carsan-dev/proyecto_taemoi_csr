@@ -39,7 +39,7 @@ class CinturonesPdfRallasTest {
 		assertEquals(3, cuenta(celda("AMARILLO", 5), "ralla"));
 		assertEquals(5, cuenta(celda("AMARILLO", 9), "ralla"));
 		assertEquals(5, cuenta(celda("AMARILLO", 10), "ralla"));
-		assertEquals(5, cuenta(celda("AMARILLO", 14), "ralla"), "nunca pasa de 5 rallas");
+		assertEquals(5, cuenta(celda("AMARILLO", 14), "ralla"), "nunca pasa de 5 rayas");
 	}
 
 	@Test

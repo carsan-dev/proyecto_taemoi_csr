@@ -166,33 +166,33 @@ describe('FichaProfesorPanelComponent', () => {
     expect(bloqueDe('Taekwondo').textContent).not.toContain('BLANCO-AMARILLO');
   });
 
-  it('rallas (solo lectura): el cinturón con sus rallas y «2 y media de 5 rallas»', () => {
+  it('rayas (solo lectura): el cinturón con sus rayas y «2 y media de 5 rayas»', () => {
     crear(ficha([deporte({ mediasRallas: 5, aplicaRallas: true })]));
     const bloque = bloqueDe('Taekwondo');
     expect(bloque.querySelectorAll('pn-cinturon.ficha__cinto [data-ralla]').length).toBe(3);
-    expect(bloque.querySelector('[data-rallas]')?.textContent?.trim()).toBe('2 y media de 5 rallas');
+    expect(bloque.querySelector('[data-rallas]')?.textContent?.trim()).toBe('2 y media de 5 rayas');
     expect(bloque.querySelector('[data-listo]')).toBeNull();
   });
 
-  it('rallas: con las 5 y apto, solo «Apto» y no «Listo para examen»', () => {
+  it('rayas: con las 5 y apto, solo «Apto» y no «Listo para examen»', () => {
     crear({ ...ficha([deporte({ mediasRallas: 10, aplicaRallas: true, apto: true })]), genero: 'FEMENINO' });
     const marcas = bloqueDe('Taekwondo').querySelectorAll('[data-listo]');
     expect(marcas.length).toBe(1);
     expect(marcas[0].textContent?.trim()).toBe('Apta');
   });
 
-  it('rallas: con las 5, «5 de 5 rallas» y «Listo para examen»', () => {
+  it('rayas: con las 5, «5 de 5 rayas» y «Listo para examen»', () => {
     crear(ficha([deporte({ mediasRallas: 10, aplicaRallas: true, apto: false })]));
-    expect(bloqueDe('Taekwondo').querySelector('[data-rallas]')?.textContent?.trim()).toBe('5 de 5 rallas');
+    expect(bloqueDe('Taekwondo').querySelector('[data-rallas]')?.textContent?.trim()).toBe('5 de 5 rayas');
     expect(bloqueDe('Taekwondo').querySelector('[data-listo]')?.textContent?.trim()).toBe('Listo para examen');
   });
 
-  it('rallas: con las 5 y género FEMENINO, «Lista para examen»', () => {
+  it('rayas: con las 5 y género FEMENINO, «Lista para examen»', () => {
     crear({ ...ficha([deporte({ mediasRallas: 10, aplicaRallas: true, apto: false })]), genero: 'FEMENINO' });
     expect(bloqueDe('Taekwondo').querySelector('[data-listo]')?.textContent?.trim()).toBe('Lista para examen');
   });
 
-  it('rallas: sin usarse (PUM/DAN o disciplina apagada), ni rallas ni texto', () => {
+  it('rayas: sin usarse (PUM/DAN o disciplina apagada), ni rayas ni texto', () => {
     crear(ficha([deporte({ mediasRallas: null, aplicaRallas: false })]));
     expect(bloqueDe('Taekwondo').querySelectorAll('[data-ralla]').length).toBe(0);
     expect(bloqueDe('Taekwondo').querySelector('[data-rallas]')).toBeNull();

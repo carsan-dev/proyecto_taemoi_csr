@@ -191,11 +191,11 @@ class AlumnoDeporteCumpleTiempoTest {
 		AlumnoDeporte dan = inscripcion("TAEKWONDO", "NEGRO_1_DAN", 1990, hoy().minusMonths(30));
 		for (AlumnoDeporte ad : new AlumnoDeporte[] { pum, dan }) {
 			assertTrue(servicio.cumpleTiempoEnGrado(ad), ad.getGrado().getCodigo());
-			assertFalse(servicio.esAptoParaExamen(ad), ad.getGrado().getCodigo() + " sin rallas");
+			assertFalse(servicio.esAptoParaExamen(ad), ad.getGrado().getCodigo() + " sin rayas");
 			ad.getDisciplina().setRallasActivas(true);
 			ad.reflejarMediasRallas(10);
 			assertTrue(servicio.cumpleTiempoEnGrado(ad), ad.getGrado().getCodigo());
-			assertFalse(servicio.esAptoParaExamen(ad), ad.getGrado().getCodigo() + " con rallas y 10 medias");
+			assertFalse(servicio.esAptoParaExamen(ad), ad.getGrado().getCodigo() + " con rayas y 10 medias");
 			ad.getDisciplina().setRallasActivas(false);
 		}
 	}
@@ -205,7 +205,7 @@ class AlumnoDeporteCumpleTiempoTest {
 		AlumnoDeporte ad = inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(7));
 		ad.getDisciplina().setRallasActivas(true);
 		ad.reflejarMediasRallas(9);
-		assertTrue(servicio.cumpleTiempoEnGrado(ad), "cumple el tiempo no mira las rallas");
+		assertTrue(servicio.cumpleTiempoEnGrado(ad), "cumple el tiempo no mira las rayas");
 		assertFalse(servicio.esAptoParaExamen(ad), "9 medias");
 		ad.reflejarMediasRallas(10);
 		assertTrue(servicio.esAptoParaExamen(ad), "10 medias y el tiempo");

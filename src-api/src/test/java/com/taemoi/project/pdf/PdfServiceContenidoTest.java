@@ -789,7 +789,7 @@ class PdfServiceContenidoTest {
 
 	// ------------------------------------------------------------------ rallas en la celda Grado
 
-	private static final String LEYENDA_RALLAS = "Rallas en la celda Grado: cada raya negra es una ralla; media raya, media ralla.";
+	private static final String LEYENDA_RALLAS = "Rayas en la celda Grado: cada trazo negro es una raya; medio trazo, media raya.";
 
 	private String textoAsistenciaTurno9() throws Exception {
 		byte[] pdf = conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(9L)));
@@ -808,20 +808,20 @@ class PdfServiceContenidoTest {
 			assertTrue(textoAsistenciaTurno9().contains(LEYENDA_RALLAS), "medias=" + medias);
 		}
 		rallas(datos.anaTkd, 0, true);
-		assertFalse(textoAsistenciaTurno9().contains("Rallas en la celda Grado"), "0 medias");
+		assertFalse(textoAsistenciaTurno9().contains("Rayas en la celda Grado"), "0 medias");
 	}
 
 	@Test
 	void sinLeyendaConLaDisciplinaDesactivada() throws Exception {
 		rallas(datos.anaTkd, 5, false);
-		assertFalse(textoAsistenciaTurno9().contains("Rallas en la celda Grado"));
+		assertFalse(textoAsistenciaTurno9().contains("Rayas en la celda Grado"));
 	}
 
 	@Test
 	void sinLeyendaSinGrado() throws Exception {
 		rallas(datos.anaTkd, 5, true);
 		datos.anaTkd.setGrado(null);
-		assertFalse(textoAsistenciaTurno9().contains("Rallas en la celda Grado"));
+		assertFalse(textoAsistenciaTurno9().contains("Rayas en la celda Grado"));
 	}
 
 	@Test
@@ -829,9 +829,9 @@ class PdfServiceContenidoTest {
 		// Turno 11: Bruno (azul) y Eva (1.º DAN). Eva con rallas guardadas y la disciplina activa: no se pintan.
 		rallas(datos.evaTkd, 5, true);
 		byte[] pdf = conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(11L)));
-		assertFalse(String.join(" ", ContenidoPdf.lineas(pdf)).contains("Rallas en la celda Grado"), "DAN");
+		assertFalse(String.join(" ", ContenidoPdf.lineas(pdf)).contains("Rayas en la celda Grado"), "DAN");
 		datos.evaTkd.setGrado(datos.catalogo.grado("TAEKWONDO", "ROJO_NEGRO_2_PUM"));
 		pdf = conHoy(() -> servicio.generarListadoAsistenciaPorTurnos(2026, 10, List.of(11L)));
-		assertFalse(String.join(" ", ContenidoPdf.lineas(pdf)).contains("Rallas en la celda Grado"), "PUM");
+		assertFalse(String.join(" ", ContenidoPdf.lineas(pdf)).contains("Rayas en la celda Grado"), "PUM");
 	}
 }

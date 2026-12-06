@@ -80,11 +80,11 @@ describe('Área de Moiskimdo · cinturón dibujado', () => {
     });
   }
 
-  it('BLANCO 0: sin rallas', () => {
+  it('BLANCO 0: sin rayas', () => {
     expect(rallasNegras('BLANCO', 0).length).toBe(0);
   });
 
-  it('AMARILLO 7: 3 rallas enteras desde la punta derecha y la media en la mitad de abajo, sin halo', () => {
+  it('AMARILLO 7: 3 rayas enteras desde la punta derecha y la media en la mitad de abajo, sin halo', () => {
     const rallas = rallasNegras('AMARILLO', 7);
     expect(rallas.map((r) => r.atributos['x'])).toEqual([313, 294, 275, 256]);
     expect(rallas.slice(0, 3).every((r) => r.atributos['height'] === 36)).toBeTrue();
@@ -93,11 +93,11 @@ describe('Área de Moiskimdo · cinturón dibujado', () => {
     expect(halos.length).toBe(0);
   });
 
-  it('NARANJA_VERDE 10: 5 rallas enteras', () => {
+  it('NARANJA_VERDE 10: 5 rayas enteras', () => {
     expect(rallasNegras('NARANJA_VERDE', 10).length).toBe(5);
   });
 
-  it('en un cinturón oscuro las rallas llevan halo blanco en cada mitad que tapan', () => {
+  it('en un cinturón oscuro las rayas llevan halo blanco en cada mitad que tapan', () => {
     const halos = dibujoCinturon({ color1: '#000000', codigoGrado: 'NEGRO', medias: 3 }).filter(
       (e) => e.atributos['fill'] === '#fff'
     );
@@ -109,7 +109,7 @@ describe('Área de Moiskimdo · cinturón dibujado', () => {
     ]);
   });
 
-  it('NEGRO_1_DAN: una raya dorada y ninguna ralla aunque lleguen medias', () => {
+  it('NEGRO_1_DAN: una raya dorada y ninguna raya aunque lleguen medias', () => {
     const elementos = dibujoCinturon({ ...entrada('NEGRO_1_DAN', 6) });
     expect(elementos.filter((e) => e.atributos['fill'] === '#D9A12A').length).toBe(1);
     expect(elementos.filter((e) => e.atributos['fill'] === '#000').length).toBe(0);

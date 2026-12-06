@@ -114,7 +114,7 @@ class QuitarAptosTareaAntiguaV32_12MigracionIntegrationTest extends MySqlIntegra
 				KB);
 		jdbc.update("""
 				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (1, ?, 'Sin rallas V32_12', NULL, 14, 99)""", SIN_RALLAS);
+				VALUES (1, ?, 'Sin rayas V32_12', NULL, 14, 99)""", SIN_RALLAS);
 		disciplinas.put(SIN_RALLAS, idDisciplina(1L, SIN_RALLAS));
 
 		jdbc.update("INSERT INTO organizacion (slug, nombre) VALUES ('otra-v32-12', 'Otra escuela V32_12')");

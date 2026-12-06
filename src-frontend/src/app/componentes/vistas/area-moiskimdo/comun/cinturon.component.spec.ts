@@ -37,20 +37,20 @@ describe('AreaCinturonComponent (cinturón dibujado del área)', () => {
     });
   });
 
-  it('amarillo con 3 rallitas y media: 3 rallas enteras y una media en negro', () => {
+  it('amarillo con 3 rayitas y media: 3 rayas enteras y una media en negro', () => {
     const raiz = pintar({ color1: '#FFFF00', codigoGrado: 'AMARILLO', medias: 7 });
     const negras = rects(raiz, '#000');
     expect(negras.length).toBe(4);
     expect(negras.filter((r) => r.getAttribute('height') === '18').length).toBe(1);
   });
 
-  it('sin medias (el siguiente cinturón): sin rallas', () => {
+  it('sin medias (el siguiente cinturón): sin rayas', () => {
     const raiz = pintar({ color1: '#FFFF00', color2: '#FFA500', codigoGrado: 'AMARILLO_NARANJA' });
     expect(rects(raiz, '#000').length).toBe(0);
     expect(rects(raiz, '#FFA500').length).toBeGreaterThan(0);
   });
 
-  it('DAN: una raya dorada por número y ninguna ralla aunque lleguen medias', () => {
+  it('DAN: una raya dorada por número y ninguna raya aunque lleguen medias', () => {
     const raiz = pintar({ color1: '#000000', codigoGrado: 'NEGRO_2_DAN', medias: 6 });
     expect(rects(raiz, '#D9A12A').length).toBe(2);
     expect(rects(raiz, '#000').length).toBe(0);

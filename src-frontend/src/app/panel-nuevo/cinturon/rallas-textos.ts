@@ -23,9 +23,9 @@ function cantidad(n: number): string {
 
 /** La cuenta de la hoja, el carnet y la ficha: «Sin rallas», «Media ralla de 5», «2 y media de 5 rallas». */
 export function textoCuentaRallas(n: number): string {
-  if (n === 0) return 'Sin rallas';
-  if (n === 1) return 'Media ralla de 5';
-  return `${cantidad(n)} de 5 rallas`;
+  if (n === 0) return 'Sin rayas';
+  if (n === 1) return 'Media raya de 5';
+  return `${cantidad(n)} de 5 rayas`;
 }
 
 /** Lo que falta para el examen; vacío con las 5 rallas. */
@@ -39,9 +39,9 @@ export function textoFaltaRallas(n: number): string {
 
 /** Para el lector de pantalla, tras el grado: «sin rallas», «media ralla de 5», «2 y media de 5 rallas». */
 export function textoOcultoRallas(n: number): string {
-  if (n === 0) return 'sin rallas';
-  if (n === 1) return 'media ralla de 5';
-  return `${cantidad(n)} de 5 rallas`;
+  if (n === 0) return 'sin rayas';
+  if (n === 1) return 'media raya de 5';
+  return `${cantidad(n)} de 5 rayas`;
 }
 
 /** Femenino solo con `FEMENINO` en la ficha; sin dato, masculino genérico (decisión 513 d). */
@@ -61,10 +61,10 @@ export function textoApto(genero: string | null | undefined): string {
 
 /** Los cuatro pasos de la hoja, en su orden: −2 («− Una»), −1 («− Media»), +1 («+ Media») y +2 («+ Una»). */
 export const PASOS_RALLAS = [
-  { paso: -2, texto: '− Una', etiqueta: 'Quitar una ralla' },
-  { paso: -1, texto: '− Media', etiqueta: 'Quitar media ralla' },
-  { paso: 1, texto: '+ Media', etiqueta: 'Añadir media ralla' },
-  { paso: 2, texto: '+ Una', etiqueta: 'Añadir una ralla' },
+  { paso: -2, texto: '− Una', etiqueta: 'Quitar una raya' },
+  { paso: -1, texto: '− Media', etiqueta: 'Quitar media raya' },
+  { paso: 1, texto: '+ Media', etiqueta: 'Añadir media raya' },
+  { paso: 2, texto: '+ Una', etiqueta: 'Añadir una raya' },
 ] as const;
 
 /** El paso no cabe: deja menos de 0 o más de 10 medias (cada botón hace siempre lo que dice; duda g). */
@@ -75,8 +75,8 @@ export function pasoBloqueado(n: number, paso: number): boolean {
 
 /** La nota bajo los pasos cuando alguno está deshabilitado por el límite. */
 export function notaPasos(n: number): string {
-  if (n === 0) return 'Aún no tiene rallas.';
-  if (n === 1) return 'Solo tiene media ralla.';
-  if (n === MEDIAS_COMPLETAS - 1) return 'Solo cabe media ralla más.';
+  if (n === 0) return 'Aún no tiene rayas.';
+  if (n === 1) return 'Solo tiene media raya.';
+  if (n === MEDIAS_COMPLETAS - 1) return 'Solo cabe media raya más.';
   return '';
 }

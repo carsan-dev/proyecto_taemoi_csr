@@ -56,9 +56,9 @@ function cantidad(medias: number): string {
 /** «Llevas media rallita de 5», «Llevas 1 rallita y media de 5», «Llevas 3 rallitas de 5». No sale con 0 ni sin dato. */
 export function textoLlevas(medias: number | null | undefined): string | null {
   if (medias === null || medias === undefined || medias <= 0) return null;
-  if (medias === 1) return 'Llevas media rallita de 5';
+  if (medias === 1) return 'Llevas media rayita de 5';
   const enteras = medias >> 1;
-  return `Llevas ${enteras} ${segunNumero(enteras, 'rallita', 'rallitas')}${medias & 1 ? ' y media' : ''} de 5`;
+  return `Llevas ${enteras} ${segunNumero(enteras, 'rayita', 'rayitas')}${medias & 1 ? ' y media' : ''} de 5`;
 }
 
 /**
@@ -67,7 +67,7 @@ export function textoLlevas(medias: number | null | undefined): string | null {
  */
 export function textoAnimoRallitas(medias: number | null | undefined, genero: string | null | undefined): string | null {
   if (medias === null || medias === undefined) return null;
-  if (medias <= 0) return 'Aún no tienes rallitas. Las primeras llegan pronto.';
+  if (medias <= 0) return 'Aún no tienes rayitas. Las primeras llegan pronto.';
   if (medias >= MEDIAS_COMPLETAS) {
     return segunGenero(
       genero,

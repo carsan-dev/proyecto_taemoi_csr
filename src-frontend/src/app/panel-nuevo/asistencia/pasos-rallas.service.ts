@@ -13,7 +13,7 @@ import { ParteMensaje } from '../dialogo/dialogo.component';
 import { fechaCorta, formatearEuros, mensajeDelServidor, nombreCompleto } from '../mis-grupos/profesor-textos';
 
 export const TEXTOS_RALLAS = {
-  errorRallas: 'No se ha podido guardar la ralla. Inténtalo de nuevo.',
+  errorRallas: 'No se ha podido guardar la raya. Inténtalo de nuevo.',
   errorApto: 'No se ha podido marcar para examen. Inténtalo de nuevo.',
 } as const;
 
@@ -172,7 +172,7 @@ export class PasosRallasService {
       titulo: `¿Marcar a ${alumno.nombre} ${apto} para examen?`,
       mensaje: [
         { fuerte: nombreCompleto(alumno.nombre, alumno.apellidos) },
-        ` quedará ${apto} para examen${enDisciplina}. Las rallas se quedan hasta que cambie de grado.`,
+        ` quedará ${apto} para examen${enDisciplina}. Las rayas se quedan hasta que cambie de grado.`,
       ],
       accion: `Marcar ${apto}`,
       accionOcupada: 'Marcando…',

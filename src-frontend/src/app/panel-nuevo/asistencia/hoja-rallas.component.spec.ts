@@ -4,7 +4,7 @@ import { CONSULTA_HOJA } from '../capas/capa-modal';
 import { SALIDA_HOJA_MS, deslizarAsa } from '../hoja/asa-hoja-prueba';
 import { HojaRallasComponent } from './hoja-rallas.component';
 
-describe('HojaRallasComponent (hoja de rallas, decisiones 510-513)', () => {
+describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
   let fixture: ComponentFixture<HojaRallasComponent>;
   let pasos: number[];
   let aptos: number;
@@ -53,7 +53,7 @@ describe('HojaRallasComponent (hoja de rallas, decisiones 510-513)', () => {
     expect(texto(dialogo().querySelector('h2'))).toBe('Lucía Romero Gil');
     expect(texto(dialogo().querySelector('.rallas-hoja__sub'))).toBe('Taekwondo · Verde');
     expect(dialogo().querySelector('pn-cinturon svg[data-tamano="hoja"]')).not.toBeNull();
-    expect(texto(dialogo().querySelector('[data-cuenta]'))).toBe('2 y media de 5 rallas');
+    expect(texto(dialogo().querySelector('[data-cuenta]'))).toBe('2 y media de 5 rayas');
     expect(texto(dialogo().querySelector('.rallas-hoja__falta'))).toBe('Le faltan 2 y media para el examen.');
     expect(Array.from(dialogo().querySelectorAll('[data-paso]')).map((b) => texto(b))).toEqual(['− Una', '− Media', '+ Media', '+ Una']);
     expect(deshabilitados()).toEqual([]);
@@ -69,14 +69,14 @@ describe('HojaRallasComponent (hoja de rallas, decisiones 510-513)', () => {
   it('deshabilitados del boceto (aria-disabled, siguen enfocables) con su nota', () => {
     crear(0);
     expect(deshabilitados()).toEqual(['− Una', '− Media']);
-    expect(texto(dialogo().querySelector('[data-nota]'))).toBe('Aún no tiene rallas.');
+    expect(texto(dialogo().querySelector('[data-nota]'))).toBe('Aún no tiene rayas.');
     expect(paso(-2).disabled).toBeFalse();
     cambiarMedias(1);
     expect(deshabilitados()).toEqual(['− Una']);
-    expect(texto(dialogo().querySelector('[data-nota]'))).toBe('Solo tiene media ralla.');
+    expect(texto(dialogo().querySelector('[data-nota]'))).toBe('Solo tiene media raya.');
     cambiarMedias(9);
     expect(deshabilitados()).toEqual(['+ Una']);
-    expect(texto(dialogo().querySelector('[data-nota]'))).toBe('Solo cabe media ralla más.');
+    expect(texto(dialogo().querySelector('[data-nota]'))).toBe('Solo cabe media raya más.');
     cambiarMedias(10);
     expect(deshabilitados()).toEqual(['+ Media', '+ Una']);
   });
@@ -96,9 +96,9 @@ describe('HojaRallasComponent (hoja de rallas, decisiones 510-513)', () => {
     expect(dialogo().querySelector('[role="group"]')!.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('con 10 medias: «Lucía ha completado sus 5 rallas.» y «Marcar apta para examen»', () => {
+  it('con 10 medias: «Lucía ha completado sus 5 rayas.» y «Marcar apta para examen»', () => {
     crear(10, { genero: 'FEMENINO' });
-    expect(texto(dialogo().querySelector('.rallas-hoja__completa'))).toBe('Lucía ha completado sus 5 rallas.');
+    expect(texto(dialogo().querySelector('.rallas-hoja__completa'))).toBe('Lucía ha completado sus 5 rayas.');
     const apto = dialogo().querySelector<HTMLButtonElement>('[data-apto]')!;
     expect(texto(apto)).toBe('Marcar apta para examen');
     expect(dialogo().querySelector('.rallas-hoja__falta')).toBeNull();
@@ -167,7 +167,7 @@ describe('HojaRallasComponent (hoja de rallas, decisiones 510-513)', () => {
     expect(estado!.querySelector('svg')).not.toBeNull();
     expect(dialogo().querySelector('[data-apto]')).toBeNull();
     expect(deshabilitados()).toEqual(['+ Media', '+ Una']);
-    expect(texto(dialogo().querySelector('.rallas-hoja__nota'))).toBe('Las rallas se quedan hasta que cambie de grado.');
+    expect(texto(dialogo().querySelector('.rallas-hoja__nota'))).toBe('Las rayas se quedan hasta que cambie de grado.');
     paso(-1).click();
     expect(pasos).toEqual([-1]);
     fixture.componentInstance.marcarApto();
@@ -182,7 +182,7 @@ describe('HojaRallasComponent (hoja de rallas, decisiones 510-513)', () => {
     fixture.nativeElement.remove();
     crear(9, { apto: true });
     expect(dialogo().querySelector('[data-apto-estado]')).toBeNull();
-    expect(texto(dialogo().querySelector('.rallas-hoja__nota'))).toBe('Solo cabe media ralla más.');
+    expect(texto(dialogo().querySelector('.rallas-hoja__nota'))).toBe('Solo cabe media raya más.');
   });
 
   it('ya apto en masculino: «Apto para examen»', () => {

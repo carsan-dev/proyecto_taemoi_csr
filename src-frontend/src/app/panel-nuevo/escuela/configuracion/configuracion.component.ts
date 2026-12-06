@@ -244,7 +244,7 @@ export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
         next: (lista) => {
           this.guardandoRallas = false;
           this.ponerRallasGuardadas(lista);
-          this.avisos.exito('Rallas guardadas.');
+          this.avisos.exito('Rayas guardadas.');
           this.cdr.detectChanges();
         },
         // Lo elegido se queda: solo se avisa.

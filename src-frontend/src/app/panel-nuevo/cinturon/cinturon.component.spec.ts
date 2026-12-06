@@ -51,11 +51,11 @@ describe('CinturonComponent', () => {
     expect(arriba.getAttribute('width')).toBe(abajo.getAttribute('width'));
   });
 
-  it('sin medias (null): sin rallas', () => {
+  it('sin medias (null): sin rayas', () => {
     expect(rallas(pintar())).toHaveSize(0);
   });
 
-  it('rallas 0, 1, 5, 9 y 10 medias', () => {
+  it('rayas 0, 1, 5, 9 y 10 medias', () => {
     expect(rallas(pintar({ medias: 0 }))).toHaveSize(0);
     expect(rallas(pintar({ medias: 1 }))).toHaveSize(1);
     expect(rallas(pintar({ medias: 5 }))).toHaveSize(3);
@@ -63,7 +63,7 @@ describe('CinturonComponent', () => {
     expect(rallas(pintar({ medias: 10 }))).toHaveSize(5);
   });
 
-  it('empiezan en el extremo derecho; la media ralla es la mitad de abajo', () => {
+  it('empiezan en el extremo derecho; la media raya es la mitad de abajo', () => {
     const una = rallas(pintar({ medias: 1 }))[0];
     expect(una.getAttribute('x')).toBe('49'); // 56 - 1 - 3 - 3
     expect(una.getAttribute('y')).toBe('7');
@@ -74,7 +74,7 @@ describe('CinturonComponent', () => {
     expect(cinco.every((r) => r.getAttribute('fill') === '#000')).toBeTrue();
   });
 
-  it('hoja: ralla de 8 y paso de 14', () => {
+  it('hoja: raya de 8 y paso de 14', () => {
     const r = rallas(pintar({ medias: 4, tamano: 'hoja' }));
     expect(r.map((x) => x.getAttribute('x'))).toEqual(['135', '121']);
     expect(r[0].getAttribute('width')).toBe('8');
@@ -92,7 +92,7 @@ describe('CinturonComponent', () => {
     expect(halos(pintar({ c1: '#0000FF', c2: '#FFFFFF', medias: 2 }))).toHaveSize(1); // solo la mitad azul
   });
 
-  it('sin grado: fondo blanco, borde discontinuo y sin rallas', () => {
+  it('sin grado: fondo blanco, borde discontinuo y sin rayas', () => {
     const svg = pintar({ sin: true, medias: 4 });
     expect(rallas(svg)).toHaveSize(0);
     expect(franjas(svg)).toHaveSize(0);
@@ -100,7 +100,7 @@ describe('CinturonComponent', () => {
     expect(pintar().querySelector('rect[stroke-dasharray]')).toBeNull();
   });
 
-  it('PUM y DAN: una raya dorada por cada uno, como una ralla completa, sin rallas negras ni halo', () => {
+  it('PUM y DAN: una raya dorada por cada uno, como una raya completa, sin rayas negras ni halo', () => {
     const svg = pintar({ c1: '#000000', codigo: 'NEGRO_3_DAN', tamano: 'hoja' });
     const doradas = Array.from(svg.querySelectorAll('[data-dorada]'));
     expect(doradas).toHaveSize(3);

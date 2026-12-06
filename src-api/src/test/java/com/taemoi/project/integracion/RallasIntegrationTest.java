@@ -114,14 +114,14 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2)""", e.org, sistema);
 		kickboxing = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
-		grupoKb = grupo(e, "IT rallas KB " + e.marca, "KICKBOXING", e.sA);
+		grupoKb = grupo(e, "IT rayas KB " + e.marca, "KICKBOXING", e.sA);
 		// Examen que concede ROJO (el pase de AMARILLO) y una mensualidad, que no concede grado.
 		jdbc.update("""
 				INSERT INTO producto (concepto, precio, codigo, tipo, grado_id, organizacion_id)
-				VALUES ('EXAMEN ROJO RALLAS', 25.0, 'EXAMEN_ROJO', 'EXAMEN', ?, ?)""", gRojo, e.org);
+				VALUES ('EXAMEN ROJO RAYAS', 25.0, 'EXAMEN_ROJO', 'EXAMEN', ?, ?)""", gRojo, e.org);
 		pExamenRojo = jdbc.queryForObject("SELECT id FROM producto WHERE organizacion_id = ? AND codigo = 'EXAMEN_ROJO'",
 				Long.class, e.org);
-		jdbc.update("INSERT INTO producto (concepto, precio, organizacion_id) VALUES ('MENSUALIDAD RALLAS', 30.0, ?)",
+		jdbc.update("INSERT INTO producto (concepto, precio, organizacion_id) VALUES ('MENSUALIDAD RAYAS', 30.0, ?)",
 				e.org);
 		pMensualidad = jdbc.queryForObject("SELECT MAX(id) FROM producto WHERE organizacion_id = ?", Long.class, e.org);
 
@@ -403,7 +403,7 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 
 		fijar(a, 10);
 		JsonNode ok = leer(post(prof(e.gA, a) + "/apto"), tTitular, 200);
-		assertEquals(10, ok.get("mediasRallas").asInt(), "las rallas se quedan en 10");
+		assertEquals(10, ok.get("mediasRallas").asInt(), "las rayas se quedan en 10");
 		assertTrue(ok.get("aptoParaExamen").asBoolean());
 		assertEquals(10, medias(a));
 		assertTrue(apto(a));
@@ -886,7 +886,7 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(Set.of("convocatoriaId", "fecha", "cargoId", "concepto", "importe"), campos(primera));
 		assertEquals("2026-11-14", primera.get("fecha").asText());
 		assertEquals(cargo, primera.get("cargoId").asLong());
-		assertEquals("EXAMEN ROJO RALLAS", primera.get("concepto").asText());
+		assertEquals("EXAMEN ROJO RAYAS", primera.get("concepto").asText());
 		assertEquals(25.0, primera.get("importe").asDouble(), 0.001);
 		JsonNode segunda = buscarConvocatoria(convs, sinCargo);
 		assertEquals("2026-10-26", segunda.get("fecha").asText());
@@ -1067,18 +1067,18 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 				WHERE d.id = ? AND g.codigo = 'ROJO'""", Long.class, otra.disciplina);
 		jdbc.update("""
 				INSERT INTO producto (concepto, precio, codigo, tipo, grado_id, organizacion_id)
-				VALUES ('EXAMEN ROJO RALLAS OTRA', 25.0, 'EXAMEN_ROJO', 'EXAMEN', ?, ?)""", rojoOtra, otra.org);
+				VALUES ('EXAMEN ROJO RAYAS OTRA', 25.0, 'EXAMEN_ROJO', 'EXAMEN', ?, ?)""", rojoOtra, otra.org);
 		long productoOtra = jdbc.queryForObject(
 				"SELECT id FROM producto WHERE organizacion_id = ? AND codigo = 'EXAMEN_ROJO'", Long.class, otra.org);
 		jdbc.update("""
 				INSERT INTO producto_alumno (alumno_id, producto_id, concepto, precio, cantidad, pagado, fecha_asignacion,
 				  organizacion_id, sede_id, alumno_deporte_id)
-				VALUES (?, ?, 'EXAMEN ROJO RALLAS OTRA', 25.0, 1, FALSE, '2026-10-20', ?, ?, ?)""", a, productoOtra, otra.org,
+				VALUES (?, ?, 'EXAMEN ROJO RAYAS OTRA', 25.0, 1, FALSE, '2026-10-20', ?, ?, ?)""", a, productoOtra, otra.org,
 				otra.sA, ad);
 		long deOtra = jdbc.queryForObject("SELECT MAX(id) FROM producto_alumno WHERE organizacion_id = ?", Long.class,
 				otra.org);
 		// Matrícula pendiente de esta inscripción: no concede grado, no es un pase.
-		jdbc.update("INSERT INTO producto (concepto, precio, organizacion_id) VALUES ('MATRICULA RALLAS', 40.0, ?)", e.org);
+		jdbc.update("INSERT INTO producto (concepto, precio, organizacion_id) VALUES ('MATRICULA RAYAS', 40.0, ?)", e.org);
 		long pMatricula = jdbc.queryForObject("SELECT MAX(id) FROM producto WHERE organizacion_id = ?", Long.class, e.org);
 		long matricula = cargo(a, pMatricula, ad, false);
 
@@ -1343,7 +1343,7 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 	// ------------------------------------------------------------------ utilidades
 
 	private long sistemaDeGrados(EscuelaConSedesDePrueba x) {
-		jdbc.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, 'Sistema IT rallas', NULL)",
+		jdbc.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, 'Sistema IT rayas', NULL)",
 				x.org);
 		long sistema = jdbc.queryForObject("SELECT MAX(id) FROM sistema_grados WHERE organizacion_id = ?", Long.class,
 				x.org);
@@ -1425,7 +1425,7 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 	private void cobro(long alumno, long cargo, String estado) {
 		jdbc.update("""
 				INSERT INTO cobro (organizacion_id, producto_alumno_id, sede_id, alumno_id, concepto, importe, metodo,
-				  fecha_cobro, origen, estado, anulado_en) VALUES (?, ?, ?, ?, 'CARGO IT RALLAS', 25.00, 'EFECTIVO',
+				  fecha_cobro, origen, estado, anulado_en) VALUES (?, ?, ?, ?, 'CARGO IT RAYAS', 25.00, 'EFECTIVO',
 				  '2026-10-21 12:00:00', 'TESORERIA', ?, ?)""", e.org, cargo, e.sA, alumno, estado,
 				"ANULADO".equals(estado) ? "2026-10-22 12:00:00" : null);
 	}
@@ -1464,7 +1464,7 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("""
 				INSERT INTO solicitud (organizacion_id, sede_id, tipo, estado, solicitado_por_usuario_id, solicitado_en,
 				  motivo, producto_id, producto_alumno_id, alumno_id, concepto, importe)
-				SELECT organizacion_id, sede_id, 'ENCARGO', 'PEDIDO', ?, NOW(6), 'IT rallas', producto_id, id, alumno_id,
+				SELECT organizacion_id, sede_id, 'ENCARGO', 'PEDIDO', ?, NOW(6), 'IT rayas', producto_id, id, alumno_id,
 				  concepto, 25.00 FROM producto_alumno WHERE id = ?""", titular, cargo);
 	}
 

@@ -65,7 +65,7 @@ describe('AlumnosTipoPanelComponent cinturon', () => {
     expect(componente.cinturon(null)).toBeNull();
   });
 
-  it('rallas: las medias solo si se usan', () => {
+  it('rayas: las medias solo si se usan', () => {
     expect(componente.medias({ mediasRallas: 5, aplicaRallas: true })).toBe(5);
     expect(componente.medias({ mediasRallas: 5, aplicaRallas: false })).toBeNull();
     expect(componente.medias({ mediasRallas: null, aplicaRallas: false })).toBeNull();

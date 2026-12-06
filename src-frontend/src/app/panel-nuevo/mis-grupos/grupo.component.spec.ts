@@ -108,7 +108,7 @@ describe('GrupoPanelComponent', () => {
     expect(fila.querySelector('.grupo-profesor__avatar')?.textContent?.trim()).toBe('LR');
   });
 
-  it('rallas: con 10 y apto, solo «Apto» y ningún «Listo para examen»', () => {
+  it('rayas: con 10 y apto, solo «Apto» y ningún «Listo para examen»', () => {
     cargar([
       { id: 32, nombre: 'Ana', apellidos: 'Gil', deportes: [
         { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: true, delGrupo: true, mediasRallas: 10, aplicaRallas: true },
@@ -119,7 +119,7 @@ describe('GrupoPanelComponent', () => {
     expect(fila.querySelector('.grupo-profesor__apto')?.textContent?.trim()).toBe('Apto');
   });
 
-  it('rallas: con las 5 y género FEMENINO, «Lista para examen»', () => {
+  it('rayas: con las 5 y género FEMENINO, «Lista para examen»', () => {
     cargar([
       { id: 31, nombre: 'Marta', apellidos: 'Gil', genero: 'FEMENINO', deportes: [
         { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: false, delGrupo: true, mediasRallas: 10, aplicaRallas: true },
@@ -128,7 +128,7 @@ describe('GrupoPanelComponent', () => {
     expect(elemento().querySelector('.grupo-profesor__fila [data-listo]')?.textContent?.trim()).toBe('Lista para examen');
   });
 
-  it('rallas (solo lectura): el cinturón con sus rallas, el texto oculto y «Listo para examen» con las 5; sin grado, punta vacía', () => {
+  it('rayas (solo lectura): el cinturón con sus rayas, el texto oculto y «Listo para examen» con las 5; sin grado, punta vacía', () => {
     cargar([
       { id: 21, nombre: 'Lucía', apellidos: 'Romero', deportes: [
         { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: false, delGrupo: true, mediasRallas: 10, aplicaRallas: true },
@@ -148,7 +148,7 @@ describe('GrupoPanelComponent', () => {
     expect(rallas(0)).toBe(5);
     expect(filas[0].querySelector('[data-listo]')?.textContent?.trim()).toBe('Listo para examen');
     expect(rallas(1)).toBe(3);
-    expect(filas[1].querySelector('.grupo-profesor__deporte')?.textContent).toContain(', 2 y media de 5 rallas');
+    expect(filas[1].querySelector('.grupo-profesor__deporte')?.textContent).toContain(', 2 y media de 5 rayas');
     expect(filas[1].querySelector('[data-listo]')).toBeNull();
     expect(rallas(2)).toBe(0);
     expect(filas[2].querySelector('.grupo-profesor__deporte')?.textContent).not.toContain('rallas');
@@ -270,7 +270,7 @@ describe('GrupoPanelComponent', () => {
       expect(anterior[1].deportes[0].apto).toBeFalse();
     });
 
-    it('las rallas dadas en la ficha (decisión 514) ponen al día el cinturón, el distintivo y «Apto» de la fila', () => {
+    it('las rayas dadas en la ficha (decisión 514) ponen al día el cinturón, el distintivo y «Apto» de la fila', () => {
       const conRallas: AlumnoDeGrupo[] = [alumnos[0], { id: 22, nombre: 'Hugo', apellidos: 'Martín', deportes: [
         { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'AMARILLO', nombre: 'Amarillo' }, fechaGrado: null, apto: false, delGrupo: true, mediasRallas: 9, aplicaRallas: true },
       ] }];
@@ -349,7 +349,7 @@ describe('GrupoPanelComponent', () => {
       expect(document.activeElement).toBe(elemento().querySelector('[data-alumno="22"]'));
     }));
 
-    it('con la hoja de rallas abierta, Esc cierra solo la hoja y el foco vuelve a la punta; otro Esc cierra el panel', () => {
+    it('con la hoja de rayas abierta, Esc cierra solo la hoja y el foco vuelve a la punta; otro Esc cierra el panel', () => {
       cargar();
       spyOn(fixture.componentInstance, 'esEscritorio').and.returnValue(true);
       consulta.next(convertToParamMap({ alumno: '22' }));
