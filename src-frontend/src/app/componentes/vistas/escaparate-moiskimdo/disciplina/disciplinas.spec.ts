@@ -67,11 +67,11 @@ describe('Datos de las páginas de disciplina', () => {
   }
 
   it('Pilates lleva sus fotos reales y ninguna foto es de banco', () => {
-    expect(DISCIPLINAS.pilates.foto.src).toContain('pilates_suelo');
+    expect(DISCIPLINAS.pilates.foto.src).toContain('pilates_clase_fitball');
     expect(DISCIPLINAS.pilates.fotos.map((f) => f.src)).toEqual([
+      'assets/media/pilates_instructora_corrige.webp',
+      'assets/media/pilates_alumna_fitball.webp',
       'assets/media/pilates_alumna_primer_plano.webp',
-      'assets/media/pilates_alumna_toalla.webp',
-      'assets/media/pilates_clase_guiada.webp',
     ]);
     const todas = ORDEN_DISCIPLINAS.flatMap((c) => [DISCIPLINAS[c].foto, ...DISCIPLINAS[c].fotos]).map((f) => f.src);
     expect(todas.some((s) => s.includes('pilates_temporal') || s.includes('pilates_banner_prov'))).toBeFalse();
