@@ -12,6 +12,7 @@ import {
   estadoPlazas,
   gruposPorSede,
   importeEnTexto,
+  marcaPlazas,
   nombreDia,
   numeroEnLetras,
   proximaClase,
@@ -779,7 +780,7 @@ export function vistaSalidas(sede: SedeWeb, textos: TextosTema, ahora: Date): Vi
       hoy: s.dias.includes(hoy),
       dias: DIAS_SEMANA.map((d) => ({ letra: d.letra, si: s.dias.includes(d.numero), hoy: d.numero === hoy })),
       diasTexto: diasEnTexto(s.dias),
-      plazas: estado,
+      plazas: marcaPlazas(s.plazas),
       plazasTexto: textoPlazas(s.plazas, textosPlazas),
       accion: {
         texto,

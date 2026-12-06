@@ -269,6 +269,25 @@ describe('PortadaLineaComarcalComponent', () => {
     expect(acciones[0].getAttribute('aria-label')).toBe('Preinscribirme: Tres, 4 a 6 años, Estepa');
   });
 
+  it('grupo que oculta sus plazas: con plaza no pinta cuántas quedan; lleno y lista de espera, igual', async () => {
+    const sede = sedeDePrueba(1, 'Estepa', {
+      grupos: [
+        grupoDePrueba('Oculta', [turnoDePrueba('Lunes', '16:00', '17:00', PLAZAS.sinCifra)]),
+        grupoDePrueba('Cero', [turnoDePrueba('Lunes', '19:00', '20:00', PLAZAS.lleno)]),
+        grupoDePrueba('Espera', [turnoDePrueba('Lunes', '20:00', '21:00', PLAZAS.espera)]),
+      ],
+    });
+    const raiz = await abrir(sitioConSedes(1, { sedes: [sede] }));
+    expect(textos(raiz, '.plazas')).toEqual(['Lleno', 'Lista de espera']);
+    expect(raiz.querySelector('.plazas--quedan')).toBeNull();
+    const acciones = Array.from(raiz.querySelectorAll<HTMLAnchorElement>('.salida-accion a'));
+    expect(acciones.map((a) => a.textContent!.trim())).toEqual([
+      'Preinscribirme',
+      'Apuntarme a la lista de espera',
+      'Apuntarme a la lista de espera',
+    ]);
+  });
+
   it('textos de horarios propios de la escuela (lleno, espera, botones)', async () => {
     const sede = sedeDePrueba(1, 'Estepa', {
       grupos: [grupoDePrueba('Cero', [turnoDePrueba('Lunes', '19:00', '20:00', PLAZAS.lleno)])],

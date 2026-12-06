@@ -81,4 +81,26 @@ class PlazasWebTest {
 	void grupo_sinTurnos_nulo() {
 		assertNull(PlazasWeb.peor(List.of()));
 	}
+
+	/** Grupo que oculta sus plazas: con plazas, el estado sin la cifra. */
+	@Test
+	void sinCifra_conPlazas_quedanSinNumero() {
+		assertEquals(new PlazasWeb(Estado.QUEDAN, null), PlazasWeb.deTurno(3, 0).sinCifra());
+	}
+
+	/** Grupo que oculta sus plazas: lleno y lista de espera salen igual que siempre. */
+	@Test
+	void sinCifra_llenoYListaDeEspera_igual() {
+		assertEquals(PlazasWeb.deTurno(0, 0), PlazasWeb.deTurno(0, 0).sinCifra());
+		assertEquals(PlazasWeb.deTurno(0, 2), PlazasWeb.deTurno(0, 2).sinCifra());
+	}
+
+	/** Sin cifra, el peor de un grupo sigue siendo lleno o lista de espera antes que con plazas. */
+	@Test
+	void grupo_sinCifra_elPeorDeSusTurnos() {
+		assertEquals(new PlazasWeb(Estado.QUEDAN, null), PlazasWeb
+				.peor(List.of(PlazasWeb.deTurno(3, 0).sinCifra(), PlazasWeb.deTurno(1, 0).sinCifra())));
+		assertEquals(Estado.LISTA_ESPERA, PlazasWeb
+				.peor(List.of(PlazasWeb.deTurno(3, 0).sinCifra(), PlazasWeb.deTurno(0, 1).sinCifra())).estado());
+	}
 }

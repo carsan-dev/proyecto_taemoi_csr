@@ -351,9 +351,14 @@ export function sinPlaza(turnos: readonly TurnoWeb[]): boolean {
   return turnos.length > 0 && !turnos.some((t) => estadoPlazas(t.plazas) === 'quedan');
 }
 
-/** Las plazas libres que quedan en los turnos elegidos con plaza (la menor); null sin ninguno con plaza. */
+/**
+ * Las plazas libres que quedan en los turnos elegidos con plaza (la menor); null sin ninguno con plaza o si el grupo
+ * oculta sus plazas (sin cifra).
+ */
 export function plazasLibres(turnos: readonly TurnoWeb[]): number | null {
-  const libres = turnos.filter((t) => estadoPlazas(t.plazas) === 'quedan').map((t) => t.plazas.quedan ?? 0);
+  const libres = turnos
+    .filter((t) => estadoPlazas(t.plazas) === 'quedan' && t.plazas.quedan != null)
+    .map((t) => t.plazas.quedan!);
   return libres.length ? Math.min(...libres) : null;
 }
 

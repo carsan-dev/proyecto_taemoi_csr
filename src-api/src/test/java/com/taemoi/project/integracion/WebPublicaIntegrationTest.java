@@ -444,6 +444,32 @@ class WebPublicaIntegrationTest extends MySqlIntegrationTest {
 		assertPlazas(adultos.get("plazas"), "LISTA_ESPERA", null);
 	}
 
+	/**
+	 * Grupo con {@code mostrar_plazas_web} apagado: con plazas, «QUEDAN» sin la cifra; «Lleno» y «Lista de espera»,
+	 * igual que encendido. Se apaga en la base y se vuelve a encender al acabar (la siembra es de toda la clase).
+	 */
+	@Test
+	void publicada_anonimo_plazas_grupoQueLasOculta_sinCifra() throws Exception {
+		List<Long> apagados = List.of(grupoPeques, grupoInfantil, grupoAdultos);
+		try {
+			apagados.forEach(g -> jdbc.update("UPDATE grupo SET mostrar_plazas_web = FALSE WHERE id = ?", g));
+			JsonNode sedes = cuerpo(anonimo(x, WEB)).get("sedes");
+			JsonNode peques = sedes.get(0).get("grupos").get(0);
+			assertEquals(grupoPeques, peques.get("id").asLong());
+			assertPlazas(peques.get("turnos").get(0).get("plazas"), "QUEDAN", null);
+			assertPlazas(peques.get("turnos").get(1).get("plazas"), "QUEDAN", null);
+			assertPlazas(peques.get("plazas"), "QUEDAN", null);
+			JsonNode infantil = sedes.get(0).get("grupos").get(1);
+			assertPlazas(infantil.get("turnos").get(0).get("plazas"), "LLENO", null);
+			assertPlazas(infantil.get("plazas"), "LLENO", null);
+			JsonNode adultos = sedes.get(1).get("grupos").get(0);
+			assertPlazas(adultos.get("turnos").get(0).get("plazas"), "LISTA_ESPERA", null);
+			assertPlazas(adultos.get("plazas"), "LISTA_ESPERA", null);
+		} finally {
+			apagados.forEach(g -> jdbc.update("UPDATE grupo SET mostrar_plazas_web = TRUE WHERE id = ?", g));
+		}
+	}
+
 	/** Todas las activas en su orden; por sede, la vigente y las futuras; licencia y examen desde el menor (> 0). */
 	@Test
 	void publicada_anonimo_tarifas() throws Exception {

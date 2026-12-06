@@ -279,6 +279,18 @@ describe('preinscripción de la web por plantilla · lógica común', () => {
       expect(plazasLibres([lunes, miercoles])).toBe(2);
       expect(plazasLibres([miercoles])).toBeNull();
     });
+
+    it('grupo que oculta sus plazas: «QUEDAN» sin cifra tiene plaza, pero no da cuántas', () => {
+      const oculta = grupoDePrueba('Oculta', [
+        turnoDePrueba('Lunes', '18:00', '19:00', PLAZAS.sinCifra),
+        turnoDePrueba('Jueves', '18:00', '19:00', PLAZAS.lleno),
+      ]);
+      const salida = salidaDeParametros(sedeDePrueba(5, 'Estepa', { grupos: [oculta] }), String(oculta.id), [])!;
+      expect(algunDiaConPlaza(salida)).toBeTrue();
+      expect(diasElegibles(salida)).toEqual([1]);
+      expect(sinPlaza(turnosElegidos(salida, [1]))).toBeFalse();
+      expect(plazasLibres(turnosElegidos(salida, [1]))).toBeNull();
+    });
   });
 
   describe('solicitud', () => {

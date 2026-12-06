@@ -292,8 +292,13 @@ public class WebPublicaService {
 				enEspera.put((Long) fila[0], ((Number) fila[1]).intValue());
 			}
 		}
-		Function<Turno, PlazasWeb> plazas = t -> PlazasWeb.deTurno(ocupacion.plazas(t),
-				enEspera.getOrDefault(t.getId(), 0));
+		// Grupos que ocultan sus plazas en la web: sin la cifra; lleno y lista de espera, igual.
+		Set<Long> sinCifra = grupos.stream().filter(g -> !g.isMostrarPlazasWeb()).map(Grupo::getId)
+				.collect(Collectors.toSet());
+		Function<Turno, PlazasWeb> plazas = t -> {
+			PlazasWeb p = PlazasWeb.deTurno(ocupacion.plazas(t), enEspera.getOrDefault(t.getId(), 0));
+			return sinCifra.contains(t.getGrupo().getId()) ? p.sinCifra() : p;
+		};
 
 		Map<Long, List<WebPublicaDTO.Grupo>> gruposPorSede = new HashMap<>();
 		grupos.stream()
