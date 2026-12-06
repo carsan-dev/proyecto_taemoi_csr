@@ -16,7 +16,10 @@ import java.util.Comparator;
  * temporada), como en la preinscripción ({@code AforoPreinscripcionService.Ocupacion#plazas}).
  *
  * @param estado estado de las plazas.
- * @param quedan plazas libres con {@link Estado#QUEDAN}; {@code null} en los demás estados.
+ * Si el grupo oculta sus plazas ({@link #sinCifra()}), {@link Estado#QUEDAN} va sin cifra.
+ *
+ * @param quedan plazas libres con {@link Estado#QUEDAN}; {@code null} en los demás estados y si el grupo oculta sus
+ *               plazas.
  */
 public record PlazasWeb(Estado estado, Integer quedan) {
 
@@ -50,6 +53,14 @@ public record PlazasWeb(Estado estado, Integer quedan) {
 			return new PlazasWeb(Estado.QUEDAN, libres);
 		}
 		return new PlazasWeb(enEspera > 0 ? Estado.LISTA_ESPERA : Estado.LLENO, null);
+	}
+
+	/**
+	 * Las mismas plazas sin la cifra, para un grupo que oculta sus plazas en la web ({@code grupo.mostrar_plazas_web}
+	 * apagado): con plazas, {@link Estado#QUEDAN} con {@code quedan} nulo; lleno y lista de espera no cambian.
+	 */
+	public PlazasWeb sinCifra() {
+		return quedan == null ? this : new PlazasWeb(estado, null);
 	}
 
 	/** El peor de los turnos de un grupo; {@code null} si no tiene turnos. */

@@ -50,6 +50,8 @@ export class EditarGrupoComponent implements OnInit {
   pedirSede = false;
   private todasLasSedes: SedeVisible[] = [];
   readonly sede = new FormControl<number | null>(null);
+  /** «Mostrar plazas en la web»: encendido por defecto; se guarda con «Guardar cambios». */
+  mostrarPlazasWeb = true;
   readonly roles: readonly RolAsignacionProfesor[] = ['TITULAR', 'AYUDANTE'];
   grupoId = 0;
   grupo: GrupoDTO | null = null;
@@ -87,7 +89,7 @@ export class EditarGrupoComponent implements OnInit {
     ).subscribe((grupo) => {
       this.cargando = false;
       this.grupo = grupo;
-      if (grupo) { this.nombre.setValue(grupo.nombre); this.sede.setValue(grupo.sedeId ?? null); }
+      if (grupo) { this.nombre.setValue(grupo.nombre); this.sede.setValue(grupo.sedeId ?? null); this.mostrarPlazasWeb = grupo.mostrarPlazasWeb !== false; }
     });
     this.permisos.obtener().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
@@ -120,6 +122,7 @@ export class EditarGrupoComponent implements OnInit {
       this.profesores = [];
       this.nombre.reset('');
       this.sede.reset(null);
+      this.mostrarPlazasWeb = true;
       this.errorGuardar = '';
       this.errorNombreServidor = '';
       this.errorAlta = '';
@@ -160,6 +163,12 @@ export class EditarGrupoComponent implements OnInit {
     const actual = this.grupo?.sedeId;
     return this.todasLasSedes.filter((s) => s.activa !== false || s.id === actual);
   }
+  alternarPlazasWeb(): void { this.mostrarPlazasWeb = !this.mostrarPlazasWeb; this.errorGuardar = ''; }
+  get ayudaPlazasWeb(): string {
+    return this.mostrarPlazasWeb
+      ? 'Los horarios de la web enseñan las plazas ocupadas, por ejemplo 0/36.'
+      : 'Los horarios de la web no dicen cuántas plazas quedan. La preinscripción sigue respetando el aforo.';
+  }
   get errorSede(): string {
     return this.pedirSede && this.sede.touched && this.sede.hasError('required') ? 'Elige la sede del grupo.' : '';
   }
@@ -169,8 +178,9 @@ export class EditarGrupoComponent implements OnInit {
     if (this.nombre.invalid || (this.pedirSede && this.sede.invalid) || this.guardando || !this.grupo) return;
     const nombre = this.nombre.value;
     // El PUT de hoy: nombre y rango (que no se modifica); con varias sedes, además la sede. El servidor conserva lo que no llega.
-    const cuerpo: { nombre: string; rangoEdadMin: number | null; rangoEdadMax: number | null; sedeId?: number } =
-      { nombre, rangoEdadMin: this.grupo.rangoEdadMin ?? null, rangoEdadMax: this.grupo.rangoEdadMax ?? null };
+    const mostrarPlazasWeb = this.mostrarPlazasWeb;
+    const cuerpo: { nombre: string; rangoEdadMin: number | null; rangoEdadMax: number | null; sedeId?: number; mostrarPlazasWeb: boolean } =
+      { nombre, rangoEdadMin: this.grupo.rangoEdadMin ?? null, rangoEdadMax: this.grupo.rangoEdadMax ?? null, mostrarPlazasWeb };
     const sedeId = this.pedirSede ? this.sede.value : null;
     if (sedeId !== null) cuerpo.sedeId = sedeId;
     this.guardando = true;
@@ -178,7 +188,7 @@ export class EditarGrupoComponent implements OnInit {
     this.errorNombreServidor = '';
     this.endpoints.actualizarGrupo(this.grupoId, cuerpo as GrupoDTO, contextoErrorLocal())
       .pipe(finalize(() => { this.guardando = false; }), takeUntil(this.cambioGrupo$), takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => { if (this.grupo) { this.grupo.nombre = nombre; if (sedeId !== null) this.grupo.sedeId = sedeId; } this.avisos.exito('El grupo se ha actualizado correctamente'); },
+        next: () => { if (this.grupo) { this.grupo.nombre = nombre; this.grupo.mostrarPlazasWeb = mostrarPlazasWeb; if (sedeId !== null) this.grupo.sedeId = sedeId; } this.avisos.exito('El grupo se ha actualizado correctamente'); },
         error: (error: unknown) => {
           const mensaje = mensajeDeError(error) ?? 'Error al actualizar el grupo';
           // E10-4: el nombre repetido en la sede (409) va junto al campo nombre; el resto (también otros 409, como

@@ -69,6 +69,8 @@ export const PLAZAS = {
   quedan: (n: number): Plazas => ({ estado: 'QUEDAN', quedan: n }),
   lleno: { estado: 'LLENO', quedan: null } as Plazas,
   espera: { estado: 'LISTA_ESPERA', quedan: null } as Plazas,
+  /** Con plazas en un grupo que las oculta: sin la cifra. */
+  sinCifra: { estado: 'QUEDAN', quedan: null } as Plazas,
 };
 
 let siguienteId = 1000;

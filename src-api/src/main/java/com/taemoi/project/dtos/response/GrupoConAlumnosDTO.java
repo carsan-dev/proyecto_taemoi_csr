@@ -10,6 +10,11 @@ public class GrupoConAlumnosDTO {
 	private Integer rangoEdadMax;
 	/** Sede del grupo (entrega 6-1b, D6-5; aditivo). NULL: grupo sin sede (escuela con varias sedes). */
 	private Long sedeId;
+	/**
+	 * V32_14, «Mostrar plazas en la web». En la respuesta, siempre el valor del grupo. En la petición es opcional:
+	 * {@code null} (sin el campo) conserva el valor en el PUT y lo deja encendido en el alta.
+	 */
+	private Boolean mostrarPlazasWeb;
 	private List<AlumnoCortoDTO> alumnos;
 
 	public Long getId() {
@@ -66,6 +71,14 @@ public class GrupoConAlumnosDTO {
 
 	public void setSedeId(Long sedeId) {
 		this.sedeId = sedeId;
+	}
+
+	public Boolean getMostrarPlazasWeb() {
+		return mostrarPlazasWeb;
+	}
+
+	public void setMostrarPlazasWeb(Boolean mostrarPlazasWeb) {
+		this.mostrarPlazasWeb = mostrarPlazasWeb;
 	}
 
 }

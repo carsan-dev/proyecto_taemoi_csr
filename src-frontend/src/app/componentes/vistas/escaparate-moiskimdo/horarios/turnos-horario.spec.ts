@@ -145,6 +145,20 @@ describe('turnos-horario (página de horarios)', () => {
       const [t] = prepararTurnos([turno({ ocupacionEfectiva: 14, aforoEfectivo: null })], 30);
       expect([t.ocupacion, t.aforo]).toEqual([14, 30]);
     });
+
+    it('con las plazas ocultas no hay «pocas» ni cifra, pero «lleno» sí', () => {
+      const oculto = { mostrarPlazas: false, ocupacionEfectiva: null, aforoEfectivo: null };
+      expect(estadoPlaza(turno({ ...oculto }), 36)).toBe('libre');
+      expect(estadoPlaza(turno({ ...oculto, completo: true }), 36)).toBe('lleno');
+      const [t] = prepararTurnos([turno({ ...oculto, completo: true })], 36);
+      expect([t.mostrarPlazas, t.estado]).toEqual([false, 'lleno']);
+    });
+
+    it('sin el campo (API antigua) o con true, las plazas se enseñan', () => {
+      expect(prepararTurnos([turno({})], 36)[0].mostrarPlazas).toBeTrue();
+      expect(prepararTurnos([turno({ mostrarPlazas: true })], 36)[0].mostrarPlazas).toBeTrue();
+      expect(agruparPorGrupo(prepararTurnos([turno({ grupoId: 1, mostrarPlazas: false })], 36))[0].mostrarPlazas).toBeFalse();
+    });
   });
 
   it('ordena por día y hora y normaliza días y horas', () => {

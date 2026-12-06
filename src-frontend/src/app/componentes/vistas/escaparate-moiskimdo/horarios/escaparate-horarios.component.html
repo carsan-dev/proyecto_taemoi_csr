@@ -5,7 +5,7 @@
   >
 </ng-template>
 
-<!-- Plazas: aviso (icono y texto) solo si quedan pocas o está completo; la cifra de ocupación siempre, discreta. -->
+<!-- Plazas: aviso (icono y texto) solo si quedan pocas o está completo; la cifra de ocupación, discreta, salvo si el grupo oculta sus plazas (entonces solo «Completo»). -->
 <ng-template #plazas let-p>
   @if (p.estado !== 'libre') {
     <span class="plaza" [class]="p.estado">
@@ -19,7 +19,9 @@
       {{ p.estado === 'pocas' ? 'Quedan pocas plazas' : 'Completo' }}
     </span>
   }
-  <span class="ocupacion"><span class="vh">Ocupadas </span>{{ p.ocupacion }}/{{ p.aforo }}<span class="vh"> plazas</span></span>
+  @if (p.mostrarPlazas) {
+    <span class="ocupacion"><span class="vh">Ocupadas </span>{{ p.ocupacion }}/{{ p.aforo }}<span class="vh"> plazas</span></span>
+  }
 </ng-template>
 
 <ng-template #estadoTurno let-t>
@@ -152,7 +154,7 @@
                             <span class="g-nombre">{{ nota }}</span>
                           }
                           <!-- Grupo del horario fijo (aún sin grupo en la base): sin cifra de plazas. -->
-                          @if (!g.sinPlazas) {
+                          @if (!g.sinPlazas && (g.mostrarPlazas || g.estado === 'lleno')) {
                             <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
                           }
                           @if (g.turnoEspera && admiteEspera(g.turnoEspera)) {
@@ -192,7 +194,7 @@
                                 @if (repetido(f.turno)) {
                                   <span class="grupo">{{ f.turno.grupo }}</span>
                                 }
-                                @if (!f.turno.sinPlazas) {
+                                @if (!f.turno.sinPlazas && (f.turno.mostrarPlazas || f.turno.estado === 'lleno')) {
                                   <p class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: f.turno }" /></p>
                                 }
                               </div>

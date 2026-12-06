@@ -2,6 +2,7 @@
   {
     "deporte" : "TAEKWONDO",
     "id" : "grupo:G1",
+    "mostrarPlazasWeb" : true,
     "nombre" : "DORADOP4 Taekwondo Sede1",
     "numAlumnos" : 3,
     "rangoEdadMax" : 12,
@@ -24,6 +25,7 @@
   {
     "deporte" : "TAEKWONDO",
     "id" : "grupo:G2",
+    "mostrarPlazasWeb" : true,
     "nombre" : "DORADOP4 Taekwondo Sede2",
     "numAlumnos" : 1,
     "rangoEdadMax" : null,
@@ -40,6 +42,7 @@
   {
     "deporte" : "KICKBOXING",
     "id" : "grupo:G3",
+    "mostrarPlazasWeb" : true,
     "nombre" : "DORADOP4 Kickboxing Sede1",
     "numAlumnos" : 2,
     "rangoEdadMax" : null,
@@ -62,6 +65,7 @@
   {
     "deporte" : "TAEKWONDO",
     "id" : "grupo:G4",
+    "mostrarPlazasWeb" : true,
     "nombre" : "DORADOP4 Taekwondo SinSede",
     "numAlumnos" : 1,
     "rangoEdadMax" : null,
@@ -71,6 +75,7 @@
   {
     "deporte" : "TAEKWONDO",
     "id" : "grupo:G5",
+    "mostrarPlazasWeb" : true,
     "nombre" : "DORADOP4 Taekwondo Vacio",
     "numAlumnos" : 0,
     "rangoEdadMax" : 9,

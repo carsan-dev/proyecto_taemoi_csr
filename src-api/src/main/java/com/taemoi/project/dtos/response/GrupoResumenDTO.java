@@ -9,7 +9,9 @@ import java.util.List;
  *
  * <p>{@code numAlumnos} cuenta lo mismo que la lista {@code alumnos} de {@link GrupoConAlumnosDTO}: alumnos activos
  * del grupo y, si tienen deportes, con el deporte del grupo activo.
+ *
+ * <p>V32_14: {@code mostrarPlazasWeb}, «Mostrar plazas en la web» del grupo.
  */
 public record GrupoResumenDTO(Long id, String nombre, String deporte, Integer rangoEdadMin, Integer rangoEdadMax,
-		long numAlumnos, List<TurnoDeGrupoResumenDTO> turnos) {
+		long numAlumnos, List<TurnoDeGrupoResumenDTO> turnos, boolean mostrarPlazasWeb) {
 }

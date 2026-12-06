@@ -127,11 +127,41 @@ describe('Editar grupo (3m-2)', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.withCredentials).toBeTrue();
     expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
-    expect(req.request.body).toEqual({ nombre: 'Infantiles B', rangoEdadMin: 6, rangoEdadMax: 12 });
+    expect(req.request.body).toEqual({ nombre: 'Infantiles B', rangoEdadMin: 6, rangoEdadMax: 12, mostrarPlazasWeb: true });
     req.flush({ nombre: 'Infantiles B' });
     expect(avisos.exito).toHaveBeenCalledWith('El grupo se ha actualizado correctamente');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Infantiles B');
+  });
+  describe('Mostrar plazas en la web', () => {
+    const interruptor = () => fixture.nativeElement.querySelector('button[role="switch"]') as HTMLButtonElement;
+    const ayuda = () => (fixture.nativeElement.querySelector('#plazas-ayuda') as HTMLElement).textContent!.trim();
+    it('es un interruptor accesible, encendido por defecto, con su ayuda asociada y antes de Guardar', () => {
+      cargar();
+      const sw = interruptor();
+      expect(sw.textContent).toContain('Mostrar plazas en la web');
+      expect(sw.getAttribute('aria-checked')).toBe('true');
+      expect(sw.getAttribute('aria-describedby')).toBe('plazas-ayuda');
+      expect(ayuda()).toBe('Los horarios de la web enseñan las plazas ocupadas, por ejemplo 0/36.');
+      const guardar = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLElement;
+      expect(sw.compareDocumentPosition(guardar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    it('carga el valor del grupo, cambia con la ayuda y lo manda en el PUT', () => {
+      cargar({ mostrarPlazasWeb: false });
+      expect(interruptor().getAttribute('aria-checked')).toBe('false');
+      expect(ayuda()).toBe('Los horarios de la web no dicen cuántas plazas quedan. La preinscripción sigue respetando el aforo.');
+      interruptor().click();
+      fixture.detectChanges();
+      expect(interruptor().getAttribute('aria-checked')).toBe('true');
+      interruptor().click();
+      fixture.detectChanges();
+      expect(interruptor().getAttribute('aria-checked')).toBe('false');
+      component.guardar();
+      const req = http.expectOne(`${api}/grupos/7`);
+      expect(req.request.body.mostrarPlazasWeb).toBeFalse();
+      req.flush({});
+      expect(component.grupo?.mostrarPlazasWeb).toBeFalse();
+    });
   });
   it('valida obligatorio y máximo 50 y conserva el contador', () => {
     cargar(); component.nombre.setValue(''); component.nombre.markAsTouched(); component.guardar();
@@ -338,7 +368,7 @@ describe('Editar grupo (3m-2)', () => {
       expect(select()).toBeNull();
       component.guardar();
       const req = http.expectOne(`${api}/grupos/7`);
-      expect(req.request.body).toEqual({ nombre: 'Infantiles A', rangoEdadMin: 6, rangoEdadMax: 12 });
+      expect(req.request.body).toEqual({ nombre: 'Infantiles A', rangoEdadMin: 6, rangoEdadMax: 12, mostrarPlazasWeb: true });
       req.flush({});
     });
     it('con varias sedes preselecciona la del grupo, ofrece las activas, da la ayuda y manda sedeId sin perder el rango', () => {
@@ -352,7 +382,7 @@ describe('Editar grupo (3m-2)', () => {
       elegir('Mollina');
       component.guardar();
       const req = http.expectOne(`${api}/grupos/7`);
-      expect(req.request.body).toEqual({ nombre: 'Infantiles A', rangoEdadMin: 6, rangoEdadMax: 12, sedeId: 1 });
+      expect(req.request.body).toEqual({ nombre: 'Infantiles A', rangoEdadMin: 6, rangoEdadMax: 12, sedeId: 1, mostrarPlazasWeb: true });
       req.flush({});
     });
     it('si la sede del grupo está inactiva sigue como opción y no se pierde', () => {

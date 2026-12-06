@@ -7,6 +7,7 @@ import {
   estadoPlazas,
   gruposPorSede,
   importeEnTexto,
+  marcaPlazas,
   numeroDia,
   numeroEnLetras,
   peorPlazas,
@@ -88,6 +89,19 @@ describe('horario · lógica común de la web por plantilla', () => {
       expect(peorPlazas([quedan(4), LLENO])).toEqual(LLENO);
       expect(peorPlazas([quedan(4), quedan(1), quedan(2)])).toEqual(quedan(1));
       expect(peorPlazas([null, undefined])).toBeNull();
+    });
+
+    it('grupo que oculta sus plazas: «QUEDAN» sin cifra tiene plaza, sin texto ni marca; lleno y espera, igual', () => {
+      const sinCifra: Plazas = { estado: 'QUEDAN', quedan: null };
+      expect(estadoPlazas(sinCifra)).toBe('quedan');
+      expect(textoPlazas(sinCifra, TEXTOS)).toBe('');
+      expect(marcaPlazas(sinCifra)).toBeNull();
+      expect(marcaPlazas(quedan(3))).toBe('quedan');
+      expect(marcaPlazas(LLENO)).toBe('lleno');
+      expect(marcaPlazas(ESPERA)).toBe('espera');
+      expect(marcaPlazas(null)).toBeNull();
+      expect(peorPlazas([sinCifra, LLENO])).toEqual(LLENO);
+      expect(peorPlazas([sinCifra, sinCifra])).toEqual(sinCifra);
     });
   });
 

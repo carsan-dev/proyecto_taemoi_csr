@@ -140,7 +140,7 @@ public class GrupoServiceImpl implements GrupoService {
 		return grupos.stream()
 				.map(g -> new GrupoResumenDTO(g.getId(), g.getNombre(), g.getDeporte(), g.getRangoEdadMin(),
 						g.getRangoEdadMax(), alumnosPorGrupo.getOrDefault(g.getId(), 0L),
-						turnosPorGrupo.getOrDefault(g.getId(), List.of())))
+						turnosPorGrupo.getOrDefault(g.getId(), List.of()), g.isMostrarPlazasWeb()))
 				.toList();
 	}
 
@@ -220,6 +220,10 @@ public class GrupoServiceImpl implements GrupoService {
 			grupo.setRangoEdadMin(grupoDTO.getRangoEdadMin());
 			grupo.setRangoEdadMax(grupoDTO.getRangoEdadMax());
 			grupo.setSedeId(sedeId);
+			// V32_14: sin el campo (los PUT del panel que no lo conocen), el grupo conserva su valor.
+			if (grupoDTO.getMostrarPlazasWeb() != null) {
+				grupo.setMostrarPlazasWeb(grupoDTO.getMostrarPlazasWeb());
+			}
 			grupo = grupoRepository.save(grupo);
 
 			return convertirEntidadADTO(grupo);
@@ -594,6 +598,7 @@ public class GrupoServiceImpl implements GrupoService {
 		grupoDTO.setRangoEdadMin(grupo.getRangoEdadMin());
 		grupoDTO.setRangoEdadMax(grupo.getRangoEdadMax());
 		grupoDTO.setSedeId(grupo.getSedeId());
+		grupoDTO.setMostrarPlazasWeb(grupo.isMostrarPlazasWeb());
 
 		String deporteGrupo = grupo.getDeporte();
 		List<AlumnoCortoDTO> alumnosDTO = grupo.getAlumnos().stream()
@@ -634,6 +639,10 @@ public class GrupoServiceImpl implements GrupoService {
 		grupo.setNombre(grupoDTO.getNombre());
 		grupo.setRangoEdadMin(grupoDTO.getRangoEdadMin());
 		grupo.setRangoEdadMax(grupoDTO.getRangoEdadMax());
+		// V32_14: sin el campo, encendida (el valor por defecto de la entidad).
+		if (grupoDTO.getMostrarPlazasWeb() != null) {
+			grupo.setMostrarPlazasWeb(grupoDTO.getMostrarPlazasWeb());
+		}
 
 		// Set deporte from DTO
 		if (grupoDTO.getDeporte() != null && !grupoDTO.getDeporte().isEmpty()) {

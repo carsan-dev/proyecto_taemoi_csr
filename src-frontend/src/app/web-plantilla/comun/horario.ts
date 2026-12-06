@@ -73,14 +73,17 @@ function horaDeMinutos(total: number): string {
 
 export type EstadoPlazas = 'quedan' | 'lleno' | 'espera';
 
-/** El estado de unas plazas; `QUEDAN` sin ninguna libre se toma por lleno. null si no hay dato. */
+/**
+ * El estado de unas plazas; `QUEDAN` sin ninguna libre se toma por lleno. `QUEDAN` sin cifra (grupo que oculta sus
+ * plazas) tiene plaza. null si no hay dato.
+ */
 export function estadoPlazas(plazas: Plazas | null | undefined): EstadoPlazas | null {
   if (!plazas) {
     return null;
   }
   switch (plazas.estado) {
     case 'QUEDAN':
-      return (plazas.quedan ?? 0) >= 1 ? 'quedan' : 'lleno';
+      return plazas.quedan == null || plazas.quedan >= 1 ? 'quedan' : 'lleno';
     case 'LLENO':
       return 'lleno';
     case 'LISTA_ESPERA':
@@ -112,17 +115,29 @@ export function peorPlazas(lista: readonly (Plazas | null | undefined)[]): Plaza
   return peor;
 }
 
+/**
+ * La marca de plazas que se pinta (icono y texto): el estado, salvo con plaza en un grupo que oculta sus plazas
+ * (`QUEDAN` sin cifra), que no se pinta (null), como sin dato.
+ */
+export function marcaPlazas(plazas: Plazas | null | undefined): EstadoPlazas | null {
+  const estado = estadoPlazas(plazas);
+  return estado === 'quedan' && plazas!.quedan == null ? null : estado;
+}
+
 export interface TextosPlazas {
   lleno: string;
   espera: string;
 }
 
-/** «Queda 1 plaza», «Quedan 4 plazas», o el texto de lleno o de lista de espera. Vacío sin dato. */
+/**
+ * «Queda 1 plaza», «Quedan 4 plazas», o el texto de lleno o de lista de espera. Vacío sin dato y con plaza en un grupo
+ * que oculta sus plazas (`QUEDAN` sin cifra).
+ */
 export function textoPlazas(plazas: Plazas | null | undefined, textos: TextosPlazas): string {
   switch (estadoPlazas(plazas)) {
     case 'quedan': {
-      const n = plazas!.quedan ?? 0;
-      return n === 1 ? 'Queda 1 plaza' : `Quedan ${n} plazas`;
+      const n = plazas!.quedan;
+      return n == null ? '' : n === 1 ? 'Queda 1 plaza' : `Quedan ${n} plazas`;
     }
     case 'lleno':
       return textos.lleno;

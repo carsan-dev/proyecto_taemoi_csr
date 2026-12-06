@@ -4,8 +4,8 @@ import {
   Salida,
   diasEnTexto,
   edadesEnTexto,
-  estadoPlazas,
   importeEnTexto,
+  marcaPlazas,
   nombreDia,
   proximaClase,
   salidasDeSede,
@@ -208,7 +208,7 @@ export function filasGrupo(sitio: SitioWeb, sede: SedeWeb, edad: number, ahora: 
   const hoy = ahora.getDay();
   return salidasParaEdad(sede, edad).map((salida) => {
     const mejor = mejorPlazasDeSalida(salida);
-    const plazas = estadoPlazas(mejor);
+    const plazas = marcaPlazas(mejor);
     /** Plazas por día (§4.3): basta un día con plaza para elegir el grupo; la lista de espera, sin ninguno. */
     const libre = algunDiaConPlaza(salida);
     const edades = edadesEnTexto(salida.grupo.rangoEdadMin, salida.grupo.rangoEdadMax);
@@ -252,7 +252,7 @@ export function casillasDia(sitio: SitioWeb, salida: Salida, ahora: Date): Casil
       numero: d,
       nombre: mayuscula(nombreDia(d)),
       hoy: d === ahora.getDay(),
-      plazas: estadoPlazas(plazas),
+      plazas: marcaPlazas(plazas),
       plazasTexto: textoPlazas(plazas, textosPlazas),
       elegible: elegibles.includes(d),
     };
