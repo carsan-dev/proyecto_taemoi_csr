@@ -71,7 +71,7 @@ describe('EscaparateMoiskimdoComponent', () => {
     for (const esperado of [
       'Pasa al tatami.',
       '¡Anímate a probar!',
-      'Retrato pendiente',
+      'Conoce a quienes te van a enseñar',
       '4,9 en Google · 50 reseñas',
       'Sin permanencia y sin compromiso.',
       'Prefiero WhatsApp',
