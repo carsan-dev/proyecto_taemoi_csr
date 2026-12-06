@@ -482,6 +482,8 @@ describe('WebContenidoComponent: guardar (W12d)', () => {
 
     it('si con el diálogo abierto ya no quedan cambios, confirmar no hace nada', async () => {
       abrir();
+      // La vista previa ya cargó: sin esto, el aviso «Cargando la vista previa…» (a los 300 ms) puede pisar el anuncio.
+      llegar({ canal: CANAL_EDITOR_WEB, tipo: 'listo' });
       cambiar('menu.horarios', 'Horas');
       let responder!: (r: unknown) => void;
       confirmar.and.returnValue(new Promise((r) => (responder = r)));
@@ -500,6 +502,8 @@ describe('WebContenidoComponent: guardar (W12d)', () => {
 
     it('si llega un conflicto con el diálogo abierto, confirmar no descarta', async () => {
       abrir();
+      // La vista previa ya cargó: sin esto, el aviso «Cargando la vista previa…» (a los 300 ms) puede pisar el anuncio.
+      llegar({ canal: CANAL_EDITOR_WEB, tipo: 'listo' });
       cambiar('menu.horarios', 'Horas');
       let responder!: (r: unknown) => void;
       confirmar.and.returnValue(new Promise((r) => (responder = r)));
