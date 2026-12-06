@@ -175,7 +175,7 @@
               </div>
             } @else {
               <div class="semana">
-                <div class="dias" [style.--n-dias]="columnas().length">
+                <div class="dias" [style.--n-dias]="columnas().length" [attr.data-dias]="columnas().length">
                   @for (c of columnas(); track c.dia) {
                     <section class="columna-dia" [style.--col]="c.indice + 1" [attr.aria-labelledby]="'h-dia-' + c.indice">
                       <h3 [id]="'h-dia-' + c.indice">{{ c.dia }}</h3>

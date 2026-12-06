@@ -40,8 +40,7 @@ dd {
     grid-template-areas:
       'n n'
       'e i'
-      'r r';
-  }
+      'r r';  }
   border-bottom: 1px solid #d9d8d2;
   &:first-child {
     border-top: 2px solid $negro;
@@ -128,10 +127,14 @@ dd {
     }
   }
 }
+// Separación con el nombre: el espacio de `.sep` (no un margen), que desaparece si la etiqueta baja de línea y la deja
+// alineada con el nombre.
+.sep {
+  word-spacing: 0.35em;
+}
 // Rótulo a mano sobre cinta amarilla, como las notas de la home.
 .etiqueta-mano {
   display: inline-block;
-  margin-left: 12px;
   white-space: nowrap;
   vertical-align: middle;
   padding: 4px 10px 3px;

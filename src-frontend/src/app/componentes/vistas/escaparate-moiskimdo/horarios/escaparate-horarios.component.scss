@@ -503,35 +503,58 @@ legend {
   padding: 14px 0;
   color: $tinta-2;
 }
-@media (min-width: $bp-escritorio) {
-  .dias {
+// La rejilla semanal solo cuando cada columna da para «Acondicionamiento» entero y la hora sin recortes (~170 px con la
+// cabecera compacta de abajo). El contenido mide como mucho ~1100 px: con 6 días eso pide ≥1240 px de pantalla, con 5 o
+// menos ≥1060 px. Por debajo, los días van apilados como en el móvil.
+@mixin rejilla-semanal($r) {
+  #{$r} {
     display: grid;
     grid-template-columns: repeat(var(--n-dias, 5), minmax(0, 1fr));
     gap: 10px 14px;
     align-items: start;
   }
-  .columna-dia,
-  .fichas {
+  #{$r} .columna-dia,
+  #{$r} .fichas {
     display: contents;
   }
-  .columna-dia + .columna-dia {
+  #{$r} .columna-dia + .columna-dia {
     margin-top: 0;
   }
-  .columna-dia h3 {
+  #{$r} .columna-dia h3 {
     grid-row: 1;
     grid-column: var(--col);
     position: static;
     margin-bottom: 4px;
   }
-  .ficha,
-  .vacio-dia {
+  #{$r} .ficha,
+  #{$r} .vacio-dia {
     grid-column: var(--col);
     grid-row: var(--fila);
   }
-  .ficha-cuerpo {
+  // Cabecera compacta: el icono encima del nombre, para que la palabra más larga quepa entera.
+  #{$r} .ficha-cab {
     flex-direction: column;
     align-items: flex-start;
+    gap: 4px;
+    padding: 8px 12px;
+    font-size: 0.9375rem;
   }
+  #{$r} .ficha.atenuada .ficha-cab {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  #{$r} .ficha-cuerpo {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 12px 12px;
+  }
+}
+@media (min-width: 1060px) {
+  @include rejilla-semanal('.dias:not([data-dias="6"]):not([data-dias="7"])');
+}
+@media (min-width: 1240px) {
+  @include rejilla-semanal('.dias');
 }
 
 // ───────── Estados ─────────
