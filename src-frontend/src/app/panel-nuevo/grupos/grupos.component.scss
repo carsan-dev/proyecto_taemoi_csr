@@ -672,10 +672,9 @@
     min-height: 48px;
   }
 
-  // Las tres acciones y la papelera en una sola línea a 375.
+  // Cuatro acciones y la papelera no caben en una línea a 412: la fila parte en dos (el mismo gap) y la papelera
+  // sigue al final, a la derecha, por su margin-left: auto.
   .grupos__pie {
-    flex-wrap: nowrap;
-    gap: 0;
     padding: 4px 4px 4px 6px;
   }
 
