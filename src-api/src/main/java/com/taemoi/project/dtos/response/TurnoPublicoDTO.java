@@ -43,12 +43,19 @@ public class TurnoPublicoDTO {
 	/** Pieza 9-7: aforo del turno (el de su sede o el límite común); {@code null} sin grupo, como la ocupación. */
 	private Integer aforoEfectivo;
 	private Boolean completo;
+	/**
+	 * V32_14, «Mostrar plazas en la web» del grupo del turno ({@code true} sin grupo). Con {@code false},
+	 * {@link #ocupacionEfectiva} y {@link #aforoEfectivo} van a {@code null} (no salen por la API) y {@link #completo}
+	 * se envía igual.
+	 */
+	private boolean mostrarPlazas = true;
 
 	public static TurnoPublicoDTO deTurno(Turno turno, LocalDate hoy) {
 		if (turno == null) {
 			return null;
 		}
 		TurnoPublicoDTO dto = new TurnoPublicoDTO();
+		dto.setMostrarPlazas(turno.getGrupo() == null || turno.getGrupo().isMostrarPlazasWeb());
 		dto.setId(turno.getId());
 		dto.setDiaSemana(turno.getDiaSemana());
 		dto.setHoraInicio(turno.getHoraInicio());
@@ -142,4 +149,6 @@ public class TurnoPublicoDTO {
 	public void setOcupacionEfectiva(Integer ocupacionEfectiva) { this.ocupacionEfectiva = ocupacionEfectiva; }
 	public Boolean getCompleto() { return completo; }
 	public void setCompleto(Boolean completo) { this.completo = completo; }
+	public boolean isMostrarPlazas() { return mostrarPlazas; }
+	public void setMostrarPlazas(boolean mostrarPlazas) { this.mostrarPlazas = mostrarPlazas; }
 }

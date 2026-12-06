@@ -61,6 +61,40 @@ class TurnoServiceImplTest {
 	}
 
 	/**
+	 * «Mostrar plazas en la web» (V32_14): con el grupo apagado, el turno público no lleva ocupación ni aforo, pero sí
+	 * {@code completo} (calculado igual); otro grupo encendido, como siempre.
+	 */
+	@Test
+	void grupoSinPlazasEnLaWeb_sinOcupacionNiAforo_peroConCompleto() {
+		Grupo oculto = grupo(7L);
+		oculto.setMostrarPlazasWeb(false);
+		Grupo visible = grupo(8L);
+		Turno lleno = turno(11L, "Lunes", oculto);
+		Turno conPlaza = turno(12L, "Martes", oculto);
+		Turno otro = turno(13L, "Lunes", visible);
+		when(turnoRepository.findAllWithAlumnos()).thenReturn(List.of(lleno, conPlaza, otro));
+		when(temporadas.actual()).thenReturn("2026/2027");
+		when(aforo.ocupacion(List.of(lleno, conPlaza, otro), "2026/2027")).thenReturn(
+				new AforoPreinscripcionService.Ocupacion(36, java.util.Map.of(11L, 36, 12L, 30, 13L, 20),
+						java.util.Map.of()));
+
+		List<TurnoPublicoDTO> resultado = service.listarTurnosDTO();
+
+		assertFalse(resultado.get(0).isMostrarPlazas());
+		assertEquals(null, resultado.get(0).getOcupacionEfectiva());
+		assertEquals(null, resultado.get(0).getAforoEfectivo());
+		assertTrue(resultado.get(0).getCompleto());
+		assertFalse(resultado.get(1).isMostrarPlazas());
+		assertEquals(null, resultado.get(1).getOcupacionEfectiva());
+		assertEquals(null, resultado.get(1).getAforoEfectivo());
+		assertFalse(resultado.get(1).getCompleto());
+		assertTrue(resultado.get(2).isMostrarPlazas());
+		assertEquals(20, resultado.get(2).getOcupacionEfectiva());
+		assertEquals(36, resultado.get(2).getAforoEfectivo());
+		assertFalse(resultado.get(2).getCompleto());
+	}
+
+	/**
 	 * La edad pública de /horarios se calcula con la fecha de Madrid, no con la de la JVM: a las 00:30 de Madrid
 	 * (22:30 UTC del día anterior) quien nace ese día ya ha cumplido años.
 	 */

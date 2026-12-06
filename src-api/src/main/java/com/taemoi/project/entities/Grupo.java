@@ -67,6 +67,15 @@ public class Grupo extends EntidadOrganizacion {
 	@Column(name = "rango_edad_max")
 	private Integer rangoEdadMax;
 
+	/**
+	 * V32_14, «Mostrar plazas en la web» (encendida por defecto). Apagada, los horarios públicos no llevan la ocupación
+	 * ni el aforo de sus turnos, solo si están completos ({@code TurnoServiceImpl#listarTurnosDTO}). No entra en ningún
+	 * cálculo de aforo. Fuera del JSON de la entidad, como {@link #sedeId}: la exponen los DTO del grupo.
+	 */
+	@JsonIgnore
+	@Column(name = "mostrar_plazas_web", nullable = false)
+	private boolean mostrarPlazasWeb = true;
+
 	// LAZY (R2-P1): ver Alumno.grupos.
 	@ManyToMany(fetch = FetchType.LAZY)
 	@JoinTable(name = "alumno_grupo", joinColumns = @JoinColumn(name = "grupo_id"), inverseJoinColumns = @JoinColumn(name = "alumno_id"))
@@ -138,6 +147,15 @@ public class Grupo extends EntidadOrganizacion {
 
 	public void setRangoEdadMax(Integer rangoEdadMax) {
 		this.rangoEdadMax = rangoEdadMax;
+	}
+
+	@JsonIgnore
+	public boolean isMostrarPlazasWeb() {
+		return mostrarPlazasWeb;
+	}
+
+	public void setMostrarPlazasWeb(boolean mostrarPlazasWeb) {
+		this.mostrarPlazasWeb = mostrarPlazasWeb;
 	}
 
 	public Set<Alumno> getAlumnos() {

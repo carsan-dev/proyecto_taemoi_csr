@@ -103,8 +103,11 @@ public class TurnoServiceImpl implements TurnoService {
 		return turnos.stream().map(turno -> {
 			TurnoPublicoDTO dto = TurnoPublicoDTO.deTurno(turno, hoy);
 			if (turno.getGrupo() != null) {
-				dto.setOcupacionEfectiva(ocupacion.ocupacionEfectiva(turno));
-				dto.setAforoEfectivo(ocupacion.aforo(turno));
+				// V32_14: con «Mostrar plazas en la web» apagada, ni ocupación ni aforo; «completo», igual.
+				if (dto.isMostrarPlazas()) {
+					dto.setOcupacionEfectiva(ocupacion.ocupacionEfectiva(turno));
+					dto.setAforoEfectivo(ocupacion.aforo(turno));
+				}
 				dto.setCompleto(ocupacion.completo(turno));
 			}
 			return dto;
