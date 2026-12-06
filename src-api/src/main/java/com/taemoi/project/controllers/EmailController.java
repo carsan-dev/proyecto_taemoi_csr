@@ -1,11 +1,14 @@
 package com.taemoi.project.controllers;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,8 +23,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 
+import com.taemoi.project.config.ValidacionRelojConfig;
 import com.taemoi.project.dtos.request.EmailRequest;
 import com.taemoi.project.dtos.request.SolicitudClasePruebaRequest;
+import com.taemoi.project.dtos.response.AceptacionClasePruebaResponse;
+import com.taemoi.project.services.AceptacionClasePruebaService;
+import com.taemoi.project.services.AceptacionClasePruebaService.Aceptacion;
+import com.taemoi.project.services.AceptacionClasePruebaService.NuevaAceptacion;
 import com.taemoi.project.services.EmailService;
 import com.taemoi.project.services.InvitacionCorreo;
 import com.taemoi.project.services.MarcaEscuela;
@@ -61,6 +69,14 @@ public class EmailController {
 	public static final String EDAD_FUERA_DE_RANGO = "La edad debe estar entre " + EDAD_MINIMA + " y " + EDAD_MAXIMA
 			+ " años.";
 	public static final String CLASE_OBLIGATORIA = "Indica la clase.";
+	public static final String PARTICIPANTE_OBLIGATORIO = "El nombre del hijo o hija es obligatorio.";
+	public static final String PARTICIPANTE_LARGO = "El nombre del hijo o hija no puede tener más de " + NOMBRE_MAXIMO
+			+ " caracteres.";
+	public static final String ACEPTACION_OBLIGATORIA = "Hay que aceptar la asunción de responsabilidad.";
+	public static final String VERSION_NO_VIGENTE = "La versión del texto de responsabilidad no es la vigente.";
+
+	private static final DateTimeFormatter FECHA_CORREO = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+	private static final DateTimeFormatter HORA_CORREO = DateTimeFormatter.ofPattern("HH:mm");
 
 	@Autowired
 	private EmailService emailService;
@@ -73,6 +89,9 @@ public class EmailController {
 
 	@Autowired
 	private Validator validador;
+
+	@Autowired
+	private AceptacionClasePruebaService aceptaciones;
 
 	@PostMapping("/enviar")
 	public void sendEmail(@Valid @RequestBody EmailRequest emailRequest) {
@@ -108,42 +127,93 @@ public class EmailController {
 
 	/**
 	 * Solicitud de clase de prueba gratis de la web pública: al mismo buzón que el contacto, con su misma plantilla y
-	 * marca. No guarda nada. El cuerpo se lee a mano y se valida con mensajes fijos (400 con {@code {"mensaje": …}}): así
-	 * ningún valor recibido (nombre, teléfono, correo, edad) acaba en un log, tampoco si el JSON llega mal formado. Con
-	 * el campo trampa {@code web} lleno responde 200 sin enviar nada ni validar.
+	 * marca. El cuerpo se lee a mano y se valida con mensajes fijos (400 con {@code {"mensaje": …}}): así ningún valor
+	 * recibido (nombre, teléfono, correo, edad, participante) acaba en un log, tampoco si el JSON llega mal formado.
+	 *
+	 * <p>Asunción de responsabilidad (decisión del propietario): la casilla {@code aceptaResponsabilidad} tiene que llegar
+	 * a {@code true} con la versión vigente del texto ({@code versionTexto}) y, para un hijo o hija, el nombre del
+	 * participante; para quien escribe, {@code participante} se ignora. Orden: validar, buzón (sin él, 409 sin guardar
+	 * nada), guardar la aceptación en la escuela de la petición y enviar el correo en la misma transacción (si el envío
+	 * falla, no queda guardada y el error es el de siempre). Responde {@code {"numero", "aceptadaEn"}}.
+	 *
+	 * <p>Con el campo trampa {@code web} lleno responde 200 con el cuerpo vacío, sin validar, guardar ni enviar nada.
 	 */
 	@PostMapping("/clase-prueba")
-	public void solicitarClasePrueba(@RequestBody(required = false) String cuerpo) {
+	public ResponseEntity<AceptacionClasePruebaResponse> solicitarClasePrueba(
+			@RequestBody(required = false) String cuerpo) {
 		JsonNode arbol = leerArbol(cuerpo);
 		// El campo trampa manda antes que cualquier validación: un bot no aprende nada de un 400.
 		JsonNode web = arbol.get("web");
 		if (web != null && !web.isNull() && !web.asText("").isBlank()) {
 			logger.info("Solicitud de clase de prueba descartada por honeypot");
-			return;
+			return ResponseEntity.ok().build();
 		}
 		SolicitudClasePruebaRequest solicitud = leerSolicitud(arbol);
 		String nombre = nombreValido(solicitud.nombre());
 		String contacto = recortado(solicitud.contacto());
 		boolean esCorreo = contactoEsCorreo(contacto);
 		String para = paraQuien(solicitud.quien(), solicitud.edad());
+		String participante = participanteValido(solicitud.quien(), solicitud.participante());
 		if (solicitud.clase() == null) {
 			throw new IllegalArgumentException(CLASE_OBLIGATORIA);
+		}
+		if (!Boolean.TRUE.equals(solicitud.aceptaResponsabilidad())) {
+			throw new IllegalArgumentException(ACEPTACION_OBLIGATORIA);
+		}
+		if (solicitud.versionTexto() == null
+				|| solicitud.versionTexto() != AceptacionClasePruebaService.VERSION_TEXTO_VIGENTE) {
+			throw new IllegalArgumentException(VERSION_NO_VIGENTE);
 		}
 
 		String buzon = buzonDeLaEscuela();
 		MarcaEscuela marca = marcaEscuela.deActiva();
 		String nombreUnaLinea = unaLinea(nombre);
-		String htmlMsg = documento(marca,
-				"<div class='header'>Solicitud de clase de prueba gratis</div>"
-						+ "<div class='content'><label>Nombre:</label> <div>" + html(nombreUnaLinea) + "</div></div>"
-						+ "<div class='content'><label>Contacto:</label> <div>" + html(unaLinea(contacto))
-						+ (esCorreo ? " (correo)" : " (teléfono)") + "</div></div>"
-						+ "<div class='content'><label>Para:</label> <div>" + para + "</div></div>"
-						+ "<div class='content'><label>Clase:</label> <div>" + solicitud.clase().texto()
-						+ "</div></div>");
+		String cabecera = "<div class='header'>Solicitud de clase de prueba gratis</div>"
+				+ "<div class='content'><label>Nombre:</label> <div>" + html(nombreUnaLinea) + "</div></div>"
+				+ "<div class='content'><label>Contacto:</label> <div>" + html(unaLinea(contacto))
+				+ (esCorreo ? " (correo)" : " (teléfono)") + "</div></div>"
+				+ "<div class='content'><label>Para:</label> <div>" + para + "</div></div>"
+				+ (participante == null ? ""
+						: "<div class='content'><label>Participante:</label> <div>" + html(unaLinea(participante))
+								+ "</div></div>")
+				+ "<div class='content'><label>Clase:</label> <div>" + solicitud.clase().texto() + "</div></div>";
 
-		enviarConMarca(buzon, "Solicitud de clase de prueba: " + nombreUnaLinea, htmlMsg, marca);
+		NuevaAceptacion datos = new NuevaAceptacion(nombre, contacto, solicitud.quien().valor(), participante,
+				solicitud.edad(), solicitud.clase().valor(), AceptacionClasePruebaService.VERSION_TEXTO_VIGENTE);
+		// Guardar y enviar van juntos: si el envío lanza, el servicio deshace el guardado.
+		Aceptacion aceptacion = aceptaciones.registrarYAvisar(datos,
+				guardada -> enviarConMarca(buzon, "Solicitud de clase de prueba: " + nombreUnaLinea,
+						documento(marca, cabecera + lineaResponsabilidad(nombreUnaLinea, datos.versionTexto(), guardada)),
+						marca));
 		logger.info("Solicitud de clase de prueba enviada");
+		return ResponseEntity.ok(new AceptacionClasePruebaResponse(aceptacion.numero(),
+				DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(aceptacion.aceptadaEn().atZone(ValidacionRelojConfig.ZONA))));
+	}
+
+	/** «Responsabilidad aceptada por … el dd/MM/yyyy a las HH:mm (versión N) · N.º 0042», con el nombre escapado. */
+	private static String lineaResponsabilidad(String nombreUnaLinea, int versionTexto, Aceptacion aceptacion) {
+		LocalDateTime en = aceptacion.aceptadaEn();
+		return "<div class='content'>Responsabilidad aceptada por " + html(nombreUnaLinea) + " el "
+				+ FECHA_CORREO.format(en) + " a las " + HORA_CORREO.format(en) + " (versión " + versionTexto
+				+ ") · N.º " + String.format("%04d", aceptacion.numero()) + "</div>";
+	}
+
+	/**
+	 * Nombre del hijo o hija, con las mismas reglas que el nombre (recortado, con alguna letra o dígito, hasta 50); para
+	 * quien escribe no se pide y se ignora lo que llegue ({@code null}).
+	 */
+	private static String participanteValido(SolicitudClasePruebaRequest.Quien quien, String valor) {
+		if (quien != SolicitudClasePruebaRequest.Quien.PEQUE) {
+			return null;
+		}
+		String participante = recortado(valor);
+		if (!tieneLetraODigito(participante)) {
+			throw new IllegalArgumentException(PARTICIPANTE_OBLIGATORIO);
+		}
+		if (participante.length() > NOMBRE_MAXIMO) {
+			throw new IllegalArgumentException(PARTICIPANTE_LARGO);
+		}
+		return participante;
 	}
 
 	// En los dos pasos, sin registrar la excepción: su mensaje puede citar lo que escribió el visitante.
@@ -164,16 +234,30 @@ public class EmailController {
 	}
 
 	/**
-	 * Lee los campos del árbol sin las conversiones de Jackson: los textos deben llegar como texto JSON, la edad como
-	 * entero JSON que quepa en un int, y {@code quien}/{@code clase} solo casan con su valor JSON exacto. Un campo
-	 * ausente o null sigue su propia validación de obligatorio; cualquier otro tipo o valor, {@link #SOLICITUD_NO_VALIDA}.
+	 * Lee los campos del árbol sin las conversiones de Jackson: los textos deben llegar como texto JSON, la edad y la
+	 * versión del texto como entero JSON que quepa en un int, la casilla como booleano JSON, y {@code quien}/{@code clase}
+	 * solo casan con su valor JSON exacto. Un campo ausente o null sigue su propia validación de obligatorio; cualquier
+	 * otro tipo o valor, {@link #SOLICITUD_NO_VALIDA}.
 	 */
 	private static SolicitudClasePruebaRequest leerSolicitud(JsonNode arbol) {
 		String quien = texto(arbol, "quien");
 		String clase = texto(arbol, "clase");
 		return new SolicitudClasePruebaRequest(texto(arbol, "nombre"), texto(arbol, "contacto"),
 				quien == null ? null : conocido(SolicitudClasePruebaRequest.Quien.desdeValor(quien)), entero(arbol, "edad"),
-				clase == null ? null : conocido(SolicitudClasePruebaRequest.Clase.desdeValor(clase)), null);
+				clase == null ? null : conocido(SolicitudClasePruebaRequest.Clase.desdeValor(clase)),
+				texto(arbol, "participante"), booleano(arbol, "aceptaResponsabilidad"), entero(arbol, "versionTexto"),
+				null);
+	}
+
+	private static Boolean booleano(JsonNode arbol, String campo) {
+		JsonNode nodo = arbol.get(campo);
+		if (nodo == null || nodo.isNull()) {
+			return null;
+		}
+		if (!nodo.isBoolean()) {
+			throw new IllegalArgumentException(SOLICITUD_NO_VALIDA);
+		}
+		return nodo.booleanValue();
 	}
 
 	private static String texto(JsonNode arbol, String campo) {
