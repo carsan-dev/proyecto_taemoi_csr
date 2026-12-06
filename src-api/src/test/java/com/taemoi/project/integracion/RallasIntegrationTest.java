@@ -477,43 +477,70 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	/**
-	 * Decisión 513 j: el área de familias no expone las rallas, tampoco en el JSON. Una cuenta familia (y una cuenta
-	 * familia + responsable de sede con un alumno propio fuera de sus sedes) no recibe {@code mediasRallas} ni
-	 * {@code aplicaRallas} en {@code GET /api/alumnos/{id}/deportes}; el panel (gestión y responsable de la sede), sí.
+	 * Fase 3 de la web de Moiskimdo (05/12/2026, revierte la decisión 513 j): la familia ve las rallas de sus propios
+	 * alumnos en {@code GET /api/alumnos/{id}/deportes}, igual que el panel: {@code mediasRallas} y {@code aplicaRallas}
+	 * con valor cuando se usan y a {@code null} / {@code false} donde ya lo estaban (disciplina apagada, PUM, DAN, sin
+	 * grado). Una cuenta familia + responsable de sede con un alumno propio fuera de sus sedes, igual. Ninguna cuenta
+	 * familia ve las de un alumno ajeno ni las de otra escuela (403, como siempre).
 	 */
 	@Test
-	void familia_noRecibeLasRallas_elPanelSi() throws Exception {
+	void familia_recibeLasRallasDeSusAlumnos_comoElPanel() throws Exception {
 		long a = alumno("FAMILIA", e.gA, gAmarillo);
 		fijar(a, 3);
-		jdbc.update("""
-				INSERT INTO usuario_alumno (usuario_id, alumno_id, organizacion_id, relacion, origen)
-				VALUES (?, ?, ?, 'TUTOR', 'MANUAL')""", familia, a, e.org);
+		vincular(familia, a);
 
 		JsonNode comoFamilia = leer(get("/api/alumnos/" + a + "/deportes"), tFamilia, 200);
 		assertEquals(1, comoFamilia.size());
-		assertFalse(comoFamilia.get(0).has("mediasRallas"), comoFamilia.toString());
-		assertFalse(comoFamilia.get(0).has("aplicaRallas"), comoFamilia.toString());
+		assertEquals(3, comoFamilia.get(0).get("mediasRallas").asInt(), comoFamilia.toString());
+		assertTrue(comoFamilia.get(0).get("aplicaRallas").asBoolean(), comoFamilia.toString());
 		assertEquals("TAEKWONDO", comoFamilia.get(0).get("deporte").asText(), "el resto sigue igual");
 		assertEquals("AMARILLO", comoFamilia.get(0).get("grado").asText());
 
-		// Cuenta mixta familia + responsable de sede: su alumno propio (sin sede) lo ve como familia.
+		// Cuenta mixta familia + responsable de sede: su alumno propio (sin sede) lo ve como familia, también con rallas.
 		inscribir(e.propioA, gAmarillo, e.disciplina);
 		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 4 WHERE alumno_id = ?", e.propioA);
 		JsonNode propio = leer(get("/api/alumnos/" + e.propioA + "/deportes"), tRespA, 200);
-		assertFalse(propio.get(0).has("mediasRallas"), propio.toString());
-		assertFalse(propio.get(0).has("aplicaRallas"), propio.toString());
+		assertEquals(4, propio.get(0).get("mediasRallas").asInt(), propio.toString());
+		assertTrue(propio.get(0).get("aplicaRallas").asBoolean(), propio.toString());
 
 		for (String token : List.of(tGestor, tPropietario, tResp, tRespA)) {
 			JsonNode panel = leer(get("/api/alumnos/" + a + "/deportes"), token, 200);
 			assertEquals(3, panel.get(0).get("mediasRallas").asInt());
 			assertTrue(panel.get(0).get("aplicaRallas").asBoolean());
 		}
-		// En el panel, null cuando no se usan (se sigue enviando la clave).
+
+		// Donde no se usan, a null (la clave sale) en la familia igual que en el panel: DAN, PUM, sin grado y
+		// disciplina apagada.
 		long dan = alumno("FAMILIADAN", e.gA, gDan);
-		JsonNode panelDan = leer(get("/api/alumnos/" + dan + "/deportes"), tGestor, 200);
-		assertTrue(panelDan.get(0).has("mediasRallas"));
-		assertTrue(panelDan.get(0).get("mediasRallas").isNull());
-		assertFalse(panelDan.get(0).get("aplicaRallas").asBoolean());
+		long pum = alumno("FAMILIAPUM", e.gA, gPum);
+		long sinGrado = alumno("FAMILIASINGRADO", e.gA, null);
+		long kb = alumno("FAMILIAKB", grupoKb, gAmarillo, kickboxing);
+		fijar(dan, 4);
+		fijar(pum, 4);
+		fijar(kb, kickboxing, 4);
+		for (long sinRallas : List.of(dan, pum, sinGrado, kb)) {
+			vincular(familia, sinRallas);
+			for (String token : List.of(tFamilia, tGestor)) {
+				JsonNode d = leer(get("/api/alumnos/" + sinRallas + "/deportes"), token, 200).get(0);
+				assertTrue(d.has("mediasRallas"), d.toString());
+				assertTrue(d.get("mediasRallas").isNull(), d.toString());
+				assertFalse(d.get("aplicaRallas").asBoolean(), d.toString());
+			}
+		}
+
+		// Nada ajeno: un alumno no vinculado de la misma escuela, 403; desde otra escuela, la gestión no lo encuentra
+		// (lista vacía, como siempre: la carga va filtrada por la organización) y un profesor, 403.
+		long ajeno = alumno("FAMILIAAJENO", e.gA, gAmarillo);
+		fijar(ajeno, 5);
+		assertEquals(403, estado(get("/api/alumnos/" + ajeno + "/deportes"), tFamilia));
+		assertEquals(0, leer(get("/api/alumnos/" + a + "/deportes"), tPropietarioOtra, 200).size());
+		assertEquals(403, estado(get("/api/alumnos/" + a + "/deportes"), tTitularOtra));
+	}
+
+	private void vincular(long cuenta, long alumno) {
+		jdbc.update("""
+				INSERT INTO usuario_alumno (usuario_id, alumno_id, organizacion_id, relacion, origen)
+				VALUES (?, ?, ?, 'TUTOR', 'MANUAL')""", cuenta, alumno, e.org);
 	}
 
 	// ------------------------------------------------------------------ cambio de grado

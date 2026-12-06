@@ -71,6 +71,7 @@ import com.taemoi.project.services.AuthenticationService;
 import com.taemoi.project.services.InvitacionService;
 import com.taemoi.project.services.MembresiaService;
 import com.taemoi.project.services.PasswordResetService;
+import com.taemoi.project.services.RecordatorioRachaService;
 import com.taemoi.project.services.RegistroService;
 import com.taemoi.project.services.UsuarioService;
 import com.taemoi.project.services.VinculoFamiliaService;
@@ -134,6 +135,9 @@ public class AuthenticationController {
 
 	@Autowired
 	private InvitacionService invitacionService;
+
+	@Autowired
+	private RecordatorioRachaService recordatorioRacha;
 
 	/**
 	 * Registra un nuevo usuario en el sistema.
@@ -328,6 +332,8 @@ public class AuthenticationController {
 			usuarioDTO.setId(usuario.getId());
 			usuarioDTO.setEmail(usuario.getEmail());
 			usuarioDTO.setAlumnoDTO(obtenerAlumnoVisibleParaUsuario(usuario, autoridadesDeSesion(authentication)));
+			// Área de familias (H2): solo el de la propia cuenta de la sesión.
+			usuarioDTO.setNombreCorto(UsuarioConAlumnoAsociadoDTO.nombreCortoDe(usuario));
 
 			return usuarioDTO;
 		} else {
@@ -359,10 +365,18 @@ public class AuthenticationController {
 		Usuario usuario = usuarioService.encontrarPorEmail(email)
 				.orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con el email: " + email));
 
-		boolean habilitado = Boolean.TRUE.equals(usuario.getRecordatorioRachaEmailHabilitado());
+		// La escuela con comportamiento heredado no lo ofrece (ni lo envía): allí se lee apagado aunque la cuenta, que es
+		// una para todas sus escuelas, lo tenga guardado para otra.
+		boolean habilitado = recordatorioRacha.disponibleEnLaEscuelaActiva()
+				&& Boolean.TRUE.equals(usuario.getRecordatorioRachaEmailHabilitado());
 		return ResponseEntity.ok(new RecordatorioRachaEmailResponse(habilitado));
 	}
 
+	/**
+	 * Activa o apaga el recordatorio del reto por correo de la cuenta. En la escuela con comportamiento heredado
+	 * (Moiskimdo) activarlo da 409 {@code {"mensaje"}} sin tocar nada ({@link RecordatorioRachaService
+	 * #NO_DISPONIBLE_EN_ESTA_ESCUELA}); apagarlo sí se puede.
+	 */
 	@PutMapping("/user/recordatorios-racha-email")
 	@PreAuthorize("hasRole('ROLE_MANAGER') || hasRole('ROLE_ADMIN') || hasRole('ROLE_USER')")
 	public ResponseEntity<RecordatorioRachaEmailResponse> actualizarRecordatorioRachaEmail(
@@ -373,6 +387,9 @@ public class AuthenticationController {
 				.orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con el email: " + email));
 
 		boolean habilitado = Boolean.TRUE.equals(request.getHabilitado());
+		if (habilitado && !recordatorioRacha.disponibleEnLaEscuelaActiva()) {
+			throw new IllegalStateException(RecordatorioRachaService.NO_DISPONIBLE_EN_ESTA_ESCUELA);
+		}
 		usuario.setRecordatorioRachaEmailHabilitado(habilitado);
 		if (!habilitado) {
 			usuario.setUltimoRecordatorioRachaReset(null);
@@ -385,16 +402,29 @@ public class AuthenticationController {
 	 * Obtiene todos los alumnos que el usuario autenticado ve como familia en la escuela de la sesión
 	 * (p. ej. hermanos). Regla única de {@link AccesoFamiliaService}, para cualquier rol.
 	 *
+	 * <p>Área de familias (fase 3, H3 y H1): cada ficha lleva {@code genero} y la {@code relacion} de la cuenta con ella
+	 * (sus filas de {@code usuario_alumno} en la escuela activa); solo de las fichas que ya ve. Si la ve sin fila (solo
+	 * por el email, en la escuela con comportamiento heredado), la relación se deduce por edad con la regla D7
+	 * ({@link VinculoFamiliaService#relacionPorEdad}); con fila, manda la fila.
+	 *
 	 * @return Lista de DTOs con información de todos los alumnos.
 	 */
 	@GetMapping("/user/alumnos")
 	@PreAuthorize("hasRole('ROLE_MANAGER') || hasRole('ROLE_ADMIN') || hasRole('ROLE_USER')")
 	public ResponseEntity<List<AlumnoParaUsuarioDTO>> obtenerTodosLosAlumnosDelUsuario() {
-		List<Alumno> alumnos = accesoFamilia.alumnosAccesiblesEnOrganizacionActiva(usuarioAutenticado());
+		Usuario usuario = usuarioAutenticado();
+		List<Alumno> alumnos = accesoFamilia.alumnosAccesiblesEnOrganizacionActiva(usuario);
+		Map<Long, com.taemoi.project.entities.RelacionUsuarioAlumno> relaciones = alumnos.isEmpty()
+				? Map.of()
+				: vinculoFamilia.relacionesDeLaCuenta(usuario.getId(), TenantContext.get());
 
 		// Convertir a DTOs
 		List<AlumnoParaUsuarioDTO> alumnosDTO = alumnos.stream()
-				.map(AlumnoParaUsuarioDTO::deAlumno)
+				.map(alumno -> {
+					com.taemoi.project.entities.RelacionUsuarioAlumno relacion = relaciones.get(alumno.getId());
+					return AlumnoParaUsuarioDTO.paraLaCuenta(alumno,
+							relacion != null ? relacion : vinculoFamilia.relacionPorEdad(alumno));
+				})
 				.collect(java.util.stream.Collectors.toList());
 
 		return ResponseEntity.ok(alumnosDTO);

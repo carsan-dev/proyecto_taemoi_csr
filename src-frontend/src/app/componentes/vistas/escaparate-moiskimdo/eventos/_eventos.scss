@@ -1,0 +1,186 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+
+// Piezas comunes del listado y del detalle de eventos (boceto «fase2-bloque3»).
+
+$sombra-clavada:
+  0 10px 24px rgba(8, 26, 64, 0.38),
+  0 2px 4px rgba(8, 26, 64, 0.25);
+
+// Hoja clavada propia (la del destacado y la de carga): como `app-escaparate-hoja`, pero con las chinchetas a mano.
+@mixin hoja-propia {
+  .hoja {
+    position: relative;
+    display: block;
+    background: #fff;
+    color: $negro;
+    padding: 30px 18px 26px;
+    box-shadow: $sombra-clavada;
+    @media (min-width: $bp-tablet) {
+      padding: 40px 36px 34px;
+    }
+    @media (min-width: $bp-escritorio) {
+      padding: 44px 44px 38px;
+    }
+  }
+  .chincheta {
+    position: absolute;
+    top: -9px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    z-index: 3;
+    background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+    &.i {
+      left: 22px;
+    }
+    &.d {
+      right: 22px;
+    }
+    &.c {
+      left: 50%;
+      margin-left: -10px;
+    }
+  }
+}
+
+// Estado + fecha corta («Realizado · 08 nov 2026»), como hoy.
+@mixin fecha {
+  .fecha {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    color: $negro;
+  }
+  .estado {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+    &.realizado {
+      background: #e6e5df;
+      color: $negro;
+    }
+    &.proximo {
+      background: #bfe9cd;
+      color: #0f3d20;
+    }
+    &.hoy {
+      background: $amarillo;
+      color: $negro;
+    }
+  }
+  .num-fotos {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    color: $tinta-2;
+    .icono {
+      width: 18px;
+      height: 18px;
+    }
+  }
+}
+
+// Cartel del evento: marco blanco igual en los cuatro lados, como las fotos clavadas. Entero, sin recortar.
+@mixin cartel-evento {
+  .cartel-evento {
+    position: relative;
+    display: block;
+    margin: 0;
+    background: #fff;
+    padding: 8px;
+    box-shadow: $sombra-clavada;
+    img {
+      width: 100%;
+      aspect-ratio: 5 / 7;
+      object-fit: contain;
+      background: #fff;
+    }
+  }
+  .sin-imagen {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    background: $papel;
+    color: $tinta-2;
+    .icono {
+      width: 44px;
+      height: 44px;
+      stroke-width: 1.6;
+    }
+  }
+}
+
+// Huecos de carga.
+@mixin carga {
+  // El rayado gana al fondo blanco del marco que lo contenga (la miniatura de la tarjeta).
+  .hueco-carga,
+  .evento .mini.hueco-carga {
+    background: repeating-linear-gradient(45deg, #f1f0ec 0 12px, #e8e7e1 12px 24px);
+  }
+  .cartel-hueco {
+    aspect-ratio: 5 / 7;
+  }
+  .linea-carga {
+    display: block;
+    height: 16px;
+    border-radius: 6px;
+    background: #ecebe6;
+    margin-top: 10px;
+    &.corta {
+      width: 60%;
+    }
+    &.gruesa {
+      height: 30px;
+      width: 85%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hueco-carga,
+    .linea-carga {
+      animation: latido 1.6s ease-in-out infinite;
+    }
+    @keyframes latido {
+      50% {
+        opacity: 0.55;
+      }
+    }
+  }
+}
+
+// Avisos dentro de la página (sin eventos, error, evento no encontrado).
+@mixin aviso-hoja {
+  .aviso-hoja {
+    max-width: 760px;
+    margin: 0 auto;
+    .icono-grande {
+      width: 48px;
+      height: 48px;
+      stroke-width: 1.8;
+      color: $negro;
+    }
+    .hoja-h2 {
+      margin-top: 14px;
+    }
+    p {
+      margin-top: 10px;
+      max-width: 58ch;
+    }
+    .acciones-aviso {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 22px;
+    }
+  }
+}

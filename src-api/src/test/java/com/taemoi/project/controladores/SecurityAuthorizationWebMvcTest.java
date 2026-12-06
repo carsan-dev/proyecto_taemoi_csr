@@ -116,6 +116,10 @@ class SecurityAuthorizationWebMvcTest {
 	@MockitoBean
 	private InvitacionService invitacionService;
 
+	/** Recordatorio del reto por correo: si la escuela de la sesión lo ofrece. */
+	@MockitoBean
+	private com.taemoi.project.services.RecordatorioRachaService recordatorioRachaService;
+
 	@Test
 	void anonymousCannotReadAuthRoles() throws Exception {
 		mockMvc.perform(get("/api/auth/roles"))

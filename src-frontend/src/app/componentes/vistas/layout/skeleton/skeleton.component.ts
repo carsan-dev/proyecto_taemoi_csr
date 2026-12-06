@@ -7,13 +7,15 @@ import { HeaderComponent } from '../header/header.component';
 import { BotonscrollComponent } from '../../../generales/botonscroll/botonscroll.component';
 import { CommonModule, DOCUMENT, Location } from '@angular/common';
 import { borrarCookiesGa, cargarScriptGtag, urlSinToken } from '../../../../utils/analitica.util';
-import { resolverPortalContexto, routes } from '../../../../app.routes';
+import { casaConHijaDeclarada, resolverPortalContexto, routes } from '../../../../app.routes';
 import { PermisosSesionService } from '../../../../servicios/authentication/permisos-sesion.service';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
 import { EstilosPanelService } from '../../../../panel-nuevo/estilos-panel.service';
 import { esperarEstilos } from '../../../../panel-nuevo/esperar-estilos';
 import { CabeceraPanelComponent } from '../../../../panel-nuevo/navegacion/cabecera-panel.component';
 import { hayMetaWebPlantilla } from '../../../../guards/web-plantilla.guard';
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
+import { EscaparateAvisoCookiesComponent } from '../../escaparate-moiskimdo/aviso-cookies/escaparate-aviso-cookies.component';
 
 /** Rutas del panel sin `portalContext: 'admin'` que una sesión de gestión abre desde su menú (Mi caja, Mis grupos, plataforma). */
 const RUTAS_PANEL = ['/mi-caja', '/mis-grupos', '/plataformaErrores', '/plataformaLogos', '/plataformaNuevaEscuela', '/plataformaImportarAlumnos'];
@@ -31,12 +33,12 @@ export function esRutaDelPanel(url: string): boolean {
  * cualquiera) o, si la ruta tiene hijas, como prefijo. Si dice «conocida» de más, solo se pierde el hueco; nunca retrasa
  * la cabecera de una pública.
  */
-export function esRutaConocida(url: string): boolean {
+export function esRutaConocida(url: string, config: Routes = routes): boolean {
   const segmentos = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean);
   if (segmentos.length === 0) {
     return true;
   }
-  return routes.some((r) => {
+  return config.some((r) => {
     if (!r.path || r.path === '**') {
       return false;
     }
@@ -53,11 +55,28 @@ export function esRutaConocida(url: string): boolean {
  * ¿La URL abre una ruta de primer nivel que trae su propia cabecera y su propio pie (`data.sinMarcoGlobal`, la home
  * nueva de Moiskimdo)? Solo para la carga directa, antes de que acabe la primera navegación: así no asoman la cabecera y
  * el pie globales mientras llega la página. Se ignoran las rutas con `canMatch` (la web por plantilla también es `''`).
- * `config`: la del router (en la aplicación, `app.routes`).
+ * `config`: la del router (en la aplicación, `app.routes`). Los segmentos `:param` casan con cualquier valor
+ * (`eventos/:eventoId` con `/eventos/39`). Una URL que solo casa con el comodín sin `canMatch` (la página no encontrada
+ * de Moiskimdo) cuenta si ese comodín lleva la marca. Una ruta de primer nivel con la marca, sin `canMatch` y con hijas
+ * declaradas (el área nueva de usuario: `userpage` + `clases`, `reto`…) también cuenta para las URL de sus hijas.
  */
 export function rutaSinMarcoGlobal(url: string, config: Routes = routes): boolean {
-  const ruta = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean).join('/');
-  return config.some((r) => r.path === ruta && !r.canMatch && r.data?.['sinMarcoGlobal'] === true);
+  const segmentos = (url.split(/[?#]/)[0] || '/').split('/').filter(Boolean);
+  const casa = (path: string) => {
+    const partes = path.split('/').filter(Boolean);
+    return partes.length === segmentos.length && partes.every((p, i) => p.startsWith(':') || p === segmentos[i]);
+  };
+  const comodin = config.find((r) => r.path === '**' && !r.canMatch);
+  return (
+    config.some(
+      (r) =>
+        r.path !== undefined &&
+        (casa(r.path) || casaConHijaDeclarada(r, url)) &&
+        !r.canMatch &&
+        r.data?.['sinMarcoGlobal'] === true
+    ) ||
+    (comodin?.data?.['sinMarcoGlobal'] === true && !esRutaConocida(url, config))
+  );
 }
 
 /** Recordatorio global (sin cuenta ni email) de que la última sesión de este navegador era del panel nuevo. */
@@ -87,6 +106,7 @@ type ModoCabecera = 'hoy' | 'hueco' | 'nuevo' | 'plantilla';
     BotonscrollComponent,
     CommonModule,
     CabeceraPanelComponent,
+    EscaparateAvisoCookiesComponent,
   ],
   templateUrl: './skeleton.component.html',
   styleUrl: './skeleton.component.scss',
@@ -97,6 +117,7 @@ export class SkeletonComponent implements OnInit {
   private readonly measurementId = 'G-R3H7GC1T4X';
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly avisoCookiesService = inject(AvisoCookiesService);
   private readonly document = inject(DOCUMENT);
   private analiticaActiva = false;
   private ultimaPagina: string | null = null;
@@ -127,6 +148,24 @@ export class SkeletonComponent implements OnInit {
         ? this.rutaMarcadaSinMarcoGlobal()
         : rutaSinMarcoGlobal(this.rutaInicial, this.router.config))
   );
+
+  /** Ha acabado (o fallado) la primera navegación. */
+  private readonly primeraNavegacionHecha = signal(this.router.navigated);
+
+  /**
+   * El aviso espera sin pintarse: mientras una página lo retiene (la introducción de la home, `AvisoCookiesService`)
+   * y, en una ruta con su propio marco (la home), hasta que acaba la primera navegación, que es cuando la página ya ha
+   * dicho si lo retiene. En el resto de rutas sale desde el primer fotograma, como siempre.
+   */
+  readonly avisoEnEspera = computed(
+    () => this.avisoCookiesService.enEspera() || (this.sinMarcoGlobal() && !this.primeraNavegacionHecha())
+  );
+
+  /**
+   * ¿Aviso con el estilo de la web de Moiskimdo? En todas sus rutas (también el acceso y el área de usuarios); en las
+   * del panel de gestión, el aviso de siempre. Solo cambia cómo se pinta: lo que se guarda y la analítica, igual.
+   */
+  readonly avisoEscaparate = computed(() => !this.rutaPanel());
 
   /** Aviso de cookies de Moiskimdo. Con la meta nunca se abre (tampoco desde «Configurar cookies»). */
   get showCookieBanner(): boolean {
@@ -168,6 +207,8 @@ export class SkeletonComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // «Configurar cookies» del pie de la home nueva (no cuelga del skeleton).
+    this.avisoCookiesService.reabrir$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => (this.showCookieBanner = true));
     // Un page_view por página, siempre sin el token de los enlaces de contraseña (revisión E8-6 F1). El page_location
     // se fija en cada navegación decida lo que decida el usuario. Sin consentimiento gtag.js no se carga (decisión 233)
     // y el `set` se queda en dataLayer sin mandar nada; si luego acepta, la cola ya va limpia.
@@ -187,6 +228,15 @@ export class SkeletonComponent implements OnInit {
           this.enviarPageView(pagina);
         }
       });
+    if (!this.primeraNavegacionHecha()) {
+      this.router.events
+        .pipe(
+          filter((e) => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError),
+          take(1),
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe(() => this.primeraNavegacionHecha.set(true));
+    }
     if (this.desconocidaSinResolver()) {
       this.router.events
         .pipe(
@@ -233,13 +283,19 @@ export class SkeletonComponent implements OnInit {
     return ruta.data?.['webPlantilla'] === true;
   }
 
-  /** Una ruta que pinta su propia cabecera y su propio pie (`data.sinMarcoGlobal`). */
+  /**
+   * Una ruta que pinta su propia cabecera y su propio pie (`data.sinMarcoGlobal`). Manda la marca más cercana a la hoja:
+   * con `paramsInheritanceStrategy: 'emptyOnly'` las hijas con camino (`userpage/clases`) no heredan la `data` del padre
+   * (el marco del área nueva), así que de la raíz a la hoja se queda la última ruta que la declare.
+   */
   private rutaMarcadaSinMarcoGlobal(): boolean {
     let ruta = this.router.routerState.snapshot.root;
+    let marca: unknown = ruta.data?.['sinMarcoGlobal'];
     while (ruta.firstChild) {
       ruta = ruta.firstChild;
+      marca = ruta.data?.['sinMarcoGlobal'] ?? marca;
     }
-    return ruta.data?.['sinMarcoGlobal'] === true;
+    return marca === true;
   }
 
   private alCambiarDeRuta(url: string): void {

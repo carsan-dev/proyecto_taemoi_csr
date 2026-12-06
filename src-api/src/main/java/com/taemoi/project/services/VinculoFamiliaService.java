@@ -56,4 +56,22 @@ public interface VinculoFamiliaService {
 	 * @return vacío si falta la cuenta o la organización.
 	 */
 	List<Long> fichasPropiasDeLaCuenta(Long usuarioId, Long organizacionId);
+
+	/**
+	 * Relación ({@code PROPIO}/{@code TUTOR}) de la cuenta con cada ficha que tiene vinculada en la organización dada:
+	 * sus filas de {@code usuario_alumno}, por id de alumno (área de familias, fase 3). No dice si las ve: quien llama
+	 * lo comprueba.
+	 *
+	 * @return vacío si falta la cuenta o la organización.
+	 */
+	java.util.Map<Long, com.taemoi.project.entities.RelacionUsuarioAlumno> relacionesDeLaCuenta(Long usuarioId,
+			Long organizacionId);
+
+	/**
+	 * Relación deducida por edad para una ficha que la cuenta ve sin fila en {@code usuario_alumno} (solo por el email,
+	 * en la escuela con comportamiento heredado; área de familias, fase 3): la regla D7 de V31 y de las altas
+	 * ({@link com.taemoi.project.entities.RelacionUsuarioAlumno#porEdad}), con 18 años cumplidos hoy → {@code PROPIO};
+	 * menor, sin fecha o sin ficha → {@code TUTOR}. No consulta nada ni dice si la ve: quien llama lo comprueba.
+	 */
+	com.taemoi.project.entities.RelacionUsuarioAlumno relacionPorEdad(Alumno alumno);
 }

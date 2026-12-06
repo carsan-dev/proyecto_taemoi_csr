@@ -1,0 +1,41 @@
+<div class="equipo">
+  <div class="envoltorio rejilla">
+    <div>
+      <h2 class="titulo titulo-equipo">Conoce a quienes te van a enseñar</h2>
+      <p class="lead">Más de 15 años enseñando en Umbrete.</p>
+    </div>
+    <div class="huecos">
+      @for (profesor of profesores; track profesor.nombre; let i = $index) {
+        <figure class="hueco" [class.con-cinturon]="profesor.danes">
+          <span class="chincheta" aria-hidden="true"></span>
+          @if (profesor.foto; as foto) {
+            <img class="retrato retrato-foto" [src]="foto.src" [alt]="foto.alt" width="240" height="320" loading="lazy" />
+          } @else {
+            <div class="retrato">Retrato pendiente</div>
+          }
+          @if (profesor.danes; as danes) {
+            <app-escaparate-cinturon-danes [danes]="danes" [retardo]="i * retardo" />
+          }
+          <figcaption>
+            {{ profesor.nombre }}&nbsp;· {{ profesor.cargo
+            }}@if (profesor.danes; as danes) {<span class="vh">. Cinturón negro {{ danes }}.º DAN</span>}
+          </figcaption>
+        </figure>
+      }
+    </div>
+    <figure class="foto foto-equipo">
+      <span class="chincheta" aria-hidden="true"></span>
+      <img
+        src="assets/media/instructores_2-720.webp"
+        srcset="assets/media/instructores_2-360.webp 360w, assets/media/instructores_2-720.webp 720w, assets/media/instructores_2-1080.webp 1080w"
+        sizes="min(540px, calc(100vw - 75px))"
+        alt="Tres instructores con dobok en el tatami de la escuela"
+        width="2000"
+        height="1126"
+        loading="lazy"
+        decoding="async"
+      />
+      <figcaption>El Maestro Moisés y el equipo</figcaption>
+    </figure>
+  </div>
+</div>

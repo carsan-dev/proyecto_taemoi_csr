@@ -1,0 +1,194 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include icono;
+@include hoja-contenido;
+@include sin-movimiento;
+// Enlace dentro del texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-mano-texto('.pie-hoja a');
+
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Precio al mes: una fila por clase, la cifra grande a la derecha.
+.precios {
+  margin-top: 18px;
+}
+.precio-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'n i'
+    'e i'
+    'r r';
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 18px 0;
+  // Hasta 420 px la cifra deja al nombre ~110-190 px y «Acondicionamiento físico» + etiqueta pasa de 2 líneas: el nombre ocupa
+  // todo el ancho y la cifra baja a la fila de la edad.
+  @media (max-width: 420px) {
+    grid-template-areas:
+      'n n'
+      'e i'
+      'r r';  }
+  border-bottom: 1px solid #d9d8d2;
+  &:first-child {
+    border-top: 2px solid $negro;
+  }
+  // «Acondicionamiento» no cabe a 390 px junto a la cifra: la columna del nombre puede encoger (minmax arriba) y el
+  // nombre se parte con guion (la página va en lang="es"; boceto «fase2-acondicionamiento»).
+  .nombre {
+    min-width: 0;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+    overflow-wrap: break-word;
+  }
+  h3 {
+    grid-area: n;
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: clamp(1.3rem, 5vw, 1.6rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .edad {
+    grid-area: e;
+    font-weight: 700;
+  }
+  .rasgos {
+    grid-area: r;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+    b {
+      color: $negro;
+    }
+  }
+  .importe {
+    grid-area: i;
+    align-self: center;
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: minmax(16rem, 2fr) 3fr auto;
+    grid-template-areas:
+      'n r i'
+      'e r i';
+    .rasgos {
+      align-self: center;
+    }
+  }
+}
+.importe {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  .desde {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: $tinta-2;
+  }
+  .cifra {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: clamp(1.9rem, 7vw, 2.6rem);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .mes {
+    font-weight: 700;
+  }
+  // Barajado (boceto «fase2-texto-animado»): la cifra falsa va encima de la real, que se vuelve transparente pero sigue
+  // en el árbol accesible. Cifras de ancho fijo: no se mueve nada.
+  .baraja {
+    position: relative;
+    display: inline-block;
+  }
+  .falsa {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+  .barajando {
+    .real {
+      color: transparent;
+    }
+    .falsa {
+      display: block;
+    }
+  }
+}
+// Separación con el nombre: el espacio de `.sep` (no un margen), que desaparece si la etiqueta baja de línea y la deja
+// alineada con el nombre.
+.sep {
+  word-spacing: 0.35em;
+}
+// Rótulo a mano sobre cinta amarilla, como las notas de la home.
+.etiqueta-mano {
+  display: inline-block;
+  white-space: nowrap;
+  vertical-align: middle;
+  padding: 4px 10px 3px;
+  background: $amarillo;
+  color: $negro;
+  font-family: $f-mano;
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+  transform: rotate(-2deg);
+}
+
+.descuentos {
+  margin-top: 22px;
+  padding: 18px 18px 16px;
+  background: $papel;
+  border: 2px dashed #8b8a84;
+  h3 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: -0.02em;
+  }
+  p {
+    margin-top: 6px;
+    max-width: 75ch;
+  }
+}
+
+// Lo que conviene saber: cuatro notas separadas por una raya negra.
+.saber {
+  display: grid;
+  gap: 18px 40px;
+  margin-top: 18px;
+  > div {
+    padding-top: 12px;
+    border-top: 2px solid $negro;
+  }
+  dt {
+    font-weight: 700;
+    font-size: 1.0625rem;
+  }
+  dd {
+    margin-top: 4px;
+    color: $tinta-2;
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+// Preguntas: acordeón nativo (details/summary).
+@include preguntas;

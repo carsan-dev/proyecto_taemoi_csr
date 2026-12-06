@@ -62,6 +62,13 @@ public class AuditoriaRequestFilter extends OncePerRequestFilter {
 	private static final Pattern RUTA_CONTENIDO_WEB = Pattern.compile("^/api/escuela/web/contenido/?$");
 	static final String PAYLOAD_OMITIDO_CONTENIDO_WEB = "[payload omitted: contenido de la web]";
 	/**
+	 * Solicitud pública de clase de prueba ({@code POST /api/mail/clase-prueba}): lleva el nombre y el teléfono o el
+	 * correo de quien la pide. Nunca se guarda el cuerpo ni los parámetros de la URL, responda lo que responda (200, 400,
+	 * 409, JSON malformado): queda la fila con su estado.
+	 */
+	private static final Pattern RUTA_CLASE_PRUEBA = Pattern.compile("^/api/mail/clase-prueba/?$");
+	static final String PAYLOAD_OMITIDO_CLASE_PRUEBA = "[payload omitted: solicitud de clase de prueba]";
+	/**
 	 * Decisión 342: imagen de una foto de la galería. Una visita pide hasta 40: ni fila ni copia de la imagen en memoria.
 	 * Se compara con la ruta tal como llega, sin normalizar: cualquier otra forma de escribirla se sigue auditando.
 	 */
@@ -373,9 +380,11 @@ public class AuditoriaRequestFilter extends OncePerRequestFilter {
 			return;
 		}
 
+		boolean clasePrueba = esSolicitudClasePrueba(endpoint);
 		String payloadOmitido = rutaSalud ? PAYLOAD_OMITIDO_SALUD
 				: esContrasenaDeMiembro(endpoint) ? PAYLOAD_OMITIDO_CONTRASENA
-						: esContenidoDeLaWeb(endpoint) ? PAYLOAD_OMITIDO_CONTENIDO_WEB : null;
+						: esContenidoDeLaWeb(endpoint) ? PAYLOAD_OMITIDO_CONTENIDO_WEB
+								: clasePrueba ? PAYLOAD_OMITIDO_CLASE_PRUEBA : null;
 		String payloadRaw = payloadOmitido != null ? "" : leerPayloadRequest(request);
 		String payloadSanitizado = payloadOmitido != null
 				? payloadOmitido
@@ -387,7 +396,7 @@ public class AuditoriaRequestFilter extends OncePerRequestFilter {
 		boolean payloadTruncado = payloadSanitizado != null && payloadSanitizado.length() > MAX_PAYLOAD_CHARS;
 		String payloadFinal = auditoriaPayloadSanitizer.truncarSiSuperaLimite(payloadSanitizado, MAX_PAYLOAD_CHARS);
 		String queryParamsJson = auditoriaPayloadSanitizer.serializarQueryParams(
-				rutaSalud ? Map.of() : parametrosAuditables(endpoint, parametrosDe(request, method, endpoint)));
+				rutaSalud || clasePrueba ? Map.of() : parametrosAuditables(endpoint, parametrosDe(request, method, endpoint)));
 		String ipCliente = obtenerIpCliente(request);
 		String userAgent = truncar(request.getHeader("User-Agent"), MAX_USER_AGENT_CHARS);
 
@@ -502,6 +511,10 @@ public class AuditoriaRequestFilter extends OncePerRequestFilter {
 
 	static boolean esContenidoDeLaWeb(String endpoint) {
 		return RUTA_CONTENIDO_WEB.matcher(normalizarParaComparar(endpoint)).matches();
+	}
+
+	static boolean esSolicitudClasePrueba(String endpoint) {
+		return RUTA_CLASE_PRUEBA.matcher(normalizarParaComparar(endpoint)).matches();
 	}
 
 	/** Decodifica (hasta dos veces), quita parámetros de ruta ({@code ;x}), une barras y pasa a minúsculas. */

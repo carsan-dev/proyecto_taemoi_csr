@@ -1,0 +1,102 @@
+@use '../comun/area' as *;
+
+// Cuerpo de «¿Cómo se hace?» (boceto fase3-bloque1, `.ayuda-…`). El marco (capa, asa, cabeza, «Cerrar») lo pone
+// `app-area-hoja-inferior`; esto va proyectado y lleva sus propios estilos.
+@include vh;
+@include icono;
+@include hoja-contenido;
+@include sin-movimiento;
+
+:host {
+  display: contents;
+}
+.ayuda-volumen {
+  margin: 4px 0 0;
+  font-weight: 700;
+  color: $tinta-2;
+}
+.ayuda-que {
+  margin: 12px 0 0;
+  max-width: 46ch;
+}
+h3 {
+  margin: 22px 0 0;
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-size: 1.1875rem;
+  line-height: 1.2;
+}
+.ayuda-pasos,
+.ayuda-errores {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+.ayuda-pasos {
+  counter-reset: paso;
+  gap: 10px;
+  li {
+    counter-increment: paso;
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  li::before {
+    content: counter(paso);
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: $negro;
+    color: #fff;
+    font: 800 0.9375rem/1 $f-titulo;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.ayuda-errores {
+  gap: 8px;
+  li {
+    display: grid;
+    grid-template-columns: 22px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .icono {
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    color: $lleno;
+  }
+}
+.ayuda-facil {
+  margin: 22px 0 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: $papel;
+  strong {
+    font-weight: 700;
+  }
+}
+.ayuda-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+  > * {
+    flex: 1 1 200px;
+  }
+  .icono {
+    width: 20px;
+    height: 20px;
+  }
+}
+// En el blanco del diálogo el foco va en azul (como `.ayuda a:focus-visible` de los bocetos).
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid $azul;
+  outline-offset: 3px;
+}

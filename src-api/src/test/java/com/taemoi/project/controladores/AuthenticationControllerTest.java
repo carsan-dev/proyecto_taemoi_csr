@@ -66,6 +66,10 @@ class AuthenticationControllerTest {
 	@Mock
 	private RegistroService registroService;
 
+	/** Si la escuela de la sesión ofrece el recordatorio del reto (no en la de comportamiento heredado). */
+	@Mock
+	private com.taemoi.project.services.RecordatorioRachaService recordatorioRacha;
+
 	@InjectMocks
 	private AuthenticationController authenticationController;
 
@@ -219,11 +223,34 @@ class AuthenticationControllerTest {
 		Usuario usuario = crearUsuario(101L, email);
 		usuario.setRecordatorioRachaEmailHabilitado(true);
 		when(usuarioService.encontrarPorEmail(email)).thenReturn(Optional.of(usuario));
+		when(recordatorioRacha.disponibleEnLaEscuelaActiva()).thenReturn(true);
 
 		ResponseEntity<RecordatorioRachaEmailResponse> response = authenticationController.obtenerRecordatorioRachaEmail();
 
 		assertNotNull(response.getBody());
 		assertEquals(true, response.getBody().isHabilitado());
+	}
+
+	@Test
+	void recordatorioRachaEmail_dondeNoSeOfrece_seLeeApagadoYNoSeActiva() {
+		String email = "familia@example.com";
+		SecurityContextHolder.getContext()
+				.setAuthentication(new UsernamePasswordAuthenticationToken(email, "token",
+						List.of(new SimpleGrantedAuthority(Roles.ROLE_USER.name()))));
+		Usuario usuario = crearUsuario(103L, email);
+		usuario.setRecordatorioRachaEmailHabilitado(true);
+		when(usuarioService.encontrarPorEmail(email)).thenReturn(Optional.of(usuario));
+		when(recordatorioRacha.disponibleEnLaEscuelaActiva()).thenReturn(false);
+
+		assertEquals(false, authenticationController.obtenerRecordatorioRachaEmail().getBody().isHabilitado());
+
+		RecordatorioRachaEmailRequest request = new RecordatorioRachaEmailRequest();
+		request.setHabilitado(true);
+		IllegalStateException error = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+				() -> authenticationController.actualizarRecordatorioRachaEmail(request));
+		assertEquals(com.taemoi.project.services.RecordatorioRachaService.NO_DISPONIBLE_EN_ESTA_ESCUELA,
+				error.getMessage());
+		org.mockito.Mockito.verify(usuarioService, org.mockito.Mockito.never()).actualizarUsuario(any(Usuario.class));
 	}
 
 	@Test
@@ -237,6 +264,7 @@ class AuthenticationControllerTest {
 		usuario.setRecordatorioRachaEmailHabilitado(false);
 		when(usuarioService.encontrarPorEmail(email)).thenReturn(Optional.of(usuario));
 		when(usuarioService.actualizarUsuario(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(recordatorioRacha.disponibleEnLaEscuelaActiva()).thenReturn(true);
 
 		RecordatorioRachaEmailRequest request = new RecordatorioRachaEmailRequest();
 		request.setHabilitado(true);

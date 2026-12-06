@@ -1,0 +1,71 @@
+<app-escaparate-interior
+  [titulo]="texto.titulo"
+  [entrada]="texto.entrada"
+  [idTitulo]="idTitulo"
+  tituloLargo="largo"
+  [barraReserva]="false"
+  [conCierre]="false"
+>
+  <app-escaparate-hoja>
+    <div class="en-hoja">
+      <div class="legal-meta">
+        <p class="actualizada">Última actualización: <time [attr.datetime]="actualizada.fecha">{{ actualizada.texto }}</time></p>
+        <nav class="chips-legal" aria-label="Textos legales">
+          @for (t of textos; track t.clave) {
+            <a class="chip-legal" [routerLink]="t.ruta" [attr.aria-current]="t.clave === texto.clave ? 'page' : null">{{
+              t.chip
+            }}</a>
+          }
+        </nav>
+      </div>
+
+      <details class="indice-movil">
+        <summary>
+          En esta página<svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <ng-container *ngTemplateOutlet="indice" />
+      </details>
+
+      <div class="legal-cuerpo">
+        <nav class="indice-lateral" aria-labelledby="t-indice-lateral">
+          <p id="t-indice-lateral">En esta página</p>
+          <ng-container *ngTemplateOutlet="indice" />
+        </nav>
+
+        <div class="legal-texto">
+          <article [attr.aria-label]="texto.titulo">
+            @switch (texto.clave) {
+              @case ('cookies') {
+                <app-legal-cookies />
+              }
+              @case ('aviso') {
+                <app-legal-aviso />
+              }
+              @default {
+                <app-legal-privacidad />
+              }
+            }
+          </article>
+
+          <p class="volver-arriba">
+            <a [attr.href]="texto.ruta + '#' + idTitulo" (click)="irA($event, idTitulo)"
+              ><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg><span class="subraya"
+                >Volver arriba</span
+              ></a
+            >
+          </p>
+        </div>
+      </div>
+    </div>
+  </app-escaparate-hoja>
+</app-escaparate-interior>
+
+<ng-template #indice>
+  <ol class="indice">
+    @for (s of texto.secciones; track s.id) {
+      <li>
+        <a [attr.href]="texto.ruta + '#' + s.id" (click)="irA($event, s.id)"><span class="subraya">{{ s.titulo }}</span></a>
+      </li>
+    }
+  </ol>
+</ng-template>

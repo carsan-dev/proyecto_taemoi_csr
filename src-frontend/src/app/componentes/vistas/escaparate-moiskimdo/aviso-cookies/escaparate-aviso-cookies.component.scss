@@ -1,0 +1,263 @@
+@use '../estilos/comun' as *;
+@use '../estilos/fuentes' as *;
+@use '../estilos/interior' as *;
+
+// Va en el inicial (lo monta el skeleton): fuera del escaparate (acceso, área de usuarios) nadie más declara las fuentes.
+@include fuentes;
+@include base;
+@include chincheta;
+// Fuera de la web (acceso, área de usuarios) los botones se pulsan como siempre; en la web, como en sus hojas.
+@include hoja-contenido($movimiento: false);
+@include botones-hoja-pulsar(':host-context(.escaparate-web)');
+@include sin-movimiento;
+// En la web, los enlaces a las políticas llevan el subrayado a mano (boceto «fase2-texto-animado», cursor): fino en
+// reposo y trazo al pasar el ratón. Fuera de la web (acceso, área de usuarios) siguen con el subrayado de siempre.
+@include subrayado-crece(':host-context(.escaparate-web) .enlaces-aviso a', $centrado: true);
+
+:host {
+  display: block;
+  font-family: $f-cuerpo;
+}
+
+// Nota de papel fija abajo, sin capa ni bloqueo. Con la barra «Pide tu clase gratis» a la vista (móvil y tableta) sube
+// justo encima de ella: 10 + 52 + 12 px.
+.aviso-cookies {
+  --alto-barra: 0px;
+  position: fixed;
+  // Encima de la barra de reserva (30) y del botón de subir del área de usuarios (1000); por debajo del menú móvil
+  // abierto de la cabecera (1046, que así no queda tapado) y de los modales.
+  z-index: 1045;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + var(--alto-barra) + env(safe-area-inset-bottom, 0px));
+  padding: 22px 18px 18px;
+  background: $papel;
+  color: $negro;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  box-shadow:
+    0 10px 24px rgba(8, 26, 64, 0.38),
+    0 2px 4px rgba(8, 26, 64, 0.25);
+  animation: aviso-entra 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: bottom 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  @media (min-width: $bp-tablet) {
+    left: 24px;
+    right: auto;
+    bottom: calc(24px + var(--alto-barra) + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 48px);
+    max-width: 420px;
+    padding: 26px 24px 22px;
+  }
+}
+@media (max-width: ($bp-escritorio - 0.02px)) {
+  :host-context(.con-barra-reserva) .aviso-cookies {
+    --alto-barra: 74px;
+  }
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+// ───────── En la web (boceto «fase2-movimiento», pieza 8) ─────────
+// Lo que se fija abajo entra desde abajo y sale por donde entró: la primera vez espera 400 ms para no competir con la
+// página y sube 24 px con un fundido en 280 ms; al elegir baja y se desvanece en 160 ms. Con la barra «Pide tu clase
+// gratis» a la vista sube 74 px con `translate` en 200 ms (ya no se anima `bottom`). Con movimiento reducido no hay
+// animaciones: el aviso se muestra en su estado final directo (solo queda una transición de opacidad de 100 ms en el
+// contenedor). Fuera de la web (acceso, área de usuarios) todo sigue como arriba.
+@keyframes aviso-sube {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    visibility: hidden;
+  }
+}
+:host-context(.escaparate-web) .aviso-cookies {
+  --alto-barra: 0px;
+  animation: aviso-sube 280ms $e-entra backwards;
+  transition:
+    opacity 160ms $e-sale,
+    transform 160ms $e-sale,
+    translate 200ms $e-entra;
+  &.con-retraso {
+    animation-delay: 400ms;
+  }
+  &.saliendo {
+    animation: none;
+    opacity: 0;
+    transform: translateY(24px);
+    pointer-events: none;
+  }
+}
+@media (max-width: ($bp-escritorio - 0.02px)) {
+  :host-context(.con-barra-reserva.escaparate-web) .aviso-cookies {
+    --alto-barra: 0px;
+    translate: 0 -74px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host-context(.escaparate-web) .aviso-cookies {
+    animation: none !important;
+    transition: opacity 100ms linear !important;
+    &.saliendo {
+      transform: none;
+    }
+  }
+  // Los botones no se hunden (la regla de siempre lo hacía al instante).
+  :host-context(.escaparate-web) .boton-negro:active,
+  :host-context(.escaparate-web) .boton-contorno:active {
+    transform: none;
+  }
+}
+
+.chincheta {
+  left: 22px;
+  margin-left: 0;
+}
+
+// Maki asoma arriba a la derecha y saluda una vez, medio segundo después de entrar el aviso.
+.maki-aviso {
+  position: absolute;
+  right: 14px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+  transform-origin: 50% 90%;
+  animation: maki-saluda 0.6s ease-in-out 0.7s 1;
+  @media (min-width: $bp-tablet) {
+    top: -44px;
+    width: 88px;
+    height: 88px;
+  }
+}
+@keyframes maki-saluda {
+  40% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(-2deg);
+  }
+}
+// En la web (boceto «fase2-movimiento», pieza 7) Maki ya no saluda solo: asoma una vez cuando la nota ya ha entrado
+// (sube 20 px con un rebote de 2 px en 320 ms) y saluda al pasar el ratón o al tocarlo (`MakiSaludaDirective`, giro de
+// 4° sobre su base). Con movimiento reducido, quieto (`sin-movimiento`). Fuera de la web, como arriba.
+@keyframes maki-asoma {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+    animation-timing-function: $e-entra;
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-2px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+:host-context(.escaparate-web) .maki-aviso {
+  pointer-events: auto;
+  transform-origin: 50% 88%;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  animation: maki-asoma 320ms 280ms both;
+}
+:host-context(.escaparate-web) .con-retraso .maki-aviso {
+  animation-delay: 680ms;
+}
+
+h2 {
+  padding-right: 84px;
+  @media (min-width: $bp-tablet) {
+    padding-right: 100px;
+  }
+}
+// El hueco de Maki va en el margen y la línea mide lo que su texto: así el recorte que la escribe recorre solo la frase.
+.mano-aviso {
+  width: fit-content;
+  margin-right: 84px;
+  font-family: $f-mano;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  color: $azul;
+  @media (min-width: $bp-tablet) {
+    margin-right: 100px;
+  }
+}
+// En la web (boceto «fase2-texto-animado», manuscrita) «Un momento…» se escribe de izquierda a derecha cuando la nota
+// llega, a la vez que asoma Maki: 418 ms (38 ms por carácter), con la curva de la mano. Fuera de la web y con
+// movimiento reducido (`sin-movimiento`), escrita y quieta.
+@keyframes aviso-escribe {
+  from {
+    clip-path: inset(-0.4em 100% -0.4em -0.3em);
+  }
+  to {
+    clip-path: inset(-0.4em -0.3em -0.4em -0.3em);
+  }
+}
+:host-context(.escaparate-web) .mano-aviso {
+  animation: aviso-escribe 418ms cubic-bezier(0.4, 0, 0.3, 1) 280ms backwards;
+}
+:host-context(.escaparate-web) .con-retraso .mano-aviso {
+  animation-delay: 680ms;
+}
+h2 {
+  margin-top: 2px;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+  color: $negro;
+}
+.texto-aviso {
+  margin-top: 8px;
+  max-width: 60ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.enlaces-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  // Los enlaces miden 44 px (objetivo táctil): los márgenes negativos compensan los 14 px de más y el boceto no se mueve.
+  margin: -1px 0 -7px;
+  font-size: 0.9375rem;
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    color: $negro;
+    font-weight: 600;
+  }
+}
+
+// Rechazar y aceptar pesan lo mismo: una fila a partes iguales, también en el móvil.
+.acciones-aviso-cookies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+  > button {
+    min-height: 48px;
+    padding: 6px 10px;
+    font-size: 1rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid $negro;
+  outline-offset: 3px;
+}

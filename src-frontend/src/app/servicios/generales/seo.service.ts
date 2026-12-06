@@ -5,6 +5,15 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { SEO_DEFAULTS, SEO_ROUTES, SeoMeta } from '../../core/constants/seo.constants';
 import { hayMetaWebPlantilla } from '../../guards/web-plantilla.guard';
+import {
+  ClaveDisciplina,
+  PREGUNTAS_DISCIPLINA,
+} from '../../componentes/vistas/escaparate-moiskimdo/disciplina/preguntas-disciplinas';
+import {
+  ClaveLocalidad,
+  PREGUNTAS_LOCALIDAD,
+  textoLlano,
+} from '../../componentes/vistas/escaparate-moiskimdo/localidad/preguntas-localidades';
 
 export interface BreadcrumbItem {
   name: string;
@@ -50,6 +59,10 @@ export class SeoService {
     '/defensa-personal-femenina': [
       { name: 'Inicio', url: '/' },
       { name: 'Defensa Personal Femenina', url: '/defensa-personal-femenina' },
+    ],
+    '/acondicionamiento-fisico': [
+      { name: 'Inicio', url: '/' },
+      { name: 'Acondicionamiento Físico', url: '/acondicionamiento-fisico' },
     ],
     '/horarios': [
       { name: 'Inicio', url: '/' },
@@ -347,6 +360,8 @@ export class SeoService {
         return SEO_ROUTES.pilates;
       case '/defensa-personal-femenina':
         return SEO_ROUTES.defensaPersonal;
+      case '/acondicionamiento-fisico':
+        return SEO_ROUTES.acondicionamiento;
       case '/horarios':
         return SEO_ROUTES.horarios;
       case '/eventos':
@@ -372,7 +387,7 @@ export class SeoService {
       type?: string;
       idSuffix?: string;
       mainEntityId?: string;
-      about?: JsonLdSchema[];
+      about?: JsonLdSchema | JsonLdSchema[];
     },
   ): JsonLdSchema {
     const seo = this.getSeoForPath(path);
@@ -392,21 +407,26 @@ export class SeoService {
       schema['isPartOf'] = { '@id': `${this.baseUrl}/#club` };
     }
 
-    if (config?.about?.length) {
+    if (config?.about && (!Array.isArray(config.about) || config.about.length)) {
       schema['about'] = config.about;
     }
 
     return schema;
   }
 
-  private buildLocationLandingSchema(path: string, areaName: string): JsonLdSchema {
-    return this.buildPageSchema(path, {
-      about: [
-        { '@type': 'Place', name: 'Umbrete' },
-        { '@type': 'AdministrativeArea', name: areaName },
-        { '@type': 'City', name: 'Sevilla' },
-      ],
-    });
+  /**
+   * Página de localidad: trata del único negocio (`#club` de `index.html`, en Umbrete); no se crea otro por página, que
+   * sería fingir una sede. Lleva sus preguntas visibles, palabra por palabra.
+   */
+  private buildLocationLandingSchemas(clave: ClaveLocalidad): JsonLdSchema[] {
+    const path = `/${clave}`;
+    return [
+      this.buildPageSchema(path, { about: { '@id': `${this.baseUrl}/#club` } }),
+      this.buildFaqSchema(
+        PREGUNTAS_LOCALIDAD[clave].map((p) => ({ question: p.pregunta, answer: textoLlano(p.respuesta) })),
+        path,
+      ),
+    ];
   }
 
   private getRouteSchemas(path: string): JsonLdSchema[] {
@@ -454,9 +474,9 @@ export class SeoService {
           ),
         ];
       case '/aljarafe':
-        return [this.buildLocationLandingSchema('/aljarafe', 'Aljarafe')];
+        return this.buildLocationLandingSchemas('aljarafe');
       case '/sevilla':
-        return [this.buildLocationLandingSchema('/sevilla', 'Sevilla')];
+        return this.buildLocationLandingSchemas('sevilla');
       case '/taekwondo':
         return [
           this.buildPageSchema('/taekwondo'),
@@ -466,23 +486,7 @@ export class SeoService {
             SEO_ROUTES.taekwondo.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.taekwondo.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question: 'Hay clases de taekwondo para ninos en Umbrete?',
-              answer:
-                'Si. Tenemos grupos para ninos, jovenes y adultos, con acceso desde Umbrete, Aljarafe y Sevilla.',
-            },
-            {
-              question: 'Se puede empezar taekwondo sin experiencia previa?',
-              answer:
-                'Si. Las clases de iniciacion estan preparadas para personas que empiezan desde cero.',
-            },
-            {
-              question: 'Donde esta la escuela para taekwondo en el Aljarafe?',
-              answer:
-                'La escuela esta en Umbrete, Sevilla, en Calle Parada de la Ciguena 36.',
-            },
-          ], '/taekwondo'),
+          this.buildFaqSchema(this.preguntasDisciplina('taekwondo'), '/taekwondo'),
         ];
       case '/kickboxing':
         return [
@@ -493,25 +497,7 @@ export class SeoService {
             SEO_ROUTES.kickboxing.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.kickboxing.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question:
-                'Las clases de kickboxing en Umbrete son para principiantes?',
-              answer:
-                'Si. Trabajamos con niveles de iniciacion e intermedio para entrenar con seguridad.',
-            },
-            {
-              question:
-                'Puedo entrenar kickboxing si vivo en Sevilla o el Aljarafe?',
-              answer:
-                'Si. Muchas alumnas y alumnos llegan desde municipios del Aljarafe y desde Sevilla.',
-            },
-            {
-              question: 'Que necesito para empezar kickboxing light?',
-              answer:
-                'Solo ropa comoda. Te orientamos con el material basico en la primera clase.',
-            },
-          ], '/kickboxing'),
+          this.buildFaqSchema(this.preguntasDisciplina('kickboxing'), '/kickboxing'),
         ];
       case '/pilates':
         return [
@@ -522,24 +508,7 @@ export class SeoService {
             SEO_ROUTES.pilates.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.pilates.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question: 'Hay pilates para principiantes en Umbrete?',
-              answer:
-                'Si. Las sesiones se adaptan al nivel y objetivo de cada persona.',
-            },
-            {
-              question: 'El pilates esta pensado solo para gente joven?',
-              answer:
-                'No. Trabajamos con diferentes edades y niveles de condicion fisica.',
-            },
-            {
-              question:
-                'Puedo venir desde Sevilla o el Aljarafe a clases de pilates?',
-              answer:
-                'Si. La escuela en Umbrete da servicio a alumnado de Aljarafe y Sevilla.',
-            },
-          ], '/pilates'),
+          this.buildFaqSchema(this.preguntasDisciplina('pilates'), '/pilates'),
         ];
       case '/defensa-personal-femenina':
         return [
@@ -550,24 +519,18 @@ export class SeoService {
             SEO_ROUTES.defensaPersonal.title ?? SEO_DEFAULTS.title,
             SEO_ROUTES.defensaPersonal.description ?? SEO_DEFAULTS.description,
           ),
-          this.buildFaqSchema([
-            {
-              question:
-                'Las clases de defensa personal femenina son solo para mujeres en forma?',
-              answer:
-                'No. Las clases se adaptan a cualquier nivel de condicion fisica y experiencia.',
-            },
-            {
-              question: 'Se practica defensa personal femenina en grupo?',
-              answer:
-                'Si. Se trabaja en grupo y por parejas para entrenar tecnicas utiles con seguridad y progresion.',
-            },
-            {
-              question: 'Atendeis alumnas de Sevilla y del Aljarafe?',
-              answer:
-                'Si. La escuela de Umbrete recibe alumnas de Sevilla y municipios cercanos.',
-            },
-          ], '/defensa-personal-femenina'),
+          this.buildFaqSchema(this.preguntasDisciplina('defensa'), '/defensa-personal-femenina'),
+        ];
+      case '/acondicionamiento-fisico':
+        return [
+          this.buildPageSchema('/acondicionamiento-fisico'),
+          this.buildSportsServiceSchema(
+            '/acondicionamiento-fisico',
+            'Acondicionamiento Físico',
+            SEO_ROUTES.acondicionamiento.title ?? SEO_DEFAULTS.title,
+            SEO_ROUTES.acondicionamiento.description ?? SEO_DEFAULTS.description,
+          ),
+          this.buildFaqSchema(this.preguntasDisciplina('acondicionamiento'), '/acondicionamiento-fisico'),
         ];
       case '/horarios':
         return [
@@ -577,6 +540,7 @@ export class SeoService {
               { '@type': 'Thing', name: 'Kickboxing' },
               { '@type': 'Thing', name: 'Pilates' },
               { '@type': 'Thing', name: 'Defensa Personal Femenina' },
+              { '@type': 'Thing', name: 'Acondicionamiento Físico' },
             ],
           }),
         ];
@@ -630,6 +594,11 @@ export class SeoService {
     };
   }
 
+  /** Las preguntas visibles de la página de disciplina, palabra por palabra (Google pide que coincidan). */
+  private preguntasDisciplina(clave: ClaveDisciplina): Array<{ question: string; answer: string }> {
+    return PREGUNTAS_DISCIPLINA[clave].map((p) => ({ question: p.pregunta, answer: p.respuesta }));
+  }
+
   private buildFaqSchema(
     questions: Array<{
       question: string;
@@ -656,11 +625,18 @@ export class SeoService {
   }
 
   private getAreaServed(): JsonLdSchema[] {
+    // Igual que el `areaServed` de `#club` en `index.html`; los pueblos, confirmados por el propietario (05/12/2026).
     return [
       { '@type': 'City', name: 'Umbrete' },
-      { '@type': 'AdministrativeArea', name: 'Aljarafe' },
       { '@type': 'City', name: 'Sevilla' },
-      { '@type': 'AdministrativeArea', name: 'Andalucia' },
+      { '@type': 'AdministrativeArea', name: 'Aljarafe' },
+      { '@type': 'AdministrativeArea', name: 'Provincia de Sevilla' },
+      { '@type': 'AdministrativeArea', name: 'Andalucía' },
+      { '@type': 'City', name: 'Bollullos de la Mitación' },
+      { '@type': 'City', name: 'Benacazón' },
+      { '@type': 'City', name: 'Espartinas' },
+      { '@type': 'City', name: 'Villanueva del Ariscal' },
+      { '@type': 'City', name: 'Sanlúcar la Mayor' },
     ];
   }
 

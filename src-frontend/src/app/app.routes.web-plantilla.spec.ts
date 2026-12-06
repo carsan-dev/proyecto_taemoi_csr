@@ -6,8 +6,8 @@ import { ActivatedRouteSnapshot, Route, Router, Routes, provideRouter } from '@a
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { routes } from './app.routes';
-import { EscaparatePrincipalComponent } from './componentes/vistas/escaparate-principal/escaparate-principal.component';
 import { esWebPlantilla } from './guards/web-plantilla.guard';
+import { areaClasicaGuard } from './guards/area-clasica.guard';
 import { gestionPanelGuard } from './panel-nuevo/no-encontrada/gestion-panel.guard';
 import { ponerMetaWebPlantilla, quedaMetaWebPlantilla } from './testing/meta-web-plantilla';
 import { EventoLineaComarcalComponent } from './web-plantilla/temas/linea-comarcal/evento/evento.component';
@@ -69,7 +69,7 @@ describe('app.routes · grupo de la web por plantilla', () => {
     expect(grupos.length).toBe(1);
     const grupo = grupos[0];
     expect(routes.indexOf(grupo)).toBe(0);
-    expect(routes.indexOf(grupo)).toBeLessThan(routes.findIndex((r) => r.path === '' && r.component === EscaparatePrincipalComponent));
+    expect(routes.indexOf(grupo)).toBeLessThan(routes.findIndex((r) => r.path === '' && !r.canMatch && r.loadComponent !== undefined));
     expect(grupo.path).toBe('');
     expect(grupo.canMatch).toEqual([esWebPlantilla]);
     expect(grupo.loadChildren).toBeDefined();
@@ -147,13 +147,24 @@ describe('app.routes · grupo de la web por plantilla', () => {
         if (r.redirectTo !== undefined) {
           return { ...r };
         }
-        // El 404 de la plantilla conserva su canMatch; el del panel, como sin sesión de gestión.
-        const canMatch = r.canMatch?.includes(esWebPlantilla)
+        if (r.matcher) {
+          // El cierre del área nueva (`userpage/<pantalla>`): su matcher, su guard real y su hija que redirige.
+          return { ...r, data };
+        }
+        // El 404 de la plantilla y el área clásica de usuario conservan su canMatch; el del panel, como sin sesión de
+        // gestión.
+        const canMatch = r.canMatch?.includes(esWebPlantilla) || r.canMatch?.includes(areaClasicaGuard)
           ? r.canMatch
           : r.canMatch?.includes(gestionPanelGuard)
             ? [() => false]
             : undefined;
-        return { path: r.path, pathMatch: r.pathMatch, data, canMatch, component: PantallaFalsaComponent };
+        // Las hijas declaradas (las pantallas del área nueva) siguen, falsas: si algo cayera en el área, se vería.
+        const children = r.children?.length
+          ? r.children.map((h) =>
+              h.redirectTo !== undefined ? { ...h } : { path: h.path, pathMatch: h.pathMatch, component: PantallaFalsaComponent }
+            )
+          : undefined;
+        return { path: r.path, pathMatch: r.pathMatch, data, canMatch, component: PantallaFalsaComponent, children };
       });
       // La pantalla de la plantilla pide sus datos (W4): HttpClient de pruebas, sin responder.
       TestBed.configureTestingModule({ providers: [provideRouter(tabla), provideHttpClient(), provideHttpClientTesting()] });
@@ -176,11 +187,11 @@ describe('app.routes · grupo de la web por plantilla', () => {
 
     const entrada = (path: string) => routes.find((r) => r.path === path && !r.canMatch?.includes(esWebPlantilla))!;
 
-    it('sin la meta: la portada es EscaparatePrincipalComponent y el grupo ni se descarga', async () => {
+    it('sin la meta: la portada es la home de Moiskimdo (carga perezosa) y el grupo ni se descarga', async () => {
       const harness = await montar();
       await harness.navigateByUrl('/');
       expect(entradaActiva()).toBe(entrada(''));
-      expect(entradaActiva()!.component).toBe(EscaparatePrincipalComponent);
+      expect(entradaActiva()!.loadComponent).toBeDefined();
       expect(hoja().data['webPlantilla']).toBeUndefined();
       await harness.navigateByUrl('/tarifas');
       expect(entradaActiva()).toBe(entrada('tarifas'));
@@ -223,6 +234,64 @@ describe('app.routes · grupo de la web por plantilla', () => {
       }
       await harness.navigateByUrl('/alumnosEditar/12');
       expect(entradaActiva()).toBe(entrada('alumnosEditar/:id'));
+    });
+
+    it('con la meta (Sierra Sur): /userpage y /userpage/turnos siguen en el área clásica, nunca en la nueva de Moiskimdo', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      const harness = await montar();
+      for (const url of ['/userpage', '/userpage?alumnoId=3', '/userpage/turnos']) {
+        await harness.navigateByUrl(url);
+        const activa = entradaActiva()!;
+        expect(activa.canMatch).withContext(url).toEqual([areaClasicaGuard]);
+        expect(activa.data?.['sinMarcoGlobal']).withContext(url).toBeUndefined();
+        expect(TestBed.inject(Router).url).withContext(url).toBe(url);
+      }
+    });
+
+    it('con la meta (Sierra Sur): las pantallas del área nueva y cualquier URL bajo /userpage acaban en la clásica', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      const harness = await montar();
+      const router = TestBed.inject(Router);
+      const clasica = routes.find((r) => r.path === 'userpage' && r.canMatch?.includes(areaClasicaGuard))!;
+      const urls = [
+        '/userpage/clases',
+        '/userpage/examen',
+        '/userpage/documentos',
+        '/userpage/reto',
+        '/userpage/no-existe',
+        '/userpage/clases/x',
+        '/userpage/',
+      ];
+      for (const url of urls) {
+        await harness.navigateByUrl(url);
+        expect(entradaActiva()).withContext(url).toBe(clasica);
+        expect(router.url).withContext(url).toBe('/userpage');
+        expect(hoja().data['webPlantilla']).withContext(url).toBeUndefined();
+      }
+      await harness.navigateByUrl('/userpage/reto?alumnoId=3');
+      expect(entradaActiva()).toBe(clasica);
+      expect(router.url).toBe('/userpage?alumnoId=3');
+    });
+
+    it('con la meta (Sierra Sur): las URL con la pantalla entre paréntesis también acaban en la clásica', async () => {
+      quitarMeta = ponerMetaWebPlantilla();
+      const harness = await montar();
+      const router = TestBed.inject(Router);
+      const clasica = routes.find((r) => r.path === 'userpage' && r.canMatch?.includes(areaClasicaGuard))!;
+      for (const [url, destino] of [
+        ['/userpage/(clases)', '/userpage'],
+        ['/userpage/(reto)', '/userpage'],
+        ['/userpage/(examen)', '/userpage'],
+        ['/userpage/(documentos)', '/userpage'],
+        ['/userpage/(primary:clases)', '/userpage'],
+        ['/userpage/(clases)?alumnoId=3#x', '/userpage?alumnoId=3#x'],
+      ]) {
+        await harness.navigateByUrl('/');
+        await harness.navigateByUrl(url);
+        expect(entradaActiva()).withContext(url).toBe(clasica);
+        expect(router.url).withContext(url).toBe(destino);
+        expect(hoja().data['sinMarcoGlobal']).withContext(url).toBeUndefined();
+      }
     });
 
     it('con la meta: las públicas solo de Moiskimdo van a su equivalente de la plantilla o a la 404 del tema', async () => {

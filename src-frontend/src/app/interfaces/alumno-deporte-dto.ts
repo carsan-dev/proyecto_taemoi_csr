@@ -11,11 +11,23 @@ export interface AlumnoDeporteDTO {
   grado: string | null; // código del grado en el catálogo (p. ej. "BLANCO")
   fechaGrado: Date | string | null;
   aptoParaExamen: boolean;
-  /** Rallas hacia el examen (0-10 medias); null si no se usan. Opcionales: un API anterior no las manda. */
+  /**
+   * Rallas hacia el examen (0-10 medias); null si no se usan. Llegan al panel y, desde la fase 3 del área de
+   * familias, también a la familia de sus alumnos. Opcionales: un API anterior no las manda.
+   */
   mediasRallas?: number | null;
   aplicaRallas?: boolean | null;
-  /** Cumple el tiempo mínimo en su grado. Solo lo manda el listado de alumnos (`GET /api/alumnos`). */
+  /**
+   * Cumple el tiempo mínimo en su grado. Lo mandan el listado de alumnos (`GET /api/alumnos`) y
+   * `GET /api/alumnos/{id}/deportes` leído como familia (solo inscripciones activas donde se puede medir).
+   */
   cumpleTiempo?: boolean;
+  /**
+   * Meses naturales que faltan para cumplir el tiempo en el grado, redondeados hacia arriba (0 si ya lo cumple).
+   * Solo en `GET /api/alumnos/{id}/deportes` leído como familia, junto a `cumpleTiempo`; ausente si no se puede medir
+   * (de baja, sin grado, grado sin meses).
+   */
+  mesesParaCumplirTiempo?: number;
 
   // Status and dates
   activo: boolean;

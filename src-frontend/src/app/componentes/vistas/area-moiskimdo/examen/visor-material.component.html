@@ -1,0 +1,26 @@
+@if (fila().tipo === 'video') {
+  <div class="marco-visor es-video">
+    <video
+      [src]="fila().urlVer"
+      controls
+      controlsList="nodownload noplaybackrate noremoteplayback"
+      disablePictureInPicture
+      disableRemotePlayback
+      preload="auto"
+      playsinline
+      webkit-playsinline
+      (contextmenu)="bloquear($event)"
+      (error)="falloVideo.emit()"
+    ></video>
+  </div>
+} @else {
+  <div class="marco-visor" (contextmenu)="bloquear($event)">
+    <app-pdf-viewer
+      [blob]="blob()"
+      [titulo]="fila().titulo"
+      [bloquearMenuContextual]="true"
+      [permitirExpandir]="false"
+      [ocultarPaginacionDeUna]="true"
+    />
+  </div>
+}

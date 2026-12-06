@@ -1,0 +1,95 @@
+@use '../estilos/comun' as *;
+
+:host {
+  position: relative;
+  display: block;
+  background: #fff;
+  color: $negro;
+  padding: 30px 18px 26px;
+  box-shadow:
+    0 10px 24px rgba(8, 26, 64, 0.38),
+    0 2px 4px rgba(8, 26, 64, 0.25);
+  @media (min-width: $bp-tablet) {
+    padding: 40px 36px 34px;
+  }
+  // El área de familias la cambia por la de sus bocetos (40/36/34) con `--hoja-padding-escritorio`.
+  @media (min-width: $bp-escritorio) {
+    padding: var(--hoja-padding-escritorio, 48px 48px 40px);
+  }
+}
+:host(.papel) {
+  background: $papel;
+}
+:host(:not(:first-child)) {
+  margin-top: 44px;
+}
+.chincheta {
+  position: absolute;
+  top: -9px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  z-index: 3;
+  background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+}
+.i {
+  left: 22px;
+}
+.d {
+  right: 22px;
+}
+
+// ───────── Movimiento (boceto «fase2-movimiento») ─────────
+// Pieza 1: las tres primeras hojas de la página caen 16 px girando de −1° a 0° desde su borde de arriba (donde están
+// las chinchetas), 280 ms y 60 ms entre una y otra; cada chincheta se clava (1,35 → 1) en 160 ms al acabar su hoja.
+// Pieza 2: las que quedan por debajo de la pantalla suben 16 px con un fundido en 280 ms la primera vez que asoman
+// (transición, no animación). Con movimiento reducido, quietas (las referencias a `@keyframes` van fuera de `@media`:
+// Angular no renombra las de dentro).
+// El área de familias apaga la pieza 2 (`--hoja-revela-opacidad: 1; --hoja-revela-desplazamiento: none`): sus bocetos
+// no la tienen.
+@keyframes hoja-cae {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) rotate(-1deg);
+  }
+}
+@keyframes clavar {
+  from {
+    transform: scale(1.35);
+  }
+}
+:host(.cuelga) {
+  transform-origin: 50% 0;
+  animation: hoja-cae 280ms $e-entra calc(var(--i, 0) * 60ms) both;
+}
+:host(.cuelga) > .chincheta {
+  animation: clavar 160ms $e-entra calc(var(--i, 0) * 60ms + 280ms) both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host(.revela) {
+    opacity: var(--hoja-revela-opacidad, 0);
+    transform: var(--hoja-revela-desplazamiento, translateY(16px));
+    transition:
+      opacity 280ms $e-entra,
+      transform 280ms $e-entra;
+  }
+  :host(.revela.visto) {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(.cuelga),
+  :host(.cuelga) > .chincheta {
+    animation: none;
+  }
+  :host(.revela) {
+    opacity: var(--hoja-revela-opacidad, 0);
+    transition: opacity 100ms linear;
+  }
+  :host(.revela.visto) {
+    opacity: 1;
+  }
+}
+  

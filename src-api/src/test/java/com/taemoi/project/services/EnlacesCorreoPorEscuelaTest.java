@@ -138,7 +138,7 @@ class EnlacesCorreoPorEscuelaTest {
 		Object alumnoEnRiesgo = constructor.newInstance("Ana", "Activa", 5);
 		paraCadaEscuela((escuela, base) -> {
 			RecordatorioRachaServiceImpl racha = new RecordatorioRachaServiceImpl(null, null,
-					mock(EmailService.class), MarcaEscuelaPruebas.soloMoiskimdo(), URLS);
+					mock(EmailService.class), MarcaEscuelaPruebas.soloMoiskimdo(), URLS, null);
 			MarcaEscuela marca = new MarcaEscuela(escuela, true, "Escuela", "", "", null, null, null);
 			Usuario usuario = new Usuario();
 			usuario.setNombre("María");

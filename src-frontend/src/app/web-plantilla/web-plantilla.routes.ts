@@ -56,6 +56,7 @@ export const RUTAS_SOLO_MOISKIMDO = [
   'pilates',
   'defensapersonalfemenina',
   'defensa-personal-femenina',
+  'acondicionamiento-fisico',
   'horarios',
 ] as const;
 

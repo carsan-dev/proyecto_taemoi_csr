@@ -52,6 +52,13 @@ class RecordatorioRachaServiceImplTest {
 	@Mock
 	private com.taemoi.project.services.MarcaEscuelaService marcaEscuela;
 
+	/**
+	 * Escuela con comportamiento heredado (Moiskimdo): sin recordatorio (área de familias, fase 3). Sin stub, false:
+	 * los demás casos son los de cualquier otra escuela.
+	 */
+	@Mock
+	private com.taemoi.project.services.ComportamientoLegadoService comportamientoLegado;
+
 	@org.mockito.Spy
 	private com.taemoi.project.organizacion.UrlsEscuela urls =
 			com.taemoi.project.organizacion.UrlsEscuelaPruebas.soloGlobal("https://moiskimdo.es");
@@ -165,6 +172,18 @@ class RecordatorioRachaServiceImplTest {
 		String html = htmlCaptor.getValue();
 		assertTrue(html.contains("Ana Activa"));
 		assertTrue(html.contains("Beto Activo"));
+	}
+
+	@Test
+	void enviarRecordatoriosSiCorresponde_enLaEscuelaConComportamientoHeredado_noEnviaNada() {
+		fijarHora("2026-02-17T22:30:00");
+		when(comportamientoLegado.activo()).thenReturn(true);
+
+		recordatorioRachaService.enviarRecordatoriosSiCorresponde();
+
+		verify(usuarioRepository, never()).findConRecordatorioRachaYMembresiaActiva(any(), any());
+		verify(emailService, never()).sendEmail(any(), any(), any());
+		verify(usuarioRepository, never()).save(any(Usuario.class));
 	}
 
 	private void fijarHora(String localDateTimeIso) {

@@ -1,0 +1,110 @@
+// Piezas comunes del área de familias de Moiskimdo (bocetos «fase3-bloque1…4»). Reexporta los tokens y mixins de la
+// web (fase 2) y añade los del área. Cada componente del área la carga con `@use '../comun/area' as *;`.
+@forward '../../escaparate-moiskimdo/estilos/comun';
+@forward '../../escaparate-moiskimdo/estilos/interior';
+@use '../../escaparate-moiskimdo/estilos/comun' as *;
+@use '../../escaparate-moiskimdo/estilos/interior' as *;
+
+// Nuevos del área, sacados del panel (cinturon.component.ts): borde del cinturón y dorado de PUM/DAN.
+$borde-cinturon: #868d97; // 3,4:1 sobre blanco: vale para piezas gráficas
+$dorado: #d9a12a;
+// Alto de la barra de navegación del móvil (hasta 959 px).
+$alto-nav: 68px;
+
+// Maki recortada sobre el azul o el papel: contorno blanco de 2 px (los bocetos lo hacen con `drop-shadow`).
+@mixin contorno-maki {
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+}
+
+// Lo de dentro de una pantalla del área: la base de la web, el titular, `.vh`, iconos y los botones de las hojas.
+@mixin pantalla {
+  @include base;
+  @include envoltorio;
+  @include titulo;
+  @include vh;
+  @include icono;
+  @include hoja-contenido;
+  @include sin-movimiento;
+  :host {
+    display: block;
+  }
+  // Sobre el papel, el foco amarillo no se ve: negro (como `.hoja a:focus-visible` de los bocetos).
+  app-escaparate-hoja {
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible,
+    select:focus-visible {
+      outline-color: $negro;
+    }
+  }
+  .contenido {
+    padding-bottom: 72px;
+  }
+}
+
+// Esqueletos con la forma de las hojas (estado «cargando»): bloques grises con brillo; quietos con movimiento reducido.
+@mixin esqueletos {
+  .esq {
+    display: block;
+    border-radius: 8px;
+    background: #e7e6e1;
+  }
+  .esq + .esq {
+    margin-top: 12px;
+  }
+  .esq.t {
+    width: 55%;
+    height: 30px;
+  }
+  .esq.c {
+    width: 100%;
+    max-width: 440px;
+    height: 84px;
+    margin-top: 18px;
+  }
+  .esq.g {
+    width: 70%;
+    height: 44px;
+    margin-top: 16px;
+  }
+  .esq.l {
+    width: 85%;
+    height: 18px;
+  }
+  .esq.l.corta {
+    width: 50%;
+  }
+  .esq-fila {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 8px 14px;
+    align-items: center;
+    padding: 16px 0;
+    .esq {
+      margin: 0;
+    }
+  }
+  .esq-fila + .esq-fila {
+    border-top: 2px solid $papel;
+  }
+  .esq.cuadro {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    grid-row: span 2;
+  }
+  @keyframes esq {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .esq {
+      background: linear-gradient(90deg, #e7e6e1 0 40%, #f1f0ec 50%, #e7e6e1 60% 100%) 0 0 / 300% 100%;
+      animation: esq 1.4s linear infinite;
+    }
+  }
+}

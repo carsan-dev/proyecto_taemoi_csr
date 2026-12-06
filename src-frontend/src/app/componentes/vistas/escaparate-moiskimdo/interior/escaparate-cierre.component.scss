@@ -1,0 +1,96 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include boton;
+@include boton-eleva;
+@include boton-gemelo;
+@include flecha-t;
+@include suelo-tatami;
+@include sin-movimiento;
+@include rueda;
+// «Ver tarifas →» y compañía (pieza 3): una línea, así que el subrayado crece al pasar el ratón.
+@include subrayado-crece('.otros a');
+
+.boton {
+  text-decoration: none;
+}
+// «Pide tu clase gratis» y su gemelo, lado a lado (uno sobre otro si no caben).
+.cierre-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 18px;
+  .boton {
+    margin-top: 0;
+  }
+}
+.icono {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cierre {
+  padding: 96px 0 88px;
+}
+.cartel {
+  position: relative;
+  background: $negro;
+  color: #fff;
+  padding: 38px 20px 30px;
+  box-shadow: 0 12px 28px rgba(8, 16, 40, 0.45);
+  &::before {
+    @include franja;
+  }
+  h2 {
+    font-size: clamp(2.1rem, 8.5vw, 3.4rem);
+    max-width: 15ch;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: 54px 48px 46px;
+  }
+}
+.linea {
+  margin-top: 12px;
+  color: #e8e8e8;
+}
+// Entradilla del cartel: se enfoca la primera vez que se ve (boceto «fase2-texto-animado», títulos).
+@include entradilla-enfoca('.linea');
+.otros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 14px;
+  a {
+    display: inline-block;
+    padding: 10px 0;
+    color: #fff;
+    font-weight: 700;
+  }
+}
+.maki {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% - 14px);
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+  @media (min-width: $bp-escritorio) {
+    width: 168px;
+    height: 168px;
+    right: 44px;
+    bottom: calc(100% - 20px);
+  }
+}

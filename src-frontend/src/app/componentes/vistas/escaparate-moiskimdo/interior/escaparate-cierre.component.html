@@ -1,0 +1,45 @@
+<div class="suelo">
+  <div class="cierre">
+    <div class="envoltorio">
+      <div class="cartel">
+        <img
+          class="maki"
+          src="assets/media/escaparate/maki-invitar-3d-240.webp"
+          srcset="assets/media/escaparate/maki-invitar-3d-160.webp 160w, assets/media/escaparate/maki-invitar-3d-240.webp 240w, assets/media/escaparate/maki-invitar-3d-400.webp 400w, assets/media/escaparate/maki-invitar-3d.webp 512w"
+          sizes="(min-width: 960px) 168px, 112px"
+          alt="Maki, la mascota de Moi's Kim Do"
+          width="512"
+          height="512"
+          loading="lazy"
+          decoding="async"
+        />
+        <h2 class="titulo">La primera clase es gratis para todos.</h2>
+        <p class="linea" escaparateAlVer>Sin permanencia y sin compromiso.</p>
+        <div class="cierre-acciones">
+          <a class="boton eleva" [routerLink]="rutaReserva" [fragment]="fragmentoReserva"><span class="rueda" data-rueda="Pide tu clase gratis"><span class="rueda-a">Pide tu clase gratis</span></span></a>
+          @switch (gemelo()) {
+            @case ('inscribete') {
+              <a class="boton-gemelo" routerLink="/preinscripcion" [queryParams]="paramsInscripcion()">Inscríbete ya</a>
+            }
+            @case ('whatsapp') {
+              <a class="boton-gemelo" [href]="whatsapp()" target="_blank" rel="noopener noreferrer"
+                ><svg escaparateIconoWhatsapp class="icono"></svg>Escríbenos por WhatsApp</a
+              >
+            }
+          }
+        </div>
+        @if (enlaces().length) {
+          <p class="otros">
+            @for (enlace of enlaces(); track enlace.ruta) {
+              @if (conFlecha(enlace.texto)) {
+                <a [routerLink]="enlace.ruta">{{ sinFlecha(enlace.texto) }} <span class="flecha-t" aria-hidden="true">→</span></a>
+              } @else {
+                <a [routerLink]="enlace.ruta">{{ enlace.texto }}</a>
+              }
+            }
+          </p>
+        }
+      </div>
+    </div>
+  </div>
+</div>
