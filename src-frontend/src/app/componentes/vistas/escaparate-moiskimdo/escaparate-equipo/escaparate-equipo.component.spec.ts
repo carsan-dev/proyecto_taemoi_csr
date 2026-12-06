@@ -48,7 +48,17 @@ describe('EscaparateEquipoComponent', () => {
     }
   });
 
-  it('usa las fotos de Lola, Minerva y Moisés Román y el hueco «Retrato pendiente» en las demás', () => {
+  it('usa la foto de cada profesor en su tarjeta, sin huecos «Retrato pendiente»', () => {
+    const fotoFajardo = tarjetas()[0].querySelector('img');
+    expect(fotoFajardo?.getAttribute('src')).toBe('assets/media/profesor_moises_fajardo.webp');
+    expect(fotoFajardo?.getAttribute('alt')).toBe(
+      'Moisés Sánchez Fajardo, director de la escuela, en el podio de una competición'
+    );
+    const fotoRafael = tarjetas()[2].querySelector('img');
+    expect(fotoRafael?.getAttribute('src')).toBe('assets/media/profesor_rafael_castano.webp');
+    expect(fotoRafael?.getAttribute('alt')).toBe(
+      'Rafael Castaño Conejo, profesor de defensa personal femenina, en el podio de una competición'
+    );
     const foto = tarjetas()[1].querySelector('img');
     expect(foto?.getAttribute('src')).toBe('assets/media/profesora_podio.webp');
     expect(foto?.getAttribute('alt')).toBe(
@@ -62,6 +72,6 @@ describe('EscaparateEquipoComponent', () => {
     const fotoMoises = tarjetas()[4].querySelector('img');
     expect(fotoMoises?.getAttribute('src')).toBe('assets/media/profesor_moises_roman.webp');
     expect(fotoMoises?.getAttribute('alt')).toBe('Moisés Sánchez Román, preparador físico, con dobok');
-    expect(fixture.nativeElement.querySelectorAll('.huecos .retrato:not(img)').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.huecos .retrato:not(img)').length).toBe(0);
   });
 });

@@ -13,7 +13,15 @@ export interface Profesor {
 }
 
 export const PROFESORES: readonly Profesor[] = [
-  { nombre: 'Moisés Sánchez Fajardo', cargo: 'Director', danes: 6 },
+  {
+    nombre: 'Moisés Sánchez Fajardo',
+    cargo: 'Director',
+    danes: 6,
+    foto: {
+      src: 'assets/media/profesor_moises_fajardo.webp',
+      alt: 'Moisés Sánchez Fajardo, director de la escuela, en el podio de una competición',
+    },
+  },
   {
     nombre: 'Lola Román Ruíz',
     cargo: 'Presidenta',
@@ -23,7 +31,15 @@ export const PROFESORES: readonly Profesor[] = [
       alt: 'Lola Román Ruíz, presidenta del club, con dobok, cinturón negro y medalla en el podio',
     },
   },
-  { nombre: 'Rafael Castaño Conejo', cargo: 'Defensa personal femenina', danes: 4 },
+  {
+    nombre: 'Rafael Castaño Conejo',
+    cargo: 'Defensa personal femenina',
+    danes: 4,
+    foto: {
+      src: 'assets/media/profesor_rafael_castano.webp',
+      alt: 'Rafael Castaño Conejo, profesor de defensa personal femenina, en el podio de una competición',
+    },
+  },
   {
     nombre: 'Minerva Teodoro Sanz',
     cargo: 'Instructora de Pilates',

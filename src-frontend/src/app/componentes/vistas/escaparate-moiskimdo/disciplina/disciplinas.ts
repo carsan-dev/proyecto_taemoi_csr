@@ -160,7 +160,12 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       },
     ],
     fotos: [
-      { src: MEDIA + 'pablo_ivan_patada.webp', alt: 'Dos alumnos lanzando una patada alta en el tatami', ancho: 600, alto: 400 },
+      {
+        src: MEDIA + 'taekwondo_competicion.webp',
+        alt: 'Combate de taekwondo en una competición: patada al peto rojo ante la grada',
+        ancho: 600,
+        alto: 400,
+      },
       {
         src: MEDIA + 'sara_cambio_cinturon.webp',
         alt: 'Cambio de cinturón en una clase de taekwondo en Umbrete',
