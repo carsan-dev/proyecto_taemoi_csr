@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
+import { disciplinaDeEtiquetaHorario } from '../../../../features/catalogo/legado-taemoi';
 import { EscaparateHorariosComponent, MS_QUITAR_SALE } from './escaparate-horarios.component';
 import { CLASE_SALIENTE, MS_CRUCE, MS_CRUCE_REDUCIDO } from './fundido-cruzado';
 import { TurnoApi } from './turnos-horario';
@@ -71,7 +72,9 @@ describe('EscaparateHorariosComponent', () => {
     fixture.detectChanges();
   }
 
-  describe('acondicionamiento lleno (sin disciplina en la base)', () => {
+  // Acondicionamiento físico ya es disciplina en la base (V32_13), pero se apunta por teléfono: sin preinscripción
+  // online ni, por tanto, lista de espera.
+  describe('acondicionamiento lleno (con disciplina en la base, sin preinscripción online)', () => {
     beforeEach(() => {
       turnos$ = () =>
         of([
@@ -82,8 +85,12 @@ describe('EscaparateHorariosComponent', () => {
     });
 
     it('no ofrece lista de espera ni enlace a la preinscripción, pero sí muestra «Completo»', () => {
+      expect(disciplinaDeEtiquetaHorario('acondicionamiento')).withContext('la disciplina existe en el catálogo').toBe('ACONDICIONAMIENTO');
       expect(todos('.plaza').map((p) => p.textContent!.trim())).toContain('Completo');
       expect(todos('a.g-espera, a.espera').length).toBe(0);
+      expect(el().querySelector('.disciplina-cab.d-acond')!.closest('section')!.querySelector('a[href^="/preinscripcion"]'))
+        .withContext('sin preinscripción online')
+        .toBeNull();
     });
   });
 
