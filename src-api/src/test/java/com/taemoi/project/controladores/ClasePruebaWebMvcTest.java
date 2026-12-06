@@ -213,7 +213,8 @@ class ClasePruebaWebMvcTest {
 
 	@ParameterizedTest
 	@CsvSource({ "nose,Aún no lo sabe", "tkd-inf,Taekwondo infantil", "tkd,Taekwondo", "kick,Kickboxing Light",
-			"pilates,Pilates Balance", "dpf,Defensa personal femenina" })
+			"pilates,Pilates Balance", "acondicionamiento,Acondicionamiento físico",
+			"dpf,Defensa personal femenina" })
 	void cadaClaseConSuNombre(String clase, String texto) throws Exception {
 		enviar(solicitud("Ana", "612345678", "yo", null, clase)).andExpect(status().isOk());
 		assertThat(htmlEnviado()).contains("<label>Clase:</label> <div>" + texto + "</div>");

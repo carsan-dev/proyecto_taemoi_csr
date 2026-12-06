@@ -50,6 +50,7 @@ public record SolicitudClasePruebaRequest(String nombre, String contacto, Quien 
 		TAEKWONDO("tkd", "Taekwondo"),
 		KICKBOXING("kick", "Kickboxing Light"),
 		PILATES("pilates", "Pilates Balance"),
+		ACONDICIONAMIENTO("acondicionamiento", "Acondicionamiento físico"),
 		DEFENSA_PERSONAL_FEMENINA("dpf", "Defensa personal femenina");
 
 		private final String valor;
