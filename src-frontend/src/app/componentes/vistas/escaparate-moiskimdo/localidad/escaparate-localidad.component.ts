@@ -8,6 +8,7 @@ import { CORREO_ESCUELA, DIRECCION, MAPA_ESCUELA, NOMBRE_ESCUELA, TELEFONOS } fr
 import { ClaveDeporte, Deporte, deporte } from '../deportes/deportes';
 import { IconoDeporteComponent } from '../deportes/icono-deporte.component';
 import { DISCIPLINAS, ORDEN_DISCIPLINAS } from '../disciplina/disciplinas';
+import { conHorarioFijo } from '../escaparate-grupos/horarios-grupos';
 import { TurnoApi, TurnoHorario, prepararTurnos } from '../horarios/turnos-horario';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
@@ -61,8 +62,8 @@ export class EscaparateLocalidadComponent {
     { texto: 'Contactar →', ruta: '/contacto' },
   ];
 
-  // Acondicionamiento físico no está en el boceto de las páginas de localidad: siguen con sus cuatro clases.
-  readonly clases: readonly ClaseLocalidad[] = ORDEN_DISCIPLINAS.filter((c) => c !== 'acondicionamiento').map((c) => {
+  // Todas las clases de la escuela, Acondicionamiento físico incluido (el último), como en la home y en Horarios.
+  readonly clases: readonly ClaseLocalidad[] = ORDEN_DISCIPLINAS.map((c) => {
     const d = DISCIPLINAS[c];
     return {
       ruta: d.ruta,
@@ -76,10 +77,16 @@ export class EscaparateLocalidadComponent {
 
   readonly estado = signal<'cargando' | 'listo' | 'error'>('cargando');
   private readonly turnos = signal<TurnoHorario[] | null>(null);
+  /**
+   * Los turnos de las bandas: con el horario fijo de Acondicionamiento físico mientras su grupo no esté en la base
+   * (como en Horarios y en su página). Las frases calculadas siguen con los turnos del API: sus textos hablan de las
+   * otras clases.
+   */
+  private readonly turnosBandas = signal<TurnoHorario[] | null>(null);
 
   /** La línea de horas de cada banda; vacía si la clase no tiene turnos publicados. */
   readonly horas = computed(() => {
-    const turnos = this.turnos() ?? [];
+    const turnos = this.turnosBandas() ?? [];
     return this.clases.map((c) => lineaHoras(turnos, c.claves));
   });
 
@@ -100,7 +107,9 @@ export class EscaparateLocalidadComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (turnos: TurnoApi[]) => {
-          this.turnos.set(prepararTurnos(Array.isArray(turnos) ? turnos : [], 0));
+          const delApi = Array.isArray(turnos) ? turnos : [];
+          this.turnos.set(prepararTurnos(delApi, 0));
+          this.turnosBandas.set(prepararTurnos(conHorarioFijo(delApi), 0));
           this.estado.set('listo');
         },
         error: () => this.estado.set('error'),

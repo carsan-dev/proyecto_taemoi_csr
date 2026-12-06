@@ -82,6 +82,14 @@ describe('EscaparateMoiskimdoComponent', () => {
     expect(raiz.querySelectorAll('app-escaparate-cinturon').length).toBe(2);
   });
 
+  it('«Cómo llegar» de la reserva abre la ficha de la escuela en Google Maps, en otra pestaña', async () => {
+    const raiz: HTMLElement = (await montar()).nativeElement;
+    const mapa = raiz.querySelector<HTMLAnchorElement>('app-escaparate-reserva .donde a')!;
+    expect(mapa.href).toBe('https://maps.google.com/?cid=10210107733786484991');
+    expect(mapa.target).toBe('_blank');
+    expect(mapa.rel).toContain('noopener');
+  });
+
   it('las reseñas llevan cuatro fotos clavadas con pie y ninguna se repite en la página', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
     const fotos = Array.from(raiz.querySelectorAll('app-escaparate-resenas figure.foto'));

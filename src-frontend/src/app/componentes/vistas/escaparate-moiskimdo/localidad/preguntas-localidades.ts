@@ -36,6 +36,7 @@ const TKD = tarifaDe('tkd');
 const KICK = tarifaDe('kick');
 const PILATES = tarifaDe('pilates');
 const DPF = tarifaDe('dpf');
+const ACOND = tarifaDe('acondicionamiento');
 
 /** «desde 30 €» o «25 €», de la tabla de Tarifas. */
 function cifra(t: Tarifa): string {
@@ -44,7 +45,8 @@ function cifra(t: Tarifa): string {
 
 const PRECIOS =
   `Taekwondo infantil (${TKD_INF.edad}), ${cifra(TKD_INF)} al mes; Taekwondo (${TKD.edad}), ${cifra(TKD)}; ` +
-  `Kickboxing Light, ${cifra(KICK)}; Pilates Balance, ${cifra(PILATES)}, y Defensa personal femenina, ${cifra(DPF)}.`;
+  `Kickboxing Light, ${cifra(KICK)}; Pilates Balance, ${cifra(PILATES)}; Defensa personal femenina, ${cifra(DPF)}, y ` +
+  `Acondicionamiento físico, ${cifra(ACOND)}.`;
 
 /**
  * Preguntas frecuentes de cada página de localidad (boceto aprobado «fase2-bloque2»). Fuente única: la página las
@@ -83,7 +85,8 @@ export const PREGUNTAS_LOCALIDAD: Readonly<Record<ClaveLocalidad, readonly Pregu
       // Sin días ni horas (cambian con los turnos): remite a Horarios.
       pregunta: '¿A qué hora son las clases?',
       respuesta: [
-        'Taekwondo, Kickboxing Light y Defensa personal femenina son por la tarde; Pilates Balance, por la mañana. ' +
+        'Taekwondo, Kickboxing Light y Defensa personal femenina son por la tarde; Pilates Balance, por la mañana, y ' +
+          'Acondicionamiento físico, por la tarde y el sábado por la mañana. ' +
           'Las horas de cada grupo están en ',
         HORARIOS,
         '.',
@@ -113,12 +116,14 @@ export const PREGUNTAS_LOCALIDAD: Readonly<Record<ClaveLocalidad, readonly Pregu
     },
     {
       pregunta: '¿Cuánto cuestan las clases?',
-      respuesta: [`${PRECIOS} Son dos clases por semana y no hay permanencia.`],
+      respuesta: [
+        `${PRECIOS} Son dos clases por semana (en Acondicionamiento físico, una o dos) y no hay permanencia.`,
+      ],
     },
     {
       pregunta: '¿Puedo empezar de adulto sin experiencia?',
       respuesta: [
-        'Sí. Las cuatro disciplinas tienen grupos para adultos y no necesitas experiencia previa: empezamos desde ' +
+        'Sí. Las cinco disciplinas tienen grupos para adultos y no necesitas experiencia previa: empezamos desde ' +
           'cero y adaptamos la intensidad a tu nivel.',
       ],
     },
@@ -126,8 +131,8 @@ export const PREGUNTAS_LOCALIDAD: Readonly<Record<ClaveLocalidad, readonly Pregu
       // Sin días ni horas (cambian con los turnos): remite a Horarios.
       pregunta: '¿Hay clases por la tarde, después del trabajo?',
       respuesta: [
-        'Sí. Las clases son por la tarde, hasta última hora. La única de mañana es Pilates Balance. Tienes las ' +
-          'horas exactas en ',
+        'Sí. Las clases son por la tarde, hasta última hora. Por la mañana solo hay Pilates Balance, entre semana, y ' +
+          'Acondicionamiento físico, el sábado. Tienes las horas exactas en ',
         HORARIOS,
         '.',
       ],

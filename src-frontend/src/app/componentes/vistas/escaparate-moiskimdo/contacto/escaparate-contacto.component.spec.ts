@@ -85,7 +85,8 @@ describe('EscaparateContactoComponent', () => {
       expect(img.alt).toBe("Fachada de la escuela Moi's Kim Do");
       expect(q('iframe')).toBeNull();
       const mapa = q<HTMLAnchorElement>('a.mapa')!;
-      expect(mapa.href).toContain('https://www.google.com/maps/search/?api=1&query=');
+      // La ficha de la escuela en Google Maps (su CID), no unas coordenadas sueltas.
+      expect(mapa.href).toBe('https://maps.google.com/?cid=10210107733786484991');
       expect(mapa.rel).toContain('noopener');
     });
 

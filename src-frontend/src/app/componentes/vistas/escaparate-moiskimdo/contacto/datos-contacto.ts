@@ -18,8 +18,11 @@ export const DIRECCION = {
   provincia: 'Sevilla',
 } as const;
 
-/** «Cómo llegar» abre Google Maps en la puerta de la escuela (sin mapa incrustado). */
-export const MAPA_ESCUELA = 'https://www.google.com/maps/search/?api=1&query=37.3682568,-6.1607791';
+/**
+ * «Cómo llegar» abre la ficha de la escuela en Google Maps (sin mapa incrustado): su CID, el de la ficha de las
+ * reseñas (0x8db196e36ecfe0ff), con nombre, reseñas y la ruta hasta la puerta.
+ */
+export const MAPA_ESCUELA = 'https://maps.google.com/?cid=10210107733786484991';
 
 export const TELEFONOS: readonly Telefono[] = [
   { texto: '625 752 354', href: 'tel:+34625752354' },
