@@ -9,8 +9,9 @@ export const EDAD_MAXIMA = 17;
 export type TipoContacto = 'telefono' | 'correo';
 
 /**
- * Lo que sale de la home cuando alguien pide su clase de prueba. Es todo lo que se manda: del menor, solo la edad
- * (y solo si es «Para mi hijo o hija»). La clase va como código (`nose` es «Aún no lo sé»).
+ * Lo que sale de la home cuando alguien pide su clase de prueba. Es todo lo que se manda: del menor, su nombre y su
+ * edad (y solo si es «Para mi hijo o hija»). La clase va como código (`nose` es «Aún no lo sé»). Solo se construye con
+ * la casilla de responsabilidad marcada.
  */
 export interface SolicitudClasePrueba {
   nombre: string;
@@ -18,6 +19,8 @@ export interface SolicitudClasePrueba {
   contacto: string;
   tipoContacto: TipoContacto;
   quien: QuienEscaparate;
+  /** Nombre del hijo o hija; `null` si la clase es para quien reserva. */
+  participante: string | null;
   edad: number | null;
   clase: ClaseEscaparate;
 }
@@ -26,14 +29,21 @@ export interface SolicitudClasePrueba {
 export interface DatosFormulario {
   nombre: string;
   contacto: string;
+  /** «Nombre de tu hijo o hija» (solo cuenta con «Para mi hijo o hija»). */
+  participante: string;
   edad: number | null;
   quien: QuienEscaparate;
+  /** La casilla de asunción de responsabilidad. */
+  acepta: boolean;
 }
 
+/** En el orden en que se ven los campos (el foco va al primero con error). */
 export interface ErroresFormulario {
   nombre: boolean;
   contacto: boolean;
+  participante: boolean;
   edad: boolean;
+  acepta: boolean;
 }
 
 // Separadores que se escriben en un teléfono: espacios, puntos, guiones y paréntesis.
@@ -72,28 +82,37 @@ export function edadValida(edad: number | null | undefined): boolean {
   return Number.isInteger(edad) && edad >= EDAD_MINIMA && edad <= EDAD_MAXIMA;
 }
 
-/** La edad solo cuenta si la clase es para su hijo o hija. */
+/** El nombre y la edad del hijo o hija solo cuentan si la clase es para él o ella; la casilla, siempre. */
 export function validarSolicitud(datos: DatosFormulario): ErroresFormulario {
+  const paraPeque = datos.quien === 'peque';
   return {
     nombre: !nombreValido(datos.nombre),
     contacto: leerContacto(datos.contacto) === null,
-    edad: datos.quien === 'peque' && !edadValida(datos.edad),
+    participante: paraPeque && !nombreValido(datos.participante),
+    edad: paraPeque && !edadValida(datos.edad),
+    acepta: datos.acepta !== true,
   };
+}
+
+/** ¿Hay algún error? */
+export function hayErrores(errores: ErroresFormulario): boolean {
+  return Object.values(errores).some(Boolean);
 }
 
 /** Compone la solicitud a enviar a partir de datos ya validados (con datos no válidos lanza un error). */
 export function construirSolicitud(datos: DatosFormulario & { clase: ClaseEscaparate }): SolicitudClasePrueba {
-  const errores = validarSolicitud(datos);
   const contacto = leerContacto(datos.contacto);
-  if (errores.nombre || errores.edad || contacto === null) {
+  if (hayErrores(validarSolicitud(datos)) || contacto === null) {
     throw new Error('La solicitud de clase de prueba no es válida.');
   }
+  const paraPeque = datos.quien === 'peque';
   return {
     nombre: datos.nombre.trim(),
     contacto: contacto.valor,
     tipoContacto: contacto.tipo,
     quien: datos.quien,
-    edad: datos.quien === 'peque' ? (datos.edad ?? null) : null,
+    participante: paraPeque ? datos.participante.trim() : null,
+    edad: paraPeque ? (datos.edad ?? null) : null,
     clase: datos.clase,
   };
 }

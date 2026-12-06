@@ -10,9 +10,15 @@
   <div class="cuerpo">
     <dl class="filas">
       <div class="fila">
-        <dt>Para</dt>
+        <dt>{{ datos().participante ? 'Reserva' : 'Para' }}</dt>
         <dd>{{ datos().nombre }}</dd>
       </div>
+      @if (datos().participante; as participante) {
+        <div class="fila">
+          <dt>Participante</dt>
+          <dd>{{ participante }}</dd>
+        </div>
+      }
       <div class="fila">
         <dt>Clase</dt>
         <dd>{{ datos().clase }}</dd>
@@ -27,6 +33,9 @@
       </div>
     </dl>
     <p class="nota">{{ nota }}</p>
+    @if (datos().pie; as pie) {
+      <p class="acepta">{{ pie }}</p>
+    }
   </div>
 </div>
 

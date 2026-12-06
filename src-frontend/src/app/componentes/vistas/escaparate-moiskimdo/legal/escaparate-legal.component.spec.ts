@@ -153,6 +153,19 @@ describe('EscaparateLegalComponent (textos legales)', () => {
       expect(el().querySelector('.legal-texto button')).withContext('«Configurar cookies» solo en la de cookies').toBeNull();
     });
 
+    it('privacidad: la clase de prueba dice qué se guarda, para qué y cuánto tiempo', async () => {
+      await abrir('/politica-privacidad');
+      const seccion = el().querySelector('#pr-clase-prueba')!;
+      expect(texto(seccion)).toBe('10. Clase de prueba');
+      const cuerpo = texto(el().querySelector('.legal-texto article'));
+      expect(cuerpo).toContain('Si pides una clase de prueba gratis desde esta web, guardamos:');
+      expect(cuerpo).toContain('El nombre y la edad de tu hijo o hija, si la pides para él o ella.');
+      expect(cuerpo).toContain(
+        'La fecha y la hora en que aceptaste la asunción de responsabilidad, y la versión del texto que aceptaste.'
+      );
+      expect(cuerpo).toContain('Los guardamos durante 5 años como prueba de esa aceptación. Pasado ese plazo, se borran solos.');
+    });
+
     it('cookies: tabla con sus dos cookies (etiquetas para el móvil) y los cuatro navegadores', async () => {
       await abrir('/politica-cookies');
       expect(todos('.tabla-cookies thead th').map(texto)).toEqual([

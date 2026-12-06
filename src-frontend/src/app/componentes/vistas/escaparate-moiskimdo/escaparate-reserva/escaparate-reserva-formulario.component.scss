@@ -2,11 +2,13 @@
 
 // Formulario de la reserva: la nota blanca clavada de la maqueta (`.s8-form` con los ajustes de `.s10`) y, al enviar,
 // la nota amarilla torcida con letra a mano (`.s8-done`). Se repone lo que Bootstrap cambia en legend, label y button.
+// La casilla de responsabilidad y su documento siguen el boceto «clase-gratis-responsabilidad».
 
 $tinta: $negro;
 $error: #b00020;
 $foco: $azul;
 $secundario: #3d4350;
+$separador: #e6e8ee;
 
 :host {
   display: block;
@@ -96,6 +98,93 @@ input[type='number'] {
   color: $error;
   font-weight: 600;
   font-size: 0.9375rem;
+}
+
+// Nombre del hijo o hija junto a la edad: en una fila desde 960 px; en móvil, uno bajo otro.
+.fila-peque {
+  display: grid;
+  gap: 16px 14px;
+  margin-top: 16px;
+  .campo {
+    margin-top: 0;
+  }
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+    .etiqueta {
+      white-space: nowrap;
+    }
+  }
+}
+
+// La casilla de responsabilidad: el mismo trazo de 2 px y la misma tinta que los campos y los chips.
+.campo-acepta {
+  margin-top: 22px;
+  .error {
+    margin-left: 40px;
+    margin-top: 0;
+  }
+}
+
+.casilla {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  input {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    cursor: pointer;
+    border: 2px solid $tinta;
+    border-radius: 7px;
+    background: #fff center / 18px 18px no-repeat;
+    transition: background-color 0.14s;
+    &:hover {
+      background-color: #eef1f7;
+    }
+    &:checked {
+      background-color: $tinta;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3.5 9.5l3.6 3.4 7.4-8' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    &:focus-visible {
+      outline: 3px solid $foco;
+      outline-offset: 2px;
+    }
+    &[aria-invalid='true'] {
+      border-color: $error;
+      box-shadow: inset 0 0 0 1px $error;
+    }
+  }
+  label {
+    display: block;
+    margin: 0;
+    padding-top: 2px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 1rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+}
+
+.leer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 2px 0 0 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $tinta;
+  font: 600 0.9375rem/1.2 $f-cuerpo;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 fieldset {
@@ -200,6 +289,165 @@ fieldset {
   a {
     color: $tinta;
     font-weight: 600;
+  }
+}
+
+// «Leer el documento»: <dialog> modal. En móvil, hoja que sube desde abajo; desde 760 px, centrado. El cuerpo se
+// desplaza y «Cerrar» queda fijo abajo.
+.documento {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(88dvh, 720px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  background: #fff;
+  color: $tinta;
+  overflow: hidden;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  font-family: $f-cuerpo;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  // La franja de cuatro colores del panel de reserva.
+  &::before {
+    content: '';
+    flex: none;
+    height: 8px;
+    background: linear-gradient(90deg, $rojo 0 25%, $azul 25% 50%, $verde 50% 75%, $amarillo 75% 100%);
+  }
+  &::backdrop {
+    background: rgba(18, 18, 18, 0.66);
+  }
+  button:focus-visible {
+    outline-color: $foco;
+  }
+  @media (min-width: $bp-tablet) {
+    inset: 0;
+    margin: auto;
+    width: min(580px, calc(100% - 40px));
+    height: fit-content;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+}
+
+// Entrada: la hoja sube (móvil) o aparece (desde 760 px). Las referencias a los `@keyframes` van fuera de `@media`
+// (Angular no renombra las de dentro): lo que cambia por tamaño va en variables. Con movimiento reducido, quieta.
+.documento {
+  --hoja-desde: translateY(100%);
+  --hoja-opacidad: 1;
+  --hoja-duracion: 280ms;
+  @media (min-width: $bp-tablet) {
+    --hoja-desde: translateY(12px) scale(0.98);
+    --hoja-opacidad: 0;
+    --hoja-duracion: 220ms;
+  }
+}
+
+.documento[open] {
+  animation: hoja-entra var(--hoja-duracion) $e-entra both;
+}
+
+.documento[open]::backdrop {
+  animation: velo 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .documento[open]::backdrop {
+    animation: none;
+  }
+}
+
+@keyframes hoja-entra {
+  from {
+    opacity: var(--hoja-opacidad);
+    transform: var(--hoja-desde);
+  }
+}
+
+@keyframes velo {
+  from {
+    opacity: 0;
+  }
+}
+
+.doc-cuerpo {
+  overflow-y: auto;
+  padding: 22px 20px 8px;
+  overscroll-behavior: contain;
+  @media (min-width: $bp-tablet) {
+    padding: 30px 32px 10px;
+  }
+  > p:not(.doc-version) {
+    margin-top: 14px;
+    font-size: 1rem;
+    line-height: 1.55;
+    max-width: 62ch;
+    text-wrap: pretty;
+  }
+  > .doc-version + p {
+    margin-top: 18px;
+  }
+}
+
+.doc-titulo {
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: clamp(1.6rem, 6.4vw, 2rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.doc-version {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: $secundario;
+  font-variant-numeric: tabular-nums;
+}
+
+.declara {
+  margin-top: 20px;
+  padding: 14px 16px;
+  background: $papel;
+  border-radius: 10px;
+  p:first-child {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: $secundario;
+  }
+  p + p {
+    margin-top: 6px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+}
+
+.doc-pie {
+  flex: none;
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid $separador;
+  background: #fff;
+  .boton {
+    width: 100%;
+    margin-top: 0;
+    box-shadow: none;
+  }
+  @media (min-width: $bp-tablet) {
+    padding: 14px 32px 22px;
+    .boton {
+      width: auto;
+      min-width: 160px;
+    }
   }
 }
 
