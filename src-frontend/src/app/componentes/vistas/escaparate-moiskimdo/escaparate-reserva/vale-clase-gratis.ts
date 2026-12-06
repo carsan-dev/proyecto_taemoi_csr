@@ -41,16 +41,66 @@ const MESES = [
 
 /** Lo que lleva escrito el vale, ya en texto. */
 export interface DatosVale {
+  /** Quien reserva: «Para» en el vale de un adulto, «Reserva» en el de un menor. */
   nombre: string;
+  /** El hijo o hija que viene a probar; `null` si la clase es para quien reserva. */
+  participante: string | null;
   clase: string;
   /** Días y horas del grupo (el texto de la home) o `TEXTO_SIN_HORARIO`. */
   horario: string;
   fecha: string;
+  /** «Responsabilidad aceptada por …» (`formatearPieVale`); `null` sin número de aceptación. */
+  pie: string | null;
 }
 
-/** «4 de diciembre de 2026», con la fecha local del dispositivo. */
+/** La escuela está en Umbrete: fechas y horas del vale en hora de Madrid, esté donde esté el dispositivo. */
+const ZONA_VALE = 'Europe/Madrid';
+
+const PARTES_FECHA = new Intl.DateTimeFormat('es-ES', {
+  timeZone: ZONA_VALE,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  hourCycle: 'h23',
+});
+
+/** Día, mes (1–12), año, hora y minuto de un instante en hora de Madrid. */
+function partesMadrid(fecha: Date): { dia: number; mes: number; anio: number; hora: number; minuto: number } {
+  const partes: Partial<Record<Intl.DateTimeFormatPartTypes, number>> = {};
+  for (const parte of PARTES_FECHA.formatToParts(fecha)) {
+    if (parte.type !== 'literal') {
+      partes[parte.type] = Number(parte.value);
+    }
+  }
+  return {
+    dia: partes.day ?? 0,
+    mes: partes.month ?? 0,
+    anio: partes.year ?? 0,
+    // Algunos motores escriben la medianoche como «24» aun con h23.
+    hora: (partes.hour ?? 0) % 24,
+    minuto: partes.minute ?? 0,
+  };
+}
+
+const dosCifras = (n: number) => String(n).padStart(2, '0');
+
+/** «4 de diciembre de 2026», en hora de Madrid. */
 export function formatearFechaVale(fecha: Date): string {
-  return `${fecha.getDate()} de ${MESES[fecha.getMonth()]} de ${fecha.getFullYear()}`;
+  const { dia, mes, anio } = partesMadrid(fecha);
+  return `${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
+
+/**
+ * Pie del vale: «Responsabilidad aceptada por Ana el 07/12/2026 a las 10:30 · N.º 0007», en hora de Madrid y con el
+ * número en 4 cifras como mínimo. «· N.º 0007» va unido con espacios no separables para que no se parta.
+ */
+export function formatearPieVale(nombre: string, numero: number, aceptadaEn: Date): string {
+  const { dia, mes, anio, hora, minuto } = partesMadrid(aceptadaEn);
+  const fecha = `${dosCifras(dia)}/${dosCifras(mes)}/${anio}`;
+  const numeroVale = String(numero).padStart(4, '0');
+  return `Responsabilidad aceptada por ${nombre} el ${fecha} a las ${dosCifras(hora)}:${dosCifras(minuto)} ·\u00a0N.º\u00a0${numeroVale}`;
 }
 
 /** Nombre de la clase pedida; «Aún no lo sé» se escribe «Por decidir». */
@@ -100,11 +150,17 @@ export function ajustarTexto(
   return { texto: '', cuerpo: minimo };
 }
 
-/** Parte un texto en líneas por palabras sin pasar del ancho (una palabra más larga que el ancho va sola). */
+// Espacios por los que se puede partir una línea: todos menos el no separable.
+const ESPACIOS_PARTIBLES = /[^\S\u00a0]+/;
+
+/**
+ * Parte un texto en líneas por palabras sin pasar del ancho (una palabra más larga que el ancho va sola). Nunca parte
+ * por un espacio no separable.
+ */
 export function partirEnLineas(texto: string, ancho: number, medir: (texto: string) => number): string[] {
   const lineas: string[] = [];
   let actual = '';
-  for (const palabra of texto.split(/\s+/).filter(Boolean)) {
+  for (const palabra of texto.split(ESPACIOS_PARTIBLES).filter(Boolean)) {
     const prueba = actual ? `${actual} ${palabra}` : palabra;
     if (actual && medir(prueba) > ancho) {
       lineas.push(actual);
@@ -179,8 +235,9 @@ function rectanguloRedondeado(ctx: CanvasRenderingContext2D, x: number, y: numbe
 
 /**
  * Dibuja el vale en un lienzo de `ANCHO_VALE`×`ALTO_VALE`: el tique blanco sobre el negro del panel de reserva, con la
- * franja azul de arriba (Maki, «Moi's Kim Do» y «Vale por una clase gratis»), el corte y las cuatro filas (el horario
- * parte en hasta tres líneas, alineadas a la derecha).
+ * franja azul de arriba (Maki, «Moi's Kim Do» y «Vale por una clase gratis»), el corte, las filas (el horario parte en
+ * hasta tres líneas, alineadas a la derecha), la nota y el pie de la aceptación. Para un menor, «Para» pasa a
+ * «Reserva» y «Participante» va justo debajo. Para que todo quepa, la franja azul cede alto (de 452 a 340 px).
  * Sin `maki` (no cargó) se dibuja igual, solo con el círculo blanco.
  */
 export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, maki: CanvasImageSource | null): void {
@@ -199,35 +256,59 @@ export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, mak
   const x = 72;
   const w = W - 2 * x;
   const radio = 28;
-  const alturaFranja = 452;
   const izquierda = x + 56;
   const derecha = x + w - 56;
-  const altoFila = 104;
   const altoLineaNota = 52;
   const cuerpoHorario = 40;
   const altoLineaHorario = 50;
+  // El pie de la aceptación: gris secundario, más pequeño, bajo un separador.
+  const cuerpoPie = 30;
+  const altoLineaPie = 42;
+  const sobrePie = 28;
+  const bajoSeparadorPie = 24;
   ctx.font = CUERPO(400, 36);
   const lineasNota = partirEnLineas(TEXTO_NOTA_VALE, derecha - izquierda, (t) => ctx.measureText(t).width);
+  ctx.font = CUERPO(500, cuerpoPie);
+  const lineasPie = datos.pie ? partirEnLineas(datos.pie, derecha - izquierda, (t) => ctx.measureText(t).width) : [];
 
   // Las filas etiqueta–valor; el horario puede llevar varias líneas y su fila crece con ellas.
   const filas: Array<{ etiqueta: string; lineas: string[] | null; valor: string; alto: number }> = [
-    { etiqueta: 'Para', lineas: null, valor: datos.nombre, alto: altoFila },
-    { etiqueta: 'Clase', lineas: null, valor: datos.clase, alto: altoFila },
-    { etiqueta: 'Pedido el', lineas: null, valor: datos.fecha, alto: altoFila },
+    { etiqueta: datos.participante ? 'Reserva' : 'Para', lineas: null, valor: datos.nombre, alto: 0 },
   ];
+  if (datos.participante) {
+    filas.push({ etiqueta: 'Participante', lineas: null, valor: datos.participante, alto: 0 });
+  }
+  filas.push({ etiqueta: 'Clase', lineas: null, valor: datos.clase, alto: 0 });
   ctx.font = CUERPO(500, 38);
   const anchoHorario = derecha - izquierda - ctx.measureText('Horario').width - 40;
   ctx.font = CUERPO(700, cuerpoHorario);
   const lineasHorario = partirHorario(datos.horario, anchoHorario, (t) => ctx.measureText(t).width);
-  filas.splice(2, 0, {
-    etiqueta: 'Horario',
-    lineas: lineasHorario,
-    valor: datos.horario,
-    alto: Math.max(altoFila, 54 + lineasHorario.length * altoLineaHorario),
-  });
-  const altoFilas = filas.reduce((suma, fila) => suma + fila.alto, 0);
-  const h = alturaFranja + 48 + altoFilas + 40 + lineasNota.length * altoLineaNota + 64;
-  const y = Math.max(56, Math.round((H - h) / 2) + 8);
+  filas.push({ etiqueta: 'Horario', lineas: lineasHorario, valor: datos.horario, alto: 0 });
+  filas.push({ etiqueta: 'Pedido el', lineas: null, valor: datos.fecha, alto: 0 });
+
+  // Alto de cada fila (104 px; el horario crece con sus líneas) y lo que ocupa el tique bajo la franja azul.
+  const altoPie = lineasPie.length ? sobrePie + 2 + bajoSeparadorPie + lineasPie.length * altoLineaPie : 0;
+  const altoBajoFranja = (altoFila: number) => {
+    for (const fila of filas) {
+      fila.alto = fila.lineas ? Math.max(altoFila, altoFila - 50 + fila.lineas.length * altoLineaHorario) : altoFila;
+    }
+    const altoFilas = filas.reduce((suma, fila) => suma + fila.alto, 0);
+    return 48 + altoFilas + 40 + lineasNota.length * altoLineaNota + altoPie + 56;
+  };
+  // Para que el tique quepa con 40 px de margen, cede primero la franja azul (de 452 a 340) y, si aún no cabe (menor,
+  // horario de tres líneas y pie), las filas (de 104 a 84).
+  const margen = 40;
+  const franjaMinima = 340;
+  let altoFila = 104;
+  let resto = altoBajoFranja(altoFila);
+  while (altoFila > 84 && franjaMinima + resto > H - 2 * margen) {
+    altoFila -= 2;
+    resto = altoBajoFranja(altoFila);
+  }
+  const alturaFranja = Math.max(franjaMinima, Math.min(452, H - 2 * margen - resto));
+  const h = alturaFranja + resto;
+  // Centrado (8 px por debajo, por la franja de colores de arriba) sin salirse del margen por ningún lado.
+  const y = Math.max(margen, Math.min(H - margen - h, Math.round((H - h) / 2) + 8));
   const corte = y + alturaFranja;
 
   ctx.save();
@@ -239,8 +320,8 @@ export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, mak
   ctx.fillRect(x, y, w, alturaFranja);
   ctx.restore();
 
-  // Maki en su círculo blanco.
-  const diametro = 248;
+  // Maki en su círculo blanco (más pequeño si la franja cede alto).
+  const diametro = Math.min(248, alturaFranja - 96);
   const cx = izquierda + diametro / 2;
   const cy = y + alturaFranja / 2;
   ctx.fillStyle = '#fff';
@@ -344,6 +425,20 @@ export function dibujarVale(ctx: CanvasRenderingContext2D, datos: DatosVale, mak
   for (const linea of lineasNota) {
     ctx.fillText(linea, izquierda, yNota);
     yNota += altoLineaNota;
+  }
+
+  // El pie de la aceptación, bajo un separador.
+  if (lineasPie.length) {
+    const ySeparador = yNota - (altoLineaNota - 36) + sobrePie;
+    ctx.fillStyle = SEPARADOR;
+    ctx.fillRect(izquierda, ySeparador, derecha - izquierda, 2);
+    ctx.fillStyle = SECUNDARIO;
+    ctx.font = CUERPO(500, cuerpoPie);
+    let yPie = ySeparador + 2 + bajoSeparadorPie;
+    for (const linea of lineasPie) {
+      ctx.fillText(linea, izquierda, yPie);
+      yPie += altoLineaPie;
+    }
   }
 }
 

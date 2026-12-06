@@ -9,14 +9,22 @@ import {
   RUTA_MAKI_VALE,
   TEXTO_NOTA_VALE,
   formatearFechaVale,
+  formatearPieVale,
   horarioVale,
   nombreClaseVale,
 } from '../vale-clase-gratis';
 import { GeneradorValeService } from './generador-vale.service';
 
+/** Número y hora de la aceptación de responsabilidad que devuelve el servidor. */
+export interface AceptacionVale {
+  numero: number;
+  fecha: Date;
+}
+
 /**
- * El vale «por una clase gratis» que aparece al pedir la clase de prueba, con su botón «Descargar vale» (PNG). El
- * nombre solo vive aquí, en memoria: no se guarda ni se registra en ningún sitio. El horario sale de los turnos que ya
+ * El vale «por una clase gratis» que aparece al pedir la clase de prueba, con su botón «Descargar vale» (PNG). Para un
+ * menor lleva «Reserva» (quien reserva) y «Participante» (su hijo o hija); con número de aceptación, el pie
+ * «Responsabilidad aceptada por …». Los nombres solo viven aquí, en memoria: no se guardan ni se registran en ningún sitio. El horario sale de los turnos que ya
  * carga la home (`EscaparateGruposService` los comparte); si no hay o no llegan, el vale remite a la web.
  */
 @Component({
@@ -31,20 +39,30 @@ export class EscaparateValeComponent {
   private readonly grupos = inject(EscaparateGruposService);
 
   readonly nombre = input.required<string>();
+  /** El hijo o hija que viene a probar; `null` si la clase es para quien reserva. */
+  readonly participante = input<string | null>(null);
   readonly clase = input.required<ClaseEscaparate>();
+  /** «Pedido el». */
   readonly fecha = input.required<Date>();
+  /** Sin ella (el servidor no dio número) el vale va sin pie. */
+  readonly aceptacion = input<AceptacionVale | null>(null);
 
   protected readonly rutaMaki = RUTA_MAKI_VALE;
   protected readonly nota = TEXTO_NOTA_VALE;
 
   private readonly horarios = signal<Record<FilaGrupo, HorarioFila | null> | null>(null);
 
-  protected readonly datos = computed<DatosVale>(() => ({
-    nombre: this.nombre(),
-    clase: nombreClaseVale(this.clase()),
-    horario: horarioVale(this.clase(), this.horarios()),
-    fecha: formatearFechaVale(this.fecha()),
-  }));
+  protected readonly datos = computed<DatosVale>(() => {
+    const aceptacion = this.aceptacion();
+    return {
+      nombre: this.nombre(),
+      participante: this.participante() || null,
+      clase: nombreClaseVale(this.clase()),
+      horario: horarioVale(this.clase(), this.horarios()),
+      fecha: formatearFechaVale(this.fecha()),
+      pie: aceptacion ? formatearPieVale(this.nombre(), aceptacion.numero, aceptacion.fecha) : null,
+    };
+  });
 
   protected readonly creando = signal(false);
   protected readonly fallo = signal(false);

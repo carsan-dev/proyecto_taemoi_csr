@@ -39,7 +39,8 @@ export const TEXTOS_LEGALES: readonly TextoLegal[] = [
       { id: 'pr-7', titulo: '7. Plazos de conservación' },
       { id: 'pr-8', titulo: '8. Derechos' },
       { id: 'pr-9', titulo: '9. Información adicional sobre Google Analytics 4' },
-      { id: 'pr-10', titulo: '10. Contacto' },
+      { id: 'pr-clase-prueba', titulo: '10. Clase de prueba' },
+      { id: 'pr-10', titulo: '11. Contacto' },
     ],
   },
   {

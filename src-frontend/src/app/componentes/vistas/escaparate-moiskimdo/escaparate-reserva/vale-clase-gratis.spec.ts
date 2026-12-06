@@ -5,7 +5,9 @@ import {
   dibujarVale,
   TEXTO_NOTA_VALE,
   TEXTO_SIN_HORARIO,
+  DatosVale,
   formatearFechaVale,
+  formatearPieVale,
   horarioVale,
   nombreClaseVale,
   partirEnLineas,
@@ -14,12 +16,36 @@ import {
 
 describe('vale-clase-gratis', () => {
   describe('formatearFechaVale', () => {
-    it('escribe la fecha local en español, con el día sin cero delante', () => {
-      expect(formatearFechaVale(new Date(2026, 11, 4))).toBe('4 de diciembre de 2026');
-      expect(formatearFechaVale(new Date(2027, 0, 1))).toBe('1 de enero de 2027');
-      expect(formatearFechaVale(new Date(2026, 11, 31, 23, 59))).toBe('31 de diciembre de 2026');
-      expect(formatearFechaVale(new Date(2028, 1, 29))).toBe('29 de febrero de 2028');
-      expect(formatearFechaVale(new Date(2026, 8, 15))).toBe('15 de septiembre de 2026');
+    it('escribe la fecha de Madrid en español, con el día sin cero delante', () => {
+      expect(formatearFechaVale(new Date('2026-12-04T12:00:00+01:00'))).toBe('4 de diciembre de 2026');
+      expect(formatearFechaVale(new Date('2027-01-01T00:10:00+01:00'))).toBe('1 de enero de 2027');
+      expect(formatearFechaVale(new Date('2028-02-29T09:00:00+01:00'))).toBe('29 de febrero de 2028');
+      expect(formatearFechaVale(new Date('2026-09-15T18:00:00+02:00'))).toBe('15 de septiembre de 2026');
+    });
+
+    it('usa el día de Madrid aunque en UTC aún sea el anterior', () => {
+      // 23:30 UTC del 31 es ya la 00:30 del 1 de enero en Madrid (invierno, UTC+1).
+      expect(formatearFechaVale(new Date('2026-12-31T23:30:00Z'))).toBe('1 de enero de 2027');
+      // 22:30 UTC del 30 de junio es la 00:30 del 1 de julio en Madrid (verano, UTC+2).
+      expect(formatearFechaVale(new Date('2026-06-30T22:30:00Z'))).toBe('1 de julio de 2026');
+    });
+  });
+
+  describe('formatearPieVale', () => {
+    it('nombra a quien aceptó, con fecha y hora de Madrid y el número con 4 cifras', () => {
+      expect(formatearPieVale('Ana Pérez', 7, new Date('2026-12-07T10:30:00+01:00'))).toBe(
+        'Responsabilidad aceptada por Ana Pérez el 07/12/2026 a las 10:30 ·\u00a0N.º\u00a00007',
+      );
+    });
+
+    it('«N.º 0001» va unido con espacios no separables; números largos no se recortan', () => {
+      const pie = formatearPieVale('Ana', 12345, new Date('2026-07-01T07:05:00Z'));
+      expect(pie).toBe('Responsabilidad aceptada por Ana el 01/07/2026 a las 09:05 ·\u00a0N.º\u00a012345');
+      expect(pie).not.toContain('N.º 1');
+    });
+
+    it('la medianoche se escribe 00:xx', () => {
+      expect(formatearPieVale('Ana', 1, new Date('2026-12-06T23:05:00Z'))).toContain('el 07/12/2026 a las 00:05');
     });
   });
 
@@ -133,6 +159,10 @@ describe('vale-clase-gratis', () => {
     it('una palabra más larga que el ancho va sola en su línea', () => {
       expect(partirEnLineas('Supercalifragilístico sí', 100, medir)).toEqual(['Supercalifragilístico', 'sí']);
     });
+
+    it('no parte por un espacio no separable', () => {
+      expect(partirEnLineas('a las 10:30 ·\u00a0N.º\u00a00007', 140, medir)).toEqual(['a las 10:30', '·\u00a0N.º\u00a00007']);
+    });
   });
 
   describe('dibujarVale', () => {
@@ -146,7 +176,11 @@ describe('vale-clase-gratis', () => {
         escritos.push({ texto, x, y });
       });
       const horario = 'L y X 17:00–18:00 · M y J 18:00–19:00 · V 19:00–20:00 · S 10:00–11:00 · D 10:00–11:00';
-      dibujarVale(ctx, { nombre: 'Lucía', clase: 'Taekwondo', horario, fecha: '4 de diciembre de 2026' }, null);
+      dibujarVale(
+        ctx,
+        { nombre: 'Lucía', participante: null, clase: 'Taekwondo', horario, fecha: '4 de diciembre de 2026', pie: null },
+        null,
+      );
       const lineas = escritos.filter((e) => /\d\d:\d\d/.test(e.texto));
       expect(lineas.length).toBeGreaterThanOrEqual(2);
       expect(lineas.length).toBeLessThanOrEqual(3);
@@ -168,11 +202,13 @@ describe('vale-clase-gratis', () => {
         escritos.push(texto);
         original(texto, x, y);
       });
-      const datos = {
+      const datos: DatosVale = {
         nombre: 'Lucía',
+        participante: null,
         clase: 'Taekwondo infantil',
         horario: 'L y X 17:00–18:00 · M y J 18:00–19:00',
         fecha: '4 de diciembre de 2026',
+        pie: null,
       };
 
       expect(() => dibujarVale(ctx, datos, null)).not.toThrow();
@@ -185,8 +221,82 @@ describe('vale-clase-gratis', () => {
       expect(escritos).toContain('Horario');
       expect(escritos.some((t) => t.includes('17:00–18:00'))).toBeTrue();
       expect(escritos).toContain("Moi's Kim Do");
+      expect(escritos).not.toContain('Participante');
+      expect(escritos.some((t) => t.startsWith('Responsabilidad'))).toBeFalse();
       expect(ANCHO_VALE).toBe(1080);
       expect(ALTO_VALE).toBe(1350);
+    });
+
+    const dibujar = (datos: DatosVale) => {
+      const lienzo = document.createElement('canvas');
+      lienzo.width = ANCHO_VALE;
+      lienzo.height = ALTO_VALE;
+      const ctx = lienzo.getContext('2d')!;
+      const escritos: Array<{ texto: string; x: number; y: number }> = [];
+      const rectangulos: Array<{ x: number; y: number; w: number; h: number }> = [];
+      const texto = ctx.fillText.bind(ctx);
+      const rect = ctx.fillRect.bind(ctx);
+      spyOn(ctx, 'fillText').and.callFake((t: string, x: number, y: number) => {
+        escritos.push({ texto: t, x, y });
+        texto(t, x, y);
+      });
+      spyOn(ctx, 'fillRect').and.callFake((x: number, y: number, w: number, h: number) => {
+        rectangulos.push({ x, y, w, h });
+        rect(x, y, w, h);
+      });
+      dibujarVale(ctx, datos, null);
+      return { escritos, rectangulos };
+    };
+    const pie = formatearPieVale('Javier Ortega', 2, new Date('2026-12-06T22:50:00+01:00'));
+    const menor: DatosVale = {
+      nombre: 'Javier Ortega',
+      participante: 'Martina Ortega',
+      clase: 'Taekwondo infantil',
+      horario: 'M y J 17:30–18:30',
+      fecha: '6 de diciembre de 2026',
+      pie,
+    };
+
+    it('menor: «Reserva» (no «Para») y «Participante» justo debajo, antes de Clase, Horario y Pedido el', () => {
+      const { escritos } = dibujar(menor);
+      const etiquetas = escritos
+        .map((e) => e.texto)
+        .filter((t) => ['Para', 'Reserva', 'Participante', 'Clase', 'Horario', 'Pedido el'].includes(t));
+      expect(etiquetas).toEqual(['Reserva', 'Participante', 'Clase', 'Horario', 'Pedido el']);
+      expect(escritos.map((e) => e.texto)).toContain('Martina Ortega');
+    });
+
+    it('adulto: «Para», sin «Participante», con el pie', () => {
+      const { escritos } = dibujar({ ...menor, participante: null });
+      const textos = escritos.map((e) => e.texto);
+      expect(textos).toContain('Para');
+      expect(textos).not.toContain('Reserva');
+      expect(textos).not.toContain('Participante');
+      expect(textos.some((t) => t.startsWith('Responsabilidad aceptada por Javier Ortega'))).toBeTrue();
+    });
+
+    it('el pie va bajo la nota, sin partir «N.º 0002», y todo cabe con margen aun con un horario de tres líneas', () => {
+      const horario = 'L y X 17:00–18:00 · M y J 18:00–19:00 · V 19:00–20:00 · S 10:00–11:00 · D 10:00–11:00';
+      const { escritos, rectangulos } = dibujar({ ...menor, horario });
+      // La nota acaba en «compromiso.»; lo que se escribe después es el pie.
+      const finNota = escritos.map((e) => e.texto.endsWith('compromiso.')).lastIndexOf(true);
+      expect(finNota).toBeGreaterThan(0);
+      const lineasPie = escritos.slice(finNota + 1);
+      expect(lineasPie.map((e) => e.texto).join(' ')).toBe(pie);
+      expect(lineasPie.some((e) => e.texto.includes('N.º 0002'))).toBeTrue();
+      const ultimaPie = Math.max(...lineasPie.map((e) => e.y));
+      expect(Math.min(...lineasPie.map((e) => e.y))).toBeGreaterThan(escritos[finNota].y);
+      // Cada línea del pie (cuerpo 30) acaba antes del borde del tique y este 40 px antes del lienzo.
+      expect(ultimaPie + 30).toBeLessThanOrEqual(ALTO_VALE - 40);
+      // El tique blanco tampoco se sale.
+      const tique = rectangulos.find((r) => r.w === ANCHO_VALE - 144 && r.h > 900)!;
+      expect(tique).toBeDefined();
+      expect(tique.y + tique.h).toBeLessThanOrEqual(ALTO_VALE - 40);
+    });
+
+    it('sin pie (sin número), no se escribe ninguna línea de responsabilidad', () => {
+      const { escritos } = dibujar({ ...menor, pie: null });
+      expect(escritos.some((e) => e.texto.startsWith('Responsabilidad'))).toBeFalse();
     });
   });
 });
