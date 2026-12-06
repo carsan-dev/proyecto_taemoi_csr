@@ -134,7 +134,7 @@ export const PREGUNTAS_DISCIPLINA: Readonly<Record<ClaveDisciplina, readonly Pre
     {
       pregunta: '¿Qué se hace en una clase de acondicionamiento físico?',
       respuesta:
-        'Ejercicios con pesas y material de entrenamiento, lanzamientos de balón medicinal, planchas, flexiones y trabajo de suelo, en grupo y con el profesor corrigiendo la postura de cada uno.',
+        'Ejercicios con mancuernas, bandas elásticas, steps y cajones, planchas, flexiones y trabajo de suelo en colchoneta, en grupo y con el profesor corrigiendo la postura de cada uno.',
     },
     {
       pregunta: '¿Desde qué edad se puede venir?',

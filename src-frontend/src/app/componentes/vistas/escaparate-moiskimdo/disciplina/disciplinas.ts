@@ -467,15 +467,15 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
           'Trabajamos con el propio peso corporal y material funcional como mancuernas, bandas elásticas, steps, colchonetas y cajones.',
           'Entrenamientos variados, adaptados a cada nivel y supervisados por un entrenador, para mejorar progresivamente el rendimiento físico y la salud.',
         ],
-        claves: ['Fuerza y resistencia', 'Movilidad', 'Con pesas y material'],
+        claves: ['Fuerza y resistencia', 'Movilidad', 'Con material funcional'],
       },
       {
         titulo: 'Qué hacemos en clase',
         parrafos: [
-          'Ejercicios con pesas y material de entrenamiento, lanzamientos de balón medicinal, planchas, flexiones y trabajo de suelo, todo en grupo.',
+          'Ejercicios con mancuernas, bandas elásticas, steps y cajones, planchas, flexiones y trabajo de suelo en colchoneta, todo en grupo.',
           'Mientras entrenáis, el profesor pasa por cada uno y le corrige la postura.',
         ],
-        claves: ['Pesas y balón medicinal', 'Planchas y flexiones', 'Trabajo de suelo'],
+        claves: ['Mancuernas, bandas y cajones', 'Planchas y flexiones', 'Trabajo de suelo'],
       },
       {
         titulo: '¿Es para mí?',
