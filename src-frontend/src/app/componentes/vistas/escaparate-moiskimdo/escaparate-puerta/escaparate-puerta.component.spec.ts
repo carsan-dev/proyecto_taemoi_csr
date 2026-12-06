@@ -4,7 +4,16 @@ import { provideRouter } from '@angular/router';
 
 import { EscaparateIntroService } from '../escaparate-intro/escaparate-intro.service';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
-import { baseFachada, CONSULTA_MOVIL, fotograma, montarEscena, relativaABase } from './escaparate-puerta.animacion';
+import {
+  baseFachada,
+  cajaInterior,
+  CONSULTA_MOVIL,
+  ESCENAS,
+  fotograma,
+  montarEscena,
+  REDUCCION_INTERIOR,
+  relativaABase,
+} from './escaparate-puerta.animacion';
 import { EscaparatePuertaComponent } from './escaparate-puerta.component';
 
 const esperar = (ms = 60) => new Promise<void>((r) => setTimeout(r, ms));
@@ -351,12 +360,13 @@ describe('EscaparatePuertaComponent', () => {
     expect(capa(raiz, '.tatami').style.opacity).toBe('1');
     expect(capa(raiz, '.penumbra').style.opacity).toBe('0');
     expect(capa(raiz, '.destello').style.opacity).toBe('0');
-    // El tatami, donde lo pone la cámara (fotograma 1, sin balanceo al estar parada).
+    // El tatami, donde lo pone la cámara (fotograma 1, sin balanceo al estar parada). Su caja es la foto reducida
+    // (REDUCCION_INTERIOR): la escala que se escribe es la de la cámara por esa reducción, y la esquina no cambia.
     const esperado = fotograma(montarEscena('escritorio', 1440, 900), 1).tatami;
     const pintado = leer(capa(raiz, '.tatami').style.transform);
     expect(pintado.x).toBeCloseTo(esperado.x, 1);
     expect(pintado.y).toBeCloseTo(esperado.y, 1);
-    expect(pintado.escala).toBeCloseTo(esperado.escala, 4);
+    expect(pintado.escala).toBeCloseTo(esperado.escala * REDUCCION_INTERIOR.escritorio.tatami, 4);
     expect(capa(raiz, '.texto-b').style.opacity).toBe('1');
     expect(capa(raiz, '.texto-b').style.transform).toBe('scale(1)');
     for (const selector of CAPAS_PINTADAS) {
@@ -378,6 +388,41 @@ describe('EscaparatePuertaComponent', () => {
     expect(capa(raiz, '.umbral').style.opacity).toBe('1');
     expect(capa(raiz, '.tatami').style.opacity).toBe('1');
     expect(capa(raiz, '.penumbra').style.opacity).toBe('0.8');
+    fixture.destroy();
+  });
+
+  it('el umbral y el tatami tienen la caja de su foto reducida y en pantalla quedan donde y como los pone la cámara', async () => {
+    // Las cajas las pone la hoja de estilos con la consulta real del navegador de las pruebas: se usa ese encuadre.
+    const encuadre = innerWidth <= 767 || innerHeight >= innerWidth ? 'movil' : 'escritorio';
+    movil = encuadre === 'movil';
+    const { fixture, componente, raiz } = montarMedido(1440, 900);
+    await conInterior(fixture, raiz);
+    const reloj = relojSimulado();
+    let vistos = 0;
+    for (const p of [0, 0.5, 0.82]) {
+      componente.pintar(p);
+      reloj.hastaAsentarse();
+      const f = fotograma(montarEscena(encuadre, 1440, 900), p);
+      const camara = capa(raiz, '.camara').getBoundingClientRect();
+      for (const plano of ['umbral', 'tatami'] as const) {
+        const el = capa(raiz, `.${plano}`);
+        const [ancho, alto] = cajaInterior(ESCENAS[encuadre][plano], REDUCCION_INTERIOR[encuadre][plano]);
+        expect(el.offsetWidth).withContext(`${plano}: ancho de la caja`).toBe(ancho);
+        expect(el.offsetHeight).withContext(`${plano}: alto de la caja`).toBe(alto);
+        if (!f[plano].visible) {
+          continue;
+        }
+        vistos++;
+        // En pantalla, el fichero entero a la escala de la cámara y con su esquina donde ella dice.
+        const [anchoFoto, altoFoto] = cajaInterior(ESCENAS[encuadre][plano], 1);
+        const r = el.getBoundingClientRect();
+        expect(r.width).withContext(`${plano} en ${p}`).toBeCloseTo(anchoFoto * f[plano].escala, 0);
+        expect(r.height).withContext(`${plano} en ${p}`).toBeCloseTo(altoFoto * f[plano].escala, 0);
+        expect(r.left - camara.left).withContext(`${plano} en ${p}`).toBeCloseTo(f[plano].x, 0);
+        expect(r.top - camara.top).withContext(`${plano} en ${p}`).toBeCloseTo(f[plano].y, 0);
+      }
+    }
+    expect(vistos).toBeGreaterThan(2);
     fixture.destroy();
   });
 
@@ -496,7 +541,7 @@ describe('EscaparatePuertaComponent', () => {
     componente.pintar(0.5);
     const esperado = fotograma(montarEscena('movil', 390, 844), 0.5).umbral;
     const enMovil = leer(capa(raiz, '.umbral').style.transform);
-    expect(enMovil.escala).toBeCloseTo(esperado.escala, 4);
+    expect(enMovil.escala).toBeCloseTo(esperado.escala * REDUCCION_INTERIOR.movil.umbral, 4);
     expect(enMovil.x).toBeCloseTo(esperado.x, 1);
     movil = false;
     componente.pintar(0.5);
@@ -524,7 +569,7 @@ describe('EscaparatePuertaComponent', () => {
         const el = capa(raiz, `.${plano}`);
         expect(el.querySelector('img')).withContext(plano).not.toBeNull();
         const t = leer(el.style.transform);
-        expect(t.escala).withContext(plano).toBeCloseTo(f0[plano].escala, 4);
+        expect(t.escala).withContext(plano).toBeCloseTo(f0[plano].escala * REDUCCION_INTERIOR.escritorio[plano], 4);
         expect(t.x).withContext(plano).toBeCloseTo(f0[plano].x, 1);
         expect(t.y).withContext(plano).toBeCloseTo(f0[plano].y, 1);
         expect(el.style.opacity).withContext(plano).toBe('1');
