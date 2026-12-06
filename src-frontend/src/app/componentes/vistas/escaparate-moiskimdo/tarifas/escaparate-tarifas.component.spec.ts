@@ -43,7 +43,7 @@ describe('EscaparateTarifasComponent', () => {
   it('Acondicionamiento físico: las cuatro cifras exactas en su línea de rasgos, en negrita', () => {
     const fila = todos('.precio-fila').at(-1)!;
     expect(texto(fila.querySelector('.rasgos'))).toBe(
-      'Desde 20 € si ya entrenas taekwondo, kickboxing o defensa personal femenina: 20 € un día por semana y 30 € dos. Solo esta clase: 25 € y 40 €.',
+      'Si ya entrenas taekwondo, kickboxing o defensa personal femenina: 20 € un día por semana y 30 € dos días. Si solo vienes a acondicionamiento: 25 € un día por semana y 40 € dos días.',
     );
     expect(Array.from(fila.querySelectorAll('.rasgos b')).map(texto)).toEqual(['20 €', '30 €', '25 €', '40 €']);
     // El resto, con sus rasgos de siempre.

@@ -20,9 +20,9 @@
             @if (cifrasDe(t); as c) {
               <!-- Con variantes (Acondicionamiento físico): las cuatro cifras, de tarifas.ts, en la línea de rasgos. -->
               <p class="rasgos">
-                Desde {{ c.yaUno }}&nbsp;€ si ya entrenas taekwondo, kickboxing o defensa personal femenina:
-                <b>{{ c.yaUno }}&nbsp;€</b> un día por semana y <b>{{ c.yaDos }}&nbsp;€</b> dos. Solo esta clase:
-                <b>{{ c.soloUno }}&nbsp;€</b> y <b>{{ c.soloDos }}&nbsp;€</b>.
+                Si ya entrenas taekwondo, kickboxing o defensa personal femenina: <b>{{ c.yaUno }}&nbsp;€</b> un día por semana y
+                <b>{{ c.yaDos }}&nbsp;€</b> dos días. Si solo vienes a acondicionamiento: <b>{{ c.soloUno }}&nbsp;€</b> un día por
+                semana y <b>{{ c.soloDos }}&nbsp;€</b> dos días.
               </p>
             } @else {
               <p class="rasgos">{{ t.rasgos }}</p>
