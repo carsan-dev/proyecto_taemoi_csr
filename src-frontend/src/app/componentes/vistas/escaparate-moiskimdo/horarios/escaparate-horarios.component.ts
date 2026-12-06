@@ -57,6 +57,9 @@ const NOTA_GRUPO: Readonly<Partial<Record<ClaveDeporte, string>>> = {
   acondicionamiento: 'Puedes venir un día o los dos',
 };
 
+/** Deportes que se apuntan por teléfono: sin preinscripción online ni, por tanto, lista de espera. */
+const SIN_PREINSCRIPCION_ONLINE: ReadonlySet<ClaveDeporte> = new Set<ClaveDeporte>(['acondicionamiento']);
+
 interface BloqueDeporte {
   readonly deporte: Deporte;
   /** Una fila por grupo (vista «Por clase»). */
@@ -270,9 +273,15 @@ export class EscaparateHorariosComponent {
     return g.nombre ?? NOTA_GRUPO[g.clave] ?? null;
   }
 
-  /** Solo los deportes con disciplina en la base tienen preinscripción online, y con ella lista de espera. */
+  /**
+   * Solo los deportes con disciplina en la base y preinscripción online tienen lista de espera. Acondicionamiento
+   * físico ya es disciplina, pero se apunta por teléfono.
+   */
   admiteEspera(turno: TurnoHorario): boolean {
-    return disciplinaDeEtiquetaHorario(deporte(turno.clave).etiquetaHorario) !== null;
+    return (
+      !SIN_PREINSCRIPCION_ONLINE.has(turno.clave) &&
+      disciplinaDeEtiquetaHorario(deporte(turno.clave).etiquetaHorario) !== null
+    );
   }
 
   /** Lista de espera de un turno completo: la preinscripción con su deporte y el turno, como la página de siempre. */
