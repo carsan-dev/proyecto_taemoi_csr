@@ -572,6 +572,24 @@ legend {
     // de horario fijo (Acondicionamiento) no la llevan y no reservan ese hueco: se estiran con las de su fila.
     min-height: calc(30px + 1.375rem + 1.5rem);
   }
+  // La columna es estrecha (con 6 días, ~150 px útiles): el aviso («Quedan pocas plazas») baja a una segunda línea en vez de
+  // salirse de la ficha. En una línea sigue siendo una cápsula; en dos, una pastilla de esquinas suaves, con el icono arriba.
+  #{$r} .estado {
+    max-width: 100%;
+  }
+  #{$r} .plaza {
+    white-space: normal;
+    max-width: 100%;
+    align-items: flex-start;
+    line-height: 1.25;
+    padding-block: 5px;
+    border-radius: 16px;
+    text-wrap: balance;
+    .icono {
+      flex: none;
+      margin-top: 0.15em;
+    }
+  }
   #{$r} .ficha-cuerpo:not(:has(.estado)) {
     min-height: calc(22px + 1.375rem);
   }
