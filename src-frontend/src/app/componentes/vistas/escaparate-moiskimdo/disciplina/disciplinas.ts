@@ -249,10 +249,10 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     tituloLargo: false,
     entrada: "Postura y movilidad. Clases guiadas para todos los niveles en Club Moi's Kim Do.",
     foto: {
-      src: MEDIA + 'pilates_suelo.webp',
-      alt: 'Clase de pilates: adultos haciendo ejercicios de suelo con soft balls en el tatami',
-      ancho: 1709,
-      alto: 919,
+      src: MEDIA + 'pilates_clase_suelo.webp',
+      alt: 'Alumna de pilates haciendo un ejercicio de movilidad sobre una toalla en el tatami, con otras alumnas al fondo de la sala',
+      ancho: 1200,
+      alto: 900,
       pie: 'Bienestar y equilibrio',
     },
     lineas: { pilates: 'Fuerza y espalda, a tu ritmo.' },
@@ -289,8 +289,21 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
         claves: ['A tu ritmo y según tus necesidades', 'Equipo empático y cercano', 'Objetivo: sentirte mejor'],
       },
     ],
-    // Sin tira: las fotos de la página vieja son de banco de imágenes; se pondrá cuando haya fotos reales.
-    fotos: [],
+    // Fotos reales de la clase (recortes de un fotograma de vídeo: pequeñas, solo para la tira).
+    fotos: [
+      {
+        src: MEDIA + 'pilates_alumna_toalla.webp',
+        alt: 'Alumna de pilates a cuatro patas sobre una toalla, con un bloque de yoga morado a su lado',
+        ancho: 440,
+        alto: 330,
+      },
+      {
+        src: MEDIA + 'pilates_clase_guiada.webp',
+        alt: 'El instructor guía una clase de pilates mientras varias alumnas hacen el ejercicio sobre sus esterillas',
+        ancho: 560,
+        alto: 420,
+      },
+    ],
     preguntas: PREGUNTAS_DISCIPLINA.pilates,
   },
   defensa: {
