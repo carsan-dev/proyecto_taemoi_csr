@@ -110,6 +110,7 @@ describe('EscaparateMoiskimdoComponent', () => {
       '/tarifas',
       '/contacto',
       '/login',
+      '/preinscripcion',
     ];
     const hrefs = (selector: string) =>
       Array.from(raiz.querySelectorAll(`app-escaparate-cabecera ${selector} a`)).map((a) => a.getAttribute('href'));
@@ -141,16 +142,34 @@ describe('EscaparateMoiskimdoComponent', () => {
     expect(raiz.querySelectorAll('form').length).toBe(1);
   });
 
-  it('bajo la tarjeta del formulario, la vía directa: «¿Ya nos conoces? Inscríbete directamente →»', async () => {
+  it('bajo la tarjeta del formulario, la vía directa: «¿Ya nos conoces?» y el botón de contorno «Inscríbete ya»', async () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
     const linea = raiz.querySelector<HTMLElement>('#reserva-formulario > .ya-conoces')!;
     expect(linea).not.toBeNull();
     expect(linea.previousElementSibling!.tagName).toBe('APP-ESCAPARATE-RESERVA-FORMULARIO');
-    expect(linea.textContent!.replace(/\s+/g, ' ').trim()).toBe('¿Ya nos conoces? Inscríbete directamente →');
+    expect(linea.textContent!.replace(/\s+/g, ' ').trim()).toBe('¿Ya nos conoces? Inscríbete ya');
     const enlace = linea.querySelector('a')!;
     expect(enlace.getAttribute('href')).toBe('/preinscripcion');
-    expect(enlace.querySelector('.flecha-t')!.getAttribute('aria-hidden')).toBe('true');
+    expect(enlace.classList).toContain('boton-gemelo');
     expect(enlace.classList).not.toContain('boton');
+  });
+
+  it('«Pide tu clase gratis» de la puerta lleva al lado su gemelo «Inscríbete ya»', async () => {
+    const raiz: HTMLElement = (await montar()).nativeElement;
+    const gemelo = raiz.querySelector<HTMLAnchorElement>('app-escaparate-puerta a.boton-gemelo')!;
+    expect(gemelo.textContent!.trim()).toBe('Inscríbete ya');
+    expect(gemelo.getAttribute('href')).toBe('/preinscripcion');
+  });
+
+  it('WhatsApp con el mensaje genérico: en la barra del móvil, en el botón flotante y en «Prefiero WhatsApp»', async () => {
+    const raiz: HTMLElement = (await montar()).nativeElement;
+    const esperado = `https://wa.me/34625752354?text=${encodeURIComponent(
+      "Hola, quiero información sobre las clases de Moi's Kim Do."
+    )}`;
+    expect(raiz.querySelector('app-escaparate-barra-reserva a.whatsapp')!.getAttribute('href')).toBe(esperado);
+    expect(raiz.querySelector('app-escaparate-barra-reserva a.inscribete')!.getAttribute('href')).toBe('/preinscripcion');
+    expect(raiz.querySelector('app-escaparate-whatsapp a')!.getAttribute('href')).toBe(esperado);
+    expect(raiz.querySelector('#reserva a.whatsapp')!.getAttribute('href')).toBe('https://wa.me/34625752354');
   });
 
   it('«Pide tu clase gratis», «Clase gratis» y la barra llevan al panel de reserva', async () => {

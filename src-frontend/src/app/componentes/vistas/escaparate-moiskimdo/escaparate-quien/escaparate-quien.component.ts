@@ -94,6 +94,22 @@ const NOTAS: readonly NotaClase[] = [
     maki: false,
     saberMas: '/defensa-personal-femenina',
   },
+  {
+    clase: 'acondicionamiento',
+    titulo: 'Acondicionamiento físico',
+    edad: 'todas las edades',
+    linea: 'Fuerza y movilidad, todos juntos y cada uno a su nivel.',
+    para: ['yo', 'peque'],
+    // La misma foto (y el mismo texto alternativo) que la página de Acondicionamiento físico; no el banner.
+    imagen: {
+      src: 'assets/media/acondicionamiento_1.webp',
+      alt: 'Alumnos haciendo planchas laterales con el brazo arriba mientras el profesor los corrige',
+      ancho: 720,
+      alto: 540,
+    },
+    maki: false,
+    saberMas: '/acondicionamiento-fisico',
+  },
 ];
 
 /** «¿Quién viene?»: filtro «Para mí» / «Para mi hijo o hija» sobre las notas clavadas de cada clase. */

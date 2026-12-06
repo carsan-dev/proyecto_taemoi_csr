@@ -29,6 +29,7 @@ import { EscaparateReservaService, PARAMETRO_CLASE, claseDeParametro } from './e
 import { FRAGMENTO_RESERVA } from './interior/escaparate-reserva-interior.service';
 import { marcarWeb } from './marca-web';
 import { EscaparateResenasComponent } from './escaparate-resenas/escaparate-resenas.component';
+import { EscaparateWhatsappComponent } from './whatsapp/escaparate-whatsapp.component';
 
 /**
  * La cabecera se vuelve sólida cuando el botón del héroe llega a esta distancia del borde superior: su alto (60 px) y un
@@ -60,6 +61,7 @@ const CABECERA_SOLIDA_CON_CTA_A = 60 + 12;
     EscaparateReservaComponent,
     EscaparatePieComponent,
     EscaparateBarraReservaComponent,
+    EscaparateWhatsappComponent,
   ],
   providers: [EscaparateReservaService],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,7 +78,10 @@ export class EscaparateMoiskimdoComponent {
 
   /** La puerta ya quedó atrás: cabecera sólida. */
   readonly puertaPasada = signal(false);
-  /** Barra fija del móvil: tras la puerta y mientras la reserva aún no se acerca. */
+  /**
+   * Barra fija del móvil: tras la puerta y mientras la reserva aún no se acerca. En escritorio, la misma regla decide el
+   * botón flotante de WhatsApp.
+   */
   readonly barraVisible = signal(false);
 
   private pendiente = false;

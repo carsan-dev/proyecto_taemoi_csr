@@ -5,6 +5,9 @@
   [conFoto]="true"
   [tituloLargo]="d.tituloLargo ? 'palabra' : ''"
   [enlacesCierre]="enlacesCierre"
+  [inscripcion]="d.preinscripcion"
+  [paramsInscripcion]="paramsInscripcion"
+  [mensajeWhatsApp]="mensajeWhatsApp"
 >
   <figure cabezaFoto class="foto foto-cabeza">
     <span class="chincheta" aria-hidden="true"></span>
@@ -163,19 +166,16 @@
         <a class="boton" [routerLink]="rutaReserva" [queryParams]="paramsReserva" [fragment]="fragmentoReserva"
           ><span class="rueda" data-rueda="Pide tu clase gratis"><span class="rueda-a">Pide tu clase gratis</span></span></a
         >
+        <!-- El gemelo secundario de «Pide tu clase gratis»: inscribirse ya o, sin preinscripción online, WhatsApp. -->
         @if (d.preinscripcion) {
+          <a class="boton-contorno" routerLink="/preinscripcion" [queryParams]="paramsInscripcion">Inscríbete ya</a>
           <a class="boton-contorno" routerLink="/horarios" [queryParams]="paramsHorarios">Ver horarios y plazas libres</a>
-          <!-- La misma línea secundaria que en la home, junto a la clase gratis. -->
-          <p class="ya-conoces">
-            ¿Ya nos conoces?
-            <a routerLink="/preinscripcion">Inscríbete directamente <span class="flecha-t" aria-hidden="true">→</span></a>
-          </p>
         } @else {
-          <!-- Sin preinscripción online: «Ver horarios» sin plazas que contar y, en vez de inscribirse, el teléfono. -->
+          <a class="boton-contorno" [href]="whatsapp" target="_blank" rel="noopener noreferrer"
+            ><svg escaparateIconoWhatsapp class="icono"></svg>Escríbenos por WhatsApp</a
+          >
+          <!-- Sin preinscripción online: «Ver horarios» sin plazas que contar. -->
           <a class="boton-contorno" routerLink="/horarios" [queryParams]="paramsHorarios">Ver horarios</a>
-          <p class="ya-conoces">
-            ¿Prefieres hablarlo? Llámanos al <a class="telefono" [href]="telefono.href">{{ telefono.texto }}</a>
-          </p>
         }
       </div>
     </div>

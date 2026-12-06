@@ -43,11 +43,8 @@
       <div>
         <h2 class="hoja-h2">Llama o escribe</h2>
         <div class="vias">
-          <a class="via whatsapp" href="https://wa.me/34625752354" target="_blank" rel="noopener noreferrer">
-            <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" />
-              <path d="M9 9.5c.3 2.3 2.2 4.2 4.5 4.5l1-1.2 2 .9-.4 1.6c-3.8.4-7.6-3.4-7.2-7.2l1.6-.4.9 2z" />
-            </svg>
+          <a class="via whatsapp" [href]="whatsapp" target="_blank" rel="noopener noreferrer">
+            <svg escaparateIconoWhatsapp class="icono"></svg>
             <span class="via-texto"><b>WhatsApp</b><small>625 752 354</small></span>
           </a>
           @for (tel of telefonos; track tel.href) {

@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
+import { disciplinaDeEtiquetaHorario } from '../../../../features/catalogo/legado-taemoi';
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { Deporte, deporte } from '../deportes/deportes';
 import { IconoDeporteComponent } from '../deportes/icono-deporte.component';
@@ -23,7 +24,8 @@ import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
 import { Tarifa, importeVariante, precioTexto, tarifaDe } from '../tarifas/tarifas';
-import { TELEFONOS } from '../contacto/datos-contacto';
+import { IconoWhatsappComponent } from '../whatsapp/icono-whatsapp.component';
+import { TELEFONOS, enlaceWhatsApp, mensajeWhatsAppDeporte } from '../contacto/datos-contacto';
 import { DISCIPLINAS, Disciplina, ORDEN_DISCIPLINAS, esClaveDisciplina } from './disciplinas';
 import { SemanaDeporte, semanaDeDisciplina } from './semana-disciplina';
 
@@ -61,7 +63,7 @@ interface OtraDisciplina {
 @Component({
   selector: 'app-escaparate-disciplina',
   standalone: true,
-  imports: [RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent, IconoDeporteComponent],
+  imports: [RouterLink, EscaparateInteriorComponent, EscaparateHojaComponent, IconoDeporteComponent, IconoWhatsappComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-disciplina.component.html',
   styleUrl: './escaparate-disciplina.component.scss',
@@ -88,6 +90,12 @@ export class EscaparateDisciplinaComponent {
   readonly paramsReserva: Record<string, string> | null;
   /** Horarios con este deporte ya marcado en la leyenda. */
   readonly paramsHorarios: Record<string, string>;
+  /** La preinscripción con este deporte ya elegido (`?deporte=`, el mismo de la lista de espera de Horarios). */
+  readonly paramsInscripcion: Record<string, string> | null;
+  /** Mensaje ya escrito de WhatsApp: «Hola, quiero información sobre <deporte>.». */
+  readonly mensajeWhatsApp: string;
+  /** WhatsApp con ese mensaje: el gemelo de «Pide tu clase gratis» cuando no hay preinscripción online. */
+  readonly whatsapp: string;
 
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
@@ -126,6 +134,10 @@ export class EscaparateDisciplinaComponent {
     });
     this.paramsReserva = this.d.claseReserva ? { [PARAMETRO_CLASE]: this.d.claseReserva } : null;
     this.paramsHorarios = { [PARAMETRO_DEPORTE]: this.principal.etiquetaHorario };
+    const codigo = disciplinaDeEtiquetaHorario(this.principal.etiquetaHorario);
+    this.paramsInscripcion = codigo ? { deporte: codigo } : null;
+    this.mensajeWhatsApp = mensajeWhatsAppDeporte(this.principal.nombre);
+    this.whatsapp = enlaceWhatsApp(this.mensajeWhatsApp);
     this.cargar();
   }
 

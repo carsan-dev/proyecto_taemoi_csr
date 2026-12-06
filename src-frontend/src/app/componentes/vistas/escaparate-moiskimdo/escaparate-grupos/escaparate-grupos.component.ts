@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { EscaparateGruposService } from './escaparate-grupos.service';
 import { FilaGrupo, HorarioFila, horariosPorFila } from './horarios-grupos';
+import { precioTexto, tarifaDe } from '../tarifas/tarifas';
 
 interface FilaPlantilla {
   clave: FilaGrupo;
@@ -13,7 +14,7 @@ interface FilaPlantilla {
 }
 
 /**
- * «¿Qué grupo te encaja?»: cinco filas con los días y horas reales de `/api/turnos/dto`. Mientras carga deja el hueco
+ * «¿Qué grupo te encaja?»: seis filas con los días y horas reales de `/api/turnos/dto`. Mientras carga deja el hueco
  * vacío; sin turnos asignados o con error de red muestra «Consulta el horario» (enlace a `/horarios`).
  */
 @Component({
@@ -34,6 +35,13 @@ export class EscaparateGruposComponent {
     { clave: 'kick', nombre: 'Kickboxing Light', detalle: 'desde 12 años', precio: '32 €/mes' },
     { clave: 'pilates', nombre: 'Pilates Balance', detalle: 'personas adultas', precio: 'desde 30 €/mes' },
     { clave: 'dpf', nombre: 'Defensa personal femenina', detalle: 'adultas', precio: '25 €/mes' },
+    // Sin grupo en la base, su horario fijo llega por `horariosPorFila`; el precio, de `tarifas.ts`.
+    {
+      clave: 'acondicionamiento',
+      nombre: 'Acondicionamiento físico',
+      detalle: 'todas las edades',
+      precio: precioTexto(tarifaDe('acondicionamiento')),
+    },
   ];
 
   /** `cargando` hasta que responde la API; `listo` con los horarios (o vacíos); `error` si falla la red. */

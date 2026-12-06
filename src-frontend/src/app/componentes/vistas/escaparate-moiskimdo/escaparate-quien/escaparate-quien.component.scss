@@ -101,6 +101,11 @@
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: 26px 20px;
   }
+  // Con seis notas, en escritorio dos filas de tres (cinco por fila dejaba la sexta sola debajo).
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 30px 28px;
+  }
 }
 .nota {
   position: relative;
@@ -136,6 +141,9 @@
   &:nth-child(5) {
     background: $amarillo;
     transform: rotate(-0.9deg);
+  }
+  &:nth-child(6) {
+    transform: rotate(0.8deg);
   }
   @media (min-width: $bp-tablet) {
     grid-template-columns: 1fr;

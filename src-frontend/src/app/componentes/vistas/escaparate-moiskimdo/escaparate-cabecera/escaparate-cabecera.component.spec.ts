@@ -76,7 +76,9 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(cabecera().classList).toContain('con-menu');
     const enlaces = Array.from(panel().querySelectorAll(':scope > a')).map((a) => a.textContent!.trim());
     expect(enlaces).toEqual(['Horarios', 'Tarifas', 'Contacto', 'Acceder']);
-    expect(panel().lastElementChild!.textContent!.trim()).toBe('Clase gratis');
+    const acciones = panel().lastElementChild!;
+    expect(acciones.querySelector('button.boton')!.textContent!.trim()).toBe('Clase gratis');
+    expect(acciones.querySelector('a.boton-gemelo')!.textContent!.trim()).toBe('Inscríbete');
 
     botonMenu().click();
     fixture.detectChanges();
@@ -143,6 +145,19 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     expect(recogiendose()).toBeTrue();
   });
 
+  it('«Inscríbete» del panel, justo antes de «Clase gratis», lleva a la preinscripción y cierra', () => {
+    botonMenu().click();
+    fixture.detectChanges();
+    const inscribete = panel().querySelector<HTMLAnchorElement>('a.boton-gemelo')!;
+    expect(inscribete.textContent!.trim()).toBe('Inscríbete');
+    expect(inscribete.getAttribute('href')).toBe('/preinscripcion');
+    expect(inscribete.nextElementSibling!.matches('button.boton')).toBeTrue();
+    inscribete.click();
+    fixture.detectChanges();
+    expect(recogiendose()).toBeTrue();
+    expect(irAReserva).not.toHaveBeenCalled();
+  });
+
   it('«Clase gratis» del panel va a la reserva y cierra', () => {
     botonMenu().click();
     fixture.detectChanges();
@@ -175,6 +190,14 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
       expect(escudo().getAttribute('alt')).toBe('');
       expect(marca().textContent!.trim()).toBe("Moi's Kim Do");
     });
+  });
+
+  it('escritorio: «Inscríbete» (contorno) va justo antes de «Clase gratis» (relleno) y lleva a la preinscripción', () => {
+    const inscribete = el().querySelector<HTMLAnchorElement>('.menu a.boton-gemelo')!;
+    expect(inscribete.textContent!.trim()).toBe('Inscríbete');
+    expect(inscribete.getAttribute('href')).toBe('/preinscripcion');
+    expect(inscribete.classList).not.toContain('boton');
+    expect(inscribete.nextElementSibling!.matches('button.boton')).toBeTrue();
   });
 
   it('«Clase gratis» de escritorio también va a la reserva', () => {

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { enlaceWhatsApp } from '../contacto/datos-contacto';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { AlVerDirective } from '../texto-animado/al-ver';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
@@ -29,6 +30,9 @@ import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formu
 export class EscaparateReservaComponent {
   private readonly reserva = inject(EscaparateReservaService);
   private readonly ancla = viewChild.required<ElementRef<HTMLElement>>('ancla');
+
+  /** «Prefiero WhatsApp»: el número de la escuela, sin mensaje (como siempre). */
+  readonly whatsapp = enlaceWhatsApp();
 
   constructor() {
     afterNextRender(() => this.reserva.registrarAncla(this.ancla().nativeElement));

@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import {
@@ -81,6 +82,7 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
 @Component({
   selector: 'app-escaparate-puerta',
   standalone: true,
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-puerta.component.html',
   styleUrl: './escaparate-puerta.component.scss',

@@ -6,6 +6,7 @@
 
 @include base;
 @include boton;
+@include boton-gemelo;
 @include sin-movimiento;
 @include rueda;
 
@@ -251,7 +252,21 @@ $salida-suave: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 .entrada-cta {
+  // «Pide tu clase gratis» y su gemelo «Inscríbete ya»: en el móvil, uno sobre otro y del mismo ancho (lado a lado no
+  // caben a 320 px); el titular sube lo que ocupa el segundo botón para que no lo pise.
+  display: grid;
+  gap: 10px;
+  min-width: 240px;
   animation: entrar 500ms $salida-suave 300ms both;
+  @media (min-width: $bp-tablet) {
+    display: flex;
+    min-width: 0;
+  }
+}
+@media (max-width: ($bp-tablet - 0.02px)) {
+  .texto {
+    bottom: 212px;
+  }
 }
 .aviso {
   margin-top: 10px;

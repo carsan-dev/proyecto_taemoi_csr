@@ -14,14 +14,19 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 
 import { MailService } from '../../../../servicios/contacto/mail.service';
-import { CORREO_ESCUELA, DIRECCION, MAPA_ESCUELA, NOMBRE_ESCUELA, TELEFONOS } from './datos-contacto';
+import {
+  CORREO_ESCUELA,
+  DIRECCION,
+  MAPA_ESCUELA,
+  NOMBRE_ESCUELA,
+  TELEFONOS,
+  enlaceWhatsApp,
+} from './datos-contacto';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { EscaparateBotonAvionComponent } from '../formularios/escaparate-boton-avion.component';
-
-/** Número de WhatsApp de la escuela, en formato internacional sin «+» (el de la página de siempre). */
-export const WHATSAPP_ESCUELA = '34625752354';
+import { IconoWhatsappComponent } from '../whatsapp/icono-whatsapp.component';
 
 /** Deportes del formulario: el valor viaja tal cual en el mensaje; la etiqueta es la que se ve. */
 export const DEPORTES_CONTACTO: readonly { valor: string; etiqueta: string }[] = [
@@ -54,6 +59,7 @@ const ORDEN: readonly Campo[] = ['nombre', 'apellidos', 'email', 'asunto', 'depo
     EscaparateInteriorComponent,
     EscaparateHojaComponent,
     EscaparateBotonAvionComponent,
+    IconoWhatsappComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escaparate-contacto.component.html',
@@ -72,6 +78,7 @@ export class EscaparateContactoComponent {
   readonly direccion = DIRECCION;
   readonly mapa = MAPA_ESCUELA;
   readonly telefonos = TELEFONOS;
+  readonly whatsapp = enlaceWhatsApp();
   readonly correo = CORREO_ESCUELA;
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
@@ -154,7 +161,7 @@ export class EscaparateContactoComponent {
     const texto =
       `Nombre completo: ${nombre} ${apellidos}\nCorreo electrónico: ${email}\nAsunto: ${asunto}\n` +
       `Deportes de interes: ${textoDeportes(deportes)}\nCuerpo del mensaje: ${mensaje}`;
-    window.open(`https://wa.me/${WHATSAPP_ESCUELA}?text=${encodeURIComponent(texto)}`, '_blank');
+    window.open(enlaceWhatsApp(texto), '_blank');
   }
 
   /** Con errores, los enseña todos y lleva el foco al primero. */

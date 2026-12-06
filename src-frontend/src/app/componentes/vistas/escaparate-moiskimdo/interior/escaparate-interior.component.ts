@@ -12,13 +12,15 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { MENSAJE_WHATSAPP_GENERICO, enlaceWhatsApp } from '../contacto/datos-contacto';
 import { EscaparateBarraReservaComponent } from '../escaparate-barra-reserva/escaparate-barra-reserva.component';
 import { EscaparateCabeceraComponent } from '../escaparate-cabecera/escaparate-cabecera.component';
 import { EscaparatePieComponent } from '../escaparate-pie/escaparate-pie.component';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { AlVerDirective } from '../texto-animado/al-ver';
 import { marcarWeb } from '../marca-web';
-import { EnlaceCierre, EscaparateCierreComponent } from './escaparate-cierre.component';
+import { EscaparateWhatsappComponent } from '../whatsapp/escaparate-whatsapp.component';
+import { EnlaceCierre, EscaparateCierreComponent, GemeloCierre } from './escaparate-cierre.component';
 import { EscaparateReservaInteriorService } from './escaparate-reserva-interior.service';
 
 /** Hojas que se cuelgan al llegar a la página (boceto «fase2-movimiento», pieza 1): el resto aparece sin más. */
@@ -27,7 +29,7 @@ export const HOJAS_QUE_SE_CUELGAN = 3;
 /**
  * Marco común de las páginas interiores de la web de Moiskimdo (Horarios, Tarifas, Contacto): la cabecera de la home
  * en estado sólido, el título sobre el tablón azul, el contenido (hojas clavadas) proyectado, el cierre con la clase
- * gratis, el pie y la barra fija del móvil.
+ * gratis, el pie, la barra fija del móvil y, en escritorio, el botón flotante de WhatsApp.
  *
  * ```html
  * <app-escaparate-interior titulo="Horarios" entrada="…" [enlacesCierre]="[{ texto: 'Ver tarifas →', ruta: '/tarifas' }]">
@@ -48,6 +50,7 @@ export const HOJAS_QUE_SE_CUELGAN = 3;
     EscaparateCierreComponent,
     EscaparatePieComponent,
     EscaparateBarraReservaComponent,
+    EscaparateWhatsappComponent,
     AlVerDirective,
   ],
   providers: [{ provide: EscaparateReservaService, useClass: EscaparateReservaInteriorService }],
@@ -84,6 +87,22 @@ export class EscaparateInteriorComponent {
   readonly barraReserva = input(true);
   /** Cierre con la clase gratis (los textos legales no lo llevan: tras el contenido va el pie). */
   readonly conCierre = input(true);
+  /**
+   * ¿Hay preinscripción online para lo que cuenta la página? Con ella, el gemelo de «Pide tu clase gratis» en el cierre
+   * es «Inscríbete ya» y la barra del móvil lleva «Inscríbete»; sin ella (Acondicionamiento físico), WhatsApp.
+   */
+  readonly inscripcion = input(true);
+  /** Gemelos en el cierre; la propia Preinscripción no lo lleva (no se enlaza a sí misma). */
+  readonly gemelos = input(true);
+  /** La preinscripción con el deporte de la página ya elegido (`?deporte=`); `null`, sin elegir. */
+  readonly paramsInscripcion = input<Record<string, string> | null>(null);
+  /** Mensaje ya escrito de WhatsApp (barra, botón flotante y gemelo del cierre). */
+  readonly mensajeWhatsApp = input(MENSAJE_WHATSAPP_GENERICO);
+
+  readonly whatsapp = computed(() => enlaceWhatsApp(this.mensajeWhatsApp()));
+  readonly gemeloCierre = computed<GemeloCierre>(() =>
+    !this.gemelos() ? null : this.inscripcion() ? 'inscribete' : 'whatsapp'
+  );
 
   /** Las palabras del h1, cada una en su máscara (el texto entero va en `aria-label`). */
   readonly palabrasTitulo = computed(() => this.titulo().trim().split(/\s+/).filter(Boolean));

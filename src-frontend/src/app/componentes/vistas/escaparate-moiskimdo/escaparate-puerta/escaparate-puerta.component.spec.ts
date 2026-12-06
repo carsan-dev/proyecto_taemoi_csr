@@ -1,5 +1,6 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { baseFachada, CONSULTA_MOVIL, fotograma, montarEscena, relativaABase } from './escaparate-puerta.animacion';
@@ -32,7 +33,7 @@ describe('EscaparatePuertaComponent', () => {
   function montar() {
     TestBed.configureTestingModule({
       imports: [EscaparatePuertaComponent],
-      providers: [EscaparateReservaService],
+      providers: [EscaparateReservaService, provideRouter([])],
     });
     const fixture = TestBed.createComponent(EscaparatePuertaComponent);
     fixture.detectChanges();
@@ -400,6 +401,15 @@ describe('EscaparatePuertaComponent', () => {
     spyOnProperty(puerta, 'offsetHeight').and.returnValue(1700);
     spyOnProperty(escenario, 'offsetHeight').and.returnValue(1000);
     expect(componente.progreso()).toBe(0.5);
+  });
+
+  it('junto a «Pide tu clase gratis» va su gemelo «Inscríbete ya» (contorno), que lleva a la preinscripción', () => {
+    const { raiz } = montar();
+    const primario = capa(raiz, '.entrada-cta .boton');
+    const gemelo = primario.nextElementSibling as HTMLAnchorElement;
+    expect(gemelo.matches('a.boton-gemelo')).toBeTrue();
+    expect(gemelo.textContent!.trim()).toBe('Inscríbete ya');
+    expect(gemelo.getAttribute('href')).toBe('/preinscripcion');
   });
 
   it('bordeSuperiorCta es el borde superior del botón del héroe', () => {

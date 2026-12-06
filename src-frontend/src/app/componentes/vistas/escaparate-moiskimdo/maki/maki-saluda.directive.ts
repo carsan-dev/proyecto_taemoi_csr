@@ -14,13 +14,14 @@ export const MS_SALUDO_MAKI = 240;
 })
 export class MakiSaludaDirective {
   private saludo?: Animation;
+  private readonly maki = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
-    const maki = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const maki = this.maki;
     const alEntrar = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') this.saludar(maki);
+      if (e.pointerType === 'mouse') this.saludar();
     };
-    const alTocar = () => this.saludar(maki);
+    const alTocar = () => this.saludar();
     // Fuera de la zona: solo se anima el elemento, sin detección de cambios.
     inject(NgZone).runOutsideAngular(() => {
       maki.addEventListener('pointerenter', alEntrar);
@@ -33,7 +34,9 @@ export class MakiSaludaDirective {
     });
   }
 
-  private saludar(maki: HTMLElement): void {
+  /** Saluda una vez (también desde fuera: al pasar el ratón o enfocar el enlace que Maki acompaña). */
+  saludar(): void {
+    const maki = this.maki;
     const reducido = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     if (reducido || this.saludo?.playState === 'running' || !maki.animate) return;
     this.saludo = maki.animate(

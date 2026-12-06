@@ -30,14 +30,14 @@
                 >Cómo llegar →</a
               >
             </p>
-            <a class="whatsapp" href="https://wa.me/34625752354" target="_blank" rel="noopener noreferrer">Prefiero WhatsApp</a>
+            <a class="whatsapp" [href]="whatsapp" target="_blank" rel="noopener noreferrer">Prefiero WhatsApp</a>
           </div>
           <div class="formulario" id="reserva-formulario">
             <app-escaparate-reserva-formulario />
-            <!-- La vía directa, secundaria, bajo el formulario: después de «Pedir mi clase gratis». -->
+            <!-- La vía directa, secundaria, bajo el formulario: después de «Pedir mi clase gratis», con botón de contorno. -->
             <p class="ya-conoces">
               ¿Ya nos conoces?
-              <a routerLink="/preinscripcion">Inscríbete directamente <span class="flecha-t" aria-hidden="true">→</span></a>
+              <a class="boton-gemelo" routerLink="/preinscripcion">Inscríbete ya</a>
             </p>
           </div>
         </div>

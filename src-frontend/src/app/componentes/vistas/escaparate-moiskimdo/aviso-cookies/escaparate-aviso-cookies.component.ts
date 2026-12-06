@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OutputEmitterRef, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 import { CLASE_WEB } from '../marca-web';
 import { MakiSaludaDirective } from '../maki/maki-saluda.directive';
 
@@ -78,7 +79,13 @@ export class EscaparateAvisoCookiesComponent {
 
   constructor() {
     yaHaSalido = true;
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.reloj));
+    // Mientras está montado, el botón flotante de WhatsApp (con su Maki) espera.
+    const servicio = inject(AvisoCookiesService);
+    servicio.marcarEnPantalla(true);
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.reloj);
+      servicio.marcarEnPantalla(false);
+    });
   }
 
   /** Avisa de la elección; en la web, después de salir (un segundo toque mientras sale no cuenta dos veces). */

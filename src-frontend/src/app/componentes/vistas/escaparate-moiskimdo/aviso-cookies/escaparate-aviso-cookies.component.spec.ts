@@ -3,6 +3,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { AvisoCookiesService } from '../../../../servicios/generales/aviso-cookies.service';
 import { CLASE_WEB } from '../marca-web';
 import { EscaparateAvisoCookiesComponent, MS_SALIDA_AVISO } from './escaparate-aviso-cookies.component';
 
@@ -106,5 +107,12 @@ describe('EscaparateAvisoCookiesComponent (aviso de cookies de la web de Moiskim
       expect(anfitrion().aceptados).toBe(1);
       expect(anfitrion().rechazos).withContext('el segundo toque no cuenta').toBe(0);
     }));
+  });
+
+  it('mientras está montado lo dice (el botón flotante de WhatsApp espera); al irse, deja de decirlo', async () => {
+    const servicio = TestBed.inject(AvisoCookiesService);
+    expect(servicio.enPantalla()).toBeTrue();
+    await harness.navigateByUrl('/politica-cookies');
+    expect(servicio.enPantalla()).toBeFalse();
   });
 });

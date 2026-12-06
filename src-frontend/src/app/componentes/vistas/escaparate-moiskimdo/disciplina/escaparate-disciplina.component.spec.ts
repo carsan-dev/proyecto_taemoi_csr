@@ -133,20 +133,32 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(enlace('Ver horarios y plazas libres').getAttribute('href')).toBe('/horarios?deporte=defensa');
     });
 
-    it('bajo los dos botones, la vía directa a la preinscripción, con peso de enlace', () => {
+    it('junto a «Pide tu clase gratis», su gemelo «Inscríbete ya» (contorno) con el deporte ya elegido', () => {
       crear('pilates');
       const hijos = Array.from(el().querySelector('.acciones')!.children);
-      expect(hijos.map(limpio)).toEqual([
-        'Pide tu clase gratis',
-        'Ver horarios y plazas libres',
-        '¿Ya nos conoces? Inscríbete directamente →',
-      ]);
-      const linea = hijos[2];
-      expect(linea.tagName).toBe('P');
-      expect(linea.classList).toContain('ya-conoces');
-      const a = linea.querySelector('a')!;
-      expect(a.getAttribute('href')).toBe('/preinscripcion');
-      expect(a.querySelector('.flecha-t')!.getAttribute('aria-hidden')).toBe('true');
+      expect(hijos.map(limpio)).toEqual(['Pide tu clase gratis', 'Inscríbete ya', 'Ver horarios y plazas libres']);
+      const gemelo = hijos[1] as HTMLAnchorElement;
+      expect(gemelo.classList).toContain('boton-contorno');
+      expect(gemelo.getAttribute('href')).toBe('/preinscripcion?deporte=PILATES');
+      expect(el().querySelector('.ya-conoces')).withContext('sin el enlace de texto de antes').toBeNull();
+    });
+
+    it('el cierre lleva el mismo gemelo «Inscríbete ya» con el deporte; la barra del móvil, «Inscríbete»', () => {
+      crear('kickboxing');
+      const gemelo = el().querySelector<HTMLAnchorElement>('app-escaparate-cierre .boton-gemelo')!;
+      expect(limpio(gemelo)).toBe('Inscríbete ya');
+      expect(gemelo.getAttribute('href')).toBe('/preinscripcion?deporte=KICKBOXING');
+      const barra = el().querySelector<HTMLAnchorElement>('app-escaparate-barra-reserva a.inscribete')!;
+      expect(barra.getAttribute('href')).toBe('/preinscripcion?deporte=KICKBOXING');
+    });
+
+    it('WhatsApp (barra y flotante) lleva ya escrito el mensaje de este deporte', () => {
+      crear('defensa');
+      const esperado = `https://wa.me/34625752354?text=${encodeURIComponent(
+        'Hola, quiero información sobre defensa personal femenina.'
+      )}`;
+      expect(el().querySelector('app-escaparate-barra-reserva a.whatsapp')!.getAttribute('href')).toBe(esperado);
+      expect(el().querySelector('app-escaparate-whatsapp a')!.getAttribute('href')).toBe(esperado);
     });
 
     it('el naranja solo en «Pide tu clase gratis»', () => {
@@ -261,15 +273,33 @@ describe('EscaparateDisciplinaComponent', () => {
         expect(texto('.col-cuanto > .nota-vistazo')).toBe('Sin permanencia. Ver tarifas');
       });
 
-      it('sin preinscripción online: «Pide tu clase gratis» con su clase, «Ver horarios» y el teléfono', () => {
+      it('sin preinscripción online: «Pide tu clase gratis» con su clase, su gemelo de WhatsApp y «Ver horarios»', () => {
         expect(enlace('Pide tu clase gratis').getAttribute('href')).toBe('/?clase=acondicionamiento#reserva');
         expect(enlace('Ver horarios').getAttribute('href')).toBe('/horarios?deporte=acondicionamiento');
         expect(todos('a').some((a) => limpio(a) === 'Ver horarios y plazas libres')).toBeFalse();
-        expect(texto('.ya-conoces')).toBe('¿Prefieres hablarlo? Llámanos al 625 752 354');
-        expect(el().querySelector('.ya-conoces a')!.getAttribute('href')).toBe('tel:+34625752354');
+        const hijos = Array.from(el().querySelector('.acciones')!.children);
+        expect(hijos.map(limpio)).toEqual(['Pide tu clase gratis', 'Escríbenos por WhatsApp', 'Ver horarios']);
+        const whatsapp = hijos[1] as HTMLAnchorElement;
+        expect(whatsapp.classList).toContain('boton-contorno');
+        expect(whatsapp.getAttribute('href')).toBe(
+          `https://wa.me/34625752354?text=${encodeURIComponent('Hola, quiero información sobre acondicionamiento físico.')}`
+        );
+        expect(whatsapp.getAttribute('target')).toBe('_blank');
+        expect(whatsapp.getAttribute('rel')).toBe('noopener noreferrer');
+        expect(el().querySelector('.ya-conoces')).withContext('sin la línea del teléfono').toBeNull();
         // El pie común lleva su «Preinscripción» general; la página no enlaza a la preinscripción, y nada con su deporte.
         expect(el().querySelector('app-escaparate-hoja a[href^="/preinscripcion"]')).toBeNull();
         expect(el().querySelector('a[href*="/preinscripcion?"]')).toBeNull();
+      });
+
+      it('el cierre lleva «Escríbenos por WhatsApp» y la barra del móvil, sin «Inscríbete», el icono de WhatsApp', () => {
+        const cierre = el().querySelector('app-escaparate-cierre')!;
+        expect(cierre.querySelector('a[href^="/preinscripcion"]')).toBeNull();
+        expect(limpio(cierre.querySelector('.boton-gemelo'))).toBe('Escríbenos por WhatsApp');
+        expect(cierre.querySelector('.boton-gemelo')!.getAttribute('href')).toContain('https://wa.me/34625752354?text=');
+        const barra = el().querySelector('app-escaparate-barra-reserva')!;
+        expect(barra.querySelector('a.inscribete')).toBeNull();
+        expect(barra.querySelector('a.whatsapp')).not.toBeNull();
       });
 
       it('«Quién da la clase» con el retrato de Moisés Sánchez Román', () => {

@@ -14,7 +14,11 @@
   right: 0;
   bottom: 0;
   z-index: 30;
-  padding: 10px 16px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  // Abajo, el hueco del gesto de inicio del sistema (iPhone) además de los 12 px de siempre.
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   background: $negro;
   box-shadow: 0 -6px 16px rgba(8, 16, 40, 0.35);
   // Entra desde abajo en 200 ms y se esconde por donde vino en 160 ms (boceto «fase2-movimiento», pieza 8).
@@ -30,10 +34,58 @@
       transform 200ms $e-entra,
       visibility 0s;
   }
-  .boton {
-    width: 100%;
+  // Los dos botones de texto se reparten el ancho (el primario, algo más) y nunca parten línea; WhatsApp, un cuadrado.
+  .boton,
+  .inscribete {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 52px;
     margin-top: 0;
+    padding: 0 10px;
+    font: 700 1rem/1.2 $f-cuerpo;
+    white-space: nowrap;
     box-shadow: none;
+  }
+  .boton {
+    flex-grow: 1.3;
+  }
+  .inscribete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    border-radius: 14px;
+    color: #fff;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.14s;
+    &:active {
+      background: #2a2a2a;
+    }
+  }
+  .whatsapp {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    // El verde de WhatsApp que deja el icono blanco a 3:1 (el claro de la marca, #25D366, no llega).
+    background: $verde-whatsapp;
+    color: #fff;
+    -webkit-tap-highlight-color: transparent;
+    &:active {
+      background: $verde-whatsapp-hondo;
+    }
+  }
+  .icono {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   @media (min-width: $bp-escritorio) {
     display: none;

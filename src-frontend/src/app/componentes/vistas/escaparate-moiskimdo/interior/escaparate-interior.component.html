@@ -26,10 +26,21 @@
     </div>
   </section>
   @if (conCierre()) {
-    <app-escaparate-cierre [enlaces]="enlacesCierre()" />
+    <app-escaparate-cierre
+      [enlaces]="enlacesCierre()"
+      [gemelo]="gemeloCierre()"
+      [paramsInscripcion]="paramsInscripcion()"
+      [whatsapp]="whatsapp()"
+    />
   }
 </main>
 <app-escaparate-pie />
 @if (barraReserva()) {
-  <app-escaparate-barra-reserva [visible]="barraVisible()" />
+  <app-escaparate-barra-reserva
+    [visible]="barraVisible()"
+    [inscripcion]="inscripcion()"
+    [paramsInscripcion]="paramsInscripcion()"
+    [mensajeWhatsApp]="mensajeWhatsApp()"
+  />
 }
+<app-escaparate-whatsapp [visible]="barraVisible()" [mensaje]="mensajeWhatsApp()" />

@@ -12,7 +12,19 @@
         />
         <h2 class="titulo">La primera clase es gratis para todos.</h2>
         <p class="linea" escaparateAlVer>Sin permanencia y sin compromiso.</p>
-        <a class="boton eleva" [routerLink]="rutaReserva" [fragment]="fragmentoReserva"><span class="rueda" data-rueda="Pide tu clase gratis"><span class="rueda-a">Pide tu clase gratis</span></span></a>
+        <div class="cierre-acciones">
+          <a class="boton eleva" [routerLink]="rutaReserva" [fragment]="fragmentoReserva"><span class="rueda" data-rueda="Pide tu clase gratis"><span class="rueda-a">Pide tu clase gratis</span></span></a>
+          @switch (gemelo()) {
+            @case ('inscribete') {
+              <a class="boton-gemelo" routerLink="/preinscripcion" [queryParams]="paramsInscripcion()">Inscríbete ya</a>
+            }
+            @case ('whatsapp') {
+              <a class="boton-gemelo" [href]="whatsapp()" target="_blank" rel="noopener noreferrer"
+                ><svg escaparateIconoWhatsapp class="icono"></svg>Escríbenos por WhatsApp</a
+              >
+            }
+          }
+        </div>
         @if (enlaces().length) {
           <p class="otros">
             @for (enlace of enlaces(); track enlace.ruta) {

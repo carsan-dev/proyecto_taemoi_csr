@@ -26,9 +26,9 @@ describe('EscaparateQuienComponent', () => {
   const verTodas = () =>
     Array.from(raiz.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver todas las clases'));
 
-  it('sin filtro muestra las cinco clases y no hay «Ver todas las clases»', () => {
-    expect(notas().length).toBe(5);
-    expect(visibles().length).toBe(5);
+  it('sin filtro muestra las seis clases y no hay «Ver todas las clases»', () => {
+    expect(notas().length).toBe(6);
+    expect(visibles().length).toBe(6);
     expect(verTodas()).toBeUndefined();
     expect(raiz.textContent).not.toContain('Foto de kickboxing pendiente');
     const kick = notas()[2].querySelector<HTMLImageElement>('.foto-nota img')!;
@@ -38,18 +38,24 @@ describe('EscaparateQuienComponent', () => {
     expect(kick.alt).toContain('kickboxing');
   });
 
-  it('«Para mi hijo o hija» deja infantil, taekwondo y kickboxing y avisa al formulario', () => {
+  it('«Para mi hijo o hija» deja infantil, taekwondo, kickboxing y acondicionamiento y avisa al formulario', () => {
     radio('peque').click();
     fixture.detectChanges();
-    expect(visibles()).toEqual(['Taekwondo infantil', 'Taekwondo', 'Kickboxing Light']);
+    expect(visibles()).toEqual(['Taekwondo infantil', 'Taekwondo', 'Kickboxing Light', 'Acondicionamiento físico']);
     expect(verTodas()).toBeDefined();
     expect(reserva.quien()).toBe('peque');
   });
 
-  it('«Para mí» deja taekwondo, kickboxing, pilates y defensa personal', () => {
+  it('«Para mí» deja taekwondo, kickboxing, pilates, defensa personal y acondicionamiento', () => {
     radio('yo').click();
     fixture.detectChanges();
-    expect(visibles()).toEqual(['Taekwondo', 'Kickboxing Light', 'Pilates Balance', 'Defensa personal femenina']);
+    expect(visibles()).toEqual([
+      'Taekwondo',
+      'Kickboxing Light',
+      'Pilates Balance',
+      'Defensa personal femenina',
+      'Acondicionamiento físico',
+    ]);
     expect(reserva.quien()).toBe('yo');
   });
 
@@ -58,7 +64,7 @@ describe('EscaparateQuienComponent', () => {
     fixture.detectChanges();
     verTodas()!.click();
     fixture.detectChanges();
-    expect(visibles().length).toBe(5);
+    expect(visibles().length).toBe(6);
     expect(radio('yo').checked).toBeFalse();
     expect(verTodas()).toBeUndefined();
   });
@@ -80,6 +86,31 @@ describe('EscaparateQuienComponent', () => {
 
   it('«Saber más» apunta a la página de cada clase', () => {
     const enlaces = Array.from(raiz.querySelectorAll('a.saber-mas')).map((a) => a.getAttribute('href'));
-    expect(enlaces).toEqual(['/taekwondo', '/taekwondo', '/kickboxing', '/pilates', '/defensa-personal-femenina']);
+    expect(enlaces).toEqual([
+      '/taekwondo',
+      '/taekwondo',
+      '/kickboxing',
+      '/pilates',
+      '/defensa-personal-femenina',
+      '/acondicionamiento-fisico',
+    ]);
+  });
+
+  it('la sexta nota es Acondicionamiento físico, con la foto de su página y un texto alternativo descriptivo', () => {
+    const nota = notas()[5];
+    expect(nota.querySelector('h3')?.textContent).toBe('Acondicionamiento físico');
+    expect(nota.querySelector('.edad')?.textContent).toBe('todas las edades');
+    const foto = nota.querySelector<HTMLImageElement>('.foto-nota img')!;
+    expect(foto.getAttribute('src')).toBe('assets/media/acondicionamiento_1.webp');
+    expect(foto.getAttribute('width')).toBe('720');
+    expect(foto.getAttribute('height')).toBe('540');
+    expect(foto.alt.length).toBeGreaterThan(20);
+    expect(nota.querySelector('.maki')).toBeNull();
+  });
+
+  it('«Probar gratis →» de Acondicionamiento físico la deja elegida en la reserva', () => {
+    spyOn(reserva, 'irAReserva');
+    raiz.querySelectorAll<HTMLButtonElement>('button.probar')[5].click();
+    expect(reserva.clase()).toBe('acondicionamiento');
   });
 });

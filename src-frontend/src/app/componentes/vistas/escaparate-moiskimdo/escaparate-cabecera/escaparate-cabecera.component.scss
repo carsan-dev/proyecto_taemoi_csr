@@ -9,6 +9,7 @@
 
 @include base;
 @include boton;
+@include boton-gemelo;
 @include icono;
 @include deportes-identidad;
 @include sin-movimiento;
@@ -106,6 +107,9 @@
   letter-spacing: -0.02em;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
   text-decoration: none;
+  // El nombre nunca parte línea (con «Inscríbete» el menú de escritorio es más ancho).
+  flex: none;
+  white-space: nowrap;
 }
 // El escudo: 40 px en una cabecera de 60, que no crece.
 .escudo {
@@ -159,9 +163,15 @@
     text-decoration: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   }
+  // «Inscríbete» y «Clase gratis», a lo ancho y uno sobre otro: el primario abajo, al alcance del pulgar.
+  .cabecera-acciones {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+  }
   .boton {
     width: 100%;
-    margin-top: 16px;
+    margin-top: 0;
     box-shadow: none;
   }
 }
@@ -448,7 +458,11 @@
   .menu {
     display: flex;
     align-items: center;
-    gap: 26px;
+    // Entre 960 y 1199 px, menos aire entre enlaces para que quepan «Inscríbete» y «Clase gratis» sin partir líneas.
+    gap: 18px;
+    @media (min-width: 1200px) {
+      gap: 26px;
+    }
     > a {
       color: #fff;
       font-weight: 600;
@@ -456,12 +470,20 @@
       text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
       padding: 10px 0;
     }
-    .boton {
+    .boton,
+    .boton-gemelo {
       margin-top: 0;
       min-height: 44px;
       padding: 0 18px;
       font-size: 1rem;
+      white-space: nowrap;
       box-shadow: none;
+    }
+    // Los dos botones, juntos: entre ellos menos aire que entre los enlaces.
+    .cabecera-acciones {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
   }
   .boton-menu,

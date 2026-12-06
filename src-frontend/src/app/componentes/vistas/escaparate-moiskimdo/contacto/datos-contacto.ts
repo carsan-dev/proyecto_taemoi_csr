@@ -32,3 +32,25 @@ export const CORREO_ESCUELA = 'moiskimdotaekwondo@gmail.com';
 export function telefonoSinCortes(telefono: Telefono): string {
   return telefono.texto.replace(/ /g, '\u00a0');
 }
+
+/** Número de WhatsApp de la escuela, en formato internacional sin «+» (el de la página de siempre). */
+export const WHATSAPP_ESCUELA = '34625752354';
+
+/** Mensaje ya escrito al abrir WhatsApp desde cualquier página que no es de un deporte. */
+export const MENSAJE_WHATSAPP_GENERICO = `Hola, quiero información sobre las clases de ${NOMBRE_ESCUELA}.`;
+
+/**
+ * Mensaje ya escrito desde la página de un deporte. Los nombres con marca propia («Kickboxing Light», «Pilates Balance»)
+ * se quedan como son; el resto va en minúscula dentro de la frase («taekwondo», «acondicionamiento físico»).
+ */
+export function mensajeWhatsAppDeporte(nombre: string): string {
+  const conMarca = /\s\p{Lu}/u.test(nombre);
+  const enFrase = conMarca ? nombre : nombre.charAt(0).toLowerCase() + nombre.slice(1);
+  return `Hola, quiero información sobre ${enFrase}.`;
+}
+
+/** Enlace oficial de WhatsApp (`wa.me`), con el mensaje ya escrito si lo hay. */
+export function enlaceWhatsApp(mensaje?: string): string {
+  const base = `https://wa.me/${WHATSAPP_ESCUELA}`;
+  return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
+}

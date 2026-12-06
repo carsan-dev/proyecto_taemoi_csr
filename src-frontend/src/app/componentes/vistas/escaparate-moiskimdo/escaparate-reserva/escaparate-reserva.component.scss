@@ -12,7 +12,7 @@
 @include sin-movimiento;
 // Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
 @include subrayado-crece('.donde a', $centrado: true);
-@include subrayado-crece('.ya-conoces a', $centrado: true);
+@include boton-gemelo;
 
 .reserva {
   padding: 72px 0 88px;
@@ -97,17 +97,16 @@
     padding: 8px 0;
   }
 }
-// «¿Ya nos conoces? Inscríbete directamente →»: peso de enlace, nunca de botón (pregunta en gris claro y enlace en
-// blanco, en negrita y subrayado, como «Cómo llegar →»). Zona pulsable de 44 px con el relleno vertical del enlace.
+// «¿Ya nos conoces?» y el gemelo secundario «Inscríbete ya» (contorno, decisión del propietario: opción A), en la
+// misma línea; si no cabe, el botón baja.
 .ya-conoces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
   margin-top: 18px;
   color: #e8e8e8;
-  a {
-    display: inline-block;
-    padding: 10px 0;
-    color: #fff;
-    font-weight: 700;
-  }
+  font-weight: 600;
 }
 .whatsapp {
   display: inline-flex;

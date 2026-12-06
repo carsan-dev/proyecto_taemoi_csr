@@ -223,6 +223,8 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/preinscripcion/escaparate-preinscripcion.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/aviso-cookies/escaparate-aviso-cookies.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-barra-reserva/escaparate-barra-reserva.component.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/whatsapp/escaparate-whatsapp.component.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-primera-clase/escaparate-primera-clase.component.spec.ts",
     "src/app/componentes/vistas/layout/skeleton/skeleton.aviso-cookies.spec.ts",
     "src/app/componentes/vistas/layout/skeleton/skeleton.component.spec.ts",
     "src/app/app.routes.spec.ts",

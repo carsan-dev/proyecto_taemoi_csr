@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { ERROR_HANDLED_LOCALLY } from '../../../../core/http-context';
 import { EscaparateGruposComponent } from './escaparate-grupos.component';
 import { EscaparateGruposService } from './escaparate-grupos.service';
+import { precioTexto, tarifaDe } from '../tarifas/tarifas';
 
 describe('EscaparateGruposComponent', () => {
   let http: HttpTestingController;
@@ -40,7 +41,7 @@ describe('EscaparateGruposComponent', () => {
   it('mientras carga deja el hueco sin texto ni «pendiente»', () => {
     const f = montar();
     const h = horas(f);
-    expect(h.length).toBe(5);
+    expect(h.length).toBe(6);
     h.forEach((e) => {
       expect(e.textContent?.trim()).toBe('');
       expect(e.classList).toContain('horas-hueco');
@@ -73,21 +74,36 @@ describe('EscaparateGruposComponent', () => {
       expect(a?.textContent?.trim()).toBe('Consulta el horario');
       expect(a?.getAttribute('href')).toBe('/horarios');
     }
+    // Acondicionamiento físico, sin grupo en la base: su horario fijo, por la misma vía que el resto.
+    expect(h[5].textContent?.trim()).toBe('V 19:00–20:30 · S 10:00–11:30');
     expect(f.nativeElement.textContent).not.toContain('pendiente');
+  });
+
+  it('la sexta fila es Acondicionamiento físico, para todas las edades y con el precio de tarifas.ts', () => {
+    const f = montar();
+    http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
+    f.detectChanges();
+    const filas = Array.from((f.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.filas li'));
+    expect(filas.length).toBe(6);
+    const ultima = filas[5];
+    expect(ultima.querySelector('b')?.textContent?.trim()).toBe('Acondicionamiento físico');
+    expect(ultima.querySelector('small')?.textContent?.trim()).toBe('todas las edades');
+    expect(ultima.querySelector('.precio')?.textContent?.trim()).toBe(precioTexto(tarifaDe('acondicionamiento')));
+    expect(ultima.querySelector('.precio')?.textContent?.trim()).toBe('desde 20 €/mes');
   });
 
   it('con la lista vacía todas las filas enlazan a /horarios', () => {
     const f = montar();
     http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
     f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(5);
+    expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(6);
   });
 
   it('con error de red muestra «Consulta el horario» y no lanza nada más', () => {
     const f = montar();
     http.expectOne((r) => r.url.endsWith('/turnos/dto')).error(new ProgressEvent('error'));
     f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(5);
+    expect(f.nativeElement.querySelectorAll('.horas a[href="/horarios"]').length).toBe(6);
     expect(contextos).toEqual([true]);
   });
 

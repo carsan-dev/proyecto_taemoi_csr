@@ -19,8 +19,7 @@
 @include flecha-t;
 @include sin-movimiento;
 // Enlaces de texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
-// «Inscríbete directamente →» con su caja, como en la home; los de dentro de un texto, uno por línea si se parten.
-@include subrayado-crece('.ya-conoces a', $centrado: true);
+// Los de dentro de un texto, uno por línea si se parten.
 @include subrayado-mano-texto('.nota-vistazo a');
 @include subrayado-mano-texto('.fallo-acciones a');
 @include subrayado-mano-texto('.vacio a');
@@ -355,19 +354,6 @@ summary:focus-visible {
     .boton,
     .boton-contorno {
       flex: 0 1 auto;
-    }
-  }
-  // «¿Ya nos conoces? Inscríbete directamente →»: bajo los dos botones, a lo ancho; peso de enlace, nunca de botón
-  // (pregunta en gris y enlace en negro, en negrita y subrayado, como «Ver tarifas»). Zona pulsable de 44 px.
-  .ya-conoces {
-    flex: 1 1 100%;
-    margin-top: -4px;
-    color: $tinta-2;
-    a {
-      display: inline-block;
-      padding: 10px 0;
-      color: $negro;
-      font-weight: 700;
     }
   }
 }

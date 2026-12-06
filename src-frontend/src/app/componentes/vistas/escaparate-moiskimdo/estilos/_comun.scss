@@ -12,6 +12,9 @@ $negro: #121212;
 $papel: #f3f2ee;
 $verde: #1e9e4a;
 $rojo: #c8102e;
+// WhatsApp: el verde de su marca que deja el icono blanco a 3:1 (#25D366 se queda en 1,98) y su tono hondo, al pulsar.
+$verde-whatsapp: #00a884;
+$verde-whatsapp-hondo: #008069;
 
 $f-cuerpo: 'Figtree', system-ui, sans-serif;
 $f-titulo: 'Bricolage Grotesque', sans-serif;
@@ -166,6 +169,43 @@ $e-sale: cubic-bezier(0.4, 0, 1, 1);
   // Pulsar (boceto «fase2-movimiento», pieza 3): se hunde a 0,97 en 100 ms. Con movimiento reducido no se hunde.
   @media (prefers-reduced-motion: no-preference) {
     .boton:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+// Botón gemelo sobre negro o sobre foto («Inscríbete ya», «Escríbenos por WhatsApp»): el secundario de «Pide tu clase
+// gratis», a su lado y con su mismo alto. Contorno blanco de 2 px sobre un velo oscuro (se lee también sobre la foto de
+// la puerta) y, al pasar el ratón, se rellena de blanco, como «Prefiero WhatsApp» de la reserva. Se hunde al pulsar
+// igual que `.boton`.
+@mixin boton-gemelo {
+  .boton-gemelo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 22px;
+    border: 2px solid #fff;
+    border-radius: 14px;
+    background: rgba(18, 18, 18, 0.35);
+    color: #fff;
+    font: 700 1.0625rem/1.2 $f-cuerpo;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 100ms $e-entra,
+      background-color 0.14s,
+      color 0.14s;
+    &:hover {
+      background: #fff;
+      color: $negro;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .boton-gemelo:active {
       transform: scale(0.97);
     }
   }
