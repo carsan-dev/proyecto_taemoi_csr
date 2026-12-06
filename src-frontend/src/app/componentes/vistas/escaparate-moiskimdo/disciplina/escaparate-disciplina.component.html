@@ -203,25 +203,33 @@
         </article>
       }
     </div>
-    @if (d.profesor; as p) {
-      <!-- Quién da la clase: el retrato del equipo, en pequeño (boceto «fase2-acondicionamiento»). -->
-      <div class="en-hoja profe">
-        <figure class="hueco">
-          <span class="chincheta" aria-hidden="true"></span>
-          <img
-            [src]="p.foto.src"
-            [alt]="p.foto.alt"
-            [attr.width]="p.foto.ancho"
-            [attr.height]="p.foto.alto"
-            loading="lazy"
-            decoding="async"
-          />
-          <figcaption>{{ p.nombre }}</figcaption>
-        </figure>
+    @if (d.profesores.length) {
+      <!-- Quién da la clase: el retrato del equipo, en pequeño (boceto «fase2-acondicionamiento»); con dos, el maestro primero. -->
+      <div class="en-hoja profe" [class.dos]="d.profesores.length > 1">
+        <div class="retratos">
+          @for (p of d.profesores; track p.nombre) {
+            <figure class="hueco">
+              <span class="chincheta" aria-hidden="true"></span>
+              <img
+                [src]="p.foto.src"
+                [alt]="p.foto.alt"
+                [attr.width]="p.foto.ancho"
+                [attr.height]="p.foto.alto"
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption>{{ p.nombre }}</figcaption>
+            </figure>
+          }
+        </div>
         <div>
-          <h2 class="hoja-h2">Quién da la clase</h2>
-          <p class="cargo">{{ p.cargo }}</p>
-          <p>{{ p.texto }}</p>
+          <h2 class="hoja-h2">{{ d.profesores.length > 1 ? 'Quién da las clases' : 'Quién da la clase' }}</h2>
+          @for (p of d.profesores; track p.nombre) {
+            <p class="cargo">{{ p.cargo }}</p>
+            @if (p.texto) {
+              <p>{{ p.texto }}</p>
+            }
+          }
         </div>
       </div>
     }

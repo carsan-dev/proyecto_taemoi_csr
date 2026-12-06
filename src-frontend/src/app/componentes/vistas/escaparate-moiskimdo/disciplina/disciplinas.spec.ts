@@ -5,9 +5,10 @@ import { provideRouter } from '@angular/router';
 
 import { SeoService } from '../../../../servicios/generales/seo.service';
 import { DEPORTES } from '../deportes/deportes';
+import { PROFESORES } from '../escaparate-equipo/profesores';
 import { TurnoApi, prepararTurnos } from '../horarios/turnos-horario';
 import { TARIFAS, precioTexto, tarifaDe } from '../tarifas/tarifas';
-import { DISCIPLINAS, ORDEN_DISCIPLINAS, esClaveDisciplina } from './disciplinas';
+import { ClaveDisciplina, DISCIPLINAS, ORDEN_DISCIPLINAS, esClaveDisciplina } from './disciplinas';
 import { semanaDeDisciplina } from './semana-disciplina';
 
 const t = (dia: string, inicio: string, fin: string, tipoGrupo: string, extra: Partial<TurnoApi> = {}): TurnoApi => ({
@@ -88,12 +89,37 @@ describe('Datos de las páginas de disciplina', () => {
     ]);
   });
 
-  it('solo Acondicionamiento físico: sin preinscripción online, «1 o 2» clases, «Cuánto» por casos y profesor', () => {
+  it('solo Acondicionamiento físico: sin preinscripción online, «1 o 2» clases y «Cuánto» por casos', () => {
     expect(ORDEN_DISCIPLINAS.filter((c) => !DISCIPLINAS[c].preinscripcion)).toEqual(['acondicionamiento']);
     expect(ORDEN_DISCIPLINAS.map((c) => DISCIPLINAS[c].clasesPorSemana)).toEqual(['2', '2', '2', '2', '1 o 2']);
     expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].cuantoPorCasos)).toEqual(['acondicionamiento']);
-    expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].profesor)).toEqual(['acondicionamiento']);
-    expect(DISCIPLINAS.acondicionamiento.profesor?.foto.src).toBe('assets/media/profesor_moises_roman.webp');
+  });
+
+  it('«Quién da la clase» en todas: el maestro primero, con nombre, foto y danes de la ficha del equipo', () => {
+    const nombres = (c: ClaveDisciplina) => DISCIPLINAS[c].profesores.map((p) => p.nombre);
+    expect(nombres('taekwondo')).toEqual(['Moisés Sánchez Fajardo', 'Rafael Castaño Conejo']);
+    expect(nombres('kickboxing')).toEqual(['Moisés Sánchez Fajardo', 'Rafael Castaño Conejo']);
+    expect(nombres('pilates')).toEqual(['Minerva Teodoro Sanz']);
+    expect(nombres('defensa')).toEqual(['Rafael Castaño Conejo']);
+    expect(nombres('acondicionamiento')).toEqual(['Moisés Sánchez Román']);
+    expect(DISCIPLINAS.taekwondo.profesores.map((p) => p.cargo)).toEqual([
+      'Moisés Sánchez Fajardo, maestro y director de la escuela, cinturón negro 6.º DAN.',
+      'Rafael Castaño Conejo, ayuda en las clases, cinturón negro 4.º DAN.',
+    ]);
+    expect(DISCIPLINAS.defensa.profesores[0].cargo).toBe(
+      'Rafael Castaño Conejo, profesor de defensa personal femenina, cinturón negro 4.º DAN.',
+    );
+    expect(DISCIPLINAS.pilates.profesores[0].cargo).toBe('Minerva Teodoro Sanz, instructora de Pilates.');
+    expect(DISCIPLINAS.acondicionamiento.profesores[0].cargo).toBe(
+      'Moisés Sánchez Román, preparador físico y cinturón negro 3.º DAN.',
+    );
+    for (const c of ORDEN_DISCIPLINAS) {
+      for (const p of DISCIPLINAS[c].profesores) {
+        const ficha = PROFESORES.find((f) => f.nombre === p.nombre)!;
+        expect(p.foto.src).withContext(p.nombre).toBe(ficha.foto!.src);
+        expect(p.foto.alt).withContext(p.nombre).toBe(ficha.foto!.alt);
+      }
+    }
   });
 
   it('la pregunta del precio de Acondicionamiento físico dice las cifras de tarifas.ts', () => {

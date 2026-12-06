@@ -415,9 +415,20 @@ summary:focus-visible {
   .cargo {
     font-weight: 700;
   }
+  // Con dos retratos: uno debajo del otro en su columna del móvil; en fila desde tableta.
+  .retratos {
+    display: grid;
+    gap: 24px;
+  }
   @media (min-width: $bp-tablet) {
     grid-template-columns: 168px 1fr;
     gap: 32px;
+    &.dos {
+      grid-template-columns: auto 1fr;
+      .retratos {
+        grid-template-columns: repeat(2, 168px);
+      }
+    }
   }
 }
 .hueco {

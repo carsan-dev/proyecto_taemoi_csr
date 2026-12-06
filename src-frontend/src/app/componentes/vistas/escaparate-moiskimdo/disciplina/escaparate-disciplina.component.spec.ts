@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
+import { CONTACTO_ESCUELA } from '../contacto/datos-contacto';
 import { TurnoApi } from '../horarios/turnos-horario';
 import { ClaveDisciplina, DISCIPLINAS } from './disciplinas';
 import { DATO_DISCIPLINA, EscaparateDisciplinaComponent } from './escaparate-disciplina.component';
@@ -343,12 +344,43 @@ describe('EscaparateDisciplinaComponent', () => {
       });
     });
 
-    it('las otras páginas siguen con «2 clases por semana», sin profesor y con la preinscripción', () => {
+    it('las otras páginas siguen con «2 clases por semana» y con la preinscripción', () => {
       crear('pilates');
       expect(texto('.col-cuando h3')).toBe('Cuándo · 2 clases por semana');
-      expect(el().querySelector('.profe')).toBeNull();
       expect(el().querySelector('.caso')).toBeNull();
       expect(enlace('Ver horarios y plazas libres')).toBeDefined();
+    });
+
+    it('con una persona: «Quién da la clase», un retrato y su cargo (Pilates)', () => {
+      crear('pilates');
+      const profe = el().querySelector('.profe')!;
+      expect(profe.classList).not.toContain('dos');
+      expect(limpio(profe.querySelector('h2'))).toBe('Quién da la clase');
+      expect(Array.from(profe.querySelectorAll('figcaption')).map(limpio)).toEqual(['Minerva Teodoro Sanz']);
+      expect(Array.from(profe.querySelectorAll('.cargo')).map(limpio)).toEqual([
+        'Minerva Teodoro Sanz, instructora de Pilates.',
+      ]);
+      expect(profe.querySelector('img')!.getAttribute('src')).toBe('assets/media/profesora_minerva.webp');
+    });
+
+    it('con dos personas: «Quién da las clases», el maestro primero y el contacto sigue siendo el de la escuela', () => {
+      crear('kickboxing');
+      const profe = el().querySelector('.profe')!;
+      expect(profe.classList).toContain('dos');
+      expect(limpio(profe.querySelector('h2'))).toBe('Quién da las clases');
+      expect(Array.from(profe.querySelectorAll('figcaption')).map(limpio)).toEqual([
+        'Moisés Sánchez Fajardo',
+        'Rafael Castaño Conejo',
+      ]);
+      expect(Array.from(profe.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual([
+        'assets/media/profesor_moises_fajardo_puno.webp',
+        'assets/media/profesor_rafael_castano.webp',
+      ]);
+      expect(Array.from(profe.querySelectorAll('.cargo')).map(limpio)).toEqual([
+        'Moisés Sánchez Fajardo, maestro y director de la escuela, cinturón negro 6.º DAN.',
+        'Rafael Castaño Conejo, ayuda en las clases, cinturón negro 4.º DAN.',
+      ]);
+      expect(fixture.componentInstance.contacto).toEqual(CONTACTO_ESCUELA);
     });
 
     it('cierre con horarios, tarifas y contacto', () => {

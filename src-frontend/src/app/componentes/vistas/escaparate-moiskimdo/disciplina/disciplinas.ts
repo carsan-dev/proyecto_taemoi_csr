@@ -1,5 +1,6 @@
 import { ClaveDeporte } from '../deportes/deportes';
 import { ClaseEscaparate } from '../escaparate-reserva.service';
+import { PROFESORES } from '../escaparate-equipo/profesores';
 import { CasoTarifa, DiasTarifa } from '../tarifas/tarifas';
 import { ClaveDisciplina, PREGUNTAS_DISCIPLINA, PreguntaFrecuente } from './preguntas-disciplinas';
 
@@ -47,10 +48,12 @@ export interface CuantoPorCasos {
   readonly dias: readonly DiasCuanto[];
 }
 
-/** «Quién da la clase» (pieza al pie de «Cómo es»), con el retrato del equipo en pequeño. */
+/** Una persona de «Quién da la clase» (pieza al pie de «Cómo es»), con el retrato del equipo en pequeño. */
 export interface ProfesorDisciplina {
   readonly nombre: string;
+  /** Frase en negrita junto al retrato: nombre, función y grado. */
   readonly cargo: string;
+  /** Frase que sigue al cargo; vacía, no se pinta. */
   readonly texto: string;
   readonly foto: FotoDisciplina;
 }
@@ -87,8 +90,8 @@ export interface Disciplina {
    * «Ver horarios» va sin «y plazas libres».
    */
   readonly preinscripcion: boolean;
-  /** «Quién da la clase»; `null`, no se pinta. */
-  readonly profesor: ProfesorDisciplina | null;
+  /** «Quién da la clase» (el maestro primero); vacía, no se pinta. Solo informa: el contacto lo da `contactoDeDisciplina`. */
+  readonly profesores: readonly ProfesorDisciplina[];
   /** Nota de «Cuánto» tras «Sin permanencia.»; vacía si no hay (solo taekwondo lleva los descuentos). */
   readonly notaCuanto: string;
   readonly como: readonly ApartadoDisciplina[];
@@ -102,6 +105,32 @@ const MEDIA = 'assets/media/';
 /** `srcset` de las variantes reducidas `<nombre>-<ancho>.webp` de una foto de `assets/media`. */
 const variantes = (nombre: string, anchos: readonly number[]): string =>
   anchos.map((a) => `${MEDIA}${nombre}-${a}.webp ${a}w`).join(', ');
+
+/**
+ * Una persona de «Quién da la clase» con el nombre, la foto (y su `alt`) y los danes de su ficha del equipo
+ * (`PROFESORES`, fuente única). El cargo dice «<nombre>, <función><unión>cinturón negro <danes>.º DAN.» (con «DAN» pegado
+ * al grado: no se queda solo en la línea siguiente); sin danes (Pilates), solo «<nombre>, <función>.».
+ */
+function profesorDe(nombre: string, funcion: string, union = ', ', texto = ''): ProfesorDisciplina {
+  const ficha = PROFESORES.find((p) => p.nombre === nombre);
+  if (!ficha?.foto) {
+    throw new Error(`Sin ficha con foto en el equipo: ${nombre}`);
+  }
+  const grado = ficha.danes == null ? '' : `${union}cinturón negro ${ficha.danes}.º DAN`;
+  return {
+    nombre: ficha.nombre,
+    cargo: `${ficha.nombre}, ${funcion}${grado}.`,
+    texto,
+    // Retratos 3:4 (el del maestro, a más resolución): el tamaño lo da la hoja.
+    foto: { src: ficha.foto.src, alt: ficha.foto.alt, ancho: 240, alto: 320 },
+  };
+}
+
+/** Taekwondo y kickboxing: el maestro y quien le ayuda en las clases. */
+const MAESTRO_Y_AYUDANTE: readonly ProfesorDisciplina[] = [
+  profesorDe('Moisés Sánchez Fajardo', 'maestro y director de la escuela'),
+  profesorDe('Rafael Castaño Conejo', 'ayuda en las clases'),
+];
 
 /** Anchos de las fotos de cabeza: se ven a 500 px como mucho (hasta 960 px en pantallas 2x). */
 const ANCHOS_CABEZA = [480, 720, 960] as const;
@@ -143,7 +172,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     notaCuando: '',
     cuantoPorCasos: null,
     preinscripcion: true,
-    profesor: null,
+    profesores: MAESTRO_Y_AYUDANTE,
     notaCuanto: 'Descuentos para familias, hermanos o hermanas y discapacidad (solo en taekwondo).',
     como: [
       {
@@ -211,7 +240,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     notaCuando: '',
     cuantoPorCasos: null,
     preinscripcion: true,
-    profesor: null,
+    profesores: MAESTRO_Y_AYUDANTE,
     notaCuanto: '',
     como: [
       {
@@ -282,7 +311,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     notaCuando: '',
     cuantoPorCasos: null,
     preinscripcion: true,
-    profesor: null,
+    profesores: [profesorDe('Minerva Teodoro Sanz', 'instructora de Pilates')],
     notaCuanto: '',
     como: [
       {
@@ -356,7 +385,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     notaCuando: '',
     cuantoPorCasos: null,
     preinscripcion: true,
-    profesor: null,
+    profesores: [profesorDe('Rafael Castaño Conejo', 'profesor de defensa personal femenina')],
     notaCuanto: '',
     como: [
       {
@@ -448,17 +477,14 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       ],
     },
     preinscripcion: false,
-    profesor: {
-      nombre: 'Moisés Sánchez Román',
-      cargo: 'Moisés Sánchez Román, preparador físico y cinturón negro 3.º DAN.',
-      texto: 'Prepara cada sesión y corrige a cada alumno durante la clase.',
-      foto: {
-        src: MEDIA + 'profesor_moises_roman.webp',
-        alt: 'Moisés Sánchez Román, preparador físico, con dobok',
-        ancho: 240,
-        alto: 320,
-      },
-    },
+    profesores: [
+      profesorDe(
+        'Moisés Sánchez Román',
+        'preparador físico',
+        ' y ',
+        'Prepara cada sesión y corrige a cada alumno durante la clase.',
+      ),
+    ],
     notaCuanto: '',
     como: [
       {
