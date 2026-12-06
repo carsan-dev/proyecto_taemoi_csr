@@ -277,18 +277,18 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     // Las de la página vieja, hasta que llegue una buena de kickboxing.
     fotos: [
       {
-        src: MEDIA + 'principiante_vs_avanzado-360.webp',
-        srcset: variantes('principiante_vs_avanzado', ANCHOS_TABLON),
-        alt: 'Clase de kickboxing en Umbrete para todos los niveles',
-        ancho: 1533,
-        alto: 1006,
+        src: MEDIA + 'kickboxing_manoplas-360.webp',
+        srcset: variantes('kickboxing_manoplas', ANCHOS_TABLON),
+        alt: 'Dos alumnas de kickboxing con la camiseta del club: una golpea con los guantes y la otra sostiene las manoplas',
+        ancho: 720,
+        alto: 472,
       },
       {
-        src: MEDIA + 'enfrentamiento-360.webp',
-        srcset: variantes('enfrentamiento', ANCHOS_TABLON),
-        alt: 'Entrenamiento de kickboxing light en Umbrete',
-        ancho: 1920,
-        alto: 1080,
+        src: MEDIA + 'kickboxing_patada-360.webp',
+        srcset: variantes('kickboxing_patada', ANCHOS_TABLON),
+        alt: 'Patada alta en un asalto de kickboxing light: un alumno con casco blanco lanza la pierna hacia su compañero, que se cubre con los guantes',
+        ancho: 720,
+        alto: 540,
       },
       { src: MEDIA + 'carretilla_flexion.webp', alt: 'Trabajo de fuerza en kickboxing light en Umbrete', ancho: 606, alto: 709 },
     ],
