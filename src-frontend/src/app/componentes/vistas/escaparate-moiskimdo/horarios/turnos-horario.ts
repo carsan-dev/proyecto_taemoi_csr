@@ -12,6 +12,8 @@ export interface TurnoApi extends TurnoPublico {
   ocupacionEfectiva?: number | null;
   aforoEfectivo?: number | null;
   completo?: boolean | null;
+  /** Opción del grupo «Mostrar plazas en la web»; si falta (API antigua), se muestran. */
+  mostrarPlazas?: boolean | null;
 }
 
 export type EstadoPlaza = 'libre' | 'pocas' | 'lleno';
@@ -33,6 +35,8 @@ export interface TurnoHorario {
   readonly ocupacion: number;
   readonly aforo: number;
   readonly estado: EstadoPlaza;
+  /** El grupo enseña sus plazas en la web; si no, ni cifra ni «Pocas plazas» (sí «Completo»). */
+  readonly mostrarPlazas: boolean;
   /**
    * ¿Encaja el grupo en la edad que anuncia su deporte? Solo puede fallar en «Taekwondo» («desde 13 años»): un grupo
    * sin rango, o con un rango que empieza antes de los 13, no lo confirma.
@@ -81,9 +85,18 @@ export function aforoDe(turno: TurnoApi, limite: number): number {
   return turno.aforoEfectivo ?? limite;
 }
 
-/** Misma regla que la página de horarios de siempre: completo si el API lo dice; pocas desde el 80 % del aforo. */
+/** ¿Enseña el turno sus plazas? Solo `false` explícito las oculta (API antigua: sin campo, se enseñan). */
+export function muestraPlazas(turno: TurnoApi): boolean {
+  return turno.mostrarPlazas !== false;
+}
+
+/**
+ * Misma regla que la página de horarios de siempre: completo si el API lo dice; pocas desde el 80 % del aforo.
+ * Con las plazas ocultas solo queda «lleno» (el aforo viene nulo y no se puede medir «pocas»).
+ */
 export function estadoPlaza(turno: TurnoApi, limite: number): EstadoPlaza {
   if (turno.completo === true) return 'lleno';
+  if (!muestraPlazas(turno)) return 'libre';
   const ocupacion = turno.ocupacionEfectiva ?? 0;
   const aforo = aforoDe(turno, limite);
   return ocupacion >= Math.ceil(aforo * 0.8) && ocupacion < aforo ? 'pocas' : 'libre';
@@ -119,6 +132,7 @@ export function prepararTurnos(turnos: readonly TurnoApi[], limite: number): Tur
       ocupacion: turno.ocupacionEfectiva ?? 0,
       aforo: aforoDe(turno, limite),
       estado: estadoPlaza(turno, limite),
+      mostrarPlazas: muestraPlazas(turno),
       edadClara: clave !== 'tkd' || (turno.rangoEdadMin ?? -1) >= 13,
       sinPlazas: turno.fijo === true,
     });
@@ -151,6 +165,8 @@ export interface GrupoHorario {
   /** Ocupación y aforo del turno con el peor estado. */
   readonly ocupacion: number;
   readonly aforo: number;
+  /** Todos sus turnos enseñan las plazas (si no, solo se avisa de «Completo»). */
+  readonly mostrarPlazas: boolean;
   /** Turno al que apunta «Apúntate a la lista de espera»: el primero completo; `null` si no hay ninguno. */
   readonly turnoEspera: TurnoHorario | null;
   /** Nombre del grupo; solo si otro grupo del mismo deporte tiene exactamente los mismos días y horas, para distinguirlos. */
@@ -203,6 +219,7 @@ export function agruparPorGrupo(lista: readonly TurnoHorario[]): GrupoHorario[] 
       estado: peor.estado,
       ocupacion: peor.ocupacion,
       aforo: peor.aforo,
+      mostrarPlazas: turnos.every((t) => t.mostrarPlazas),
       turnoEspera: turnos.find((t) => t.estado === 'lleno') ?? null,
       nombre: null,
       sinPlazas: turnos.every((t) => t.sinPlazas),

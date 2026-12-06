@@ -33,6 +33,13 @@
             @if (errorSede) { <p class="editar-grupo__error" id="sede-error" role="alert">{{ errorSede }}</p> }
             <p id="sede-ayuda" class="editar-grupo__nota editar-grupo__nota--sede">Los cargos de sus alumnos siguen en la sede de cada alumno.</p>
           }
+          <div class="editar-grupo__plazas">
+            <button type="button" role="switch" class="editar-grupo__interruptor" [attr.aria-checked]="mostrarPlazasWeb" aria-describedby="plazas-ayuda" (click)="alternarPlazasWeb()">
+              <span class="editar-grupo__pista" aria-hidden="true"><span class="editar-grupo__bola"></span></span>
+              <span>Mostrar plazas en la web</span>
+            </button>
+            <p id="plazas-ayuda" class="editar-grupo__nota">{{ ayudaPlazasWeb }}</p>
+          </div>
           <div class="editar-grupo__guardar"><button type="submit" pnOcupado class="editar-grupo__primario" [ocupado]="guardando" textoOcupado="Guardando…" [deshabilitado]="nombre.invalid">Guardar cambios</button></div>
         </form>
         @if (errorGuardar) { <p class="editar-grupo__error" id="guardar-error" role="alert">{{ errorGuardar }}</p> }

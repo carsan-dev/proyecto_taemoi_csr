@@ -72,6 +72,33 @@ describe('EscaparateHorariosComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('grupo que oculta sus plazas en la web', () => {
+    const oculto = { mostrarPlazas: false, ocupacionEfectiva: null, aforoEfectivo: null };
+    beforeEach(() => {
+      turnos$ = () =>
+        of([
+          t(1, 'Lunes', '19:00', '20:00', 'Taekwondo Tercer Turno Lunes', { grupoId: 3, ...oculto }),
+          t(2, 'Martes', '19:00', '20:00', 'Taekwondo Segundo Turno Martes', { grupoId: 4, ...oculto, completo: true }),
+          t(3, 'Viernes', '18:30', '19:30', 'Defensa Personal Femenina Viernes', { grupoId: 5, ocupacionEfectiva: 30 }),
+        ]);
+      crear();
+    });
+
+    it('por clase: sin cifra ni «pocas»; «Completo» y lista de espera si está lleno; el resto, como siempre', () => {
+      expect(todos('.por-clase .plaza').map((p) => p.textContent!.trim())).toEqual(['Completo', 'Quedan pocas plazas']);
+      expect(todos('.por-clase .ocupacion').length).withContext('solo el grupo que las enseña').toBe(1);
+      expect(texto('.por-clase .ocupacion')).toBe('Ocupadas 30/36 plazas');
+      expect(el().textContent).not.toContain('Ocupadas 0/36');
+      expect(todos('a.g-espera').length).toBe(1);
+    });
+
+    it('por día: la ficha oculta no pinta cifra y la llena sigue diciendo «Completo»', () => {
+      pulsar(radio('dia'));
+      expect(todos('.semana .plaza').map((p) => p.textContent!.trim())).toEqual(['Completo', 'Quedan pocas plazas']);
+      expect(todos('.semana .ocupacion').length).toBe(1);
+    });
+  });
+
   // Acondicionamiento físico ya es disciplina en la base (V32_13), pero se apunta por teléfono: sin preinscripción
   // online ni, por tanto, lista de espera.
   describe('acondicionamiento lleno (con disciplina en la base, sin preinscripción online)', () => {
