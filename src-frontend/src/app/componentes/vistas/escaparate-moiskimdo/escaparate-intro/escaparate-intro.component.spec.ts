@@ -123,6 +123,16 @@ describe('EscaparateIntroComponent', () => {
     fixture.destroy();
   }));
 
+  it('las rayas de la banda son un mosaico SVG, no degradados (compilarlos en la GPU daba tirones al tenderla)', fakeAsync(() => {
+    const { fixture, raiz } = montar();
+    const banda = getComputedStyle(capa(raiz)!.querySelector('.banda-intro')!);
+    expect(banda.backgroundImage).not.toContain('gradient');
+    expect(banda.backgroundImage).toContain('data:image/svg+xml');
+    expect(banda.backgroundSize).withContext('una baldosa de 10 px (6 de raya y 4 de hueco) por el alto de la banda').toBe('10px 28px');
+    expect(banda.backgroundRepeat).toBe('repeat-x');
+    fixture.destroy();
+  }));
+
   it('la salida (fundido del cinturón y telón) espera 800 ms tras la escena completa', fakeAsync(() => {
     const { fixture, raiz } = montar();
     const intro = capa(raiz)!;
