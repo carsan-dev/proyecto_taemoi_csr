@@ -392,6 +392,8 @@
               "src/app/componentes/vistas/area-moiskimdo/reto/area-reto.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/horarios/escaparate-horarios.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/tarifas/escaparate-tarifas.component.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/tarifas/tarifas.spec.ts",
+              "src/app/componentes/vistas/escaparate-moiskimdo/deportes/icono-deporte.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/contacto/escaparate-contacto.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/interior/escaparate-interior.component.spec.ts",
               "src/app/componentes/vistas/escaparate-moiskimdo/interior/revelar-al-bajar.spec.ts",

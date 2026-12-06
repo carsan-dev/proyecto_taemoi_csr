@@ -10,6 +10,7 @@ import {
   filasPorHora,
   prepararTurnos,
 } from './turnos-horario';
+import { conHorarioFijo } from '../escaparate-grupos/horarios-grupos';
 
 const turno = (extra: Partial<TurnoApi>): TurnoApi => ({
   id: 1,
@@ -69,6 +70,46 @@ describe('turnos-horario (página de horarios)', () => {
     expect(deporteDelTurno(turno({ tipoGrupo: 'Defensa Personal Femenina Viernes' }))).toBe('dpf');
     expect(deporteDelTurno(turno({ tipoGrupo: 'Taekwondo Competición' }))).toBeNull();
     expect(prepararTurnos([turno({ tipoGrupo: 'Taekwondo Competicion', rangoEdadMax: 10 })], 36)).toEqual([]);
+  });
+
+  describe('Acondicionamiento físico', () => {
+    it('se reconoce por el nombre del grupo y no cae en Taekwondo (el caso por defecto)', () => {
+      expect(deporteDelTurno(turno({ tipoGrupo: 'Acondicionamiento' }))).toBe('acondicionamiento');
+      expect(deporteDelTurno(turno({ tipoGrupo: 'Acondicionamiento Físico Viernes' }))).toBe('acondicionamiento');
+      expect(deporteDelTurno(turno({ tipoGrupo: 'ACONDICIONAMIENTO FISICO', rangoEdadMax: 10 }))).toBe('acondicionamiento');
+    });
+
+    it('cabe con «Para mí» y con «Para mi hijo o hija» (todas las edades)', () => {
+      expect(deporteParaQuien('acondicionamiento', 'yo')).toBeTrue();
+      expect(deporteParaQuien('acondicionamiento', 'peque')).toBeTrue();
+    });
+
+    it('el parámetro ?deporte=acondicionamiento marca solo su fila', () => {
+      expect(deportesDeParametro('acondicionamiento')).toEqual(['acondicionamiento']);
+    });
+
+    it('con su grupo en el API, sale con plazas como cualquier otro', () => {
+      const [t] = prepararTurnos([turno({ tipoGrupo: 'Acondicionamiento físico', diaSemana: 'Viernes' })], 36);
+      expect(t.clave).toBe('acondicionamiento');
+      expect(t.sinPlazas).toBeFalse();
+    });
+
+    it('el horario fijo: un solo grupo, viernes y sábado, sin plazas, y abre la columna del sábado', () => {
+      const lista = prepararTurnos(conHorarioFijo([turno({ tipoGrupo: 'Pilates Martes', diaSemana: 'Martes' })]), 36);
+      const suyos = lista.filter((t) => t.clave === 'acondicionamiento');
+      expect(suyos.map((t) => [t.dia, t.inicio, t.fin])).toEqual([
+        ['Viernes', '19:00', '20:30'],
+        ['Sábado', '10:00', '11:30'],
+      ]);
+      expect(suyos.every((t) => t.sinPlazas)).toBeTrue();
+      const [grupo] = agruparPorGrupo(suyos);
+      expect(grupo.sinPlazas).toBeTrue();
+      expect(grupo.lineas.map((l) => [l.dias, l.y])).toEqual([
+        ['Viernes', false],
+        ['sábado', true],
+      ]);
+      expect(diasDeLaSemana(conHorarioFijo([turno({ tipoGrupo: 'Pilates Martes' })]))).toContain('Sábado');
+    });
   });
 
   describe('días de la semana (la competición no cuenta)', () => {

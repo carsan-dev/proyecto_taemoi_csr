@@ -105,6 +105,7 @@ describe('EscaparateMoiskimdoComponent', () => {
       '/kickboxing',
       '/pilates',
       '/defensa-personal-femenina',
+      '/acondicionamiento-fisico',
       '/horarios',
       '/tarifas',
       '/contacto',

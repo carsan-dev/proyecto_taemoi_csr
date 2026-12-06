@@ -26,7 +26,7 @@ dd {
 }
 .precio-fila {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'n i'
     'e i'
@@ -37,6 +37,14 @@ dd {
   border-bottom: 1px solid #d9d8d2;
   &:first-child {
     border-top: 2px solid $negro;
+  }
+  // «Acondicionamiento» no cabe a 390 px junto a la cifra: la columna del nombre puede encoger (minmax arriba) y el
+  // nombre se parte con guion (la página va en lang="es"; boceto «fase2-acondicionamiento»).
+  .nombre {
+    min-width: 0;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+    overflow-wrap: break-word;
   }
   h3 {
     grid-area: n;
@@ -58,6 +66,9 @@ dd {
     grid-area: r;
     color: $tinta-2;
     font-size: 0.9375rem;
+    b {
+      color: $negro;
+    }
   }
   .importe {
     grid-area: i;

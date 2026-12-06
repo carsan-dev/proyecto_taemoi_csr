@@ -31,7 +31,7 @@
 
 <app-escaparate-interior
   titulo="Horarios"
-  entrada="Clases de lunes a viernes en Umbrete. 2 clases por semana."
+  entrada="Clases de lunes a sábado en Umbrete. 2 clases por semana (acondicionamiento físico, 1 o 2)."
   idTitulo="h1-horarios"
   [enlacesCierre]="enlacesCierre"
 >
@@ -148,10 +148,13 @@
                               ><span class="g-horas"><ng-container *ngTemplateOutlet="horas; context: { $implicit: l }" /></span
                             ></span>
                           }
-                          @if (g.nombre) {
-                            <span class="g-nombre">{{ g.nombre }}</span>
+                          @if (notaGrupo(g); as nota) {
+                            <span class="g-nombre">{{ nota }}</span>
                           }
-                          <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
+                          <!-- Grupo del horario fijo (aún sin grupo en la base): sin cifra de plazas. -->
+                          @if (!g.sinPlazas) {
+                            <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
+                          }
                           @if (g.turnoEspera) {
                             <a class="g-espera" routerLink="/preinscripcion" [queryParams]="esperaParams(g.turnoEspera)"
                               >Apúntate a la lista de espera</a
@@ -189,7 +192,9 @@
                                 @if (repetido(f.turno)) {
                                   <span class="grupo">{{ f.turno.grupo }}</span>
                                 }
-                                <p class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: f.turno }" /></p>
+                                @if (!f.turno.sinPlazas) {
+                                  <p class="estado"><ng-container *ngTemplateOutlet="estadoTurno; context: { $implicit: f.turno }" /></p>
+                                }
                               </div>
                             </li>
                           }
@@ -210,8 +215,9 @@
       <div class="pie-hoja">
         <p>
           Para saber cómo es cada clase: <a routerLink="/taekwondo">taekwondo</a>,
-          <a routerLink="/kickboxing">kickboxing</a>, <a routerLink="/pilates">pilates</a> y
-          <a routerLink="/defensa-personal-femenina">defensa personal femenina</a>.
+          <a routerLink="/kickboxing">kickboxing</a>, <a routerLink="/pilates">pilates</a>,
+          <a routerLink="/defensa-personal-femenina">defensa personal femenina</a> y
+          <a routerLink="/acondicionamiento-fisico">acondicionamiento físico</a>.
         </p>
         <p>¿Ya lo tienes claro? <a routerLink="/preinscripcion">Inscríbete aquí</a> para reservar tu plaza.</p>
       </div>

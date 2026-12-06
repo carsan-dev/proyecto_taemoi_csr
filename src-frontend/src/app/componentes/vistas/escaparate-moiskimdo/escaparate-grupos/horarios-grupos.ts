@@ -8,9 +8,42 @@ export interface TurnoPublico {
   rangoEdadMax?: number | null;
   /** Grupo del turno: los turnos de un mismo grupo (lunes y miércoles, por ejemplo) comparten `grupoId`. */
   grupoId?: number | null;
+  /**
+   * Solo del frontend: turno del horario fijo de una clase que aún no tiene grupo en la base
+   * (`TURNOS_FIJOS_ACONDICIONAMIENTO`). Se publica sin plazas.
+   */
+  fijo?: boolean;
 }
 
-export type FilaGrupo = 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf';
+/** Clave de cada deporte de la web: las cinco filas de la home y Acondicionamiento físico (no sale en la home). */
+export type FilaGrupo = 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf' | 'acondicionamiento';
+
+/** Grupo de los turnos fijos de Acondicionamiento físico: negativo, para no chocar con un `grupoId` real. */
+export const GRUPO_FIJO_ACONDICIONAMIENTO = -1;
+
+/**
+ * Horario de Acondicionamiento físico (viernes 19:00–20:30 y sábado 10:00–11:30, boceto «fase2-acondicionamiento»).
+ * La clase aún no tiene grupo en la base: mientras `GET /api/turnos/dto` no traiga ningún turno suyo, se publica este,
+ * como un solo grupo y sin plazas. En cuanto el API traiga uno, manda el API y esto deja de usarse.
+ */
+export const TURNOS_FIJOS_ACONDICIONAMIENTO: readonly TurnoPublico[] = [
+  {
+    diaSemana: 'Viernes',
+    horaInicio: '19:00',
+    horaFin: '20:30',
+    tipoGrupo: 'Acondicionamiento físico',
+    grupoId: GRUPO_FIJO_ACONDICIONAMIENTO,
+    fijo: true,
+  },
+  {
+    diaSemana: 'Sábado',
+    horaInicio: '10:00',
+    horaFin: '11:30',
+    tipoGrupo: 'Acondicionamiento físico',
+    grupoId: GRUPO_FIJO_ACONDICIONAMIENTO,
+    fijo: true,
+  },
+];
 
 export interface HorarioFila {
   /** Línea compacta: «L y X 17:00–18:00 · M y J 18:00–19:00». */
@@ -41,6 +74,7 @@ export function filaDelTurno(turno: TurnoPublico): FilaGrupo | null {
   if (tipo.includes('kickboxing')) return 'kick';
   if (tipo.includes('pilates')) return 'pilates';
   if (tipo.includes('defensa personal')) return 'dpf';
+  if (tipo.includes('acondicion')) return 'acondicionamiento';
   if (!tipo.includes('taekwondo')) return null;
   const min = turno.rangoEdadMin ?? null;
   const max = turno.rangoEdadMax ?? null;
@@ -88,10 +122,32 @@ export function formatearHorario(turnos: TurnoPublico[]): HorarioFila | null {
   return { texto, etiqueta: etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) };
 }
 
+/**
+ * Los turnos del API y, si no trae ninguno de Acondicionamiento físico, su horario fijo
+ * (`TURNOS_FIJOS_ACONDICIONAMIENTO`). Si el API no trae ningún turno publicable (todo competición o nada), tampoco:
+ * «no hay clases publicadas» sigue siendo verdad. Los turnos fijos solo traen campos opcionales: valen como cualquier `T`.
+ */
+export function conHorarioFijo<T extends TurnoPublico>(turnos: readonly T[]): T[] {
+  const publicables = turnos.filter((t) => {
+    const tipo = normalizar(t.tipoGrupo);
+    return tipo !== '' && !tipo.includes('competici');
+  });
+  const tieneAcondicionamiento = turnos.some((t) => filaDelTurno(t) === 'acondicionamiento');
+  if (!publicables.length || tieneAcondicionamiento) return [...turnos];
+  return [...turnos, ...(TURNOS_FIJOS_ACONDICIONAMIENTO as readonly T[])];
+}
+
 /** Reparte los turnos por fila y formatea cada una; las filas sin turnos quedan en `null`. */
 export function horariosPorFila(turnos: TurnoPublico[]): Record<FilaGrupo, HorarioFila | null> {
-  const reparto: Record<FilaGrupo, TurnoPublico[]> = { 'tkd-inf': [], tkd: [], kick: [], pilates: [], dpf: [] };
-  for (const turno of turnos) {
+  const reparto: Record<FilaGrupo, TurnoPublico[]> = {
+    'tkd-inf': [],
+    tkd: [],
+    kick: [],
+    pilates: [],
+    dpf: [],
+    acondicionamiento: [],
+  };
+  for (const turno of conHorarioFijo(turnos)) {
     const fila = filaDelTurno(turno);
     if (fila) reparto[fila].push(turno);
   }
@@ -101,5 +157,6 @@ export function horariosPorFila(turnos: TurnoPublico[]): Record<FilaGrupo, Horar
     kick: formatearHorario(reparto.kick),
     pilates: formatearHorario(reparto.pilates),
     dpf: formatearHorario(reparto.dpf),
+    acondicionamiento: formatearHorario(reparto.acondicionamiento),
   };
 }

@@ -37,6 +37,14 @@ import { IconoDeporte } from './deportes';
         <svg:path d="M12 3 5 5.8v5.4c0 4.4 2.9 7.8 7 9.8 4.1-2 7-5.4 7-9.8V5.8z" />
         <svg:path d="M12 8v8.5M8.6 11.5h6.8" />
       }
+      @case ('pesa') {
+        <!-- Mancuerna horizontal y simétrica: barra fina y, a cada lado, un disco grande y otro menor hacia fuera. -->
+        <svg:path d="M8.8 12h6.4" />
+        <svg:rect x="5.8" y="5.5" width="3" height="13" rx="1.2" />
+        <svg:rect x="15.2" y="5.5" width="3" height="13" rx="1.2" />
+        <svg:rect x="2.5" y="8.5" width="2.4" height="7" rx="1" />
+        <svg:rect x="19.1" y="8.5" width="2.4" height="7" rx="1" />
+      }
     }
   `,
 })

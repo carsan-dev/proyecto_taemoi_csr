@@ -1,4 +1,4 @@
-import { TurnoPublico, filaDelTurno, formatearHorario, horariosPorFila } from './horarios-grupos';
+import { TurnoPublico, conHorarioFijo, filaDelTurno, formatearHorario, horariosPorFila } from './horarios-grupos';
 
 function t(dia: string, ini: string, fin: string, tipo: string, min: number | null = null, max: number | null = null): TurnoPublico {
   return { diaSemana: dia, horaInicio: ini, horaFin: fin, tipoGrupo: tipo, rangoEdadMin: min, rangoEdadMax: max };
@@ -25,6 +25,10 @@ describe('horarios-grupos', () => {
       expect(filaDelTurno(t('Lunes', '17:00', '18:00', 'Taekwondo'))).toBeNull();
       expect(filaDelTurno(t('Lunes', '17:00', '18:00', 'Taekwondo', 8, 30))).toBeNull();
       expect(filaDelTurno(t('Lunes', '17:00', '18:00', 'Taekwondo', null, 13))).toBeNull();
+    });
+    it('reconoce acondicionamiento físico sin mirar mayúsculas ni acentos', () => {
+      expect(filaDelTurno(t('Viernes', '19:00', '20:30', 'Acondicionamiento Físico'))).toBe('acondicionamiento');
+      expect(filaDelTurno(t('Sábado', '10:00', '11:30', 'ACONDICIONAMIENTO FISICO SABADO'))).toBe('acondicionamiento');
     });
     it('un tipo desconocido no se asigna', () => {
       expect(filaDelTurno(t('Lunes', '17:00', '18:00', 'Yoga'))).toBeNull();
@@ -72,5 +76,26 @@ describe('horarios-grupos', () => {
     expect(r.tkd).toBeNull();
     expect(r.kick).toBeNull();
     expect(r.dpf).toBeNull();
+  });
+
+  describe('horario fijo de Acondicionamiento físico', () => {
+    it('sin turnos suyos en el API, horariosPorFila publica viernes y sábado', () => {
+      const r = horariosPorFila([t('Martes', '19:00', '20:00', 'Pilates Martes')]);
+      expect(r.acondicionamiento?.texto).toBe('S 10:00–11:30 · V 19:00–20:30');
+      expect(r.acondicionamiento?.etiqueta).toBe('Sábado de 10:00 a 11:30; viernes de 19:00 a 20:30');
+    });
+    it('si el API ya trae un turno suyo, manda el API y no se añade el fijo', () => {
+      const api = [t('Lunes', '18:00', '19:00', 'Acondicionamiento físico')];
+      expect(conHorarioFijo(api)).toEqual(api);
+      expect(horariosPorFila(api).acondicionamiento?.texto).toBe('L 18:00–19:00');
+    });
+    it('sin ningún turno en el API, tampoco se añade (sigue «no hay clases publicadas»)', () => {
+      expect(conHorarioFijo([])).toEqual([]);
+    });
+    it('los turnos fijos van marcados y en un solo grupo', () => {
+      const fijos = conHorarioFijo([t('Martes', '19:00', '20:00', 'Pilates Martes')]).slice(1);
+      expect(fijos.length).toBe(2);
+      expect(fijos.every((f) => f.fijo === true && f.grupoId === fijos[0].grupoId)).toBeTrue();
+    });
   });
 });

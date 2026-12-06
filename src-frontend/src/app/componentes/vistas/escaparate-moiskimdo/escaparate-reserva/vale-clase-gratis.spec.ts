@@ -30,6 +30,7 @@ describe('vale-clase-gratis', () => {
       expect(nombreClaseVale('kick')).toBe('Kickboxing Light');
       expect(nombreClaseVale('pilates')).toBe('Pilates Balance');
       expect(nombreClaseVale('dpf')).toBe('Defensa personal femenina');
+      expect(nombreClaseVale('acondicionamiento')).toBe('Acondicionamiento físico');
       expect(nombreClaseVale('nose')).toBe('Por decidir');
     });
   });
@@ -41,10 +42,12 @@ describe('vale-clase-gratis', () => {
       kick: null,
       pilates: null,
       dpf: null,
+      acondicionamiento: { texto: 'S 10:00–11:30 · V 19:00–20:30', etiqueta: '' },
     };
 
     it('da el mismo texto que la home para el grupo de la clase', () => {
       expect(horarioVale('tkd-inf', horarios)).toBe('L y X 17:00–18:00 · M y J 18:00–19:00');
+      expect(horarioVale('acondicionamiento', horarios)).toBe('S 10:00–11:30 · V 19:00–20:30');
     });
 
     it('remite a la web con «Aún no lo sé», sin horario del grupo o sin horarios cargados', () => {

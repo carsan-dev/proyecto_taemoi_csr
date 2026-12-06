@@ -97,6 +97,7 @@ describe('EscaparateReservaFormularioComponent', () => {
         'Kickboxing Light',
         'Pilates Balance',
         'Defensa personal femenina',
+        'Acondicionamiento físico',
       ]);
       expect(botonEnviar().textContent?.trim()).toBe('Pedir mi clase gratis');
       expect(raiz.querySelector('.legal')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
@@ -221,6 +222,24 @@ describe('EscaparateReservaFormularioComponent', () => {
       enviar();
       expect(envios).toEqual([
         { nombre: 'Ana Pérez', contacto: '625752354', tipoContacto: 'telefono', quien: 'peque', edad: 8, clase: 'tkd-inf' },
+      ]);
+    });
+
+    it('con Acondicionamiento físico elegido en su chip, manda la clase «acondicionamiento»', () => {
+      rellenar();
+      radio('reserva-clase', 'acondicionamiento').click();
+      fixture.detectChanges();
+      expect(reserva.clase()).toBe('acondicionamiento');
+      enviar();
+      expect(envios).toEqual([
+        {
+          nombre: 'Ana Pérez',
+          contacto: '625752354',
+          tipoContacto: 'telefono',
+          quien: 'yo',
+          edad: null,
+          clase: 'acondicionamiento',
+        },
       ]);
     });
 

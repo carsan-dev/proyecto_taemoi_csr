@@ -13,6 +13,7 @@ export const NOMBRES_CLASE: Readonly<Record<Exclude<ClaseEscaparate, 'nose'>, st
   kick: 'Kickboxing Light',
   pilates: 'Pilates Balance',
   dpf: 'Defensa personal femenina',
+  acondicionamiento: 'Acondicionamiento físico',
 };
 
 export const TEXTO_NOTA_VALE = 'Enséñalo en la escuela cuando vengas a probar. Sin permanencia y sin compromiso.';

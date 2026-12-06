@@ -74,7 +74,7 @@ describe('EscaparateHorariosComponent', () => {
 
     it('h1 corto, entrada y cabecera con «Horarios» como página actual', () => {
       expect(texto('h1')).toBe('Horarios');
-      expect(texto('.entrada')).toBe('Clases de lunes a viernes en Umbrete. 2 clases por semana.');
+      expect(texto('.entrada')).toBe('Clases de lunes a sábado en Umbrete. 2 clases por semana (acondicionamiento físico, 1 o 2).');
     });
 
     it('por clase: un bloque por deporte con clases, sin competición', () => {
@@ -84,9 +84,28 @@ describe('EscaparateHorariosComponent', () => {
         'Kickboxing Light',
         'Pilates Balance',
         'Defensa personal femenina',
+        'Acondicionamiento físico',
       ]);
       expect(el().textContent).not.toContain('Competición');
-      expect(todos('.grupo-fila').length).toBe(5);
+      expect(todos('.grupo-fila').length).toBe(6);
+    });
+
+    it('Acondicionamiento físico sin grupo en el API: su horario fijo, un grupo de dos días, sin plazas', () => {
+      const bloque = el().querySelector('.disciplina-cab.d-acond')!.closest('section')!;
+      expect(bloque.querySelector('.edad')!.textContent).toBe('todas las edades');
+      expect(bloque.querySelector('.precio')!.textContent!.trim()).toBe('desde 20 €/mes');
+      const filas = bloque.querySelectorAll('.grupo-fila');
+      expect(filas.length).toBe(1);
+      const lineas = Array.from(filas[0].querySelectorAll('.linea-horario')).map((l) =>
+        [l.querySelector('.g-dias')!.textContent, l.querySelector('[aria-hidden=true]')!.textContent]
+          .map((x) => x!.replace(/\s+/g, ' ').trim())
+          .join(' ')
+      );
+      expect(lineas).toEqual(['Viernes 19:00 – 20:30', 'y sábado 10:00 – 11:30']);
+      expect(filas[0].querySelector('.g-nombre')!.textContent).toBe('Puedes venir un día o los dos');
+      expect(bloque.querySelector('.ocupacion, .plaza, .g-espera')).withContext('sin cifra de plazas').toBeNull();
+      expect(bloque.querySelector('a.probar')!.getAttribute('href')).toBe('/?clase=acondicionamiento#reserva');
+      expect(bloque.querySelector('a[href^="/preinscripcion"]')).withContext('sin preinscripción online').toBeNull();
     });
 
     it('por clase: una fila por grupo; horas distintas según el día, una línea por horario con «y»', () => {
@@ -102,7 +121,7 @@ describe('EscaparateHorariosComponent', () => {
     it('«Pide tu clase gratis →» por bloque, con la clase elegida; Taekwondo sin edad, sin clase', () => {
       const enlace = (clase: string) =>
         el().querySelector(`.disciplina-cab.${clase}`)!.closest('section')!.querySelector<HTMLAnchorElement>('a.probar')!;
-      expect(todos('a.probar').length).toBe(5);
+      expect(todos('a.probar').length).toBe(6);
       expect(enlace('d-kick').getAttribute('href')).toBe('/?clase=kick#reserva');
       expect(enlace('d-tkd-inf').getAttribute('href')).toBe('/?clase=tkd-inf#reserva');
       expect(enlace('d-tkd').getAttribute('href')).toBe('/#reserva');
@@ -152,6 +171,7 @@ describe('EscaparateHorariosComponent', () => {
         'Taekwondo infantil',
         'Taekwondo',
         'Kickboxing Light',
+        'Acondicionamiento físico',
       ]);
       pulsar(radio('yo'));
       expect(deporte('d-tkd-inf').hidden).toBeTrue();
@@ -169,7 +189,7 @@ describe('EscaparateHorariosComponent', () => {
       expect(texto('[role=status]')).toBe('Solo Kickboxing Light, Pilates Balance');
       expect(quitar().hidden).toBeFalse();
       pulsar(quitar());
-      expect(visibles('.disciplina').length).toBe(5);
+      expect(visibles('.disciplina').length).toBe(6);
       expect(texto('[role=status]')).toBe('Todos los deportes');
       expect(document.activeElement).toBe(deporte('d-tkd-inf'));
     });
@@ -183,7 +203,7 @@ describe('EscaparateHorariosComponent', () => {
       expect(copia.querySelectorAll('[id]').length).withContext('sin ids repetidos').toBe(0);
       expect(Array.from(copia.querySelectorAll<HTMLElement>('.disciplina')).filter((d) => !d.hidden).length)
         .withContext('tal como estaba: todos')
-        .toBe(5);
+        .toBe(6);
       expect(el().querySelector('.resultado')!.classList).toContain('cruzando');
       await esperar(MS_CRUCE + 80);
       expect(el().querySelector(`.${CLASE_SALIENTE}`)).toBeNull();
@@ -205,28 +225,43 @@ describe('EscaparateHorariosComponent', () => {
       pulsar(deporte('d-pilates'));
       pulsar(radio('peque'));
       expect(deporte('d-pilates').getAttribute('aria-pressed')).toBe('false');
-      expect(visibles('.disciplina').length).toBe(3);
+      expect(visibles('.disciplina').length).toBe(4);
       expect(texto('[role=status]')).toBe('Todos los deportes');
     });
 
-    it('por día: cinco columnas; lo no elegido queda atenuado y lo que no cabe desaparece', () => {
+    it('por día: seis columnas (el sábado, por Acondicionamiento físico); lo no elegido queda atenuado y lo que no cabe desaparece', () => {
       pulsar(radio('dia'));
       expect(el().querySelector('.por-clase')).toBeNull();
-      expect(todos('.columna-dia h3').map((h) => h.textContent)).toEqual(['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']);
+      expect(todos('.columna-dia h3').map((h) => h.textContent)).toEqual([
+        'Lunes',
+        'Martes',
+        'Miércoles',
+        'Jueves',
+        'Viernes',
+        'Sábado',
+      ]);
       expect(texto('.columna-dia:nth-child(4) .vacio-dia')).toBe('No hay clases este día');
-      expect(todos('.ficha').length).toBe(6);
+      expect(todos('.ficha').length).toBe(8);
       expect(todos('.semana .plaza').map((p) => p.textContent!.trim())).toEqual(['Quedan pocas plazas', 'Completo']);
-      expect(todos('.semana .ocupacion').length).withContext('cifra en cada ficha').toBe(6);
+      expect(todos('.semana .ocupacion').length).withContext('cifra en cada ficha con grupo en la base').toBe(6);
+      expect(todos('.ficha.d-acond .estado').length).withContext('el horario fijo, sin plazas').toBe(0);
       pulsar(deporte('d-kick'));
-      expect(todos('.ficha.atenuada').length).toBe(5);
+      expect(todos('.ficha.atenuada').length).toBe(7);
       expect(texto('.ficha.atenuada .ficha-cab')).toBe('17:00 · Taekwondo infantil');
       pulsar(radio('peque'));
-      expect(todos('.ficha').length).toBe(4);
+      expect(todos('.ficha').length).toBe(6);
     });
 
-    it('enlaces finales a las cuatro disciplinas y a la preinscripción', () => {
+    it('enlaces finales a las cinco disciplinas y a la preinscripción', () => {
       const enlaces = todos('.pie-hoja a').map((a) => a.getAttribute('href'));
-      expect(enlaces).toEqual(['/taekwondo', '/kickboxing', '/pilates', '/defensa-personal-femenina', '/preinscripcion']);
+      expect(enlaces).toEqual([
+        '/taekwondo',
+        '/kickboxing',
+        '/pilates',
+        '/defensa-personal-femenina',
+        '/acondicionamiento-fisico',
+        '/preinscripcion',
+      ]);
     });
 
     it('el precio de cada deporte lleva a tarifas', () => {
@@ -240,7 +275,7 @@ describe('EscaparateHorariosComponent', () => {
     crear();
     expect(el().querySelector('.esqueleto[aria-busy=true]')).not.toBeNull();
     expect(el().querySelector('.por-clase')).toBeNull();
-    expect(todos('button.deporte').length).withContext('leyenda completa mientras carga').toBe(5);
+    expect(todos('button.deporte').length).withContext('leyenda completa mientras carga').toBe(6);
   });
 
   it('error: aviso con «Volver a intentar», que vuelve a pedirlos', () => {
@@ -253,7 +288,7 @@ describe('EscaparateHorariosComponent', () => {
     pulsar(el().querySelector<HTMLButtonElement>('.fallo .boton-negro')!);
     expect(obtenerTurnosDTO).toHaveBeenCalledTimes(2);
     expect(el().querySelector('.fallo')).toBeNull();
-    expect(todos('.grupo-fila').length).toBe(5);
+    expect(todos('.grupo-fila').length).toBe(6);
   });
 
   it('error: «Volver a intentar» deja el foco en el contenedor del listado', () => {
@@ -274,7 +309,13 @@ describe('EscaparateHorariosComponent', () => {
   });
 
   it('competición en sábado: la vista «Por día» no pinta la columna del sábado', () => {
-    turnos$ = () => of([...TURNOS, t(7, 'Sábado', '10:00', '11:00', 'Taekwondo Competición')]);
+    // Con Acondicionamiento físico ya en el API (en viernes): sin su horario fijo, que trae el sábado.
+    turnos$ = () =>
+      of([
+        ...TURNOS,
+        t(8, 'Viernes', '19:00', '20:30', 'Acondicionamiento físico'),
+        t(9, 'Sábado', '10:00', '11:00', 'Taekwondo Competición'),
+      ]);
     crear();
     pulsar(radio('dia'));
     expect(todos('.columna-dia h3').map((h) => h.textContent?.trim())).not.toContain('Sábado');
@@ -311,6 +352,14 @@ describe('EscaparateHorariosComponent', () => {
       ]);
     });
 
+    it('acondicionamiento: su pastilla sale pulsada y solo se ve su bloque', async () => {
+      await llegar('/horarios?deporte=acondicionamiento');
+      expect(deporte('d-acond').getAttribute('aria-pressed')).toBe('true');
+      expect(visibles('.disciplina').map((d) => texto('#' + d.getAttribute('aria-labelledby')))).toEqual([
+        'Acondicionamiento físico',
+      ]);
+    });
+
     it('taekwondo: marca las dos filas de taekwondo', async () => {
       await llegar('/horarios?deporte=taekwondo');
       expect(deporte('d-tkd-inf').getAttribute('aria-pressed')).toBe('true');
@@ -321,7 +370,7 @@ describe('EscaparateHorariosComponent', () => {
     it('un valor desconocido se ignora: todos los deportes', async () => {
       await llegar('/horarios?deporte=karate');
       expect(todos('button.deporte[aria-pressed=true]').length).toBe(0);
-      expect(visibles('.disciplina').length).toBe(5);
+      expect(visibles('.disciplina').length).toBe(6);
     });
   });
 });

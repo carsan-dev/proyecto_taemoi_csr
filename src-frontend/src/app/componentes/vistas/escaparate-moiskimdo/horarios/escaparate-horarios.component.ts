@@ -23,6 +23,7 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { PARAMETRO_CLASE } from '../escaparate-reserva.service';
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
+import { conHorarioFijo } from '../escaparate-grupos/horarios-grupos';
 import { FundidoCruzado } from './fundido-cruzado';
 import {
   FiltroQuien,
@@ -50,6 +51,11 @@ export const MS_QUITAR_SALE = 100;
 const reducido = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export type VistaHorario = 'clase' | 'dia';
+
+/** Línea bajo los días de un grupo, para deportes que no piden los dos días (boceto «fase2-acondicionamiento»). */
+const NOTA_GRUPO: Readonly<Partial<Record<ClaveDeporte, string>>> = {
+  acondicionamiento: 'Puedes venir un día o los dos',
+};
 
 interface BloqueDeporte {
   readonly deporte: Deporte;
@@ -184,7 +190,8 @@ export class EscaparateHorariosComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ limite, turnos }) => {
-          const crudos: TurnoApi[] = Array.isArray(turnos) ? turnos : [];
+          // Con el horario fijo de Acondicionamiento físico mientras su grupo no esté en la base.
+          const crudos: TurnoApi[] = conHorarioFijo(Array.isArray(turnos) ? turnos : []);
           this.dias.set(diasDeLaSemana(crudos.filter((t) => deporteDelTurno(t) !== null)));
           this.turnos.set(prepararTurnos(crudos, typeof limite === 'number' ? limite : LIMITE_POR_DEFECTO));
           this.estado.set('listo');
@@ -256,6 +263,11 @@ export class EscaparateHorariosComponent {
 
   claseDe(clave: ClaveDeporte): string {
     return deporte(clave).clase;
+  }
+
+  /** Línea del grupo: su nombre si hay que distinguirlo de otro; si no, la nota de su deporte (o nada). */
+  notaGrupo(g: GrupoHorario): string | null {
+    return g.nombre ?? NOTA_GRUPO[g.clave] ?? null;
   }
 
   /** Lista de espera de un turno completo: la preinscripción con su deporte y el turno, como la página de siempre. */

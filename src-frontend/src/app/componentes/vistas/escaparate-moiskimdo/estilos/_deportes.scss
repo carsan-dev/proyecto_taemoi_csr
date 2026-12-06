@@ -24,6 +24,13 @@
     --c: #521b74; // blanco 11,4:1
     --t: #fff;
   }
+  // Acondicionamiento físico: el amarillo de la paleta, el único tono que no lleva otro deporte. Negro encima 11,7:1.
+  // Sobre blanco el amarillo da solo 1,6:1: lleva borde, como el infantil (#b38600, 3,3:1).
+  .d-acond {
+    --c: #{$amarillo};
+    --t: #{$negro};
+    --b: #b38600;
+  }
 }
 
 // Sello (redondo) y banda del deporte: color + icono + nombre, siempre juntos (páginas de disciplina y de localidad).

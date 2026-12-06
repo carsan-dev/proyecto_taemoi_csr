@@ -19,11 +19,11 @@ describe('EscaparateTarifasComponent', () => {
   it('h1 corto y entrada del boceto', () => {
     expect(texto(el().querySelector('h1'))).toBe('Tarifas');
     expect(texto(el().querySelector('.entrada'))).toBe(
-      'Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana, sin permanencia. Primera clase gratis.'
+      'Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana (acondicionamiento físico, 1 o 2), sin permanencia. Primera clase gratis.'
     );
   });
 
-  it('«Precio al mes» va primero, con las cinco clases y sus precios de siempre', () => {
+  it('«Precio al mes» va primero, con las cinco clases de siempre y Acondicionamiento físico al final', () => {
     expect(texto(todos('.hoja-h2')[0])).toBe('Precio al mes');
     const filas = todos('.precio-fila').map((f) => ({
       nombre: texto(f.querySelector('.nombre')),
@@ -36,12 +36,25 @@ describe('EscaparateTarifasComponent', () => {
       { nombre: 'Kickboxing Light', edad: 'desde 12 años', importe: '32 €/mes' },
       { nombre: 'Pilates Balance', edad: 'adultos', importe: 'desde 30 €/mes' },
       { nombre: 'Defensa personal femenina', edad: 'adultas', importe: '25 €/mes' },
+      { nombre: 'Acondicionamiento físico', edad: 'todas las edades', importe: 'desde 20 €/mes' },
     ]);
+  });
+
+  it('Acondicionamiento físico: las cuatro cifras exactas en su línea de rasgos, en negrita', () => {
+    const fila = todos('.precio-fila').at(-1)!;
+    expect(texto(fila.querySelector('.rasgos'))).toBe(
+      'Desde 20 € si ya entrenas taekwondo, kickboxing o defensa personal femenina: 20 € un día por semana y 30 € dos. Solo esta clase: 25 € y 40 €.',
+    );
+    expect(Array.from(fila.querySelectorAll('.rasgos b')).map(texto)).toEqual(['20 €', '30 €', '25 €', '40 €']);
+    // El resto, con sus rasgos de siempre.
+    expect(texto(todos('.precio-fila')[2].querySelector('.rasgos'))).toBe(
+      'Flexibilidad de horarios · Entrenamiento personalizado',
+    );
   });
 
   it('las cifras barajan sin que el lector de pantalla oiga dígitos falsos: el importe real siempre en el DOM', () => {
     const cifras = todos('.cifra');
-    expect(cifras.length).toBe(5);
+    expect(cifras.length).toBe(6);
     for (const c of cifras) {
       const caja = c.querySelector<HTMLElement>('[escaparateBarajarCifra]');
       expect(caja).withContext('caja que baraja').not.toBeNull();

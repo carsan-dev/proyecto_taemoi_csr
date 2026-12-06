@@ -38,6 +38,8 @@ export interface TurnoHorario {
    * sin rango, o con un rango que empieza antes de los 13, no lo confirma.
    */
   readonly edadClara: boolean;
+  /** Turno del horario fijo (sin grupo en la base): sin ocupación ni aforo que enseñar. */
+  readonly sinPlazas: boolean;
 }
 
 const LABORABLES = {
@@ -60,7 +62,8 @@ export function horaCorta(valor: string | null | undefined): string | null {
 /**
  * Deporte de la página al que pertenece el turno; `null` para competición (no se publica, como en la página de
  * horarios de siempre). El taekwondo se reparte SOLO con el rango de edad del grupo (regla de la home, decisión W-I):
- * infantil si la edad máxima es 12 o menos; si no (adultos, sin rango o rango mixto), «Taekwondo».
+ * infantil si la edad máxima es 12 o menos; si no (adultos, sin rango o rango mixto), «Taekwondo». Acondicionamiento
+ * físico se mira antes que el caso por defecto: si no, caería en «Taekwondo».
  */
 export function deporteDelTurno(turno: TurnoPublico): ClaveDeporte | null {
   const tipo = normalizar(turno.tipoGrupo);
@@ -68,6 +71,7 @@ export function deporteDelTurno(turno: TurnoPublico): ClaveDeporte | null {
   if (tipo.includes('kickboxing')) return 'kick';
   if (tipo.includes('pilates')) return 'pilates';
   if (tipo.includes('defensa personal')) return 'dpf';
+  if (tipo.includes('acondicion')) return 'acondicionamiento';
   const max = turno.rangoEdadMax ?? null;
   return max !== null && max <= 12 ? 'tkd-inf' : 'tkd';
 }
@@ -90,7 +94,10 @@ export function diasDeLaSemana(turnos: readonly TurnoPublico[]): string[] {
   return diasConFinDeSemana(LABORABLES, SABADO, DOMINGO, turnos).dias;
 }
 
-/** Turnos publicables, con su deporte y su estado, ordenados por día y hora. */
+/**
+ * Turnos publicables, con su deporte y su estado, ordenados por día y hora. Los turnos fijos (`fijo`, ver
+ * `conHorarioFijo`) salen marcados `sinPlazas`.
+ */
 export function prepararTurnos(turnos: readonly TurnoApi[], limite: number): TurnoHorario[] {
   const dias = diasDeLaSemana(turnos.filter((t) => deporteDelTurno(t) !== null));
   const claves = dias.map(claveDiaSemana);
@@ -113,6 +120,7 @@ export function prepararTurnos(turnos: readonly TurnoApi[], limite: number): Tur
       aforo: aforoDe(turno, limite),
       estado: estadoPlaza(turno, limite),
       edadClara: clave !== 'tkd' || (turno.rangoEdadMin ?? -1) >= 13,
+      sinPlazas: turno.fijo === true,
     });
   }
   const orden = (t: TurnoHorario) => dias.indexOf(t.dia);
@@ -147,6 +155,8 @@ export interface GrupoHorario {
   readonly turnoEspera: TurnoHorario | null;
   /** Nombre del grupo; solo si otro grupo del mismo deporte tiene exactamente los mismos días y horas, para distinguirlos. */
   readonly nombre: string | null;
+  /** Grupo del horario fijo (sin grupo en la base): sin cifra de plazas. */
+  readonly sinPlazas: boolean;
 }
 
 const ORDEN_DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
@@ -195,6 +205,7 @@ export function agruparPorGrupo(lista: readonly TurnoHorario[]): GrupoHorario[] 
       aforo: peor.aforo,
       turnoEspera: turnos.find((t) => t.estado === 'lleno') ?? null,
       nombre: null,
+      sinPlazas: turnos.every((t) => t.sinPlazas),
     };
     const firma = `${grupo.clave}|${franjas.map((f) => `${f.dias.join(',')}@${f.inicio}-${f.fin}`).join(';')}`;
     return { grupo, primero: turnos[0], firma };
@@ -238,7 +249,8 @@ export function filasPorHora(lista: readonly TurnoHorario[], dias: readonly stri
 
 /**
  * Parámetro con el que una página de disciplina abre Horarios con su deporte ya filtrado (`/horarios?deporte=pilates`).
- * Valores: la etiqueta de horario de cada deporte (`taekwondo`, `kickboxing`, `pilates`, `defensa`).
+ * Valores: la etiqueta de horario de cada deporte (`taekwondo`, `kickboxing`, `pilates`, `defensa`,
+ * `acondicionamiento`).
  */
 export const PARAMETRO_DEPORTE = 'deporte';
 

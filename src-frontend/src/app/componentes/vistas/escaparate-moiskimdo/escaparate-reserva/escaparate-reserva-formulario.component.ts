@@ -41,6 +41,7 @@ const CLASES: ReadonlyArray<{ valor: ClaseEscaparate; texto: string }> = [
   { valor: 'kick', texto: NOMBRES_CLASE.kick },
   { valor: 'pilates', texto: NOMBRES_CLASE.pilates },
   { valor: 'dpf', texto: NOMBRES_CLASE.dpf },
+  { valor: 'acondicionamiento', texto: NOMBRES_CLASE.acondicionamiento },
 ];
 
 /**

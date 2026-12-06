@@ -1,9 +1,12 @@
 import { Injectable, signal } from '@angular/core';
 
-/** Clase del desplegable «¿Qué clase te interesa?» de la reserva. `nose` es «Aún no lo sé». */
-export type ClaseEscaparate = 'nose' | 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf';
+/**
+ * Clase del desplegable «¿Qué clase te interesa?» de la reserva. `nose` es «Aún no lo sé». Es también el código que
+ * se manda al API (`acondicionamiento` es Acondicionamiento físico).
+ */
+export type ClaseEscaparate = 'nose' | 'tkd-inf' | 'tkd' | 'kick' | 'pilates' | 'dpf' | 'acondicionamiento';
 
-const CLASES: readonly ClaseEscaparate[] = ['nose', 'tkd-inf', 'tkd', 'kick', 'pilates', 'dpf'];
+const CLASES: readonly ClaseEscaparate[] = ['nose', 'tkd-inf', 'tkd', 'kick', 'pilates', 'dpf', 'acondicionamiento'];
 
 /** Parámetro con el que una página de disciplina deja su clase elegida en la reserva de la home (`/?clase=kick#reserva`). */
 export const PARAMETRO_CLASE = 'clase';

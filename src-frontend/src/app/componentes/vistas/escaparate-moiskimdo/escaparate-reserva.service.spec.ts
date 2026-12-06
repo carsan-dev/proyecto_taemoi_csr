@@ -49,7 +49,7 @@ describe('EscaparateReservaService', () => {
 
   describe('claseDeParametro', () => {
     it('acepta las clases de la reserva', () => {
-      for (const clase of ['nose', 'tkd-inf', 'tkd', 'kick', 'pilates', 'dpf']) {
+      for (const clase of ['nose', 'tkd-inf', 'tkd', 'kick', 'pilates', 'dpf', 'acondicionamiento']) {
         expect(claseDeParametro(clase)).toBe(clase as never);
       }
     });

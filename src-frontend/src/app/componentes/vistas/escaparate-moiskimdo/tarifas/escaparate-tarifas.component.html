@@ -1,6 +1,6 @@
 <app-escaparate-interior
   titulo="Tarifas"
-  entrada="Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana, sin permanencia. Primera clase gratis."
+  entrada="Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana (acondicionamiento físico, 1 o 2), sin permanencia. Primera clase gratis."
   idTitulo="h1-tarifas"
   [enlacesCierre]="enlacesCierre"
 >
@@ -17,7 +17,16 @@
               }
             </h3>
             <p class="edad">{{ t.edad }}</p>
-            <p class="rasgos">{{ t.rasgos }}</p>
+            @if (cifrasDe(t); as c) {
+              <!-- Con variantes (Acondicionamiento físico): las cuatro cifras, de tarifas.ts, en la línea de rasgos. -->
+              <p class="rasgos">
+                Desde {{ c.yaUno }}&nbsp;€ si ya entrenas taekwondo, kickboxing o defensa personal femenina:
+                <b>{{ c.yaUno }}&nbsp;€</b> un día por semana y <b>{{ c.yaDos }}&nbsp;€</b> dos. Solo esta clase:
+                <b>{{ c.soloUno }}&nbsp;€</b> y <b>{{ c.soloDos }}&nbsp;€</b>.
+              </p>
+            } @else {
+              <p class="rasgos">{{ t.rasgos }}</p>
+            }
             <p class="importe">
               @if (t.desde) {
                 <!-- El espacio, dentro: para que el lector de pantalla no lea «desde30». -->

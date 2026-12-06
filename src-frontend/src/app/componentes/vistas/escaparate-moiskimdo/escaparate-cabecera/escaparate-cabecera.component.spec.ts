@@ -25,7 +25,14 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
-          ['horarios', 'taekwondo', 'kickboxing', 'pilates', 'defensa-personal-femenina'].map((path) => ({
+          [
+            'horarios',
+            'taekwondo',
+            'kickboxing',
+            'pilates',
+            'defensa-personal-femenina',
+            'acondicionamiento-fisico',
+          ].map((path) => ({
             path,
             component: PaginaFalsaComponent,
           }))
@@ -186,9 +193,21 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
     }
   });
 
-  const RUTAS_DEPORTES = ['/taekwondo', '/kickboxing', '/pilates', '/defensa-personal-femenina'];
-  const NOMBRES_DEPORTES = ['Taekwondo', 'Kickboxing Light', 'Pilates Balance', 'Defensa personal femenina'];
-  const SELLOS_DEPORTES = ['d-tkd', 'd-kick', 'd-pilates', 'd-dpf'];
+  const RUTAS_DEPORTES = [
+    '/taekwondo',
+    '/kickboxing',
+    '/pilates',
+    '/defensa-personal-femenina',
+    '/acondicionamiento-fisico',
+  ];
+  const NOMBRES_DEPORTES = [
+    'Taekwondo',
+    'Kickboxing Light',
+    'Pilates Balance',
+    'Defensa personal femenina',
+    'Acondicionamiento físico',
+  ];
+  const SELLOS_DEPORTES = ['d-tkd', 'd-kick', 'd-pilates', 'd-dpf', 'd-acond'];
 
   describe('«Clases» en el menú de escritorio', () => {
     const menu = () => el().querySelector<HTMLElement>('nav.menu')!;
@@ -214,7 +233,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
       expect(resto).toEqual(['Horarios', 'Tarifas', 'Contacto', 'Acceder']);
     });
 
-    it('un clic lo abre con los cuatro deportes (sello e icono, nombre y su página); otro lo recoge', fakeAsync(() => {
+    it('un clic lo abre con los cinco deportes (sello e icono, nombre y su página); otro lo recoge', fakeAsync(() => {
       boton().click();
       fixture.detectChanges();
       expect(boton().getAttribute('aria-expanded')).toBe('true');
@@ -229,7 +248,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
       });
       expect(
         Array.from(lista().children).map((li) => (li as HTMLElement).style.getPropertyValue('--i').trim())
-      ).toEqual(['0', '1', '2', '3']);
+      ).toEqual(['0', '1', '2', '3', '4']);
 
       boton().click();
       fixture.detectChanges();
@@ -259,17 +278,17 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
       tecla(enlaces()[1], 'ArrowUp');
       expect(document.activeElement).toBe(enlaces()[0]);
       tecla(enlaces()[0], 'ArrowUp');
-      expect(document.activeElement).withContext('↑ en el primero da la vuelta').toBe(enlaces()[3]);
-      tecla(enlaces()[3], 'Home');
+      expect(document.activeElement).withContext('↑ en el primero da la vuelta').toBe(enlaces()[4]);
+      tecla(enlaces()[4], 'Home');
       expect(document.activeElement).toBe(enlaces()[0]);
       tecla(enlaces()[0], 'End');
-      expect(document.activeElement).toBe(enlaces()[3]);
+      expect(document.activeElement).toBe(enlaces()[4]);
     });
 
     it('↑ sobre «Clases» lo abre y entra en el último', () => {
       tecla(boton(), 'ArrowUp');
       expect(boton().getAttribute('aria-expanded')).toBe('true');
-      expect(document.activeElement).toBe(enlaces()[3]);
+      expect(document.activeElement).toBe(enlaces()[4]);
     });
 
     it('un clic fuera lo cierra; dentro, no', () => {
@@ -304,7 +323,11 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
       await TestBed.inject(Router).navigateByUrl('/kickboxing');
       fixture.detectChanges();
       expect(boton().classList).toContain('es-actual');
-      expect(enlaces().map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
+      expect(enlaces().map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null]);
+      await TestBed.inject(Router).navigateByUrl('/acondicionamiento-fisico');
+      fixture.detectChanges();
+      expect(boton().classList).withContext('Acondicionamiento físico también es un deporte').toContain('es-actual');
+      expect(enlaces().map((a) => a.getAttribute('aria-current'))).toEqual([null, null, null, null, 'page']);
       await TestBed.inject(Router).navigateByUrl('/horarios');
       fixture.detectChanges();
       expect(boton().classList).not.toContain('es-actual');
@@ -328,7 +351,7 @@ describe('EscaparateCabeceraComponent · menú del móvil', () => {
       expect(sub().hidden).toBeTrue();
     });
 
-    it('se despliega en el sitio con los cuatro deportes y se vuelve a plegar', () => {
+    it('se despliega en el sitio con los cinco deportes y se vuelve a plegar', () => {
       fila().click();
       fixture.detectChanges();
       expect(fila().getAttribute('aria-expanded')).toBe('true');

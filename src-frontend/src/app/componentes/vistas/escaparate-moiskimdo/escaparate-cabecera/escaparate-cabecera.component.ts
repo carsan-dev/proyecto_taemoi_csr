@@ -19,8 +19,8 @@ import { IconoDeporteComponent } from '../deportes/icono-deporte.component';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 
 /**
- * Los cuatro deportes de «Clases» (boceto «fase2-preinscripcion-clases»), cada uno con su página. Taekwondo sale una
- * sola vez: su página reúne infantil y adultos.
+ * Los cinco deportes de «Clases» (boceto «fase2-preinscripcion-clases»; Acondicionamiento físico, el último, boceto
+ * «fase2-acondicionamiento»), cada uno con su página. Taekwondo sale una sola vez: su página reúne infantil y adultos.
  */
 const DEPORTES_CLASES = DEPORTES.filter((d) => d.clave !== 'tkd-inf');
 
@@ -43,7 +43,7 @@ export const MS_CIERRE_MENU_REDUCIDO = 100;
  * un panel a todo el ancho bajo la cabecera. En las páginas interiores va siempre sólida, la marca enlaza a la home y el
  * enlace de la página actual lleva `aria-current="page"`.
  *
- * «Clases» (primera entrada) despliega los cuatro deportes: en escritorio, un desplegable pegado a la cabecera que se
+ * «Clases» (primera entrada) despliega los cinco deportes: en escritorio, un desplegable pegado a la cabecera que se
  * abre con clic, Intro o Espacio (patrón de divulgación, no `role=menu`); en el móvil, la primera fila del panel, que se
  * despliega en el sitio.
  */

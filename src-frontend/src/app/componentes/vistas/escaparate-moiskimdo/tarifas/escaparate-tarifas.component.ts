@@ -5,7 +5,15 @@ import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { BarajarCifraDirective } from '../texto-animado/barajar-cifra';
-import { DESCUENTOS, DESCUENTOS_CONDICIONES, TARIFAS } from './tarifas';
+import { DESCUENTOS, DESCUENTOS_CONDICIONES, TARIFAS, Tarifa, importeVariante } from './tarifas';
+
+/** Las cuatro cifras de una tarifa con variantes (caso × días), para su línea de rasgos. */
+export interface CifrasVariantes {
+  readonly yaUno: number;
+  readonly yaDos: number;
+  readonly soloUno: number;
+  readonly soloDos: number;
+}
 
 interface Pregunta {
   readonly pregunta: string;
@@ -62,6 +70,17 @@ export class EscaparateTarifasComponent {
   readonly preguntas = PREGUNTAS;
   readonly descuentos = DESCUENTOS;
   readonly descuentosCondiciones = DESCUENTOS_CONDICIONES;
+
+  /** Las cuatro cifras de una tarifa con variantes; `null` si no tiene (la línea de rasgos de siempre). */
+  cifrasDe(t: Tarifa): CifrasVariantes | null {
+    if (!t.variantes) return null;
+    return {
+      yaUno: importeVariante(t, 'ya-entrena', 1),
+      yaDos: importeVariante(t, 'ya-entrena', 2),
+      soloUno: importeVariante(t, 'solo-esta', 1),
+      soloDos: importeVariante(t, 'solo-esta', 2),
+    };
+  }
 
   readonly enlacesCierre: readonly EnlaceCierre[] = [
     { texto: 'Ver horarios →', ruta: '/horarios' },
