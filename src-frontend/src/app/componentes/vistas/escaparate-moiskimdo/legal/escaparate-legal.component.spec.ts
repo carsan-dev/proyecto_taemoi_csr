@@ -42,8 +42,9 @@ describe('EscaparateLegalComponent (textos legales)', () => {
         expect(el().querySelector('.cabeza')!.classList).toContain('titulo-medio');
         expect(texto(el().querySelector('.entrada'))).toBe(t.entrada);
         const fecha = el().querySelector('app-escaparate-hoja .actualizada')!;
-        expect(texto(fecha)).toBe('Última actualización: 03/02/2026');
-        expect(fecha.querySelector('time')!.getAttribute('datetime')).toBe('2026-02-03');
+        const esperada = t.clave === 'privacidad' ? { texto: '07/12/2026', fecha: '2026-12-07' } : { texto: '03/02/2026', fecha: '2026-02-03' };
+        expect(texto(fecha)).toBe('Última actualización: ' + esperada.texto);
+        expect(fecha.querySelector('time')!.getAttribute('datetime')).toBe(esperada.fecha);
       });
 
       it('chips a las tres páginas, con aria-current solo en la actual', () => {

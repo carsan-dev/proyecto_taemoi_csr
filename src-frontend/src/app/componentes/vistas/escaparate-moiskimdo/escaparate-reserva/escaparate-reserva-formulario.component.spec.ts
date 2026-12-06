@@ -209,6 +209,25 @@ describe('EscaparateReservaFormularioComponent', () => {
       dialogo().close();
     });
 
+    it('con el documento abierto, un elemento fijo con z-index alto (el aviso de cookies) queda bajo el velo e inerte', () => {
+      const aviso = document.createElement('section');
+      aviso.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px;z-index:1045';
+      aviso.innerHTML = '<button type="button">Aceptar</button>';
+      document.body.appendChild(aviso);
+      try {
+        abrir();
+        expect(dialogo().matches(':modal')).toBeTrue();
+        // El velo (::backdrop) pertenece al diálogo: si algo estuviera por encima, el impacto daría otro elemento.
+        expect(document.elementFromPoint(20, 20)).toBe(dialogo());
+        aviso.querySelector('button')!.focus();
+        expect(document.activeElement).not.toBe(aviso.querySelector('button'));
+        dialogo().close();
+        expect(aviso.contains(document.elementFromPoint(20, 20))).toBeTrue();
+      } finally {
+        aviso.remove();
+      }
+    });
+
     it('«Cerrar» lo cierra y el foco vuelve a «Leer el documento»', () => {
       abrir();
       dialogo().querySelector<HTMLButtonElement>('.doc-pie button')!.click();
