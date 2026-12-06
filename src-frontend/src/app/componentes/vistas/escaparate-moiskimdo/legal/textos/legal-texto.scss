@@ -1,0 +1,112 @@
+@use '../../estilos/comun' as *;
+@use '../../estilos/interior' as *;
+
+// Texto legal sobre la hoja blanca (boceto «fase2-bloque4», pestaña Legales): medida de lectura la que le da la
+// columna de la página (~68ch); los h2 son el destino del índice «En esta página».
+
+:host {
+  display: block;
+}
+
+@include base;
+@include icono;
+@include hoja-contenido;
+@include sin-movimiento;
+// Enlaces dentro del texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el
+// ratón, uno por línea si el enlace se parte.
+@include subrayado-mano-texto('a');
+
+h2 {
+  margin-top: 40px;
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-size: clamp(1.3rem, 4.6vw, 1.5rem);
+  text-wrap: balance;
+  // La cabecera fija (60 px) no tapa el título al saltar desde el índice.
+  scroll-margin-top: 84px;
+  &:first-child {
+    margin-top: 28px;
+  }
+  &:focus {
+    outline: none;
+  }
+}
+p,
+ul,
+.tabla-caja {
+  margin: 12px 0 0;
+}
+ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+li + li {
+  margin-top: 6px;
+}
+a {
+  color: $negro;
+}
+a:focus-visible,
+button:focus-visible {
+  outline-color: $negro;
+}
+.boton-contorno {
+  margin-top: 4px;
+}
+
+.tabla-caja {
+  overflow-x: auto;
+}
+.tabla-cookies {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.45;
+  th,
+  td {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px 12px 10px 0;
+    border-bottom: 1px solid #d9d8d2;
+  }
+  thead th {
+    border-bottom: 2px solid $negro;
+  }
+}
+// Por debajo de 600 px cada cookie se apila en su ficha, sin scroll lateral.
+@media (max-width: 599.98px) {
+  .tabla-cookies {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    tr {
+      display: block;
+      padding: 6px 14px;
+      border: 2px solid $negro;
+      border-radius: 12px;
+    }
+    tr + tr {
+      margin-top: 12px;
+    }
+    td {
+      display: grid;
+      grid-template-columns: 7.5rem 1fr;
+      gap: 10px;
+      padding: 6px 0;
+      border: 0;
+      &::before {
+        content: attr(data-etiqueta);
+        font-weight: 700;
+      }
+    }
+    td + td {
+      border-top: 1px solid #e6e5df;
+    }
+  }
+}

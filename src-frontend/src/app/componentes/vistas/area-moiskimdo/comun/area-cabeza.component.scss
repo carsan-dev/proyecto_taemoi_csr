@@ -1,0 +1,77 @@
+@use 'area' as *;
+
+@include base;
+@include envoltorio;
+@include titulo;
+@include icono;
+@include sin-movimiento;
+
+:host {
+  display: block;
+}
+.cabeza {
+  padding: 36px 0 30px;
+  h1 {
+    font-size: clamp(2.75rem, 11vw, 4.75rem);
+    // El foco llega aquí al cambiar de pantalla para el lector de pantalla; no se pinta anillo.
+    &:focus {
+      outline: none;
+    }
+  }
+  h1.largo {
+    font-size: clamp(2.25rem, 9vw, 4.5rem);
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: 56px 0 40px;
+  }
+}
+// Con «Volver a Inicio» encima, menos aire arriba en escritorio (bloque 3).
+.cabeza.con-volver {
+  @media (min-width: $bp-escritorio) {
+    padding-top: 28px;
+  }
+}
+.a-mano {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-family: $f-mano;
+  font-size: 1.625rem;
+  line-height: 1.1;
+  color: $amarillo;
+  transform: rotate(-2deg);
+}
+// Saludo con Maki a la derecha, pequeña y decorativa.
+.saludo.con-maki {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+.maki {
+  width: 92px;
+  height: 92px;
+  margin-bottom: -6px;
+  @include contorno-maki;
+  @media (min-width: $bp-tablet) {
+    width: 132px;
+    height: 132px;
+  }
+}
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin: 0 0 10px -4px;
+  padding: 0 4px;
+  color: #fff;
+  font-weight: 700;
+  .icono {
+    width: 22px;
+    height: 22px;
+    transition: transform 0.14s ease-out;
+  }
+  &:hover .icono {
+    transform: translateX(-3px);
+  }
+}

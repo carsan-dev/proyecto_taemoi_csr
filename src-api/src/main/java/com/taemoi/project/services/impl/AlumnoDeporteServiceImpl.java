@@ -785,6 +785,13 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 	@Override
 	public java.util.function.Predicate<AlumnoDeporte> evaluadorCumpleTiempoEnGrado() {
+		// Una sola regla: la de evaluadorTiempoEnGrado; donde no se puede medir, no cumple.
+		java.util.function.Function<AlumnoDeporte, java.util.Optional<TiempoEnGrado>> tiempo = evaluadorTiempoEnGrado();
+		return alumnoDeporte -> tiempo.apply(alumnoDeporte).map(TiempoEnGrado::cumple).orElse(false);
+	}
+
+	@Override
+	public java.util.function.Function<AlumnoDeporte, java.util.Optional<TiempoEnGrado>> evaluadorTiempoEnGrado() {
 		java.util.Map<String, Boolean> conProgresion = new java.util.HashMap<>();
 		java.util.Map<String, Long> meses = new java.util.HashMap<>();
 		// edad_adulto una sola vez por disciplina en cada evaluador (uno por petición; sin caché compartida)
@@ -794,12 +801,12 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 			// Deportes sin grados no tienen exámenes
 			String disciplina = alumnoDeporte.getDeporte();
 			if (disciplina == null || !conProgresion.computeIfAbsent(disciplina, progresion::tieneProgresion)) {
-				return false;
+				return java.util.Optional.empty();
 			}
 
 			// Verificar que tiene grado y fecha de grado
 			if (alumnoDeporte.getGrado() == null || alumnoDeporte.getFechaGrado() == null) {
-				return false;
+				return java.util.Optional.empty();
 			}
 
 			// Convertir fecha grado a LocalDate (manejar java.sql.Date que no soporta toInstant())
@@ -816,7 +823,12 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 			// Sin periodo definido (Long.MAX_VALUE), nunca; si no, el día en que se cumplen ya cuenta.
 			// Misma regla que la tarea nocturna «apto por tiempo» (AptoExamenPorTiempoService).
-			return PlazoGrado.cumplido(fechaGrado, mesesRequeridos, LocalDate.now());
+			if (mesesRequeridos == Long.MAX_VALUE) {
+				return java.util.Optional.empty();
+			}
+			LocalDate hoy = LocalDate.now();
+			return java.util.Optional.of(new TiempoEnGrado(PlazoGrado.cumplido(fechaGrado, mesesRequeridos, hoy),
+					PlazoGrado.mesesQueFaltan(fechaGrado, mesesRequeridos, hoy)));
 		};
 	}
 

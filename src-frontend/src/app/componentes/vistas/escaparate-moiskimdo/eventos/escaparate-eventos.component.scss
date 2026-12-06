@@ -1,0 +1,279 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+@use 'eventos' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include vh;
+@include icono;
+@include hoja-contenido;
+@include hoja-propia;
+@include fecha;
+@include cartel-evento;
+@include carga;
+@include aviso-hoja;
+
+// Volver a mi área (solo con sesión de familia): antes del título, como en la vista vieja.
+.volver-area {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  margin-bottom: 22px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+// ───────── Evento destacado: el cartel entero clavado sobre la hoja ─────────
+.destacado {
+  display: grid;
+  .cartel-evento {
+    width: min(78%, 340px);
+    justify-self: center;
+    transform: rotate(-1.2deg);
+    z-index: 2;
+  }
+  .hoja {
+    margin-top: -26px;
+    padding-top: 50px;
+  }
+  .hoja-h2 a {
+    color: inherit;
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+    }
+  }
+  .fecha {
+    margin-bottom: 12px;
+  }
+  .texto {
+    margin-top: 14px;
+    white-space: pre-line;
+    max-width: 62ch;
+    overflow-wrap: anywhere;
+  }
+  .pie-evento {
+    margin-top: 14px;
+  }
+  .boton-negro {
+    margin-top: 22px;
+  }
+  .estado-hueco {
+    width: 30%;
+  }
+  @media (min-width: 900px) {
+    grid-template-columns: 5fr 7fr;
+    align-items: center;
+    .cartel-evento {
+      width: 100%;
+      max-width: 420px;
+      justify-self: end;
+      margin-right: -28px;
+      transform: rotate(-1.8deg);
+    }
+    .hoja {
+      margin-top: 0;
+      padding: 48px 48px 42px 76px;
+    }
+    // El cartel tapa esa esquina: la hoja se sujeta solo con la chincheta derecha.
+    .hoja .chincheta.i {
+      display: none;
+    }
+  }
+}
+// La cinta adhesiva con «Evento destacado», en la letra a mano de las fotos.
+.cinta {
+  position: absolute;
+  top: 18px;
+  left: -10px;
+  z-index: 3;
+  transform: rotate(-4deg);
+  background: $amarillo;
+  color: $negro;
+  padding: 4px 14px 4px 16px;
+  font: 400 1.25rem/1.2 $f-mano;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25);
+}
+
+// ───────── Cartelera completa ─────────
+.cartelera-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 64px 0 26px;
+  h2 {
+    font-family: $f-titulo;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    font-size: clamp(1.7rem, 6vw, 2.4rem);
+  }
+}
+.cartelera {
+  display: grid;
+  gap: 30px 24px;
+}
+.cartelera-hueco {
+  margin-top: 64px;
+}
+// Móvil: fila con el cartel pequeño a la izquierda; una sola hoja por evento.
+.evento {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  align-items: start;
+  background: #fff;
+  color: $negro;
+  padding: 18px 14px 16px;
+  box-shadow: $sombra-clavada;
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s;
+  .chincheta {
+    left: 50%;
+    margin-left: -10px;
+  }
+  .mini {
+    background: #fff;
+    outline: 1px solid #dcdbd5;
+    img {
+      width: 100%;
+      aspect-ratio: 5 / 7;
+      object-fit: contain;
+      background: #fff;
+    }
+  }
+  h3 {
+    margin-top: 6px;
+    font-family: $f-titulo;
+    font-weight: 800;
+    font-size: 1.0625rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    a {
+      color: inherit;
+      text-decoration: none;
+      // Toda la hoja abre el detalle (el enlace del título se estira); el foco se ve en la hoja entera.
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+      }
+      &:focus-visible {
+        outline: none;
+      }
+    }
+  }
+  &:focus-within {
+    outline: 3px solid $amarillo;
+    outline-offset: 3px;
+  }
+  .texto {
+    margin-top: 6px;
+    color: $tinta-2;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+  .pie-evento {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .ver {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    .icono {
+      width: 18px;
+      height: 18px;
+    }
+  }
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 16px 30px rgba(8, 26, 64, 0.42),
+      0 3px 6px rgba(8, 26, 64, 0.25);
+    h3 a {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+    }
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 1fr;
+    padding: 12px 12px 18px;
+    gap: 12px;
+    .mini {
+      outline: 0;
+    }
+    .cuerpo {
+      padding: 0 4px;
+    }
+  }
+}
+@media (min-width: $bp-tablet) {
+  .cartelera {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 40px 28px;
+    align-items: start;
+  }
+  .evento:nth-child(3n + 2) {
+    transform: rotate(0.8deg);
+  }
+  .evento:nth-child(3n) {
+    transform: rotate(-0.6deg);
+  }
+  .evento:nth-child(3n + 2):hover,
+  .evento:nth-child(3n):hover {
+    transform: translateY(-3px);
+  }
+}
+@media (min-width: 1200px) {
+  .cartelera {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 44px 24px;
+  }
+}
+.mas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 46px;
+  text-align: center;
+  p {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .boton-contorno {
+    border-color: #fff;
+  }
+}
+
+@include sin-movimiento;

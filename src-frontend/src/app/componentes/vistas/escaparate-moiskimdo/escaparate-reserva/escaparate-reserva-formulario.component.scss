@@ -1,0 +1,253 @@
+@use '../estilos/comun' as *;
+
+// Formulario de la reserva: la nota blanca clavada de la maqueta (`.s8-form` con los ajustes de `.s10`) y, al enviar,
+// la nota amarilla torcida con letra a mano (`.s8-done`). Se repone lo que Bootstrap cambia en legend, label y button.
+
+$tinta: $negro;
+$error: #b00020;
+$foco: $azul;
+$secundario: #3d4350;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include boton;
+@include sin-movimiento;
+// Enlace dentro del texto (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón.
+@include subrayado-mano-texto('.legal a');
+@include error-aparece;
+
+.tarjeta,
+.nota-hecho {
+  position: relative;
+  color: $tinta;
+  padding: 28px 18px 20px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+  &::before {
+    @include chincheta-pseudo;
+  }
+  @media (min-width: $bp-escritorio) {
+    padding: 34px 28px 26px;
+  }
+}
+
+.tarjeta {
+  background: #fff;
+  // Sobre papel blanco el amarillo del foco no se ve: el de los campos de la maqueta, azul.
+  a:focus-visible,
+  button:focus-visible {
+    outline-color: $foco;
+  }
+}
+
+.campo {
+  display: block;
+  margin-top: 16px;
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.etiqueta,
+legend {
+  display: block;
+  float: none;
+  width: auto;
+  padding: 0;
+  margin: 0 0 6px;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 700;
+}
+
+.ayuda {
+  display: block;
+  margin: -2px 0 6px;
+  font-size: 0.9375rem;
+  color: $secundario;
+}
+
+input[type='text'],
+input[type='number'] {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 2px solid $tinta;
+  border-radius: 10px;
+  background: #fff;
+  color: $tinta;
+  font: 500 1.0625rem/1.2 $f-cuerpo;
+  &::placeholder {
+    color: #5c6270;
+  }
+  &:focus-visible {
+    outline: 3px solid $foco;
+    outline-offset: 2px;
+  }
+  &[aria-invalid='true'] {
+    border-color: $error;
+  }
+}
+
+.error {
+  margin-top: 6px;
+  color: $error;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+fieldset {
+  border: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  margin: 0;
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 2px solid $tinta;
+    border-radius: 999px;
+    font-weight: 600;
+    transition:
+      background-color 0.14s,
+      color 0.14s;
+  }
+  input:hover + span {
+    background: #eef1f7;
+  }
+  input:checked + span {
+    background: $tinta;
+    color: #fff;
+  }
+  input:focus-visible + span {
+    outline: 3px solid $foco;
+    outline-offset: 2px;
+  }
+}
+
+.fallo {
+  margin-top: 18px;
+  padding: 14px;
+  border: 2px solid $error;
+  border-radius: 10px;
+  background: #fdecef;
+  color: $tinta;
+  p {
+    font-weight: 700;
+  }
+}
+
+.fallo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 10px;
+  button {
+    min-height: 46px;
+    padding: 0 16px;
+    border: 2px solid $tinta;
+    border-radius: 10px;
+    background: $tinta;
+    color: #fff;
+    font: 700 1rem/1 $f-cuerpo;
+    cursor: pointer;
+  }
+}
+
+.enviar {
+  width: 100%;
+  margin-top: 22px;
+  min-height: 56px;
+  font-size: 1.125rem;
+  box-shadow: none;
+  // Enviando: el botón no responde (sin doble envío) y se nota que está ocupado.
+  &:disabled {
+    opacity: 0.7;
+    cursor: progress;
+    transform: none;
+    background: $naranja;
+  }
+}
+
+.legal {
+  margin-top: 12px;
+  font-size: 0.9375rem;
+  color: $secundario;
+  a {
+    color: $tinta;
+    font-weight: 600;
+  }
+}
+
+// Hecho: la nota amarilla y, debajo, el vale. Entran juntos, una vez y sin prisa.
+.hecho {
+  animation: hecho-entra 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hecho-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.nota-hecho {
+  background: $amarillo;
+  transform: rotate(-1deg);
+  // Recibe el foco por programa al aparecer (no es un control): sin anillo.
+  &:focus {
+    outline: none;
+  }
+}
+
+.hecho-titulo {
+  font-family: $f-mano;
+  font-weight: 400;
+  font-size: 1.9rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.hecho-texto {
+  margin-top: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.vale {
+  margin-top: 28px;
+}
+
+// Campo trampa: fuera de la vista pero presente (un bot lo rellena); ni `display: none` ni `type="hidden"`.
+.trampa {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

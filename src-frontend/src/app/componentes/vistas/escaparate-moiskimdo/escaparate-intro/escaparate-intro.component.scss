@@ -1,0 +1,385 @@
+@use '../estilos/comun' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+
+// Tiempos de la intro A · Cinturón (boceto «fase2-texto-animado»; DURACION_INTRO_MS = 2600, el telón acaba a los 2520):
+//   Maki entra 40–560 ms y saluda 560–940 · el nombre sale letra a letra 180–850 (420 ms cada una, 28 ms entre letras)
+//   y da el golpe (kiai) 830–990 · la banda se tiende desde los dos bordes hasta el centro 120–620 · el nudo se forma
+//   620–780 · las puntas caen con un balanceo amortiguado 720–1120 (la derecha, 20 ms después) · «¡Hola!» se escribe 620–920 y «Umbrete» 920–1200
+//   · la escena completa se queda quieta 1200–2000 (pausa de 800 ms para leerla) · el cinturón se funde 2040–2120 ·
+//   el telón se abre arriba y abajo 2060–2520. Solo la salida se retrasa; las entradas no cambian.
+// Nada del nudo ni de las puntas se ve antes de que la banda llegue al centro. Solo transform, opacity y clip-path.
+// El estado sin animar es la escena final compuesta: con menos movimiento se ve quieta y se funde en 300 ms.
+$salida-suave: cubic-bezier(0.22, 1, 0.36, 1);
+$salida-telon: cubic-bezier(0.33, 1, 0.68, 1);
+$escribe: cubic-bezier(0.4, 0, 0.3, 1);
+$pausa: 800ms;
+$abre-telon: 1260ms + $pausa;
+$dura-telon: 460ms;
+
+// Encima de todo (cabecera 20/40, barra de reserva 30). La portada se pinta debajo desde el principio.
+.intro {
+  --corte: 60%;
+  // El cinturón va girado −1,5°: a cada lado del centro sube o baja tan(1,5°) × 50 % del ancho.
+  --giro: 1.31vw;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  transition: opacity 120ms ease-out;
+}
+.intro img {
+  pointer-events: none;
+}
+// Saltada: se desvanece en DURACION_SALTO_MS y deja pasar los toques a la página.
+.saltando {
+  opacity: 0;
+  pointer-events: none;
+}
+
+// ───────── Las dos mitades del azul ─────────
+.mitad {
+  position: absolute;
+  inset: 0;
+  background: $azul;
+}
+// La mitad de arriba baja 2 px más que el corte: sin rendija bajo el cinturón.
+.arriba {
+  clip-path: polygon(0 0, 100% 0, 100% calc(var(--corte) - var(--giro) + 2px), 0 calc(var(--corte) + var(--giro) + 2px));
+  animation: telon-arriba $dura-telon $salida-telon $abre-telon both;
+}
+.abajo {
+  clip-path: polygon(0 calc(var(--corte) + var(--giro)), 100% calc(var(--corte) - var(--giro)), 100% 100%, 0 100%);
+  animation: telon-abajo $dura-telon $salida-telon $abre-telon both;
+}
+@keyframes telon-arriba {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes telon-abajo {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.grupo-arriba {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - var(--corte) + 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+}
+// Las puntas cuelgan hasta 70 px bajo el corte: «Umbrete» baja para no quedar debajo de ellas.
+.grupo-abajo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--corte) + 88px);
+  text-align: center;
+  padding: 0 20px;
+}
+
+// ───────── Maki y su «¡Hola!» ─────────
+.maki-hola {
+  position: relative;
+}
+.maki {
+  width: clamp(132px, 16vw, 196px);
+  animation: entrar-maki 520ms 40ms both;
+  img {
+    width: 100%;
+    transform-origin: 50% 85%;
+    animation: saludar 380ms ease-in-out 560ms both;
+  }
+}
+// Entra desde abajo con un rebote suave (se pasa 6 px y vuelve).
+@keyframes entrar-maki {
+  0% {
+    opacity: 0;
+    transform: translateY(64px);
+    animation-timing-function: $salida-suave;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-6px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+// Un balanceo corto: el gesto de saludo.
+@keyframes saludar {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: rotate(-7deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+.hola {
+  position: absolute;
+  left: calc(100% - 8px);
+  top: 4px;
+  font-family: $f-mano;
+  font-size: clamp(1.6rem, 2.4vw, 2rem);
+  line-height: 1;
+  color: $amarillo;
+  transform: rotate(-8deg);
+  white-space: nowrap;
+}
+.escribe {
+  display: inline-block;
+}
+// Se escribe de izquierda a derecha con un recorte que avanza.
+@keyframes escribir {
+  from {
+    clip-path: inset(-0.4em 100% -0.4em -0.3em);
+  }
+  to {
+    clip-path: inset(-0.4em -0.3em -0.4em -0.3em);
+  }
+}
+.hola .escribe {
+  animation: escribir 300ms $escribe 620ms both;
+}
+
+// ───────── El nombre, letra a letra ─────────
+.nombre-intro {
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  font-size: clamp(2.6rem, 7.5vw, 5.25rem);
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  animation: kiai 160ms ease-out 830ms both;
+}
+.palabra-l {
+  display: inline-block;
+  white-space: nowrap;
+}
+// Cada letra se oculta por debajo de su propia caja; el relleno y el margen negativo se compensan.
+.mascara {
+  display: inline-block;
+  overflow: clip;
+  vertical-align: top;
+  padding: 0.12em 0.08em 0.22em;
+  margin: -0.12em -0.08em -0.22em;
+}
+.letra {
+  display: inline-block;
+  animation: sale-letra 420ms linear both;
+  animation-delay: calc(180ms + var(--i, 0) * 28ms);
+}
+// Sube por la máscara, se pasa 0,08 em y vuelve.
+@keyframes sale-letra {
+  0% {
+    transform: translateY(1.35em);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  72% {
+    transform: translateY(-0.08em);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+// El golpe: escala 1 → 1,045 → 1, sin muelle.
+@keyframes kiai {
+  30% {
+    transform: scale(1.045);
+  }
+}
+
+.lugar {
+  font-family: $f-titulo;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  color: #fff;
+  .escribe {
+    animation: escribir 280ms $escribe 920ms both;
+  }
+}
+
+// ───────── El cinturón ─────────
+// Banda con el dibujo del separador de la web y, en el centro, el nudo y las puntas del cinturón del área de familias
+// (cinturon-dibujo.ts, escalado a la banda: --b = 36). Cruza girado; es el corte por el que se abre el telón.
+.cinturon-intro {
+  --b: 28px;
+  position: absolute;
+  left: -3%;
+  width: 106%;
+  top: var(--corte);
+  height: var(--b);
+  margin-top: calc(var(--b) / -2);
+  transform: rotate(-1.5deg);
+  z-index: 2;
+  animation: fundir 80ms linear (1240ms + $pausa) both;
+}
+@keyframes fundir {
+  to {
+    opacity: 0;
+  }
+}
+// Dos mitades que se tienden a la vez desde cada borde y se encuentran en el centro (bajo el nudo).
+.banda-intro {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: $negro;
+  // Las cuatro costuras discontinuas (1 px a 5, 11, 17 y 23 px; 6 px de raya y 4 de hueco) en una baldosa SVG que se
+  // repite a lo ancho. Con cuatro repeating-linear-gradient, la primera vez que se pintaba la banda la GPU compilaba su
+  // programa (2 paradas de 100-150 ms en Windows con escala 125-150 %) justo mientras se tendía: daba tirones.
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='28'%3E%3Cpath fill='%233a3a3a' d='M0 5h6v1H0zm0 6h6v1H0zm0 6h6v1H0zm0 6h6v1H0z'/%3E%3C/svg%3E");
+  background-size: 10px 28px;
+  background-repeat: repeat-x;
+  box-shadow: 0 3px 8px rgba(8, 26, 64, 0.35);
+  // Tendida (estado final): el recorte deja ver la sombra.
+  clip-path: inset(-12px);
+  &.izq {
+    left: 0;
+    right: 50%;
+    animation: tender-izq 500ms $e-entra 120ms both;
+  }
+  &.der {
+    left: 50%;
+    right: 0;
+    animation: tender-der 500ms $e-entra 120ms both;
+  }
+}
+@keyframes tender-izq {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+}
+@keyframes tender-der {
+  from {
+    clip-path: inset(-12px -12px -12px 100%);
+  }
+}
+
+.nudo-intro {
+  position: absolute;
+  left: calc(50% - var(--b) * 50 / 36);
+  top: calc(var(--b) * -8 / 36);
+  width: calc(var(--b) * 104 / 36);
+  height: calc(var(--b) * 118 / 36);
+  overflow: visible;
+  filter: drop-shadow(0 3px 6px rgba(8, 26, 64, 0.35));
+  .punta,
+  .nudo {
+    fill: $negro;
+    stroke: #3a3a3a;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .punta,
+  .lazada {
+    transform-box: fill-box;
+  }
+  .diagonal {
+    stroke: #3a3a3a;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  // El nudo se forma cuando las dos mitades de la banda se encuentran: crece desde el centro y se asienta.
+  .lazada {
+    transform-origin: 50% 50%;
+    animation: formar-nudo 160ms ease-out 620ms both;
+  }
+  // Las puntas caen desde el nudo (crecen hacia abajo desde su raíz) y se asientan con un balanceo amortiguado:
+  // ±7°, luego ∓3,5°, ±1,4° y 0, en 380 ms; empiezan 100 ms después que el nudo y la derecha va 20 ms detrás (boceto).
+  .punta {
+    animation: 380ms linear 720ms both;
+  }
+  .punta.der {
+    animation-delay: 740ms;
+  }
+  .punta.izq {
+    transform-origin: 71% 0;
+    animation-name: caer-izq;
+  }
+  .punta.der {
+    transform-origin: 27% 0;
+    animation-name: caer-der;
+  }
+}
+@keyframes formar-nudo {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@mixin caer($g) {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.05) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  40% {
+    opacity: 1;
+    transform: scaleY(1) rotate(#{$g}deg);
+    animation-timing-function: ease-in-out;
+  }
+  68% {
+    opacity: 1;
+    transform: scaleY(1) rotate(#{$g * -0.5}deg);
+    animation-timing-function: ease-in-out;
+  }
+  88% {
+    opacity: 1;
+    transform: scaleY(1) rotate(#{$g * 0.2}deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1) rotate(0deg);
+  }
+}
+@keyframes caer-izq {
+  @include caer(7);
+}
+@keyframes caer-der {
+  @include caer(-7);
+}
+
+// ───────── Con menos movimiento ─────────
+// La escena final, quieta, y un fundido corto (DURACION_INTRO_REDUCIDA_MS) a la portada.
+@keyframes fundido-salida {
+  to {
+    opacity: 0;
+  }
+}
+.reducida {
+  animation: fundido-salida 300ms linear both;
+  * {
+    animation: none !important;
+  }
+}

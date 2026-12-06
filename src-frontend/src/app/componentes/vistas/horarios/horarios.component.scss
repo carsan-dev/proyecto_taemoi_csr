@@ -24,6 +24,8 @@ $pilates-color: #447e83;
 $pilates-hover: #3f7579;
 $defensa-color: #c2185b;
 $defensa-hover: #d81b60;
+$acondicionamiento-color: #6a1b9a;
+$acondicionamiento-hover: #7b1fa2;
 
 // Availability colors
 $available-color: #2e7d32;
@@ -165,6 +167,7 @@ $full-color: #c62828;
     &.kickboxing { border-left: 4px solid $kickboxing-color; }
     &.pilates { border-left: 4px solid $pilates-color; }
     &.defensa { border-left: 4px solid $defensa-color; }
+    &.acondicionamiento { border-left: 4px solid $acondicionamiento-color; }
   }
 }
 
@@ -431,6 +434,15 @@ $full-color: #c62828;
     }
   }
 
+  &.acondicionamiento {
+    background: $acondicionamiento-color;
+    box-shadow: 0 4px 12px rgba($acondicionamiento-color, 0.3);
+
+    &:hover {
+      background: $acondicionamiento-hover;
+    }
+  }
+
   .class-emoji {
     font-size: 1.35rem;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,0.2));
@@ -573,6 +585,7 @@ $full-color: #c62828;
   &.kickboxing .mobile-card-left { background: $kickboxing-color; }
   &.pilates .mobile-card-left { background: $pilates-color; }
   &.defensa .mobile-card-left { background: $defensa-color; }
+  &.acondicionamiento .mobile-card-left { background: $acondicionamiento-color; }
 
   .mobile-emoji {
     font-size: 1.75rem;
@@ -834,6 +847,9 @@ $full-color: #c62828;
   }
   &[data-sport="defensa"] .modal-header {
     background: linear-gradient(135deg, $defensa-color, $defensa-hover);
+  }
+  &[data-sport="acondicionamiento"] .modal-header {
+    background: linear-gradient(135deg, $acondicionamiento-color, $acondicionamiento-hover);
   }
 
   .modal-body {

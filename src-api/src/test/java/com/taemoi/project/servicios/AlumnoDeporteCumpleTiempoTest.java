@@ -10,6 +10,9 @@ import static org.mockito.Mockito.verify;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria;
 import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.entities.AlumnoDeporte;
+import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
 import com.taemoi.project.services.impl.AlumnoDeporteServiceImpl;
 
@@ -110,6 +114,70 @@ class AlumnoDeporteCumpleTiempoTest {
 		}
 		verify(espia, times(1)).obtenerEdadAdulto("TAEKWONDO");
 		verify(espia, times(1)).obtenerEdadAdulto("KICKBOXING");
+	}
+
+	// ------------------------------------------------------------------ tiempo en el grado (área de familias, H5)
+	// La misma regla que «cumple tiempo», con los meses que faltan: vacío donde «cumple tiempo» da false sin poder
+	// medir (sin grados, sin grado, sin fecha, grado sin meses).
+
+	@Test
+	void tiempoEnGrado_cumplido_ceroMeses() {
+		AlumnoDeporte ad = inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(6));
+		assertEquals(new AlumnoDeporteService.TiempoEnGrado(true, 0), tiempo(ad));
+		AlumnoDeporte pasado = inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusYears(3));
+		assertEquals(new AlumnoDeporteService.TiempoEnGrado(true, 0), tiempo(pasado));
+	}
+
+	@Test
+	void tiempoEnGrado_faltan_mesesRedondeadosHaciaArriba() {
+		// Adulto, 6 meses: con 2 meses hechos faltan 4; un día antes de cumplir, 1.
+		assertEquals(new AlumnoDeporteService.TiempoEnGrado(false, 4),
+				tiempo(inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(2))));
+		assertEquals(new AlumnoDeporteService.TiempoEnGrado(false, 1),
+				tiempo(inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(6).plusDays(1))));
+		assertEquals(new AlumnoDeporteService.TiempoEnGrado(false, 6),
+				tiempo(inscripcion("TAEKWONDO", "NARANJA", 1990, hoy())));
+		// Menor: 4 meses.
+		int menor = LocalDate.now().getYear() - 10;
+		assertEquals(new AlumnoDeporteService.TiempoEnGrado(false, 3),
+				tiempo(inscripcion("TAEKWONDO", "NARANJA", menor, hoy().minusMonths(1))));
+	}
+
+	@Test
+	void tiempoEnGrado_sinPoderMedir_vacio() {
+		assertEquals(Optional.empty(), servicio.evaluadorTiempoEnGrado()
+				.apply(inscripcion("TAEKWONDO", "ROJO_NEGRO_3_PUM", 1990, hoy().minusYears(20))));
+		assertEquals(Optional.empty(), servicio.evaluadorTiempoEnGrado()
+				.apply(inscripcion("TAEKWONDO", null, 1990, hoy().minusYears(5))));
+		assertEquals(Optional.empty(), servicio.evaluadorTiempoEnGrado()
+				.apply(inscripcion("TAEKWONDO", "NARANJA", 1990, null)));
+		assertEquals(Optional.empty(), servicio.evaluadorTiempoEnGrado()
+				.apply(inscripcion("PILATES", null, 1990, hoy().minusYears(5))));
+	}
+
+	@Test
+	void tiempoEnGrado_yCumpleTiempo_danLoMismo() {
+		int menor = LocalDate.now().getYear() - 10;
+		List<AlumnoDeporte> casos = List.of(
+				inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(6)),
+				inscripcion("TAEKWONDO", "NARANJA", 1990, hoy().minusMonths(6).plusDays(1)),
+				inscripcion("TAEKWONDO", "NARANJA", menor, hoy().minusMonths(4)),
+				inscripcion("TAEKWONDO", "NARANJA", menor, hoy().minusMonths(4).plusDays(1)),
+				inscripcion("TAEKWONDO", "ROJO_NEGRO_3_PUM", menor, hoy().minusYears(20)),
+				inscripcion("TAEKWONDO", "ROJO_NEGRO_1_PUM", menor, hoy().minusMonths(30)),
+				inscripcion("TAEKWONDO", null, 1990, hoy().minusYears(5)),
+				inscripcion("PILATES", null, 1990, hoy().minusYears(5)));
+		Function<AlumnoDeporte, Optional<AlumnoDeporteService.TiempoEnGrado>> tiempo = servicio.evaluadorTiempoEnGrado();
+		Predicate<AlumnoDeporte> cumple = servicio.evaluadorCumpleTiempoEnGrado();
+		for (AlumnoDeporte ad : casos) {
+			Optional<AlumnoDeporteService.TiempoEnGrado> t = tiempo.apply(ad);
+			assertEquals(cumple.test(ad), t.map(AlumnoDeporteService.TiempoEnGrado::cumple).orElse(false));
+			t.ifPresent(x -> assertEquals(x.cumple(), x.mesesQueFaltan() == 0, x.toString()));
+		}
+	}
+
+	private AlumnoDeporteService.TiempoEnGrado tiempo(AlumnoDeporte ad) {
+		return servicio.evaluadorTiempoEnGrado().apply(ad).orElseThrow();
 	}
 
 	// ------------------------------------------------------------------ apto automático (decisión del 29/11)

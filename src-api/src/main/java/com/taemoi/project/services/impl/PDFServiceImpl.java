@@ -577,11 +577,12 @@ public class PDFServiceImpl implements PDFService {
 		html.append("</tr></thead>");
 		html.append("<tbody>");
 		DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+		Map<String, String> nombresDeporte = new java.util.HashMap<>();
 		for (AlumnoDeporte alumnoDeporte : alumnos) {
 			Alumno alumno = alumnoDeporte.getAlumno();
 			html.append("<tr>");
 			html.append("<td>").append(alumno.getNombre()).append(" ").append(alumno.getApellidos()).append("</td>");
-			html.append("<td>").append(getDeporteNombre(alumnoDeporte.getDeporte())).append("</td>");
+			html.append("<td>").append(getDeporteNombre(alumnoDeporte.getDeporte(), nombresDeporte)).append("</td>");
 			html.append("<td class='num'>").append(alumno.getNumeroExpediente()).append("</td>");
 			String numLicencia = (alumnoDeporte.getNumeroLicencia() != null)
 					? alumnoDeporte.getNumeroLicencia().toString()
@@ -1135,12 +1136,14 @@ public class PDFServiceImpl implements PDFService {
 		final java.util.Set<Long> sedesDelResponsable = gestionPorSede.restriccion()
 				.map(com.taemoi.project.organizacion.AlcanceSesion::sedes).orElse(null);
 
-		List<String> deportesFiltrar = deporte != null ? Collections.singletonList(deporte)
-				: Arrays.asList(CatalogoLegadoTaemoi.TAEKWONDO, CatalogoLegadoTaemoi.KICKBOXING, CatalogoLegadoTaemoi.PILATES,
-						CatalogoLegadoTaemoi.DEFENSA_PERSONAL_FEMENINA);
+		// Disciplinas de la organizacion (tambien inactivas: pueden tener alumnos), por orden del catalogo (TKD, KB, Pilates, DPF, ...).
+		List<String> deportesOrdenados = catalogoDisciplinas.listarTodas().stream()
+				.map(com.taemoi.project.entities.Disciplina::getCodigo).collect(Collectors.toCollection(ArrayList::new));
+		if (deporte != null && !deportesOrdenados.contains(deporte)) {
+			deportesOrdenados.add(deporte);
+		}
+		List<String> deportesFiltrar = deporte != null ? Collections.singletonList(deporte) : deportesOrdenados;
 
-		List<String> deportesOrdenados = Arrays.asList(CatalogoLegadoTaemoi.TAEKWONDO, CatalogoLegadoTaemoi.KICKBOXING, CatalogoLegadoTaemoi.PILATES,
-				CatalogoLegadoTaemoi.DEFENSA_PERSONAL_FEMENINA);
 		List<String> deportesReporte = deportesOrdenados.stream().filter(deportesFiltrar::contains)
 				.collect(Collectors.toList());
 
@@ -1676,7 +1679,10 @@ public class PDFServiceImpl implements PDFService {
 		String titulo = "Listado de asistencia - " + conMayuscula(nombreMes) + " " + year;
 		// El día, con mayúscula inicial en los dos listados (gestión lo recibe como venga escrito: «lunes»).
 		String diaYTurno = EstiloPdf.esc(conMayuscula(dia)) + " - Turno de " + EstiloPdf.esc(turnoStr);
-		String disciplina = EstiloPdf.esc(deporte.replace("_", " "));
+		// Las cuatro de siempre, con su cabecera de siempre (el código); las demás, con el nombre del catálogo.
+		String disciplina = EstiloPdf.esc(CatalogoLegadoTaemoi.DISCIPLINAS.contains(deporte) ? deporte.replace("_", " ")
+				: catalogoDisciplinas.buscarPorCodigo(deporte).map(com.taemoi.project.entities.Disciplina::getNombre)
+						.orElse(deporte.replace("_", " ")));
 		String total = "Total: " + totalAlumnos + " alumnos";
 		// Con marcas, la leyenda va aquí, en su propia línea: bajo la rejilla, una hoja justa la mandaría sola a otra página.
 		String contexto = marcas == null ? contexto(disciplina, total, diaYTurno)
@@ -2774,6 +2780,7 @@ public class PDFServiceImpl implements PDFService {
 				lista.add(ad);
 			}
 
+			Map<String, String> nombresDeporte = new java.util.HashMap<>();
 			for (List<AlumnoDeporte> deportesAlumno : deportesPorAlumno.values()) {
 				if (deportesAlumno.isEmpty()) {
 					continue;
@@ -2799,7 +2806,7 @@ public class PDFServiceImpl implements PDFService {
 					} else if (CatalogoLegadoTaemoi.KICKBOXING.equals(ad.getDeporte())) {
 						deporteNombre = "Kickboxing";
 					} else if (ad.getDeporte() != null) {
-						deporteNombre = getDeporteNombre(ad.getDeporte());
+						deporteNombre = getDeporteNombre(ad.getDeporte(), nombresDeporte);
 					}
 					html.append("<div class='line-item'>")
 							.append(deporteNombre.isEmpty() ? "-" : deporteNombre).append("</div>");
@@ -3329,6 +3336,14 @@ public class PDFServiceImpl implements PDFService {
 	 * Gets the display name for a sport
 	 */
 	private String getDeporteNombre(String deporte) {
+		return getDeporteNombre(deporte, null);
+	}
+
+	/**
+	 * Igual que {@link #getDeporteNombre(String)}, pero con una cache por generacion de PDF para no consultar el
+	 * catalogo en cada fila.
+	 */
+	private String getDeporteNombre(String deporte, Map<String, String> cache) {
 		if (deporte == null) {
 			return "N/A";
 		}
@@ -3342,8 +3357,16 @@ public class PDFServiceImpl implements PDFService {
 		case CatalogoLegadoTaemoi.DEFENSA_PERSONAL_FEMENINA:
 			return "D.P. Fem.";
 		default:
-			return deporte;
+			if (cache == null) {
+				return nombreDeCatalogo(deporte);
+			}
+			return cache.computeIfAbsent(deporte, this::nombreDeCatalogo);
 		}
+	}
+
+	private String nombreDeCatalogo(String deporte) {
+		return catalogoDisciplinas.buscarPorCodigo(deporte).map(com.taemoi.project.entities.Disciplina::getNombre)
+				.orElse(deporte);
 	}
 
 	private String inferDeporteFromConcepto(String concepto) {

@@ -430,7 +430,8 @@ class CatalogoParidadIntegrationTest extends MySqlIntegrationTest {
 	void disciplinasDeTaemoi_conSusIndicadores() {
 		TenantContext.ejecutarCon(ORG_TAEMOI, () -> {
 			List<Disciplina> activas = catalogo.listarActivas();
-			assertEquals(List.of("TAEKWONDO", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA"),
+			// V32_13 añade ACONDICIONAMIENTO detrás de las cuatro heredadas, como PILATES (sin grados ni competición).
+			assertEquals(List.of("TAEKWONDO", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA", "ACONDICIONAMIENTO"),
 					activas.stream().map(Disciplina::getCodigo).toList());
 			for (Disciplina d : activas) {
 				boolean conGrados = d.getCodigo().equals("TAEKWONDO") || d.getCodigo().equals("KICKBOXING");
@@ -439,6 +440,8 @@ class CatalogoParidadIntegrationTest extends MySqlIntegrationTest {
 				assertEquals(conGrados, d.getRequiereLicencia(), d.getCodigo());
 			}
 			assertEquals("Defensa Personal Femenina", catalogo.obtenerPorCodigo("DEFENSA_PERSONAL_FEMENINA").getNombre());
+			assertEquals("Acondicionamiento físico", catalogo.obtenerPorCodigo("ACONDICIONAMIENTO").getNombre());
+			assertEquals(14, catalogo.obtenerEdadAdulto("ACONDICIONAMIENTO"));
 			assertEquals(2, sistemas.count());
 		});
 	}

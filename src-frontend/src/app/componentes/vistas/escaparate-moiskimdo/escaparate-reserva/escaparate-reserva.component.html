@@ -1,0 +1,50 @@
+<div class="suelo">
+  <div class="reserva" id="reserva" #ancla>
+    <div class="envoltorio">
+      <div class="panel">
+        <img
+          class="maki"
+          src="assets/media/escaparate/maki-invitar-3d-240.webp"
+          srcset="assets/media/escaparate/maki-invitar-3d-160.webp 160w, assets/media/escaparate/maki-invitar-3d-240.webp 240w, assets/media/escaparate/maki-invitar-3d-400.webp 400w, assets/media/escaparate/maki-invitar-3d.webp 512w"
+          sizes="(min-width: 960px) 180px, 120px"
+          alt="Maki, la mascota de Moi's Kim Do"
+          width="512"
+          height="512"
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="rejilla">
+          <div>
+            <!-- «gratis» lleva un subrayado a mano que se dibuja la primera vez que se ve (decorativo). -->
+            <h2 class="titulo titulo-reserva">
+              Pide tu clase de prueba
+              <span class="con-trazo" escaparateAlVer
+                >gratis<svg class="trazo-gratis" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                  <path pathLength="1" d="M3 9 C 28 5, 62 3, 117 6.5" /></svg
+              ></span>
+            </h2>
+            <p class="linea" escaparateAlVer>Sin permanencia y sin compromiso.</p>
+            <p class="donde">
+              Calle Parada de la Cigüeña 36, Umbrete<br />
+              <a
+                href="https://www.google.com/maps/search/?api=1&amp;query=37.3682568,-6.1607791"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Cómo llegar →</a
+              >
+            </p>
+            <a class="whatsapp" [href]="whatsapp" target="_blank" rel="noopener noreferrer">Prefiero WhatsApp</a>
+          </div>
+          <div class="formulario" id="reserva-formulario">
+            <app-escaparate-reserva-formulario />
+            <!-- La vía directa, secundaria, bajo el formulario: después de «Pedir mi clase gratis», con botón de contorno. -->
+            <p class="ya-conoces">
+              ¿Ya nos conoces?
+              <a class="boton-gemelo" routerLink="/preinscripcion">Inscríbete ya</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,8 @@
+@if (mostrar()) {
+  <div class="docs-mas">
+    <p class="contador" role="status">Viendo {{ viendo() }} de {{ total() }}</p>
+    @if (quedan()) {
+      <button type="button" class="boton-contorno" (click)="verMas.emit()">{{ texto() }}</button>
+    }
+  </div>
+}

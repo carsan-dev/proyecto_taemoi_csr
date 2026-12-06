@@ -1,0 +1,375 @@
+@use '../comun/area' as *;
+@use '../../escaparate-moiskimdo/estilos/fuentes' as *;
+
+@include fuentes;
+// Antes que el :host: la base hereda la tipografía (`:host { font-family: inherit }`) y aquí se fija la del lienzo.
+@include base;
+@include envoltorio;
+@include icono;
+@include sin-movimiento;
+
+// El lienzo del área: el tablón azul de la web. Hasta 959 px la barra de navegación va fija abajo: el área le reserva
+// su alto (más la zona segura del móvil) para no tapar el pie.
+:host {
+  display: block;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: $azul;
+  color: #fff;
+  font-family: $f-cuerpo;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  caret-color: $naranja;
+  overflow-x: clip;
+  // Hojas del área (`app-escaparate-hoja`): el relleno de escritorio de los bocetos del área (desde 760 px ya es
+  // 40/36/34; la web pública usa 48/48/40 desde 960) y sin el fundido «al asomar», que los bocetos del área no tienen.
+  --hoja-padding-escritorio: 40px 36px 34px;
+  --hoja-revela-opacidad: 1;
+  --hoja-revela-desplazamiento: none;
+  @media (max-width: #{$bp-escritorio - 1px}) {
+    padding-bottom: calc(#{$alto-nav} + env(safe-area-inset-bottom, 0px));
+  }
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// ───────── Lo fijo arriba: franja de vista previa (si la hay), cabecera y, desde 960 px, la navegación ─────────
+// Van en un solo bloque pegado: así lo de debajo no depende del alto de la franja (una o dos líneas). Hasta 959 px la
+// navegación sigue fija abajo (`position: fixed` no se ve afectado por el bloque pegado).
+.arriba {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+// ───────── Franja de vista previa del panel («Ver como familia») ─────────
+// Tira fina de papel con texto negro. Si no cabe en una línea, «Volver al panel» baja a la segunda (no se parte).
+.franja-previa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  padding: 4px 12px 4px 20px;
+  background: $papel;
+  color: $negro;
+  font: 400 0.875rem/1.35 $f-cuerpo;
+  @media (min-width: $bp-escritorio) {
+    padding: 4px 32px;
+  }
+  strong {
+    font-weight: 700;
+  }
+}
+.texto-previa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  .ojo {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+}
+.volver-panel {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 32px;
+  margin-left: auto;
+  white-space: nowrap;
+  color: $negro;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  // El anillo amarillo de la web no se ve sobre el papel: aquí, negro.
+  &:focus-visible {
+    outline: 3px solid $negro;
+    outline-offset: 2px;
+  }
+}
+
+// ───────── Cabecera del área (la de la web, sólida, con otro contenido) ─────────
+.cabecera {
+  position: relative;
+  z-index: 2;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 12px 0 20px;
+  color: #fff;
+  background: $negro;
+  box-shadow: 0 6px 16px rgba(8, 16, 40, 0.35);
+  @media (min-width: $bp-escritorio) {
+    padding: 0 32px;
+  }
+}
+// Escudo de 40 px + nombre (variante A de fase2-logo.html). El nombre no se parte.
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  flex: none;
+  white-space: nowrap;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-decoration: none;
+}
+.escudo {
+  display: block;
+  flex: none;
+}
+.marca .escudo {
+  width: 40px;
+  height: 40px;
+}
+.cuenta {
+  position: relative;
+}
+.boton-cuenta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px 0 10px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font: 700 1rem/1 $f-cuerpo;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s;
+  &:hover,
+  &[aria-expanded='true'] {
+    background: #2c2c2c;
+    border-color: #fff;
+  }
+  .icono {
+    width: 22px;
+    height: 22px;
+  }
+  .chevron {
+    width: 18px;
+    height: 18px;
+    transition: transform 0.16s ease-out;
+  }
+  &[aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
+  }
+}
+// A 390 px caben escudo, nombre y «Cuenta». Por debajo de 360 px el botón deja solo los iconos (el nombre sigue en
+// su aria-label).
+@media (max-width: 359px) {
+  .nombre-cuenta {
+    display: none;
+  }
+}
+@keyframes panel-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.menu-cuenta {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(300px, calc(100vw - 24px));
+  padding: 6px 0;
+  background: $negro;
+  border-radius: 14px;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
+  animation: panel-entra 0.16s ease-out;
+  &[hidden] {
+    display: none;
+  }
+  li + li {
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  li.separa {
+    border-top: 6px solid #262626;
+  }
+  a,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 18px;
+    border: 0;
+    background: none;
+    color: #fff;
+    font: 600 1rem/1.2 $f-cuerpo;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    &:hover {
+      background: #262626;
+    }
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+  }
+  .icono {
+    width: 22px;
+    height: 22px;
+    color: #cfcfcf;
+  }
+}
+
+// ───────── Navegación del área: barra inferior en el móvil, pestañas desde 960 px ─────────
+.nav-area {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  background: $negro;
+  box-shadow: 0 -6px 16px rgba(8, 16, 40, 0.35);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  ul {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: $alto-nav;
+    padding: 6px 2px;
+    color: #d9d9d9;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.1;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    &:hover {
+      color: #fff;
+    }
+    &[aria-current='page'] {
+      color: $amarillo;
+    }
+    &[aria-current='page']::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 44px;
+      height: 4px;
+      margin-left: -22px;
+      border-radius: 0 0 4px 4px;
+      background: $amarillo;
+    }
+    &:focus-visible {
+      outline-offset: -4px;
+    }
+  }
+  .icono {
+    width: 26px;
+    height: 26px;
+  }
+  @media (min-width: $bp-escritorio) {
+    position: relative;
+    bottom: auto;
+    z-index: 1;
+    box-shadow: 0 6px 16px rgba(8, 16, 40, 0.28);
+    border-top: 1px solid #2a2a2a;
+    padding-bottom: 0;
+    ul {
+      display: flex;
+      gap: 6px;
+      max-width: 1240px;
+      padding: 0 20px;
+    }
+    a {
+      flex-direction: row;
+      gap: 10px;
+      min-height: 56px;
+      padding: 0 16px;
+      font-size: 1rem;
+      &[aria-current='page']::before {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        margin: 0;
+        border-radius: 4px 4px 0 0;
+      }
+    }
+    .icono {
+      width: 22px;
+      height: 22px;
+    }
+  }
+}
+
+// ───────── Pie del área: escudo, nombre y dirección como la primera columna del pie de la web; sin clases ni redes ─────────
+.pie {
+  background: $negro;
+  color: #e8e8e8;
+  padding: 32px 0 28px;
+  font-size: 0.9375rem;
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 22px;
+    margin-top: 24px;
+    padding-top: 8px;
+    border-top: 1px solid #3a3a3a;
+  }
+  a,
+  .enlace {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+}
+.firma {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: $f-titulo;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #fff;
+  .escudo {
+    width: 56px;
+    height: 56px;
+  }
+}
+.direccion {
+  margin-top: 12px;
+}

@@ -1,0 +1,52 @@
+<app-escaparate-cabecera [solida]="true" [marcaEnlace]="true" />
+<main>
+  <section class="pagina" [attr.aria-labelledby]="titulo() ? idTitulo() : idEtiqueta() || null">
+    <div class="cabeza" [class.con-foto]="conFoto()" [class.titulo-largo]="tituloLargo() === 'pagina'" [class.titulo-evento]="tituloLargo() === 'evento'" [class.titulo-medio]="tituloLargo() === 'largo'" [class.titulo-palabra]="tituloLargo() === 'palabra'">
+      <div class="envoltorio cabeza-rejilla">
+        <div class="cabeza-texto">
+          <ng-content select="[antesTitulo]" />
+          @if (titulo()) {
+            <!-- Revelado por palabras (boceto «fase2-texto-animado»): cada una sale de su máscara la primera vez que se ve. -->
+            <h1 class="titulo revela-palabras" [id]="idTitulo()" [attr.aria-label]="titulo()" escaparateAlVer (visto)="alVerTitulo()">
+              @for (p of palabrasTitulo(); track $index) {<span class="mascara" aria-hidden="true"><span class="trozo" [style.--i]="$index">{{ p }}</span></span>@if (!$last) {{{ ' ' }}}}
+            </h1>
+          }
+          @if (entrada()) {
+            <p class="entrada">{{ entrada() }}</p>
+          }
+          <ng-content select="[cabeza]" />
+        </div>
+        <ng-content select="[cabezaFoto]" />
+      </div>
+    </div>
+    <div class="contenido">
+      <div class="envoltorio">
+        <ng-content />
+      </div>
+    </div>
+  </section>
+  @if (conCierre()) {
+    <app-escaparate-cierre
+      [enlaces]="enlacesCierre()"
+      [gemelo]="gemeloCierre()"
+      [paramsInscripcion]="paramsInscripcion()"
+      [whatsapp]="whatsapp()"
+    />
+  }
+</main>
+<app-escaparate-pie />
+@if (barraReserva()) {
+  <app-escaparate-barra-reserva
+    [visible]="barraVisible()"
+    [inscripcion]="inscripcion()"
+    [paramsInscripcion]="paramsInscripcion()"
+    [mensajeWhatsApp]="mensajeWhatsApp()"
+    [numeroWhatsApp]="numeroWhatsApp()"
+  />
+}
+<app-escaparate-whatsapp
+  [visible]="flotanteVisible()"
+  [ocultarMaki]="cierreVisible()"
+  [mensaje]="mensajeWhatsApp()"
+  [numero]="numeroWhatsApp()"
+/>

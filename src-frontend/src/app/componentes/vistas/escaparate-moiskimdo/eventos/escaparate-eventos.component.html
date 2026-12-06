@@ -1,0 +1,149 @@
+<app-escaparate-interior
+  titulo="Eventos de Taekwondo, Kickboxing y más en Umbrete y Sevilla"
+  entrada="Descubre competiciones y actividades especiales para alumnado de Umbrete, Aljarafe y Sevilla"
+  idTitulo="h1-eventos"
+  tituloLargo="pagina"
+  [enlacesCierre]="enlacesCierre"
+>
+  @if (conSesion()) {
+    <a antesTitulo class="volver-area" routerLink="/userpage">
+      <svg class="icono" appIconoEvento="atras"></svg>Volver a mi área
+    </a>
+  }
+
+  @switch (estado()) {
+    @case ('cargando') {
+      <p class="vh" role="status">Cargando eventos</p>
+      <div class="destacado" aria-hidden="true">
+        <div class="cartel-evento">
+          <span class="chincheta c"></span>
+          <div class="hueco-carga cartel-hueco"></div>
+        </div>
+        <div class="hoja hoja-destacado">
+          <span class="chincheta i" aria-hidden="true"></span><span class="chincheta d" aria-hidden="true"></span>
+          <span class="linea-carga corta estado-hueco"></span>
+          <span class="linea-carga gruesa"></span>
+          <span class="linea-carga gruesa corta"></span>
+          <span class="linea-carga"></span>
+          <span class="linea-carga"></span>
+          <span class="linea-carga corta"></span>
+        </div>
+      </div>
+      <div class="cartelera cartelera-hueco" aria-hidden="true">
+        @for (h of huecos; track h) {
+          <div class="evento">
+            <span class="chincheta"></span>
+            <div class="mini hueco-carga cartel-hueco"></div>
+            <div class="cuerpo">
+              <span class="linea-carga corta"></span>
+              <span class="linea-carga gruesa"></span>
+              <span class="linea-carga"></span>
+              <span class="linea-carga corta"></span>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('error') {
+      <app-escaparate-hoja class="aviso-hoja" role="alert">
+        <svg class="icono icono-grande" appIconoEvento="aviso"></svg>
+        <h2 class="hoja-h2">No hemos podido obtener los eventos.</h2>
+        <p>Comprueba tu conexión y vuelve a intentarlo.</p>
+        <div class="acciones-aviso en-hoja">
+          <button type="button" class="boton-negro" (click)="reintentar()">
+            <svg class="icono" appIconoEvento="reintentar"></svg>Volver a intentarlo
+          </button>
+        </div>
+      </app-escaparate-hoja>
+    }
+
+    @default {
+      @if (destacado(); as d) {
+        <section aria-labelledby="h2-destacado">
+          <h2 class="vh" id="h2-destacado">Evento destacado</h2>
+          <div class="destacado">
+            <a class="cartel-evento" [routerLink]="['/eventos', d.id]" tabindex="-1" aria-hidden="true">
+              <span class="chincheta c"></span>
+              <span class="cinta">Evento destacado</span>
+              @if (d.cartel) {
+                <img [src]="d.cartel" alt="" width="560" height="784" decoding="async" fetchpriority="high" />
+              } @else {
+                <span class="sin-imagen"><svg class="icono" appIconoEvento="imagen"></svg></span>
+              }
+            </a>
+            <div class="hoja hoja-destacado en-hoja">
+              <span class="chincheta i" aria-hidden="true"></span><span class="chincheta d" aria-hidden="true"></span>
+                @if (d.fecha; as f) {
+                  <p class="fecha">
+                    <span [class]="'estado ' + f.estado">{{ f.etiqueta }}</span>&ngsp;
+                    <time [attr.datetime]="f.iso">{{ f.corta }}</time>
+                  </p>
+                }
+                <h2 class="hoja-h2"><a [routerLink]="['/eventos', d.id]">{{ d.titulo }}</a></h2>
+                <p class="texto">{{ d.descripcion }}</p>
+                @if (d.fotos) {
+                  <p class="pie-evento">
+                    <span class="num-fotos"><svg class="icono" appIconoEvento="fotos"></svg>{{ d.fotos }}</span>
+                  </p>
+                }
+                <a class="boton-negro" [routerLink]="['/eventos', d.id]">
+                  Ver detalles <svg class="icono" appIconoEvento="flecha"></svg>
+                </a>
+            </div>
+          </div>
+        </section>
+
+        @if (cartelera().length) {
+          <section aria-labelledby="h2-cartelera">
+            <div class="cartelera-cabeza">
+              <h2 id="h2-cartelera">Cartelera completa</h2>
+            </div>
+            <div class="cartelera">
+              @for (e of cartelera(); track e.id) {
+                <article class="evento">
+                  <span class="chincheta" aria-hidden="true"></span>
+                  <div class="mini">
+                    @if (e.cartel) {
+                      <img [src]="e.cartel" alt="" width="560" height="784" loading="lazy" decoding="async" />
+                    } @else {
+                      <span class="sin-imagen"><svg class="icono" appIconoEvento="imagen"></svg></span>
+                    }
+                  </div>
+                  <div class="cuerpo">
+                    @if (e.fecha; as f) {
+                      <p class="fecha">
+                        <span [class]="'estado ' + f.estado">{{ f.etiqueta }}</span>&ngsp;
+                        <time [attr.datetime]="f.iso">{{ f.corta }}</time>
+                      </p>
+                    }
+                    <h3><a #enlaceTarjeta [routerLink]="['/eventos', e.id]">{{ e.titulo }}</a></h3>
+                    <p class="texto">{{ e.descripcion }}</p>
+                    <p class="pie-evento">
+                      @if (e.fotos) {
+                        <span class="num-fotos"><svg class="icono" appIconoEvento="fotos"></svg>{{ e.fotos }}</span>
+                      }
+                      <span class="ver" aria-hidden="true">Ver detalles <svg class="icono" appIconoEvento="flecha"></svg></span>
+                    </p>
+                  </div>
+                </article>
+              }
+            </div>
+            @if (hayMas()) {
+              <div class="mas">
+                <p>Viendo {{ viendo() }} de {{ total() }}</p>
+                <button type="button" class="boton-contorno" (click)="cargarMas()">Cargar más eventos</button>
+              </div>
+            }
+          </section>
+        }
+      } @else {
+        <app-escaparate-hoja class="aviso-hoja" role="status">
+          <svg class="icono icono-grande" appIconoEvento="vacio"></svg>
+          <h2 class="hoja-h2">No hay eventos disponibles</h2>
+          <p>Actualmente no tenemos eventos programados. Vuelve pronto para descubrir nuevas actividades y competiciones.</p>
+        </app-escaparate-hoja>
+      }
+    }
+  }
+</app-escaparate-interior>

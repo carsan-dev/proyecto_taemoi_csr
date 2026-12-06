@@ -272,7 +272,9 @@ class RutasFamiliaTaemoiIntegrationTest extends MySqlIntegrationTest {
 		String[] partes = ruta.split(" ", 2);
 		MockHttpServletRequestBuilder req = switch (partes[0]) {
 			case "GET" -> get(partes[1]);
-			case "PUT" -> put(partes[1]).contentType(MediaType.APPLICATION_JSON).content("{\"habilitado\":true}");
+			// Apagar: en la escuela 1 (comportamiento heredado) activar el recordatorio del reto da 409 desde la fase 3
+			// del área de familias; aquí solo se mira quién entra en la ruta.
+			case "PUT" -> put(partes[1]).contentType(MediaType.APPLICATION_JSON).content("{\"habilitado\":false}");
 			default -> throw new IllegalArgumentException(ruta);
 		};
 		return mvc.perform(req.cookie(new Cookie("jwt", token))).andReturn();

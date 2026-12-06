@@ -56,6 +56,8 @@ async function expectAnchorVisibleBelowFixedHeader(
                 '.header-user.fixed-header',
                 '.admin-top-navbar',
                 'header.fixed-header',
+                // Cabecera fija (sticky) de la web pública de Moiskimdo.
+                'header.cabecera',
                 '.navbar.fixed-top',
                 '.navbar.sticky-top',
               ].join(','),
@@ -77,10 +79,12 @@ async function expectAnchorVisibleBelowFixedHeader(
             0,
           );
 
+          // ±1 px de margen por el redondeo subpíxel (en móvil, con DPR
+          // fraccionario, un scroll-margin de cabecera + 16 queda en 76,45).
           return (
             targetTop >= Math.max(0, visibleHeaderBottom) - 1 &&
             targetTop <=
-              Math.max(visibleHeaderBottom, reservedHeaderHeight) + 16
+              Math.max(visibleHeaderBottom, reservedHeaderHeight) + 16 + 1
           );
         }),
       { timeout: 5_000 },
@@ -88,9 +92,45 @@ async function expectAnchorVisibleBelowFixedHeader(
     .toBe(true);
 }
 
+/**
+ * Recorre la página de arriba abajo, medio viewport cada vez, hasta que su
+ * altura deja de crecer, y la deja en el fondo. La home renderiza contenido
+ * diferido al entrar cada bloque en el viewport (un salto directo al fondo se
+ * salta los intermedios), y eso la alarga; sin esto se mediría un fondo o una
+ * posición de ancla que cambian a mitad de la prueba.
+ */
+async function scrollToSettledBottom(page: Page): Promise<void> {
+  let lastHeight = 0;
+  await expect(async () => {
+    const height = await page.evaluate(async () => {
+      const frame = () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const step = Math.max(1, Math.floor(window.innerHeight / 2));
+      for (
+        let y = 0;
+        y < document.documentElement.scrollHeight;
+        y += step
+      ) {
+        window.scrollTo(0, y);
+        await frame();
+        await frame();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return document.documentElement.scrollHeight;
+    });
+    const stable = height === lastHeight;
+    lastHeight = height;
+    expect(stable).toBe(true);
+  }).toPass({ intervals: [500], timeout: 20_000 });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('cookieConsent', 'rejected');
+    // La introducción animada de la home («Maki te recibe») tapa la página la
+    // primera vez en la sesión; se marca como vista para medir el scroll real.
+    window.sessionStorage.setItem('moiskimdo.escaparate.intro-vista', '1');
   });
 });
 
@@ -145,14 +185,15 @@ test('una ruta nueva empieza arriba y Atrás restaura el fondo de la página', a
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('footer')).toBeVisible();
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  );
+  // La home tiene otros <footer> dentro de sus bloques (reseñas); el pie de la
+  // página es footer.pie.
+  const footer = page.locator('footer.pie');
+  await expect(footer).toBeVisible();
+  await scrollToSettledBottom(page);
   const previousY = await page.evaluate(() => window.scrollY);
   expect(previousY).toBeGreaterThan(500);
 
-  await page.locator('footer a[href="/contacto"]').click();
+  await footer.locator('a[href="/contacto"]').click();
   await expect(page).toHaveURL(/\/contacto$/);
   await expectScrollNear(page, 0);
 
@@ -162,38 +203,22 @@ test('una ruta nueva empieza arriba y Atrás restaura el fondo de la página', a
 });
 
 test('la navegación a anclas descuenta la cabecera fija', async ({ page }) => {
-  await page.route('**/api/eventos**', async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
-      return;
-    }
-
-    await route.fallback();
-  });
-
   await page.goto('/');
-  // Los @defer (on viewport) situados por encima del ancla se renderizan a
-  // mitad del scroll suave y cambian la altura sobre #map-section. Se
-  // materializan antes de hacer clic para medir el descuento de la cabecera
-  // y no la carga del contenido diferido.
-  // Un salto directo al mapa se saltaría el viewport del carrusel, así que se
-  // visita cada bloque diferido por orden de aparición.
-  await page.locator('.events-body').scrollIntoViewIfNeeded();
-  await expect(page.locator('app-slider-tocable')).toBeAttached();
-  await page.locator('#map-section').scrollIntoViewIfNeeded();
-  await expect(page.locator('app-mapa')).toBeAttached();
+  // «Pide tu clase gratis» de la portada lleva al panel de reserva (#reserva),
+  // el ancla de la home, con la cabecera fija (sticky) por encima.
+  await expect(page.locator('#reserva')).toBeAttached();
+  // El contenido diferido que hay por encima de #reserva se renderiza a mitad
+  // del scroll suave y desplaza el ancla. Se materializa antes de hacer clic
+  // para medir el descuento de la cabecera y no la carga diferida.
+  await scrollToSettledBottom(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expectScrollNear(page, 0);
   await page
-    .locator('.schedule-btn')
-    .filter({ hasText: /Dónde estamos/i })
+    .locator('app-escaparate-puerta')
+    .getByRole('button', { name: 'Pide tu clase gratis' })
     .click();
 
-  await expectAnchorVisibleBelowFixedHeader(page, '#map-section');
+  await expectAnchorVisibleBelowFixedHeader(page, '#reserva');
 });
 
 test('un cambio exclusivo de query params conserva el viewport', async ({
@@ -284,7 +309,7 @@ test('la confirmación de preinscripción sube al resultado tras el render', asy
       body: JSON.stringify({ temporada: '2026-2027' }),
     }),
   );
-  await page.route('**/api/preinscripciones/public/grupos/TAEKWONDO', (route) =>
+  await page.route('**/api/preinscripciones/public/grupos/TAEKWONDO*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -349,15 +374,16 @@ test('la confirmación de preinscripción sube al resultado tras el render', asy
     .locator('[formcontrolname="email"]')
     .fill('preinscripcion@e2e.taemoi.test');
   const disabilityNo = page
-    .locator('label.binary-option')
+    .locator('label.chip')
     .filter({ has: page.locator('input[formcontrolname="tieneDiscapacidad"]') })
     .filter({ hasText: /^No$/ });
-  await disabilityNo.getByText('No', { exact: true }).click();
+  // En las fichas (chips) el radio cubre la etiqueta y recibe el clic.
+  await disabilityNo.locator('input').check();
   await expect(disabilityNo.locator('input')).toBeChecked();
   await page.locator('[formcontrolname="deporte"]').selectOption('TAEKWONDO');
-  await page.locator('.group-card input[type="checkbox"]').check();
+  await page.locator('.opcion-turno input[type="checkbox"]').check();
 
-  const rules = page.locator('.rules-content');
+  const rules = page.locator('.normas-contenido');
   await expect(rules).toBeVisible();
   await rules.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
@@ -366,7 +392,10 @@ test('la confirmación de preinscripción sube al resultado tras el render', asy
   await page.locator('[formcontrolname="aceptacionNormas"]').check();
   await page.locator('[formcontrolname="firmanteNombre"]').fill('Persona E2E');
 
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas#p-firma');
+  // La firma está al final del formulario: se trae al viewport para que el
+  // trazo del ratón caiga sobre ella.
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + 20, box!.y + 30);
@@ -379,24 +408,43 @@ test('la confirmación de preinscripción sube al resultado tras el render', asy
     page.getByRole('heading', { name: 'Plaza asignada' }),
   ).toBeVisible();
   await expectScrollNear(page, 0);
-  await expect(page.locator('.success')).toBeFocused();
+  await expect(page.locator('#h2-resultado')).toBeFocused();
 });
 
 test('abrir y cerrar overlays bloquea y restaura el viewport real', async ({
   page,
 }) => {
-  await page.goto('/horarios');
-  const classCard = page
-    .locator(
-      '.desktop-view .day-cell.has-class:visible, .mobile-view .mobile-class-card:visible',
-    )
-    .first();
-  await expect(classCard).toBeVisible();
-  // La tabla entra con fadeInUp (retardo + translateY). Si se mide o se hace
-  // clic durante la animación, Playwright ve el elemento «not stable» y fuerza
-  // un scroll que invalida la referencia. Se esperan solo las animaciones
-  // finitas de la tarjeta y sus ancestros (hay otras infinitas decorativas).
-  await classCard.evaluate(async (element) => {
+  // La web pública nueva ya no abre un modal desde /horarios: el overlay que
+  // bloquea el viewport es el visor a pantalla completa del detalle de un
+  // evento («Ampliar el cartel»). El evento se sirve desde aquí.
+  await page.route('**/api/eventos/9001', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 9001,
+        titulo: 'Evento E2E',
+        descripcion: 'Evento para comprobar el bloqueo del scroll.',
+        fechaEvento: '2026-12-20',
+        fotoEvento: {
+          id: 1,
+          nombre: 'cartel-e2e.webp',
+          url: '/assets/media/logo-moiskimdo-224.webp',
+        },
+        documentos: [],
+        numeroFotos: 0,
+      }),
+    }),
+  );
+  await page.goto('/eventos/9001');
+  const poster = page.getByRole('button', {
+    name: 'Ampliar el cartel: Evento E2E',
+  });
+  await expect(poster).toBeVisible();
+  // Se espera a que acaben las animaciones finitas de entrada del cartel y sus
+  // ancestros: si se mide o se hace clic durante ellas, Playwright ve el
+  // elemento «not stable» y fuerza un scroll que invalida la referencia.
+  await poster.evaluate(async (element) => {
     const finite = document.getAnimations().filter((animation) => {
       const target = (animation.effect as KeyframeEffect | null)?.target;
       return (
@@ -407,23 +455,30 @@ test('abrir y cerrar overlays bloquea y restaura el viewport real', async ({
     });
     await Promise.all(finite.map((animation) => animation.finished));
   });
-  await classCard.scrollIntoViewIfNeeded();
+  // Se parte de la página desplazada para que la restauración sea observable.
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expectScrollNear(page, 200, 1);
   const previousY = await page.evaluate(() => window.scrollY);
-  await classCard.click();
+  await poster.click();
 
-  await expect(page.locator('.modal-overlay')).toBeVisible();
+  const viewer = page.getByRole('dialog', { name: 'Cartel del evento Evento E2E' });
+  await expect(viewer).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.body).position))
     .toBe('fixed');
-  await page.locator('.modal-overlay .close-btn').click();
-  await expect(page.locator('.modal-overlay')).toBeHidden();
+  await viewer.getByRole('button', { name: 'Cerrar el visor' }).click();
+  await expect(viewer).toBeHidden();
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.body).position))
     .not.toBe('fixed');
   await expectScrollNear(page, previousY);
 });
 
-test('el menú móvil usa un bloqueo contabilizado y devuelve el scroll', async ({
+// La cabecera de la web pública nueva es sticky (no se oculta al bajar) y su
+// menú móvil es un desplegable bajo ella, sin bloqueo del scroll: el bloqueo
+// contabilizado lo cubre el visor de «abrir y cerrar overlays». Aquí se
+// comprueba que abrir y cerrar el menú deja el viewport donde estaba.
+test('el menú móvil se abre y se cierra sin mover el scroll', async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -431,15 +486,13 @@ test('el menú móvil usa un bloqueo contabilizado y devuelve el scroll', async 
     'Solo aplica al menú móvil',
   );
   await page.goto('/');
-  const header = page.locator('header.fixed-header');
+  const header = page.locator('header.cabecera');
   await expect(header).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 500));
-  await expect(header).toHaveClass(/is-hidden/);
-  await page.evaluate(() => window.scrollTo(0, 450));
-  await expect(header).not.toHaveClass(/is-hidden/);
-  const openMenu = page.getByRole('button', {
-    name: 'Abrir menú de navegación',
-  });
+  await expectScrollNear(page, 500, 1);
+  // El mismo botón dice «Menú» cerrado y «Cerrar» abierto.
+  const menuButton = header.locator('button.boton-menu');
+  const openMenu = header.getByRole('button', { name: 'Menú', exact: true });
   await expect(openMenu).toBeVisible();
   await expect
     .poll(() =>
@@ -452,16 +505,14 @@ test('el menú móvil usa un bloqueo contabilizado y devuelve el scroll', async 
   const previousY = await page.evaluate(() => window.scrollY);
   expect(previousY).toBeGreaterThan(100);
   await openMenu.click();
-  await expect(page.locator('.mobile-header-overlay')).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.body).position))
-    .toBe('fixed');
+  const panel = page.locator('#menu-movil');
+  await expect(panel).toBeVisible();
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+  await expectScrollNear(page, previousY);
 
-  await page
-    .locator('.mobile-header-overlay')
-    .getByRole('button', { name: 'Cerrar menú', exact: true })
-    .click();
-  await expect(page.locator('.mobile-header-overlay')).toBeHidden();
+  await header.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.body).position))
     .not.toBe('fixed');

@@ -1,0 +1,711 @@
+@use 'sass:string';
+
+// Piezas comunes de la home nueva de Moiskimdo (maqueta «Tablón de club»). Cada componente las incluye en sus propios
+// estilos (encapsulados): nada de esto toca los estilos globales de la aplicación.
+
+$azul: #1f5fbf;
+$naranja: #f5921e;
+$naranja-hover: #ffa53d;
+$amarillo: #ffc400;
+$rosa: #e8527a;
+$negro: #121212;
+$papel: #f3f2ee;
+$verde: #1e9e4a;
+$rojo: #c8102e;
+// WhatsApp: el verde de su marca que deja el icono blanco a 3:1 (#25D366 se queda en 1,98) y su tono hondo, al pulsar.
+$verde-whatsapp: #00a884;
+$verde-whatsapp-hondo: #008069;
+
+$f-cuerpo: 'Figtree', system-ui, sans-serif;
+$f-titulo: 'Bricolage Grotesque', sans-serif;
+$f-mano: 'Gochi Hand', cursive;
+
+$bp-tablet: 760px;
+$bp-escritorio: 960px;
+
+// Movimiento (boceto «fase2-movimiento»): entradas que frenan fuerte; salidas que aceleran y se van, siempre más cortas.
+$e-entra: cubic-bezier(0.16, 1, 0.3, 1);
+$e-sale: cubic-bezier(0.4, 0, 1, 1);
+
+// Base de cada componente: la aplicación trae Bootstrap, así que se repone lo que la maqueta da por hecho.
+@mixin base {
+  // La hoja global fija `* { font-family: Montserrat }` (también en los hosts): sin esto ningún texto hereda la tipografía de la home.
+  :host,
+  * {
+    font-family: inherit;
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  figure,
+  blockquote {
+    margin: 0;
+  }
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  ::selection {
+    background: $amarillo;
+    color: $negro;
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 3px solid $amarillo;
+    outline-offset: 3px;
+  }
+}
+
+@mixin envoltorio {
+  .envoltorio {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+}
+
+@mixin titulo {
+  .titulo {
+    font-family: $f-titulo;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 0.94;
+    text-wrap: balance;
+  }
+}
+
+@mixin mano {
+  .mano {
+    font-family: $f-mano;
+  }
+}
+
+@mixin chincheta {
+  .chincheta {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+    z-index: 3;
+  }
+}
+
+// La misma chincheta como pseudo-elemento (notas que no llevan un span propio).
+@mixin chincheta-pseudo {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35);
+  z-index: 3;
+}
+
+@mixin foto-clavada {
+  .foto {
+    position: relative;
+    background: #fff;
+    padding: 10px 10px 0;
+    box-shadow:
+      0 10px 24px rgba(8, 26, 64, 0.38),
+      0 2px 4px rgba(8, 26, 64, 0.25);
+    img {
+      width: 100%;
+      object-fit: cover;
+    }
+    figcaption {
+      color: #1a1a1a;
+      font-family: $f-mano;
+      font-size: 1.2rem;
+      line-height: 1.25;
+      padding: 8px 4px 12px;
+    }
+  }
+}
+
+@mixin boton {
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 26px;
+    margin-top: 18px;
+    border: 0;
+    border-radius: 14px;
+    background: $naranja;
+    color: $negro;
+    font: 700 1.0625rem/1.2 $f-cuerpo;
+    box-shadow: 0 6px 14px rgba(8, 26, 64, 0.35);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 100ms $e-entra,
+      background-color 0.14s;
+    &:hover {
+      background: $naranja-hover;
+    }
+  }
+  // Pulsar (boceto «fase2-movimiento», pieza 3): se hunde a 0,97 en 100 ms. Con movimiento reducido no se hunde.
+  @media (prefers-reduced-motion: no-preference) {
+    .boton:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+// Botón gemelo sobre negro o sobre foto («Inscríbete ya», «Escríbenos por WhatsApp»): el secundario de «Pide tu clase
+// gratis», a su lado y con su mismo alto. Contorno blanco de 2 px sobre un velo oscuro (se lee también sobre la foto de
+// la puerta) y, al pasar el ratón, se rellena de blanco, como «Prefiero WhatsApp» de la reserva. Se hunde al pulsar
+// igual que `.boton`.
+@mixin boton-gemelo {
+  .boton-gemelo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 22px;
+    border: 2px solid #fff;
+    border-radius: 14px;
+    background: rgba(18, 18, 18, 0.35);
+    color: #fff;
+    font: 700 1.0625rem/1.2 $f-cuerpo;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 100ms $e-entra,
+      background-color 0.14s,
+      color 0.14s;
+    &:hover {
+      background: #fff;
+      color: $negro;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .boton-gemelo:active {
+      transform: scale(0.97);
+    }
+  }
+}
+
+// Botón principal (pieza 3): al pasar el ratón sube 1 px en 140 ms y se funde una capa con más sombra (no se anima
+// box-shadow). Con movimiento reducido solo queda la sombra, con un fundido de 100 ms.
+@mixin boton-eleva {
+  .boton.eleva {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: 0 12px 22px rgba(8, 26, 64, 0.42);
+      opacity: 0;
+      transition: opacity 140ms $e-entra;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .boton.eleva:hover::after {
+      opacity: 1;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .boton.eleva:hover {
+      transform: translateY(-1px);
+      transition-duration: 140ms, 0.14s;
+    }
+    .boton.eleva:hover:active {
+      transform: translateY(0) scale(0.97);
+      transition-duration: 100ms, 0.14s;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    // Más específico que `sin-movimiento` (que lo quita todo con !important).
+    .boton.eleva::after {
+      transition: opacity 100ms linear !important;
+    }
+  }
+}
+
+// Flecha «→» de los enlaces de acción (pieza 3): avanza 3 px en 160 ms al pasar el ratón. Va en su propio span
+// (`<span class="flecha-t" aria-hidden="true">→</span>`), fuera del subrayado.
+@mixin flecha-t {
+  .flecha-t {
+    display: inline-block;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flecha-t {
+      transition: transform 160ms $e-entra;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      a:hover > .flecha-t {
+        transform: translateX(3px);
+      }
+    }
+  }
+}
+
+// Trazos a mano (boceto «fase2-texto-animado»): dos curvas que se alternan para que no todos los subrayados sean iguales.
+// Se pintan como máscara del color del texto (`currentColor`), con el grosor fijo en pantalla.
+@function _trazo-mano($d) {
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='#{$d}' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+$trazo-mano-a: _trazo-mano('M1 6.2 C 20 3.6, 52 7.6, 99 4.2');
+$trazo-mano-b: _trazo-mano('M1 5.4 C 26 7.4, 60 3.2, 99 5.6');
+
+// Subrayado a mano (boceto «fase2-texto-animado», cursor; sustituye a la barra recta de la pieza 3), solo en enlaces
+// de una línea: `::after` es un trazo a mano que se dibuja de izquierda a derecha en 220 ms (curva de entrada) al pasar
+// el ratón y se recoge en 140 ms (curva de salida); con `$fino`, `::before` es el subrayado de 1 px de siempre (en el
+// menú no hay), que se ve en reposo y en táctil. Con `$actual`, el enlace de la página actual lo lleva puesto. Con
+// movimiento reducido aparece sin dibujarse, con un fundido de 100 ms.
+// Con `$centrado`, el subrayado va 3 px por debajo de la línea de texto aunque la caja sea más alta (enlaces de 44 px
+// con el texto centrado): `50% − 0,5 lh − 3 px`, que en los del pie (7 px de relleno) da los mismos 4 px de siempre.
+// Con `$al-pasar`, el trazo sale al pasar el ratón por ese antecesor (el subrayado va en un span del enlace; `$selector`
+// empieza por él). Con
+// `$lados`, el subrayado deja fuera el relleno lateral del enlace (va solo bajo el texto).
+@mixin subrayado-crece($selector, $fino: true, $actual: false, $centrado: false, $al-pasar: null, $lados: 0px) {
+  $abajo: 4px;
+  $abajo-trazo: 1px;
+  $abajo-lh: calc(50% - 0.5lh - 3px);
+  $abajo-trazo-lh: calc(50% - 0.5lh - 6px);
+  $pasa: '#{$selector}:hover';
+  @if $al-pasar {
+    // `$selector` empieza por `$al-pasar`: «.probar .subraya» con `$al-pasar: '.probar'` → «.probar:hover .subraya».
+    $pasa: '#{$al-pasar}:hover #{string.slice($selector, string.length($al-pasar) + 2)}';
+  }
+  #{$selector} {
+    position: relative;
+    text-decoration: none;
+  }
+  @if $al-pasar {
+    #{$al-pasar} {
+      text-decoration: none;
+    }
+  }
+  @if $fino {
+    #{$selector}::before {
+      content: '';
+      position: absolute;
+      left: $lados;
+      right: $lados;
+      bottom: $abajo;
+      @if $centrado {
+        bottom: $abajo-lh;
+      }
+      height: 1px;
+      background: currentColor;
+      pointer-events: none;
+      transition: opacity 150ms linear;
+    }
+  }
+  #{$selector}::after {
+    content: '';
+    position: absolute;
+    left: $lados - 3px;
+    right: $lados - 3px;
+    bottom: $abajo-trazo;
+    @if $centrado {
+      bottom: $abajo-trazo-lh;
+    }
+    height: 9px;
+    background: currentColor;
+    -webkit-mask: $trazo-mano-a 0 0 / 100% 100% no-repeat;
+    mask: $trazo-mano-a 0 0 / 100% 100% no-repeat;
+    pointer-events: none;
+    clip-path: inset(-6px 100% -6px 0);
+    transition: clip-path 140ms $e-sale;
+  }
+  #{$selector}:nth-child(even)::after {
+    -webkit-mask-image: $trazo-mano-b;
+    mask-image: $trazo-mano-b;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    #{$pasa}::after {
+      clip-path: inset(-6px);
+      transition: clip-path 220ms $e-entra;
+    }
+    // La raya fina se desvanece mientras se dibuja el trazo, para que no se vean dos rayas. En táctil (sin hover) se queda.
+    @if $fino {
+      #{$pasa}::before {
+        opacity: 0;
+      }
+    }
+  }
+  @if $actual {
+    #{$selector}[aria-current='page']::after {
+      clip-path: inset(-6px);
+    }
+    @if $fino {
+      #{$selector}[aria-current='page']::before {
+        opacity: 0;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @if $fino {
+      #{$selector}::before {
+        transition: none !important;
+      }
+    }
+    #{$selector}::after {
+      clip-path: none;
+      opacity: 0;
+      transition: opacity 100ms linear !important;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      #{$pasa}::after {
+        opacity: 1;
+      }
+    }
+    @if $actual {
+      #{$selector}[aria-current='page']::after {
+        opacity: 1;
+      }
+    }
+  }
+}
+
+// El mismo subrayado a mano en enlaces dentro de un texto, que pueden partirse en dos líneas: cada línea lleva su trazo
+// (`box-decoration-break: clone`). Va pintado en una franja de 9 px bajo el texto (relleno de abajo, que en un enlace en
+// línea no cambia la altura de línea): el fondo del color del texto, recortado con máscaras, deja ver el texto, el
+// subrayado fino de 1 px en reposo (también en táctil) y el trazo, que se dibuja al pasar el ratón como en
+// `subrayado-crece` (el fondo crece de izquierda a derecha). Con el foco de teclado se quita la máscara para que se vea
+// el contorno; queda el subrayado fino.
+// La raya fina de reposo va en una capa cuyo color se desvanece (`--raya-fino`, registrada para poder animarla) en 150 ms
+// al pasar el ratón; con el foco de teclado vuelve a verse entera.
+@property --raya-fino {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@mixin subrayado-mano-texto($selector) {
+  $franja: 9px;
+  // El relleno del trazo mide 7 px y deja libres la primera fila de la franja (pegada a la zona del texto) y la última:
+  // - Arriba: con una escala de pantalla fraccionaria (125 %, 150 %) el borde de abajo de la zona del texto y el de
+  //   arriba del relleno caían en el mismo píxel físico, que la máscara del texto dejaba pasar: una recta bajo el texto
+  //   al pasar el ratón, además del trazo. Con 1 px de hueco no se tocan.
+  // - Abajo: su último píxel, en un enlace de dos líneas, caía sobre el texto de la línea siguiente y dejaba ahí una
+  //   raya suelta.
+  // El trazo no llega a ninguna de las dos filas.
+  $relleno: 7px;
+  $relleno-abajo: 1px;
+  // La máscara de un enlace partido en dos líneas se aplica al conjunto: la zona del texto de la segunda línea, cuya caja
+  // sube unos píxeles sobre la primera (la altura de línea es menor que la caja), dejaba ver ahí el final del trazo de la
+  // primera como una barra recta. La zona del texto empieza $margen-arriba más abajo (por encima de las tildes).
+  $margen-arriba: 3px;
+  $texto: linear-gradient(#000 0 0) 0 #{$margen-arriba} / 100% calc(100% - #{$franja + $margen-arriba}) no-repeat;
+  // La máscara de la raya fina se desvanece con la misma variable: si no, deja pasar el relleno de la franja del trazo y
+  // la raya se queda aunque su capa de fondo ya sea transparente.
+  $fino-capa: linear-gradient(color-mix(in srgb, #000 var(--raya-fino), transparent) 0 0);
+  $fino: $fino-capa 3px calc(100% - 3px) / calc(100% - 6px) 1px no-repeat;
+  #{$selector} {
+    margin: 0 -3px;
+    padding: 0 3px $franja;
+    text-decoration: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    background:
+      linear-gradient(currentColor 0 0) 0 calc(100% - #{$relleno-abajo}) / 0 $relleno no-repeat,
+      linear-gradient(color-mix(in srgb, currentColor var(--raya-fino), transparent) 0 0) 3px calc(100% - 3px) /
+        calc(100% - 6px) 1px no-repeat;
+    -webkit-mask:
+      $texto,
+      $fino,
+      $trazo-mano-a 0 100% / 100% $franja no-repeat;
+    mask:
+      $texto,
+      $fino,
+      $trazo-mano-a 0 100% / 100% $franja no-repeat;
+    transition:
+      background-size 140ms $e-sale,
+      --raya-fino 150ms linear;
+  }
+  #{$selector}:nth-of-type(even) {
+    -webkit-mask-image: linear-gradient(#000 0 0), $fino-capa, $trazo-mano-b;
+    mask-image: linear-gradient(#000 0 0), $fino-capa, $trazo-mano-b;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    #{$selector}:hover {
+      background-size:
+        100% $relleno,
+        calc(100% - 6px) 1px;
+      --raya-fino: 0%;
+      transition:
+        background-size 220ms $e-entra,
+        --raya-fino 150ms linear;
+    }
+  }
+  #{$selector}:focus-visible {
+    --raya-fino: 100%;
+    background-size:
+      0 $relleno,
+      calc(100% - 6px) 1px;
+    -webkit-mask: none;
+    mask: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #{$selector} {
+      transition: none !important;
+    }
+  }
+}
+
+// Trazo a mano que se dibuja (boceto «fase2-texto-animado», manuscrita y trazos): los `path` llevan `pathLength="1"` y
+// el contenedor `escaparateAlVer` (que pone `espera` y luego `en-vista`). Se dibuja una vez con `stroke-dashoffset`. Sin
+// JS o con menos movimiento, el trazo se ve entero y quieto.
+@mixin trazo-dibuja($selector, $duracion, $retardo: 0ms) {
+  @keyframes trazo-dibuja {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  #{$selector} path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .espera #{$selector} path,
+    .espera#{$selector} path {
+      stroke-dashoffset: 1;
+    }
+  }
+  // La animación va fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro
+  // de un @media apuntaría a un nombre que no existe. `en-vista` solo llega con movimiento (`esperarAVer`).
+  .en-vista #{$selector} path {
+    animation: trazo-dibuja $duracion cubic-bezier(0.45, 0, 0.2, 1) $retardo both;
+  }
+}
+
+// Frase a mano que se escribe (boceto «fase2-texto-animado», manuscrita y trazos): un recorte que avanza de izquierda a
+// derecha, con una curva que arranca y frena suave, como una mano. Una vez, cuando la frase (con `escaparateEscribe`) o
+// su contenedor (con `escaparateAlVer`) pasa de `espera` a `en-vista`. Dura `$duracion` (38 ms por carácter, entre 260
+// y 640; con `escaparateEscribe` lo calcula la directiva en `--dur-mano`). El recorte se quita al acabar. Sin JS o con
+// menos movimiento, la frase se ve escrita y quieta.
+@mixin escribe-mano($selector, $duracion: var(--dur-mano, 640ms), $retardo: 0ms) {
+  @keyframes escribe-mano {
+    from {
+      clip-path: inset(-0.4em 100% -0.4em -0.3em);
+    }
+    to {
+      clip-path: inset(-0.4em -0.3em -0.4em -0.3em);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .espera #{$selector},
+    .espera#{$selector} {
+      clip-path: inset(-0.4em 100% -0.4em -0.3em);
+    }
+  }
+  // La animación va fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro
+  // de un @media apuntaría a un nombre que no existe. `en-vista` solo llega con movimiento (`esperarAVer`).
+  .en-vista #{$selector},
+  .en-vista#{$selector} {
+    animation: escribe-mano $duracion cubic-bezier(0.4, 0, 0.3, 1) $retardo backwards;
+  }
+}
+
+// Entradilla que se enfoca (boceto «fase2-texto-animado», títulos; solo textos pequeños): de un desenfoque de 8 px a
+// nítida con un fundido, 420 ms con la curva de entrada. Una vez, al pasar de `espera` a `en-vista` (`escaparateAlVer`
+// en la propia línea) o, con `$tras`, a la vez que el elemento anterior (su h1) y `$retardo` después. Sin JS o con menos
+// movimiento, quieta y nítida.
+@mixin entradilla-enfoca($selector, $retardo: 0ms, $tras: null) {
+  @keyframes entradilla-enfoca {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+    }
+  }
+  $espera: '.espera#{$selector}';
+  $vista: '.en-vista#{$selector}';
+  @if $tras {
+    $espera: '#{$tras}.espera ~ #{$selector}';
+    $vista: '#{$tras}.en-vista ~ #{$selector}';
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #{$espera} {
+      opacity: 0;
+      filter: blur(8px);
+    }
+  }
+  // La animación va fuera del @media: Angular solo encapsula (renombra) las referencias a keyframes de nivel superior; dentro
+  // de un @media apuntaría a un nombre que no existe. `en-vista` solo llega con movimiento (`esperarAVer`).
+  #{$vista} {
+    animation: entradilla-enfoca 420ms $e-entra $retardo backwards;
+  }
+}
+
+// Texto que rueda en los botones «Clase gratis» y «Pide tu clase gratis» (boceto «fase2-texto-animado», cursor): al
+// pasar el ratón, el texto sube y sale y el mismo texto entra desde abajo en 260 ms; al salir, 180 ms. Marcado:
+// `<span class="rueda" data-rueda="Texto"><span class="rueda-a">Texto</span></span>`. La copia es contenido generado
+// con texto alternativo vacío: el botón se llama igual y su texto no cambia. Solo con ratón; con menos movimiento, quieto.
+@mixin rueda($boton: '.boton') {
+  .rueda {
+    display: inline-grid;
+    overflow: clip;
+    padding: 0.12em 0;
+    margin: -0.12em 0;
+  }
+  .rueda-a,
+  .rueda::after {
+    grid-area: 1 / 1;
+  }
+  .rueda::after {
+    content: attr(data-rueda);
+    content: attr(data-rueda) / '';
+    visibility: hidden;
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .rueda::after {
+      visibility: visible;
+      transform: translateY(125%);
+    }
+    .rueda-a,
+    .rueda::after {
+      transition: transform 180ms $e-sale;
+    }
+    #{$boton}:hover {
+      .rueda-a {
+        transform: translateY(-125%);
+      }
+      .rueda::after {
+        transform: translateY(0);
+      }
+      .rueda-a,
+      .rueda::after {
+        transition: transform 260ms $e-entra;
+      }
+    }
+  }
+}
+
+// Cartel negro con la franja de cuatro colores arriba.
+@mixin franja {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: linear-gradient(90deg, $rojo 0 25%, $azul 25% 50%, $verde 50% 75%, $amarillo 75% 100%);
+}
+
+@mixin cartel {
+  .cartel {
+    position: relative;
+    background: $negro;
+    color: #fff;
+    padding: 34px 18px 26px;
+    box-shadow: 0 12px 28px rgba(8, 26, 64, 0.4);
+    &::before {
+      @include franja;
+    }
+  }
+}
+
+// Suelo de tatami azul y violeta con los bordes negros.
+$violeta-tatami: #5b5baa;
+
+// Contorno de una loseta de goma EVA de 100×100 (sentido horario): por lado, seis dientes en cola de milano que alternan
+// hacia fuera y hacia dentro, pegados unos a otros (sin rellano entre ellos), centrados y con 14 rectos junto a cada esquina.
+// Cada flanco cruza la línea del lado de una vez, así que la junta con la vecina es una sola línea que sigue los dientes.
+// El lado es antisimétrico (leído al revés y con el signo cambiado es el mismo): el diente de una loseta es exactamente el
+// hueco de la vecina. Las esquinas de los dientes van redondeadas. Generado (un lado, y los otros tres girados 90°); no se
+// edita a mano.
+$loseta-contorno: 'M0 0L13.1 0Q14 0 13.69 -.84L13.01 -2.66Q12.7 -3.5 13.6 -3.5L26.4 -3.5Q27.3 -3.5 26.99 -2.66L25.01 2.66Q24.7 3.5 25.6 3.5L38.4 3.5Q39.3 3.5 38.99 2.66L37.01 -2.66Q36.7 -3.5 37.6 -3.5L50.4 -3.5Q51.3 -3.5 50.99 -2.66L49.01 2.66Q48.7 3.5 49.6 3.5L62.4 3.5Q63.3 3.5 62.99 2.66L61.01 -2.66Q60.7 -3.5 61.6 -3.5L74.4 -3.5Q75.3 -3.5 74.99 -2.66L73.01 2.66Q72.7 3.5 73.6 3.5L86.4 3.5Q87.3 3.5 86.99 2.66L86.31 .84Q86 0 86.9 0L100 0L100 13.1Q100 14 100.84 13.69L102.66 13.01Q103.5 12.7 103.5 13.6L103.5 26.4Q103.5 27.3 102.66 26.99L97.34 25.01Q96.5 24.7 96.5 25.6L96.5 38.4Q96.5 39.3 97.34 38.99L102.66 37.01Q103.5 36.7 103.5 37.6L103.5 50.4Q103.5 51.3 102.66 50.99L97.34 49.01Q96.5 48.7 96.5 49.6L96.5 62.4Q96.5 63.3 97.34 62.99L102.66 61.01Q103.5 60.7 103.5 61.6L103.5 74.4Q103.5 75.3 102.66 74.99L97.34 73.01Q96.5 72.7 96.5 73.6L96.5 86.4Q96.5 87.3 97.34 86.99L99.16 86.31Q100 86 100 86.9L100 100L86.9 100Q86 100 86.31 100.84L86.99 102.66Q87.3 103.5 86.4 103.5L73.6 103.5Q72.7 103.5 73.01 102.66L74.99 97.34Q75.3 96.5 74.4 96.5L61.6 96.5Q60.7 96.5 61.01 97.34L62.99 102.66Q63.3 103.5 62.4 103.5L49.6 103.5Q48.7 103.5 49.01 102.66L50.99 97.34Q51.3 96.5 50.4 96.5L37.6 96.5Q36.7 96.5 37.01 97.34L38.99 102.66Q39.3 103.5 38.4 103.5L25.6 103.5Q24.7 103.5 25.01 102.66L26.99 97.34Q27.3 96.5 26.4 96.5L13.6 96.5Q12.7 96.5 13.01 97.34L13.69 99.16Q14 100 13.1 100L0 100L0 86.9Q0 86 -.84 86.31L-2.66 86.99Q-3.5 87.3 -3.5 86.4L-3.5 73.6Q-3.5 72.7 -2.66 73.01L2.66 74.99Q3.5 75.3 3.5 74.4L3.5 61.6Q3.5 60.7 2.66 61.01L-2.66 62.99Q-3.5 63.3 -3.5 62.4L-3.5 49.6Q-3.5 48.7 -2.66 49.01L2.66 50.99Q3.5 51.3 3.5 50.4L3.5 37.6Q3.5 36.7 2.66 37.01L-2.66 38.99Q-3.5 39.3 -3.5 38.4L-3.5 25.6Q-3.5 24.7 -2.66 25.01L2.66 26.99Q3.5 27.3 3.5 26.4L3.5 13.6Q3.5 12.7 2.66 13.01L.84 13.69Q0 14 0 13.1Z';
+
+@function _hex-url($color) {
+  @return '%23' + string.slice('#{$color}', 2);
+}
+
+// Celda de 2×2 losetas (azul arriba a la derecha y abajo a la izquierda, como el ajedrezado anterior). Las losetas azules se
+// repiten fuera de la celda para que sus dientes entren por los bordes; el violeta es el fondo, así que encaja sin rendijas.
+// La junta es un trazo oscuro muy fino sobre el contorno.
+@function _suelo-tatami-svg($a, $b) {
+  $usos: '';
+  @each $x, $y in (100 0, 100 200, -100 0, -100 200, 0 100, 0 -100, 200 100, 200 -100) {
+    $usos: $usos + "%3Cuse href='%23l' x='#{$x}' y='#{$y}'/%3E";
+  }
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3Cpath id='l' d='#{$loseta-contorno}' fill='#{_hex-url($a)}' stroke='%23000' stroke-opacity='.16' stroke-width='.7' stroke-linejoin='round'/%3E%3C/defs%3E%3Crect width='200' height='200' fill='#{_hex-url($b)}'/%3E#{$usos}%3C/svg%3E");
+}
+
+@mixin suelo-tatami {
+  .suelo {
+    --t: 120px;
+    border-top: 10px solid $negro;
+    border-bottom: 10px solid $negro;
+    background-color: $azul;
+    // Arriba, el grano fino de la goma (puntitos de luz y sombra a 3 px); debajo, las losetas encajadas.
+    background-image:
+      radial-gradient(circle, rgba(255, 255, 255, 0.045) 0 0.6px, transparent 1px),
+      radial-gradient(circle, rgba(0, 0, 0, 0.06) 0 0.6px, transparent 1px),
+      _suelo-tatami-svg($azul, $violeta-tatami);
+    background-size:
+      3px 3px,
+      3px 3px,
+      calc(var(--t) * 2) calc(var(--t) * 2);
+    background-position:
+      0 0,
+      1.5px 1.5px,
+      0 0;
+    @media (min-width: $bp-tablet) {
+      --t: 160px;
+    }
+  }
+}
+
+// Error de un campo (boceto «fase2-movimiento», pieza 6): al aparecer baja 6 px con un fundido en 160 ms; si ya estaba,
+// no se repite (la animación arranca solo cuando el error entra o deja de estar `hidden`). Sin sacudidas. Con
+// movimiento reducido, quieto (`sin-movimiento` lo quita todo). La referencia al `@keyframes` va fuera de `@media`:
+// Angular no renombra las de dentro y la animación no correría.
+@mixin error-aparece($selector: '.error') {
+  @keyframes error-baja {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  #{$selector} {
+    animation: error-baja 160ms $e-entra both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #{$selector} {
+      animation: none;
+    }
+  }
+}
+
+// Quien pide menos movimiento no ve transiciones.
+@mixin sin-movimiento {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

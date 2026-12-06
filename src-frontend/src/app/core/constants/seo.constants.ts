@@ -21,16 +21,16 @@ export const SEO_ROUTES = {
     canonical: `${BASE_URL}/`,
   },
   aljarafe: {
-    title: "Moi's Kim Do Aljarafe | Escuela de Taekwondo y Kickboxing en Umbrete",
+    title: "Taekwondo y kickboxing en el Aljarafe | Moi's Kim Do",
     description:
-      "Si buscas Moi's Kim Do en el Aljarafe, entrenamos en Umbrete. Taekwondo, kickboxing, pilates y defensa personal con grupos por edad y nivel.",
+      'Escuela de artes marciales en Umbrete (Aljarafe): taekwondo desde 4 años, kickboxing, pilates y defensa personal femenina. Primera clase gratis.',
     canonical: `${BASE_URL}/aljarafe`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },
   sevilla: {
-    title: "Moi's Kim Do Sevilla | Escuela en Umbrete de Taekwondo y Kickboxing",
+    title: "Taekwondo y kickboxing cerca de Sevilla | Moi's Kim Do",
     description:
-      "Moi's Kim Do entrena en Umbrete, cerca de Sevilla y del Aljarafe. Escuela de taekwondo, kickboxing, pilates y defensa personal para todas las edades.",
+      'Taekwondo, kickboxing, pilates y defensa personal en Umbrete, en el Aljarafe, cerca de Sevilla capital. Sin permanencia y primera clase gratis.',
     canonical: `${BASE_URL}/sevilla`,
     ogImage: `${BASE_URL}/assets/media/fachada_escuela.webp`,
   },
@@ -62,10 +62,17 @@ export const SEO_ROUTES = {
     canonical: `${BASE_URL}/defensa-personal-femenina`,
     ogImage: `${BASE_URL}/assets/media/defensa_personal_banner.webp`,
   },
+  acondicionamiento: {
+    title: "Acondicionamiento Físico Moi's Kim Do Umbrete | Desde 12 años",
+    description:
+      "Clases de acondicionamiento físico en Umbrete con Moi's Kim Do: circuitos de fuerza, resistencia y movilidad, desde 12 años. Viernes y sábados.",
+    canonical: `${BASE_URL}/acondicionamiento-fisico`,
+    ogImage: `${BASE_URL}/assets/media/acondicionamiento_banner.webp`,
+  },
   horarios: {
     title: 'Horarios de Deporte en Umbrete | Taekwondo, Kickboxing, Pilates y Defensa',
     description:
-      'Consulta horarios de clases en Umbrete (Sevilla y Aljarafe) para taekwondo, kickboxing light, pilates balance y defensa personal femenina.',
+      'Consulta horarios de clases en Umbrete (Sevilla y Aljarafe) para taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento físico.',
     canonical: `${BASE_URL}/horarios`,
     ogImage: `${BASE_URL}/assets/media/interior_escuela.webp`,
   },

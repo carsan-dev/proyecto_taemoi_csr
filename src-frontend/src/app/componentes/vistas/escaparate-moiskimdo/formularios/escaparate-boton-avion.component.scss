@@ -1,0 +1,41 @@
+@use '../estilos/interior' as *;
+
+// El botón (host) lo pinta la página (`boton-negro`); aquí solo lo de dentro: icono, avión, estela y rótulo.
+@include icono;
+
+// El avión riza dentro del botón y al terminar sale volando por encima de él y de los campos de arriba, sin recorte
+// y sin recibir clics. `mix-blend-mode: difference` solo durante la salida: el avión, blanco sobre el botón negro, se
+// ve negro al cruzar a la hoja blanca. No se anima: es un modo de mezcla fijo.
+.vuelo {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex: none;
+  pointer-events: none;
+  &.saliendo {
+    mix-blend-mode: difference;
+  }
+}
+.avion {
+  display: inline-flex;
+}
+// Rayas fijas con el origen en el centro del icono en reposo; cada una se enciende o se apaga.
+.estela {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+// «Enviando…» va a la izquierda dentro del ancho que tenía el rótulo en reposo. Hereda la fuente del botón: sin esto la
+// regla global `* { font-family: Montserrat }` lo pinta en Montserrat y la web descarga esa fuente de Google.
+.rotulo {
+  text-align: left;
+  font-family: inherit;
+}

@@ -1,0 +1,221 @@
+<section class="pagina" aria-labelledby="h1-reto">
+  <app-area-cabeza [titulo]="titulo()" idTitulo="h1-reto" [largo]="true" [volver]="true">
+    <app-area-selector-persona
+      [personas]="area.personas()"
+      [elegida]="area.elegida()?.id ?? null"
+      (elegir)="area.elegir($event)"
+    />
+  </app-area-cabeza>
+  <div class="contenido">
+    <div class="envoltorio">
+      @switch (vista()) {
+        @case ('cargando') {
+          <app-area-cargando texto="Cargando el reto y la clasificación…">
+            <div class="rejilla-reto" aria-hidden="true">
+              <app-escaparate-hoja class="hoja-reto" [papel]="true">
+                <span class="esq t"></span><span class="esq g"></span><span class="esq l corta"></span><span class="esq boton"></span>
+              </app-escaparate-hoja>
+              <app-escaparate-hoja>
+                <span class="esq t"></span><span class="esq chips-e"></span>
+                <ng-container [ngTemplateOutlet]="filasEsqueleto" />
+              </app-escaparate-hoja>
+            </div>
+          </app-area-cargando>
+        }
+        @case ('error') {
+          <app-area-aviso-maki
+            pose="dudar"
+            titulo="No hemos podido cargar el reto y la clasificación."
+            texto="Comprueba tu conexión."
+            textoReintentar="Volver a intentar"
+            (reintentar)="reintentar()"
+          />
+        }
+        @case ('sin-persona') {
+          <app-area-aviso-maki
+            icono="enlace"
+            titulo="Tu cuenta todavía no está vinculada a ningún alumno."
+            texto="Escríbenos o llama al 625 752 354 y lo arreglamos."
+          />
+        }
+        @default {
+          <div class="rejilla-reto" [class.aparece]="animarHojas() === 'a'" [class.aparece-otra]="animarHojas() === 'b'">
+            <!-- Hoja «Reto de hoy» -->
+            <app-escaparate-hoja id="hoja-reto" class="hoja-reto" [papel]="true" role="region" aria-labelledby="h2-reto">
+              <img class="maki-reto" [class.celebra]="celebra()" [src]="maki()" alt="" aria-hidden="true" width="512" height="512" />
+              <h2 class="hoja-h2" id="h2-reto">Reto de hoy</h2>
+              @if (partes(); as p) {
+                <p class="reto-nombre">{{ p.titulo }}</p>
+                <p class="reto-volumen">{{ p.volumen }}</p>
+                <button #origenAyuda type="button" class="enlace-ayuda" aria-haspopup="dialog" (click)="abrirAyuda(origenAyuda)">
+                  <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 16.8h.01" />
+                  </svg>
+                  ¿Cómo se hace?
+                </button>
+                <div class="reto-fila">
+                  @if (hecho()) {
+                    <p class="reto-hecho" tabindex="-1">
+                      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
+                      Hecho hoy
+                    </p>
+                  } @else {
+                    <button
+                      type="button"
+                      class="boton-negro"
+                      [attr.aria-disabled]="area.soloLectura() ? 'true' : null"
+                      [attr.aria-describedby]="falloAlGuardar() ? idFallo : null"
+                      (click)="marcarHecho()"
+                    >
+                      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                      Hecho
+                    </button>
+                  }
+                  @if (racha(); as r) {
+                    <p class="racha">{{ r }}</p>
+                  }
+                </div>
+                @if (!hecho() && falloAlGuardar()) {
+                  <p class="aviso-fila" [id]="idFallo" role="alert">
+                    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+                    <span>No se ha guardado. Comprueba tu conexión y vuelve a pulsar «Hecho».</span>
+                  </p>
+                }
+              } @else {
+                <p class="reto-nombre">Hoy no hay reto.</p>
+                <p class="sin-reto-sub">Mañana tendrás uno nuevo.</p>
+              }
+            </app-escaparate-hoja>
+
+            <!-- Hoja «Clasificación» -->
+            @if (deporte(); as dep) {
+              <app-escaparate-hoja id="hoja-clasif" role="region" aria-labelledby="h2-clasif">
+                <h2 class="hoja-h2" id="h2-clasif">Clasificación</h2>
+                @if (estadoClasif() === 'error') {
+                  <app-area-aviso-maki
+                    [enHoja]="true"
+                    pose="dudar"
+                    titulo="No hemos podido cargar la clasificación."
+                    texto="Comprueba tu conexión."
+                    textoReintentar="Volver a intentar"
+                    (reintentar)="reintentarClasif()"
+                  />
+                } @else {
+                  <p class="deporte-linea"><app-area-deporte-icono [codigo]="dep" /><span>{{ nombreDeporte(dep) }}</span></p>
+                  <div class="filtros en-hoja">
+                    <fieldset>
+                      <legend class="vh">Qué contar</legend>
+                      <div class="chips">
+                        <label class="chip">
+                          <input type="radio" [name]="ids + '-periodo'" value="semana" [checked]="periodo() === 'semana'" (change)="elegirPeriodo('semana')" />
+                          <span>Esta semana</span>
+                        </label>
+                        <label class="chip">
+                          <input type="radio" [name]="ids + '-periodo'" value="general" [checked]="periodo() === 'general'" (change)="elegirPeriodo('general')" />
+                          <span>Mejor racha</span>
+                        </label>
+                      </div>
+                    </fieldset>
+                    @if (deportesActivos().length > 1) {
+                      <fieldset>
+                        <legend class="vh">Deporte</legend>
+                        <div class="chips">
+                          @for (codigo of deportesActivos(); track codigo) {
+                            <label class="chip">
+                              <input type="radio" [name]="ids + '-deporte'" [value]="codigo" [checked]="codigo === dep" (change)="elegirDeporte(codigo)" />
+                              <span>{{ nombreDeporte(codigo) }}</span>
+                            </label>
+                          }
+                        </div>
+                      </fieldset>
+                    }
+                  </div>
+                  <div class="cuerpo-clasif" [class.aparece]="animarLista() === 'a'" [class.aparece-otra]="animarLista() === 'b'">
+                    @if (clasif(); as c) {
+                      @if (c.vacia) {
+                        @if (c.periodo === 'semana') {
+                          <app-area-aviso-maki
+                            [enHoja]="true"
+                            pose="esperar"
+                            titulo="Aún nadie ha hecho el reto esta semana."
+                            texto="Cuando alguien lo haga, saldrá aquí."
+                          />
+                        } @else {
+                          <app-area-aviso-maki [enHoja]="true" pose="esperar" encabezado="p" titulo="Cuando alguien lo haga, saldrá aquí." />
+                        }
+                      } @else {
+                        <p class="que-cuenta">{{ c.queCuenta }}</p>
+                        <ol class="lista-clasif" [attr.aria-label]="etiquetaLista()">
+                          @for (f of c.filas; track $index) {
+                            <li><ng-container [ngTemplateOutlet]="fila" [ngTemplateOutletContext]="{ $implicit: f }" /></li>
+                          }
+                        </ol>
+                        @if (c.propiaFuera; as f) {
+                          <div class="mi-puesto">
+                            @if (c.tituloPropiaFuera) {
+                              <p class="mi-puesto-titulo">{{ c.tituloPropiaFuera }}</p>
+                            }
+                            <ng-container [ngTemplateOutlet]="fila" [ngTemplateOutletContext]="{ $implicit: f }" />
+                          </div>
+                        }
+                        @if (c.animo) {
+                          <p class="animo">{{ c.animo }}</p>
+                        }
+                        @if (c.contador) {
+                          <p class="contador">{{ c.contador }}</p>
+                        }
+                      }
+                    } @else {
+                      <div class="esq-lista" aria-busy="true">
+                        <p class="vh" role="status">Cargando la clasificación…</p>
+                        <ng-container [ngTemplateOutlet]="filasEsqueleto" />
+                      </div>
+                    }
+                  </div>
+                }
+              </app-escaparate-hoja>
+            }
+          </div>
+
+          @if (textoReto(); as texto) {
+            <app-area-ayuda-reto [reto]="texto" [nombreDeporte]="nombreDeporteBusqueda()" />
+          }
+        }
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Una fila de la clasificación (también la propia fuera de los 5). -->
+<ng-template #fila let-f>
+  <div class="fila" [class.mia]="f.esPropia">
+    <span class="puesto">
+      @if (f.medalla) {
+        <svg [attr.class]="'medalla ' + f.medalla" viewBox="0 0 44 48" aria-hidden="true" focusable="false">
+          <path d="M12 1h8l5 15h-8z" fill="#121212" /><path d="M32 1h-8l-5 15h8z" fill="#3a3a3a" />
+          <circle cx="22" cy="30" r="15" stroke-width="2.5" />
+          <text x="22" y="35.6" text-anchor="middle" font-weight="800" font-size="16" fill="#121212">{{ f.posicion }}</text>
+        </svg>
+        <span class="vh">{{ f.textoMedalla }}</span>
+      } @else if (f.posicion !== null) {
+        <span class="num">{{ f.posicion }}<small>.º</small></span><span class="vh">.</span>
+      }
+    </span>
+    <span class="quien">
+      <span class="alias">{{ f.alias }}</span>
+      @if (f.esPropia) {
+        <span class="etiqueta-tu">{{ etiquetaPropia() }}</span>
+      }
+    </span>
+    <span class="cifra"><strong>{{ f.cifra }}</strong> {{ f.unidad }}</span>
+  </div>
+</ng-template>
+
+<!-- Cinco filas de esqueleto con la forma de la lista (disco, nombre, cifra). -->
+<ng-template #filasEsqueleto>
+  <div class="esq-filas" aria-hidden="true">
+    @for (n of [1, 2, 3, 4, 5]; track n) {
+      <div class="esq-fila"><span class="esq disco"></span><span class="esq l" [class.corta]="n % 2 === 0"></span><span class="esq cifra-e"></span></div>
+    }
+  </div>
+</ng-template>

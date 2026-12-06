@@ -193,6 +193,53 @@ class CambioTarifasProductosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(esperado, real);
 	}
 
+	/**
+	 * V32_13: las cuatro tarifas de acondicionamiento físico (códigos que no estaban en el enum heredado). Alta sin
+	 * cuantía (la calcula el servidor desde la tarifa): la inscripción guarda tarifa_id y la cuantía del catálogo, y la
+	 * mensualidad (individual por deporte y la de todos los deportes del alumno) cobra ese importe.
+	 */
+	@Test
+	void mensualidad_acondicionamiento_cobraElImporteDeCadaTarifaNueva() {
+		Map<String, Double> casos = new LinkedHashMap<>();
+		casos.put("ACONDICIONAMIENTO_1_DIA", 25.0);
+		casos.put("ACONDICIONAMIENTO_2_DIAS", 40.0);
+		casos.put("ACONDICIONAMIENTO_1_DIA_OTRO", 20.0);
+		casos.put("ACONDICIONAMIENTO_2_DIAS_OTRO", 30.0);
+		String deporte = "ACONDICIONAMIENTO";
+		Map<String, Double> cuantias = new LinkedHashMap<>();
+		Map<String, Double> porDeporte = new LinkedHashMap<>();
+		Map<String, Double> deTodos = new LinkedHashMap<>();
+		for (String tarifa : casos.keySet()) {
+			long alumno = altaDeporteUnico(deporte, tarifa, "NINGUNO");
+			Map<String, Object> inscripcion = jdbc.queryForMap("""
+					SELECT t.codigo AS tarifa, ad.cuantia_tarifa FROM alumno_deporte ad
+					LEFT JOIN tarifa t ON t.id = ad.tarifa_id WHERE ad.alumno_id = ?""", alumno);
+			assertEquals(tarifa, inscripcion.get("tarifa"), tarifa + ": tarifa_id escrita en el alta");
+			cuantias.put(tarifa, ((Number) inscripcion.get("cuantia_tarifa")).doubleValue());
+
+			TenantContext.ejecutarCon(ORG_TAEMOI, () -> tx.executeWithoutResult(s -> productoAlumnoService
+					.cargarMensualidadIndividualPorDeporte(alumno, deporte, "2041-05", false, LocalDate.of(2041, 5, 1))));
+			TenantContext.ejecutarCon(ORG_TAEMOI, () -> tx.executeWithoutResult(s -> productoAlumnoService
+					.cargarMensualidadIndividual(alumno, "2041-06", false, LocalDate.of(2041, 6, 1))));
+			porDeporte.put(tarifa, precioMensualidad(alumno, "MENSUALIDAD MAYO 2041 - " + deporte));
+			deTodos.put(tarifa, precioMensualidad(alumno, "MENSUALIDAD JUNIO 2041 - " + deporte));
+		}
+		assertEquals(casos, cuantias, "cuantía de la inscripción = importe de la tarifa");
+		assertEquals(casos, porDeporte, "mensualidad individual por deporte");
+		assertEquals(casos, deTodos, "mensualidad individual de todos los deportes");
+	}
+
+	/** Precio de la única mensualidad con ese concepto, del producto MENSUALIDAD. */
+	private double precioMensualidad(long alumno, String concepto) {
+		List<Map<String, Object>> cargos = jdbc.queryForList(
+				"SELECT pa.precio, p.codigo FROM producto_alumno pa JOIN producto p ON p.id = pa.producto_id"
+						+ " WHERE pa.alumno_id = ? AND pa.concepto = ?",
+				alumno, concepto);
+		assertEquals(1, cargos.size(), concepto);
+		assertEquals("MENSUALIDAD", cargos.get(0).get("codigo"), concepto);
+		return ((Number) cargos.get(0).get("precio")).doubleValue();
+	}
+
 	// ---------------- §7 Licencias ----------------
 
 	/** Producto de cada variante: los conceptos literales de valores-actuales.md §7. */

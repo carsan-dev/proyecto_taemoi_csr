@@ -269,7 +269,7 @@ class MarcaEscuelaCorreosTest {
 		correos.put("restablecer.html", ReflectionTestUtils.invokeMethod(reset, "buildResetEmailHtml", "María",
 				"https://frontend.example.test/reset-password?token=abc", 1L, deLaEscuela));
 		RecordatorioRachaServiceImpl racha = new RecordatorioRachaServiceImpl(null, null, email, marca,
-				com.taemoi.project.organizacion.UrlsEscuelaPruebas.soloGlobal("https://frontend.example.test"));
+				com.taemoi.project.organizacion.UrlsEscuelaPruebas.soloGlobal("https://frontend.example.test"), null);
 		Usuario usuario = new Usuario();
 		usuario.setNombre("María");
 		Class<?> clase = Class.forName(RecordatorioRachaServiceImpl.class.getName() + "$AlumnoRachaEnRiesgo");

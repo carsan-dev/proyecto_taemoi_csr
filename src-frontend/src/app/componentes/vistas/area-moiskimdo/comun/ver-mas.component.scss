@@ -1,0 +1,34 @@
+@use 'area' as *;
+
+@include base;
+@include hoja-contenido;
+@include sin-movimiento;
+
+:host {
+  display: block;
+}
+.docs-mas {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 2px solid $papel;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.contador {
+  margin: 0;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  // Cifras de ancho fijo: el contador no baila al cambiar de 8 a 13.
+  font-variant-numeric: tabular-nums;
+}
+.boton-contorno {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 1rem;
+  &:focus-visible {
+    outline: 3px solid $negro;
+    outline-offset: 3px;
+  }
+}

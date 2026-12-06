@@ -1,4 +1,13 @@
 import { adminOnlyGuard } from './guards/admin-only.guard';
+import { areaClasicaGuard } from './guards/area-clasica.guard';
+import { AreaMoiskimdoComponent } from './componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component';
+import { AreaInicioComponent } from './componentes/vistas/area-moiskimdo/inicio/area-inicio.component';
+import { AreaClasesComponent } from './componentes/vistas/area-moiskimdo/clases/area-clases.component';
+import { AreaExamenComponent } from './componentes/vistas/area-moiskimdo/examen/area-examen.component';
+import { AreaDocumentosComponent } from './componentes/vistas/area-moiskimdo/documentos/area-documentos.component';
+import { AreaRetoComponent } from './componentes/vistas/area-moiskimdo/reto/area-reto.component';
+import { VistaPrincipalUserComponent } from './componentes/vistas/vista-principal-user/vista-principal-user.component';
+import { TurnosUsuarioComponent } from './componentes/vistas/vista-principal-user/turnos-usuario/turnos-usuario.component';
 import { sinLegadoTaemoiGuard } from './guards/sin-legado-taemoi.guard';
 import { roleGuard } from './guards/role.guard';
 import { plataformaGuard } from './guards/plataforma.guard';
@@ -41,14 +50,17 @@ import { MiCajaPanelComponent } from './panel-nuevo/mi-caja/mi-caja.component';
 import { EstilosPanelService } from './panel-nuevo/estilos-panel.service';
 import { AuthenticationService } from './servicios/authentication/authentication.service';
 import { Component, Type } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { NavigationStart, Router, RouterOutlet, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { ESPERA_MAXIMA_AREA_CLASICA_MS, areaNuevaGuard } from './guards/area-clasica.guard';
+import { Catalogo } from './features/catalogo/catalogo.models';
+import { CatalogoService } from './features/catalogo/catalogo.service';
 import { PermisosSesionService } from './servicios/authentication/permisos-sesion.service';
 import { resolverPortalContexto, routes } from './app.routes';
 import { catalogoResolver } from './features/catalogo/catalogo.resolver';
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 import { SEO_ROUTES } from './core/constants/seo.constants';
 
 /** Pantalla de gestión rediseñada: su ruta, el componente nuevo, los guards de `canActivate` y la data propia. */
@@ -162,9 +174,9 @@ describe('app routes', () => {
       expect(routes.find((r) => r.path === 'material-examen')?.canDeactivate).toBeUndefined();
     });
 
-    it('ninguna ruta repite camino salvo los tres comodines (404 del panel, de la plantilla y el público) y el grupo de la web por plantilla', () => {
+    it('ninguna ruta repite camino salvo los tres comodines (404 del panel, de la plantilla y el público), el grupo de la web por plantilla y el área clásica de usuario', () => {
       const caminos = routes
-        .filter((route) => !route.canMatch?.includes(esWebPlantilla))
+        .filter((route) => !route.canMatch?.includes(esWebPlantilla) && !route.canMatch?.includes(areaClasicaGuard))
         .map((route) => route.path)
         .filter((path) => path !== '**');
       expect(caminos.length).toBe(new Set(caminos).size);
@@ -463,5 +475,357 @@ describe('app routes', () => {
     expect(contenido.resolve).toEqual({ catalogo: catalogoResolver });
     const componente = await (contenido.loadComponent as () => Promise<unknown>)();
     expect((componente as { name: string }).name).toContain('WebContenidoComponent');
+  });
+});
+
+/**
+ * Área de usuario (fase 3): las rutas de hoy (`/userpage`, `/userpage/turnos`) quedan para el área clásica con
+ * `areaClasicaGuard` y van antes; el área nueva de Moiskimdo va detrás, sin `canMatch`: UNA ruta padre con su marco y
+ * las pantallas como hijas (el marco y su estado siguen vivos al cambiar de pestaña).
+ */
+describe('app routes · área de usuario clásica y área nueva de Moiskimdo', () => {
+  const PANTALLAS: [string, Type<unknown>][] = [
+    ['', AreaInicioComponent],
+    ['clases', AreaClasesComponent],
+    ['examen', AreaExamenComponent],
+    ['documentos', AreaDocumentosComponent],
+    ['reto', AreaRetoComponent],
+  ];
+  const nuevas = () => routes.filter((r) => r.path?.startsWith('userpage') && !r.canMatch);
+  const area = () => nuevas()[0];
+  const clasica = (path: string) => routes.find((r) => r.path === path && r.canMatch?.includes(areaClasicaGuard))!;
+
+  it('las dos rutas de hoy llevan areaClasicaGuard, su pantalla de siempre y van antes que la nueva', async () => {
+    const vieja = clasica('userpage');
+    const turnos = clasica('userpage/turnos');
+    expect(vieja.canMatch).toEqual([areaClasicaGuard]);
+    expect(turnos.canMatch).toEqual([areaClasicaGuard]);
+    expect(await vieja.loadComponent!()).toBe(VistaPrincipalUserComponent);
+    expect(await turnos.loadComponent!()).toBe(TurnosUsuarioComponent);
+    expect(routes.indexOf(vieja)).toBeLessThan(routes.indexOf(area()));
+    expect(routes.indexOf(turnos)).toBeLessThan(routes.indexOf(area()));
+  });
+
+  it('una sola ruta padre: sin canMatch, sin marco global, portal user, roleGuard y la defensa, catálogo y el marco', async () => {
+    expect(nuevas().length).toBe(1);
+    const ruta = area();
+    expect(ruta.path).toBe('userpage');
+    expect(ruta.canMatch).toBeUndefined();
+    expect(ruta.data?.['sinMarcoGlobal']).toBeTrue();
+    expect(ruta.data?.['portalContext']).toBe('user');
+    expect(ruta.data?.['requiredRoles']).toEqual(['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_USER']);
+    expect(ruta.canActivate).toEqual([roleGuard, areaNuevaGuard]);
+    expect(ruta.canActivateChild).toEqual([areaNuevaGuard]);
+    expect(ruta.resolve?.['catalogo']).toBe(catalogoResolver);
+    expect(await ruta.loadComponent!()).toBe(AreaMoiskimdoComponent);
+  });
+
+  it('hijas: las cinco pantallas perezosas (Inicio exacta) y turnos como redirección', async () => {
+    const hijas = area().children!;
+    expect(hijas.map((h) => h.path)).toEqual([...PANTALLAS.map(([p]) => p), 'turnos']);
+    for (const [path, pantalla] of PANTALLAS) {
+      const hija = hijas.find((h) => h.path === path)!;
+      expect(hija.canMatch).withContext(path).toBeUndefined();
+      expect(await hija.loadComponent!()).withContext(path).toBe(pantalla);
+    }
+    expect(hijas[0].pathMatch).toBe('full');
+    expect(hijas.find((h) => h.path === 'turnos')!.redirectTo).toEqual(jasmine.any(Function));
+  });
+
+  it('cierre del área: una ruta sin path, con matcher, areaClasicaGuard y una hija que redirige, entre las clásicas y la nueva', () => {
+    const cierres = routes.filter((r) => r.matcher && r.canMatch?.includes(areaClasicaGuard));
+    expect(cierres.length).toBe(1);
+    const cierre = cierres[0];
+    expect(cierre.path).toBeUndefined();
+    expect(cierre.canMatch).toEqual([areaClasicaGuard]);
+    expect(cierre.component).toBeUndefined();
+    expect(cierre.loadComponent).toBeUndefined();
+    // Angular no evalúa canMatch en una ruta con redirectTo: la redirección cuelga de una hija.
+    expect(cierre.redirectTo).toBeUndefined();
+    expect(cierre.children?.length).toBe(1);
+    expect(cierre.children![0].redirectTo).toEqual(jasmine.any(Function));
+    expect(routes.indexOf(cierre)).toBeGreaterThan(routes.indexOf(clasica('userpage/turnos')));
+    expect(routes.indexOf(cierre)).toBeLessThan(routes.indexOf(area()));
+  });
+
+  it('resolverPortalContexto: todas las URL del área siguen en el portal user; lo que no es hija, no', () => {
+    for (const url of ['/userpage', '/userpage?alumnoId=3', '/userpage/clases', '/userpage/examen', '/userpage/documentos', '/userpage/reto', '/userpage/reto#x', '/userpage/turnos']) {
+      expect(resolverPortalContexto(url)).withContext(url).toBe('user');
+    }
+    expect(resolverPortalContexto('/userpage/no-existe')).toBe('public');
+    expect(resolverPortalContexto('/userpage/clases/3')).toBe('public');
+  });
+
+  describe('al navegar (guards de rol y catálogo fuera; el área clásica según un guard falso)', () => {
+    @Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
+    class Marco {}
+    @Component({ standalone: true, template: '<p class="clasica">clásica</p>' })
+    class Clasica {}
+    @Component({ standalone: true, template: '<p class="nueva">nueva</p>' })
+    class Nueva {}
+    @Component({ standalone: true, template: '<p>no encontrada</p>' })
+    class NoEncontrada {}
+
+    let esClasica: boolean;
+
+    /** Catálogo mínimo: solo la organización (lo único que mira `areaClasicaGuard`). */
+    const catalogoDe = (legado: boolean) =>
+      ({ organizacion: { id: legado ? 1 : 2, comportamientoLegadoTaemoi: legado } }) as unknown as Catalogo;
+
+    interface OpcionesTabla {
+      /** Con el cierre del área (la ruta con matcher); sin él, solo queda la defensa del área nueva. */
+      readonly cierre?: boolean;
+      /** Con los `canActivate` y `canActivateChild` del área nueva (sin `roleGuard`): la defensa en profundidad. */
+      readonly defensa?: boolean;
+      /** `areaClasicaGuard` de verdad en lugar del falso (decide el catálogo falso de `cargar`). */
+      readonly guardReal?: boolean;
+      /** El catálogo falso; por defecto, el que corresponde a `esClasica` (Moiskimdo si es falso). */
+      readonly cargar?: () => Observable<Catalogo>;
+    }
+
+    /** La tabla real de `userpage` en su orden (también el cierre con matcher), con pantallas falsas y un 404 al final. */
+    function configurar(opciones: OpcionesTabla = {}): void {
+      const { cierre = true, defensa = false, guardReal = false } = opciones;
+      const canMatch = guardReal ? [areaClasicaGuard] : [() => esClasica];
+      const tabla: Routes = routes
+        .filter((r) => r.path?.startsWith('userpage') || r.canMatch?.includes(areaClasicaGuard))
+        .filter((r) => cierre || !r.matcher)
+        .map((r): Route => {
+          const base = { path: r.path, data: r.data };
+          if (r.matcher) {
+            return { matcher: r.matcher, canMatch, children: r.children };
+          }
+          if (r.canMatch?.includes(areaClasicaGuard)) {
+            return { ...base, canMatch, component: Clasica };
+          }
+          const hijas = r.children!.map((h) => (h.redirectTo !== undefined ? { ...h } : { path: h.path, pathMatch: h.pathMatch, component: Nueva }));
+          const canActivate = defensa ? r.canActivate?.filter((g) => g !== roleGuard) : undefined;
+          const canActivateChild = defensa ? r.canActivateChild : undefined;
+          return { ...base, component: Marco, children: hijas, canActivate, canActivateChild };
+        });
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([...tabla, { path: '**', component: NoEncontrada }]),
+          { provide: CatalogoService, useValue: { cargar: opciones.cargar ?? (() => of(catalogoDe(!esClasica))) } },
+        ],
+      });
+    }
+
+    async function montar(opciones: OpcionesTabla = {}): Promise<RouterTestingHarness> {
+      configurar(opciones);
+      return RouterTestingHarness.create();
+    }
+
+    /** URL con un grupo entre paréntesis bajo `/userpage` (la hija primaria va en el grupo, no en los segmentos). */
+    const CON_PARENTESIS: [url: string, destino: string][] = [
+      ['/userpage/(clases)', '/userpage'],
+      ['/userpage/(reto)', '/userpage'],
+      ['/userpage/(examen)', '/userpage'],
+      ['/userpage/(documentos)', '/userpage'],
+      ['/userpage/(primary:clases)', '/userpage'],
+      ['/userpage/(clases)?alumnoId=3#x', '/userpage?alumnoId=3#x'],
+    ];
+
+    const texto = (harness: RouterTestingHarness) => (harness.routeNativeElement as HTMLElement).textContent?.trim();
+
+    it('Moiskimdo (guard en falso): /userpage y sus pantallas abren el área nueva y /userpage/turnos va a Clases con su alumnoId', async () => {
+      esClasica = false;
+      const harness = await montar();
+      for (const url of ['/userpage', '/userpage/clases', '/userpage/examen', '/userpage/documentos', '/userpage/reto']) {
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('nueva');
+      }
+      await harness.navigateByUrl('/userpage/turnos?alumnoId=3');
+      expect(TestBed.inject(Router).url).toBe('/userpage/clases?alumnoId=3');
+      expect(texto(harness)).toBe('nueva');
+      await harness.navigateByUrl('/userpage/turnos');
+      expect(TestBed.inject(Router).url).toBe('/userpage/clases');
+    });
+
+    it('otra escuela o web por plantilla (guard en verdadero): /userpage y /userpage/turnos siguen en el área clásica', async () => {
+      esClasica = true;
+      const harness = await montar();
+      await harness.navigateByUrl('/userpage');
+      expect(texto(harness)).toBe('clásica');
+      await harness.navigateByUrl('/userpage/turnos?alumnoId=3');
+      expect(TestBed.inject(Router).url).toBe('/userpage/turnos?alumnoId=3');
+      expect(texto(harness)).toBe('clásica');
+    });
+
+    it('guard en verdadero: ninguna URL bajo /userpage llega al área nueva; las pantallas nuevas vuelven a /userpage con su consulta', async () => {
+      esClasica = true;
+      const harness = await montar();
+      const router = TestBed.inject(Router);
+      const urls = [
+        '/userpage',
+        '/userpage/',
+        '/userpage/turnos',
+        '/userpage/clases',
+        '/userpage/examen',
+        '/userpage/documentos',
+        '/userpage/reto',
+        '/userpage/no-existe',
+        '/userpage/clases/x',
+        '/userpage/reto/x/y',
+      ];
+      for (const url of urls) {
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('clásica');
+      }
+      await harness.navigateByUrl('/userpage/reto?alumnoId=3');
+      expect(router.url).toBe('/userpage?alumnoId=3');
+      expect(texto(harness)).toBe('clásica');
+      await harness.navigateByUrl('/userpage/clases?alumnoId=3#hoy');
+      expect(router.url).toBe('/userpage?alumnoId=3#hoy');
+    });
+
+    it('guard en verdadero: las URL con la pantalla entre paréntesis tampoco llegan al área nueva', async () => {
+      esClasica = true;
+      const harness = await montar();
+      const router = TestBed.inject(Router);
+      for (const [url, destino] of CON_PARENTESIS) {
+        await harness.navigateByUrl('/');
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('clásica');
+        expect(router.url).withContext(url).toBe(destino);
+      }
+    });
+
+    it('guard en falso (Moiskimdo): las URL entre paréntesis abren su pantalla como hasta ahora', async () => {
+      esClasica = false;
+      const harness = await montar();
+      const router = TestBed.inject(Router);
+      for (const [url] of CON_PARENTESIS) {
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('nueva');
+      }
+      expect(router.url).toBe('/userpage/clases?alumnoId=3#x');
+    });
+
+    it('defensa del área nueva por sí sola (sin el cierre): con el área clásica, su canActivate lleva a /userpage con consulta y fragmento', async () => {
+      esClasica = true;
+      const harness = await montar({ cierre: false, defensa: true });
+      const router = TestBed.inject(Router);
+      for (const [url, destino] of [
+        ['/userpage/clases', '/userpage'],
+        ['/userpage/reto?alumnoId=3', '/userpage?alumnoId=3'],
+        ['/userpage/examen#hoy', '/userpage#hoy'],
+        ...CON_PARENTESIS,
+      ]) {
+        await harness.navigateByUrl('/');
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('clásica');
+        expect(router.url).withContext(url).toBe(destino);
+      }
+    });
+
+    it('defensa del área nueva al cambiar de pestaña (sin el cierre): si la decisión pasa a clásica dentro del área, la hija siguiente vuelve a /userpage', async () => {
+      esClasica = false;
+      const harness = await montar({ cierre: false, defensa: true });
+      const router = TestBed.inject(Router);
+      await harness.navigateByUrl('/userpage/clases?alumnoId=3');
+      expect(texto(harness)).toBe('nueva');
+
+      // Sin salir del marco: el canActivate del padre no vuelve a correr, solo el de las hijas.
+      esClasica = true;
+      await harness.navigateByUrl('/userpage/reto?alumnoId=3#hoy');
+      expect(router.url).toBe('/userpage?alumnoId=3#hoy');
+      expect(texto(harness)).toBe('clásica');
+    });
+
+    it('defensa del área nueva con Moiskimdo: deja pasar; y con la tabla entera, sin bucles en ningún caso', async () => {
+      esClasica = false;
+      let harness = await montar({ cierre: false, defensa: true });
+      for (const url of ['/userpage', '/userpage/clases', '/userpage/reto?alumnoId=3', '/userpage/(examen)']) {
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('nueva');
+      }
+      expect(TestBed.inject(Router).url).toBe('/userpage/examen');
+      for (const clasicaSiNo of [true, false]) {
+        TestBed.resetTestingModule();
+        esClasica = clasicaSiNo;
+        harness = await montar({ defensa: true });
+        const router = TestBed.inject(Router);
+        let navegaciones = 0;
+        router.events.subscribe((e) => (navegaciones += e instanceof NavigationStart ? 1 : 0));
+        for (const url of ['/userpage', '/userpage/clases?alumnoId=3', '/userpage/(reto)', '/userpage/turnos']) {
+          navegaciones = 0;
+          await harness.navigateByUrl(url);
+          expect(texto(harness)).withContext(`${clasicaSiNo} ${url}`).toBe(clasicaSiNo ? 'clásica' : 'nueva');
+          expect(navegaciones).withContext(`${clasicaSiNo} ${url}`).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+
+    describe('con areaClasicaGuard de verdad (catálogo falso)', () => {
+      it('una sola decisión por navegación: un error del catálogo y después el de Moiskimdo no parten /userpage/clases entre la clásica y el cierre', async () => {
+        let llamadas = 0;
+        const harness = await montar({
+          guardReal: true,
+          defensa: true,
+          cargar: () => (++llamadas === 1 ? throwError(() => new Error('500')) : of(catalogoDe(true))),
+        });
+        const router = TestBed.inject(Router);
+        await harness.navigateByUrl('/userpage/clases?alumnoId=3');
+        expect(texto(harness)).toBe('clásica');
+        expect(router.url).toBe('/userpage?alumnoId=3');
+        // La navegación siguiente vuelve a decidir: el catálogo ya llega y es el de Moiskimdo.
+        await harness.navigateByUrl('/userpage/clases');
+        expect(texto(harness)).toBe('nueva');
+      });
+
+      it('catálogo sin respuesta: /userpage/clases espera una sola vez la espera máxima (no una por cada ruta que lo mira), y otra petición vuelve a decidir', fakeAsync(() => {
+        const colgada = new Subject<Catalogo>();
+        let fuente: Observable<Catalogo> = colgada;
+        configurar({ guardReal: true, defensa: true, cargar: () => fuente });
+        const router = TestBed.inject(Router);
+        let terminada = false;
+        void router.navigateByUrl('/userpage/clases?alumnoId=3').then(() => (terminada = true));
+        tick(ESPERA_MAXIMA_AREA_CLASICA_MS - 1);
+        expect(terminada).toBeFalse();
+        tick(1);
+        expect(terminada).toBeTrue();
+        expect(router.url).toBe('/userpage?alumnoId=3');
+        // Con la misma petición aún colgada, la navegación siguiente no vuelve a esperar.
+        terminada = false;
+        void router.navigateByUrl('/userpage/reto').then(() => (terminada = true));
+        tick(0);
+        expect(terminada).toBeTrue();
+        expect(router.url).toBe('/userpage');
+        // Otra petición (el catálogo se invalidó al cambiar de sesión): se vuelve a decidir, ahora Moiskimdo.
+        fuente = of(catalogoDe(true));
+        void router.navigateByUrl('/userpage/reto');
+        tick(0);
+        expect(router.url).toBe('/userpage/reto');
+        flush();
+      }));
+    });
+
+    it('guard en falso: las pantallas abren el área; lo que no es pantalla, el 404 (nunca el área ni la clásica)', async () => {
+      esClasica = false;
+      const harness = await montar();
+      await harness.navigateByUrl('/userpage/reto?alumnoId=3');
+      expect(texto(harness)).toBe('nueva');
+      expect(TestBed.inject(Router).url).toBe('/userpage/reto?alumnoId=3');
+      // La barra final deja un segmento vacío: como en el resto de la web (y antes del área nueva), el 404.
+      for (const url of ['/userpage/', '/userpage/no-existe', '/userpage/clases/x']) {
+        await harness.navigateByUrl(url);
+        expect(texto(harness)).withContext(url).toBe('no encontrada');
+      }
+    });
+
+    it('el guard se mira en cada navegación: al cambiar de escuela no queda la decisión anterior', async () => {
+      esClasica = false;
+      const harness = await montar();
+      await harness.navigateByUrl('/userpage/reto');
+      expect(texto(harness)).toBe('nueva');
+      esClasica = true;
+      await harness.navigateByUrl('/userpage/clases');
+      expect(texto(harness)).toBe('clásica');
+      expect(TestBed.inject(Router).url).toBe('/userpage');
+      esClasica = false;
+      await harness.navigateByUrl('/userpage/examen');
+      expect(texto(harness)).toBe('nueva');
+    });
   });
 });

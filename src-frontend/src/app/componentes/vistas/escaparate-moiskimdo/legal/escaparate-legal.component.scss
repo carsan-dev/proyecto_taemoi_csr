@@ -1,0 +1,156 @@
+@use '../estilos/comun' as *;
+@use '../estilos/interior' as *;
+
+:host {
+  display: block;
+}
+
+@include base;
+@include icono;
+@include hoja-contenido;
+@include sin-movimiento;
+// «Volver arriba» (boceto «fase2-texto-animado», cursor): subrayado fino en reposo y trazo a mano al pasar el ratón,
+// solo bajo el texto (sin la flecha).
+@include subrayado-crece('.volver-arriba a .subraya', $centrado: true, $al-pasar: '.volver-arriba a');
+
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+p {
+  margin: 0;
+}
+
+// Fecha y chips entre las tres páginas, con la raya negra debajo.
+.legal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 18px;
+  border-bottom: 2px solid $negro;
+}
+.actualizada {
+  color: $tinta-2;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.chips-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-legal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid $negro;
+  border-radius: 999px;
+  background: #fff;
+  color: $negro;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: background-color 0.14s;
+  &:hover {
+    background: $papel;
+  }
+  &[aria-current='page'] {
+    background: $negro;
+    color: #fff;
+  }
+}
+
+// Índice «En esta página»: el mismo listado en el desplegable del móvil y en la columna lateral.
+.indice a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 14px;
+  color: $negro;
+  text-decoration: none;
+  border-top: 1px solid #e6e5df;
+  line-height: 1.3;
+}
+// El título de la sección lleva el trazo a mano al pasar por la fila (el enlace ocupa toda la fila), sin línea fina en
+// reposo, como hasta ahora; el trazo va solo bajo el texto.
+@include subrayado-crece('.indice a .subraya', $fino: false, $centrado: true, $al-pasar: '.indice a');
+.indice-movil {
+  margin-top: 18px;
+  border: 2px solid $negro;
+  border-radius: 12px;
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 14px;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    .icono {
+      transition: transform 0.15s ease-out;
+    }
+  }
+  &[open] summary .icono {
+    transform: rotate(180deg);
+  }
+}
+.indice-lateral {
+  display: none;
+  p {
+    font-weight: 700;
+    padding: 0 14px 10px;
+  }
+}
+
+// Medida de lectura ~68ch.
+.legal-texto {
+  max-width: 68ch;
+  margin: 0 auto;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.volver-arriba {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 2px solid $negro;
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    color: $negro;
+    font-weight: 700;
+  }
+}
+
+@media (min-width: $bp-escritorio) {
+  .indice-movil {
+    display: none;
+  }
+  .legal-cuerpo {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 68ch);
+    gap: 56px;
+    justify-content: center;
+    align-items: start;
+  }
+  .indice-lateral {
+    display: block;
+    position: sticky;
+    top: 84px;
+    padding-top: 28px;
+  }
+  .legal-texto {
+    margin: 0;
+  }
+}

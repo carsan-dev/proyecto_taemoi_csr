@@ -1,5 +1,7 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Route, Router, Routes, UrlMatchResult, UrlSegment, UrlSegmentGroup } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
+import { areaClasicaGuard, areaNuevaGuard } from './guards/area-clasica.guard';
 import { adminOnlyGuard } from './guards/admin-only.guard';
 import { sinLegadoTaemoiGuard } from './guards/sin-legado-taemoi.guard';
 import { plataformaGuard } from './guards/plataforma.guard';
@@ -11,7 +13,6 @@ import { estilosPanelGuard } from './panel-nuevo/estilos-panel.guard';
 import { estilosGestionGuard } from './panel-nuevo/estilos-gestion.guard';
 import { gestionPanelGuard } from './panel-nuevo/no-encontrada/gestion-panel.guard';
 import { salirSinGuardarGuard } from './panel-nuevo/productos-alumno/salir-sin-guardar.guard';
-import { EscaparatePrincipalComponent } from './componentes/vistas/escaparate-principal/escaparate-principal.component';
 import { SEO_ROUTES } from './core/constants/seo.constants';
 import { RouteScrollPolicy } from './servicios/generales/page-scroll.service';
 import { catalogoResolver } from './features/catalogo/catalogo.resolver';
@@ -51,6 +52,72 @@ function privateRouteData(
   };
 }
 
+/**
+ * Área nueva de Moiskimdo (fase 3): UNA ruta padre `userpage` con el marco del área (cabecera, navegación, pie y el
+ * estado común, `AreaService`) y cada pantalla como hija perezosa. Al cambiar de pestaña solo cambia la hija: el marco y
+ * su estado (personas y caché) siguen vivos. Sin `canMatch` (lo decide `areaClasicaGuard` en las rutas de hoy y en
+ * `rutaCierreAreaMoiskimdo`, que van antes) y con `sinMarcoGlobal`, para que en la carga directa no asomen la cabecera y el pie globales
+ * (`rutaSinMarcoGlobal` también mira las hijas de esta ruta). `areaNuevaGuard` es la defensa en profundidad: si aun así
+ * se llegara aquí con el área clásica decidida, vuelve a `/userpage` en lugar de pintar el área.
+ */
+function rutaAreaMoiskimdo(): Route {
+  return {
+    path: 'userpage',
+    data: { ...privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'), sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/area-moiskimdo/marco/area-moiskimdo.component').then(m => m.AreaMoiskimdoComponent),
+    canActivate: [roleGuard, areaNuevaGuard],
+    // También al cambiar de pestaña: el canActivate del padre solo corre al entrar en el área.
+    canActivateChild: [areaNuevaGuard],
+    resolve: CATALOGO_RESOLVE,
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: () => import('./componentes/vistas/area-moiskimdo/inicio/area-inicio.component').then(m => m.AreaInicioComponent) },
+      { path: 'clases', loadComponent: () => import('./componentes/vistas/area-moiskimdo/clases/area-clases.component').then(m => m.AreaClasesComponent) },
+      { path: 'examen', loadComponent: () => import('./componentes/vistas/area-moiskimdo/examen/area-examen.component').then(m => m.AreaExamenComponent) },
+      { path: 'documentos', loadComponent: () => import('./componentes/vistas/area-moiskimdo/documentos/area-documentos.component').then(m => m.AreaDocumentosComponent) },
+      { path: 'reto', loadComponent: () => import('./componentes/vistas/area-moiskimdo/reto/area-reto.component').then(m => m.AreaRetoComponent) },
+      {
+        // Los horarios de hoy son «Clases» en el área nueva: los enlaces viejos llegan ahí con su `alumnoId`.
+        path: 'turnos',
+        redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/userpage/clases'], { queryParams }),
+      },
+    ],
+  };
+}
+
+/**
+ * `userpage/<lo que sea>` (uno o más segmentos, también uno vacío por la barra final): consume la URL entera. También
+ * `userpage/(clases)` y parecidas: con la pantalla entre paréntesis el grupo trae solo `userpage` en sus segmentos y la
+ * pantalla en un grupo hijo; sin mirar el grupo, esas URL se saltaban el cierre y llegaban al área nueva.
+ */
+export function casaBajoUserpage(segmentos: UrlSegment[], grupo: UrlSegmentGroup): UrlMatchResult | null {
+  return segmentos.length > 0 && segmentos[0].path === 'userpage' && (segmentos.length > 1 || grupo.hasChildren())
+    ? { consumed: segmentos }
+    : null;
+}
+
+/**
+ * Cierre del área nueva para el área clásica: con `areaClasicaGuard` en verdadero (web por plantilla, otra escuela,
+ * error o espera agotada del catálogo), cualquier URL bajo `/userpage` que no sea `/userpage` ni `/userpage/turnos` (las
+ * clásicas, que van antes) vuelve a `/userpage` con su consulta, y nunca sigue hasta el área nueva, que lleva el escudo
+ * y la dirección de Moiskimdo y no tiene `canMatch`. Con el guard en falso (Moiskimdo) no casa y sigue el área nueva.
+ * Sin `path` (con `matcher`): `resolverPortalContexto`, `rutaSinMarcoGlobal` y `esRutaConocida` no la miran. La
+ * redirección cuelga de una hija porque Angular no evalúa `canMatch` en una ruta con `redirectTo`.
+ */
+function rutaCierreAreaMoiskimdo(): Route {
+  return {
+    matcher: casaBajoUserpage,
+    canMatch: [areaClasicaGuard],
+    children: [
+      {
+        path: '**',
+        redirectTo: ({ queryParams, fragment }) =>
+          inject(Router).createUrlTree(['/userpage'], { queryParams, fragment: fragment ?? undefined }),
+      },
+    ],
+  };
+}
+
 function normalizarRuta(url: string): string {
   return (url || '').split('?')[0].split('#')[0];
 }
@@ -74,9 +141,30 @@ function coincideRuta(routePath: string, url: string): boolean {
   return routeSegments.every((segment, index) => segment.startsWith(':') || segment === urlSegments[index]);
 }
 
+/**
+ * ¿Casa la URL con una ruta de primer nivel que declara sus hijas (`children`, no perezosas) como prefijo, y el resto
+ * con alguna de esas hijas? (El área nueva de usuario: `userpage` + `clases`.) Los segmentos `:param` casan con
+ * cualquier valor; una hija `''` casa con el resto vacío.
+ */
+export function casaConHijaDeclarada(route: Route, url: string): boolean {
+  if (!route.path || route.path === '**' || !route.children?.length) {
+    return false;
+  }
+  const partes = route.path.split('/').filter(Boolean);
+  const segmentos = normalizarRuta(url).split('/').filter(Boolean);
+  if (partes.length > segmentos.length || !partes.every((p, i) => p.startsWith(':') || p === segmentos[i])) {
+    return false;
+  }
+  const resto = segmentos.slice(partes.length).join('/');
+  return route.children.some((hija) => hija.path !== undefined && hija.path !== '**' && coincideRuta(hija.path, resto));
+}
+
 export function resolverPortalContexto(url: string): PortalContext {
   const rutaNormalizada = normalizarRuta(url);
-  const matchingRoute = routes.find((route) => route.path && coincideRuta(route.path, rutaNormalizada));
+  // En el orden de la tabla: la ruta padre del área va antes que los comodines `**`, que casan con todo.
+  const matchingRoute = routes.find(
+    (route) => route.path && (coincideRuta(route.path, rutaNormalizada) || casaConHijaDeclarada(route, rutaNormalizada))
+  );
   const routeData = matchingRoute?.data as AppRouteData | undefined;
   return routeData?.portalContext ?? 'public';
 }
@@ -92,24 +180,34 @@ export const routes: Routes = [
   },
   {
     path: '',
-    data: { seo: SEO_ROUTES.home },
-    component: EscaparatePrincipalComponent // Eager-load main page to prevent white screen
+    // sinMarcoGlobal: la home trae su propia cabecera y su pie; el skeleton no pinta los globales (lo demás, igual).
+    data: { seo: SEO_ROUTES.home, sinMarcoGlobal: true },
+    // Home nueva de Moiskimdo (rediseño web). Va detrás del grupo de la web por plantilla, que casa antes con su meta:
+    // sin ella (Moiskimdo) se llega aquí; con ella manda la plantilla y esta ruta no se ve.
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/escaparate-moiskimdo.component').then(
+        (m) => m.EscaparateMoiskimdoComponent
+      ),
   },
   { path: 'inicio', redirectTo: '', pathMatch: 'full' },
   {
     path: 'aljarafe',
-    data: { seo: SEO_ROUTES.aljarafe, landingKey: 'aljarafe' },
+    // Página de localidad nueva (rediseño web, fase 2): una plantilla para las dos; trae la cabecera y el pie de la
+    // home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.aljarafe, sinMarcoGlobal: true, localidad: 'aljarafe' },
     loadComponent: () =>
-      import('./componentes/vistas/localidad-landing/localidad-landing.component').then(
-        (m) => m.LocalidadLandingComponent
+      import('./componentes/vistas/escaparate-moiskimdo/localidad/escaparate-localidad.component').then(
+        (m) => m.EscaparateLocalidadComponent
       ),
   },
   {
     path: 'sevilla',
-    data: { seo: SEO_ROUTES.sevilla, landingKey: 'sevilla' },
+    // Página de localidad nueva (rediseño web, fase 2): una plantilla para las dos; trae la cabecera y el pie de la
+    // home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.sevilla, sinMarcoGlobal: true, localidad: 'sevilla' },
     loadComponent: () =>
-      import('./componentes/vistas/localidad-landing/localidad-landing.component').then(
-        (m) => m.LocalidadLandingComponent
+      import('./componentes/vistas/escaparate-moiskimdo/localidad/escaparate-localidad.component').then(
+        (m) => m.EscaparateLocalidadComponent
       ),
   },
   {
@@ -119,18 +217,33 @@ export const routes: Routes = [
   },
   {
     path: 'taekwondo',
-    data: { seo: SEO_ROUTES.taekwondo },
-    loadComponent: () => import('./componentes/vistas/taekwondo/taekwondo.component').then(m => m.TaekwondoComponent)
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.taekwondo, sinMarcoGlobal: true, disciplina: 'taekwondo' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
   },
   {
     path: 'kickboxing',
-    data: { seo: SEO_ROUTES.kickboxing },
-    loadComponent: () => import('./componentes/vistas/kickboxing/kickboxing.component').then(m => m.KickboxingComponent)
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.kickboxing, sinMarcoGlobal: true, disciplina: 'kickboxing' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
   },
   {
     path: 'pilates',
-    data: { seo: SEO_ROUTES.pilates },
-    loadComponent: () => import('./componentes/vistas/pilates/pilates.component').then(m => m.PilatesComponent)
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.pilates, sinMarcoGlobal: true, disciplina: 'pilates' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
   },
   {
     path: 'defensapersonalfemenina',
@@ -139,55 +252,103 @@ export const routes: Routes = [
   },
   {
     path: 'defensa-personal-femenina',
-    data: { seo: SEO_ROUTES.defensaPersonal },
+    // Página de disciplina nueva (rediseño web, fase 2): una plantilla para las cuatro; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.defensaPersonal, sinMarcoGlobal: true, disciplina: 'defensa' },
     loadComponent: () =>
-      import('./componentes/vistas/defensa-personal-femenina/defensa-personal-femenina.component').then(
-        (m) => m.DefensaPersonalFemeninaComponent
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
+  },
+  {
+    path: 'acondicionamiento-fisico',
+    // Quinta página de disciplina (boceto «fase2-acondicionamiento»): la misma plantilla; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.acondicionamiento, sinMarcoGlobal: true, disciplina: 'acondicionamiento' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
       ),
   },
   {
     path: 'horarios',
-    data: { seo: SEO_ROUTES.horarios },
-    loadComponent: () => import('./componentes/vistas/horarios/horarios.component').then(m => m.HorariosComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.horarios, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/horarios/escaparate-horarios.component').then(
+        (m) => m.EscaparateHorariosComponent
+      ),
   },
   {
     path: 'eventos',
-    data: { seo: SEO_ROUTES.eventos },
-    loadComponent: () => import('./componentes/vistas/eventos/eventos.component').then(m => m.EventosComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.eventos, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/eventos/escaparate-eventos.component').then(
+        (m) => m.EscaparateEventosComponent
+      ),
   },
   {
     path: 'eventos/:eventoId',
-    loadComponent: () => import('./componentes/vistas/eventos/evento-detalle/evento-detalle.component').then(m => m.EventoDetalleComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/eventos/escaparate-evento.component').then(
+        (m) => m.EscaparateEventoComponent
+      ),
   },
   {
     path: 'contacto',
-    data: { seo: SEO_ROUTES.contacto },
-    loadComponent: () => import('./componentes/vistas/contacto/contacto.component').then(m => m.ContactoComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.contacto, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/contacto/escaparate-contacto.component').then(
+        (m) => m.EscaparateContactoComponent
+      ),
   },
   {
     path: 'politica-privacidad',
-    data: { seo: SEO_ROUTES.privacidad },
-    loadComponent: () => import('./componentes/vistas/legal/politica-privacidad/politica-privacidad.component').then(m => m.PoliticaPrivacidadComponent)
+    // Textos legales nuevos (rediseño web, fase 2): una plantilla para los tres; trae la cabecera y el pie de la home
+    // (sinMarcoGlobal). `legal` dice qué texto lleva.
+    data: { seo: SEO_ROUTES.privacidad, sinMarcoGlobal: true, legal: 'privacidad' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component').then(
+        (m) => m.EscaparateLegalComponent
+      ),
   },
   {
     path: 'politica-cookies',
-    data: { seo: SEO_ROUTES.cookies },
-    loadComponent: () => import('./componentes/vistas/legal/politica-cookies/politica-cookies.component').then(m => m.PoliticaCookiesComponent)
+    data: { seo: SEO_ROUTES.cookies, sinMarcoGlobal: true, legal: 'cookies' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component').then(
+        (m) => m.EscaparateLegalComponent
+      ),
   },
   {
     path: 'aviso-legal',
-    data: { seo: SEO_ROUTES.avisoLegal },
-    loadComponent: () => import('./componentes/vistas/legal/aviso-legal/aviso-legal.component').then(m => m.AvisoLegalComponent)
+    data: { seo: SEO_ROUTES.avisoLegal, sinMarcoGlobal: true, legal: 'aviso' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/legal/escaparate-legal.component').then(
+        (m) => m.EscaparateLegalComponent
+      ),
   },
   {
     path: 'tarifas',
-    data: { seo: SEO_ROUTES.tarifas },
-    loadComponent: () => import('./componentes/vistas/tarifas/tarifas.component').then(m => m.TarifasComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.tarifas, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/tarifas/escaparate-tarifas.component').then(
+        (m) => m.EscaparateTarifasComponent
+      ),
   },
   {
     path: 'preinscripcion',
-    data: { seo: SEO_ROUTES.noIndex },
-    loadComponent: () => import('./componentes/vistas/preinscripcion/preinscripcion.component').then(m => m.PreinscripcionComponent)
+    // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.noIndex, sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/preinscripcion/escaparate-preinscripcion.component').then(
+        (m) => m.EscaparatePreinscripcionComponent
+      ),
   },
   {
     path: 'login',
@@ -248,7 +409,10 @@ export const routes: Routes = [
     resolve: CATALOGO_RESOLVE,
   },
   {
+    // Área clásica de usuario: la web por plantilla, las demás escuelas y «Ver como familia» del panel
+    // (`areaClasicaGuard`). Van ANTES que las del área nueva de Moiskimdo, que no llevan `canMatch`.
     path: 'userpage',
+    canMatch: [areaClasicaGuard],
     data: privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'),
     loadComponent: () => import('./componentes/vistas/vista-principal-user/vista-principal-user.component').then(m => m.VistaPrincipalUserComponent),
     canActivate: [roleGuard],
@@ -256,11 +420,16 @@ export const routes: Routes = [
   },
   {
     path: 'userpage/turnos',
+    canMatch: [areaClasicaGuard],
     data: privateRouteData(ROUTE_ROLE_SETS.userPortal, 'user'),
     loadComponent: () => import('./componentes/vistas/vista-principal-user/turnos-usuario/turnos-usuario.component').then(m => m.TurnosUsuarioComponent),
     canActivate: [roleGuard],
     resolve: CATALOGO_RESOLVE,
   },
+  // Con el área clásica, el resto de URL bajo /userpage vuelve a /userpage: nunca llegan al área nueva.
+  rutaCierreAreaMoiskimdo(),
+  // Área nueva de Moiskimdo (fase 3): el marco del área con sus pantallas como hijas.
+  rutaAreaMoiskimdo(),
   {
     path: 'alumnosListar',
     canMatch: [estilosPanelGuard],
@@ -648,7 +817,13 @@ export const routes: Routes = [
       import('./web-plantilla/temas/linea-comarcal/no-encontrada/no-encontrada.component').then(m => m.NoEncontradaLineaComarcalComponent),
   },
   {
+    // Página no encontrada nueva de Moiskimdo (rediseño web, fase 2): trae la cabecera y el pie de la home
+    // (sinMarcoGlobal). El title y el noIndex los pone la página.
     path: '**',
-    loadComponent: () => import('./componentes/vistas/no-encontrado/no-encontrado').then(m => m.NoEncontrado)
+    data: { sinMarcoGlobal: true },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/no-encontrada/escaparate-no-encontrada.component').then(
+        (m) => m.EscaparateNoEncontradaComponent
+      ),
   }
 ];

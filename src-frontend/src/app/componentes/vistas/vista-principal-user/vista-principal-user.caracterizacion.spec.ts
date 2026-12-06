@@ -132,3 +132,15 @@ describe('vista-principal-user cinturones (caracterización)', () => {
     });
   });
 });
+
+describe('vista-principal-user etiqueta de la disciplina del grupo', () => {
+  const comp = Object.create(VistaPrincipalUserComponent.prototype) as {
+    obtenerEtiquetaColor(grupo: unknown): string;
+  };
+
+  it('Acondicionamiento físico tiene su etiqueta en vez de «Otro»', () => {
+    expect(comp.obtenerEtiquetaColor({ tipoGrupo: 'Acondicionamiento físico' })).toBe('Acondicionamiento físico');
+    expect(comp.obtenerEtiquetaColor({ deporte: 'ACONDICIONAMIENTO' })).toBe('Acondicionamiento físico');
+    expect(comp.obtenerEtiquetaColor({ tipoGrupo: 'Yoga' })).toBe('Otro');
+  });
+});
