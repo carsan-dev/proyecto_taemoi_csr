@@ -70,8 +70,8 @@ export const LOCALIDADES: Readonly<Record<ClaveLocalidad, Localidad>> = {
     h1: 'Clases de taekwondo y kickboxing en el Aljarafe',
     entrada:
       "Moi's Kim Do es una escuela de artes marciales en Umbrete, en el Aljarafe sevillano. Enseñamos taekwondo a " +
-      'niños desde 4 años y a adultos, y damos Kickboxing Light, Pilates Balance y Defensa personal femenina. La ' +
-      'primera clase es gratis.',
+      'niños desde 4 años y a adultos, y damos Kickboxing Light, Pilates Balance, Defensa personal femenina y ' +
+      'Acondicionamiento físico. La primera clase es gratis.',
     dondeTitulo: 'Dónde estamos: en Umbrete',
     donde: [
       'Tenemos una sola escuela y está en Umbrete. No damos clases en otros pueblos de la comarca.',
@@ -116,7 +116,8 @@ export const LOCALIDADES: Readonly<Record<ClaveLocalidad, Localidad>> = {
     h1: 'Clases de taekwondo y kickboxing cerca de Sevilla',
     entrada:
       "Moi's Kim Do está cerca de Sevilla, en Umbrete, en el centro del Aljarafe. Enseñamos taekwondo a niños y " +
-      'adultos, y damos Kickboxing Light, Pilates Balance y Defensa personal femenina. La primera clase es gratis.',
+      'adultos, y damos Kickboxing Light, Pilates Balance, Defensa personal femenina y Acondicionamiento físico. La ' +
+      'primera clase es gratis.',
     dondeTitulo: 'Cómo llegar a Umbrete desde Sevilla',
     donde: [
       'Umbrete está a unos 20 km al oeste de Sevilla capital, a unos 20 minutos en coche.',

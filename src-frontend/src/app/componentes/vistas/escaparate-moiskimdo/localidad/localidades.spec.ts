@@ -70,6 +70,12 @@ describe('Datos de las páginas de localidad', () => {
     expect(esClaveLocalidad(undefined)).toBeFalse();
   });
 
+  it('la entrada de cada localidad nombra todas las clases, Acondicionamiento físico incluido', () => {
+    for (const clave of ORDEN_LOCALIDADES) {
+      expect(LOCALIDADES[clave].entrada).toContain('Acondicionamiento físico');
+    }
+  });
+
   it('Aljarafe: títulos y textos clave del boceto', () => {
     const l = LOCALIDADES.aljarafe;
     expect(l.h1).toBe('Clases de taekwondo y kickboxing en el Aljarafe');

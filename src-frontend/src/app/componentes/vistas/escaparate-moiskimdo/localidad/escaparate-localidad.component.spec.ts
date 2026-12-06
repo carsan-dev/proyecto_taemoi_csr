@@ -5,6 +5,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { TurnoApi } from '../horarios/turnos-horario';
 import { DATO_LOCALIDAD, EscaparateLocalidadComponent } from './escaparate-localidad.component';
+import { precioTexto, tarifaDe } from '../tarifas/tarifas';
 import { LOCALIDADES } from './localidades';
 import { textoLlano } from './preguntas-localidades';
 
@@ -156,6 +157,15 @@ describe('EscaparateLocalidadComponent', () => {
           precio: '25 €/mes',
           horas: 'Martes 20:00 – 21:00 · Viernes 18:30 – 19:30',
         },
+        {
+          // Sin turnos suyos en el API: su horario fijo, como en Horarios y en su página.
+          clase: 'd-acond',
+          icono: true,
+          nombre: 'Acondicionamiento físico',
+          edad: 'desde 12 años',
+          precio: precioTexto(tarifaDe('acondicionamiento')),
+          horas: 'Viernes 19:00 – 20:30 · Sábado 10:00 – 11:30',
+        },
       ]);
     });
 
@@ -167,12 +177,14 @@ describe('EscaparateLocalidadComponent', () => {
         '/kickboxing',
         '/pilates',
         '/defensa-personal-femenina',
+        '/acondicionamiento-fisico',
       ]);
       expect(ir.map((a) => a.getAttribute('aria-label'))).toEqual([
         'Saber más sobre Taekwondo',
         'Saber más sobre Kickboxing Light',
         'Saber más sobre Pilates Balance',
         'Saber más sobre Defensa personal femenina',
+        'Saber más sobre Acondicionamiento físico',
       ]);
       expect(ir.every((a) => limpio(a) === 'Saber más')).toBeTrue();
     });
@@ -233,7 +245,7 @@ describe('EscaparateLocalidadComponent', () => {
       const sujeto = new Subject<TurnoApi[]>();
       turnos$ = () => sujeto;
       crear('aljarafe');
-      expect(todos('.clase .esqueleto-linea').length).toBe(4);
+      expect(todos('.clase .esqueleto-linea').length).toBe(5);
       expect(todos('.razones li').length).toBe(3);
       expect(el().querySelector('.nota')).toBeNull();
     });
@@ -242,7 +254,7 @@ describe('EscaparateLocalidadComponent', () => {
       turnos$ = () => throwError(() => new Error('caído'));
       crear('sevilla');
       const enlaces = todos('.clase .horas-linea a');
-      expect(enlaces.length).toBe(4);
+      expect(enlaces.length).toBe(5);
       expect(enlaces.every((a) => a.getAttribute('href') === '/horarios' && limpio(a) === 'Consulta el horario')).toBeTrue();
       expect(limpio(todos('.pasos li')[0])).toBe('Elige día y hora en Horarios.');
       expect(el().querySelector('.nota')).toBeNull();
