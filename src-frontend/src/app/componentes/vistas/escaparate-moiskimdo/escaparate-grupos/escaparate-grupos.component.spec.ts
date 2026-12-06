@@ -79,7 +79,7 @@ describe('EscaparateGruposComponent', () => {
     expect(f.nativeElement.textContent).not.toContain('pendiente');
   });
 
-  it('la sexta fila es Acondicionamiento físico, para todas las edades y con el precio de tarifas.ts', () => {
+  it('la sexta fila es Acondicionamiento físico, desde 12 años y con el precio de tarifas.ts', () => {
     const f = montar();
     http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
     f.detectChanges();
@@ -87,7 +87,7 @@ describe('EscaparateGruposComponent', () => {
     expect(filas.length).toBe(6);
     const ultima = filas[5];
     expect(ultima.querySelector('b')?.textContent?.trim()).toBe('Acondicionamiento físico');
-    expect(ultima.querySelector('small')?.textContent?.trim()).toBe('todas las edades');
+    expect(ultima.querySelector('small')?.textContent?.trim()).toBe('desde 12 años');
     expect(ultima.querySelector('.precio')?.textContent?.trim()).toBe(precioTexto(tarifaDe('acondicionamiento')));
     expect(ultima.querySelector('.precio')?.textContent?.trim()).toBe('desde 20 €/mes');
   });

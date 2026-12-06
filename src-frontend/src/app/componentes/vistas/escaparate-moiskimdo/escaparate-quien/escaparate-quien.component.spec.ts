@@ -101,7 +101,7 @@ describe('EscaparateQuienComponent', () => {
   it('la sexta nota es Acondicionamiento físico, con la foto de su página y un texto alternativo descriptivo', () => {
     const nota = notas()[5];
     expect(nota.querySelector('h3')?.textContent).toBe('Acondicionamiento físico');
-    expect(nota.querySelector('.edad')?.textContent).toBe('todas las edades');
+    expect(nota.querySelector('.edad')?.textContent).toBe('desde 12 años');
     const foto = nota.querySelector<HTMLImageElement>('.foto-nota img')!;
     expect(foto.getAttribute('src')).toBe('assets/media/acondicionamiento_1-240.webp');
     expect(foto.getAttribute('srcset')).toContain('assets/media/acondicionamiento_1.webp 720w');

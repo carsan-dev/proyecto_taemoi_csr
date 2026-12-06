@@ -96,7 +96,7 @@ export const DEPORTES: readonly Deporte[] = [
   {
     clave: 'acondicionamiento',
     nombre: 'Acondicionamiento físico',
-    edad: 'todas las edades',
+    edad: 'desde 12 años',
     precio: precioTexto(tarifaDe('acondicionamiento')),
     para: ['yo', 'peque'],
     icono: 'pesa',

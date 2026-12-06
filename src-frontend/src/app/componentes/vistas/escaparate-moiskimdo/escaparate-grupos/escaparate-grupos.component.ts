@@ -39,7 +39,7 @@ export class EscaparateGruposComponent {
     {
       clave: 'acondicionamiento',
       nombre: 'Acondicionamiento físico',
-      detalle: 'todas las edades',
+      detalle: 'desde 12 años',
       precio: precioTexto(tarifaDe('acondicionamiento')),
     },
   ];

@@ -92,7 +92,7 @@ export const TARIFAS: readonly Tarifa[] = [
   {
     clave: 'acondicionamiento',
     nombre: 'Acondicionamiento físico',
-    edad: 'todas las edades',
+    edad: 'desde 12 años',
     // Con variantes, la página de Tarifas compone la línea con las cuatro cifras (ver `escaparate-tarifas`).
     rasgos: '',
     importe: Math.min(...VARIANTES_ACONDICIONAMIENTO.map((v) => v.importe)),

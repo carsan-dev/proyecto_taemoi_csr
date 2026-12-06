@@ -219,7 +219,7 @@ describe('EscaparateDisciplinaComponent', () => {
         '4 a 12 años · desde 13 años · desde 30 €/mes',
         'personas adultas · desde 30 €/mes',
         'adultas · 25 €/mes',
-        'todas las edades · desde 20 €/mes',
+        'desde 12 años · desde 20 €/mes',
       ]);
       expect(otras[0].querySelector('.sello')!.classList).toContain('d-tkd');
       expect(otras[3].querySelector('.sello')!.classList).toContain('d-acond');
@@ -235,14 +235,14 @@ describe('EscaparateDisciplinaComponent', () => {
         expect(el().querySelector('.foto-cabeza img')!.getAttribute('src')).toBe(
           'assets/media/acondicionamiento_banner-720.webp',
         );
-        expect(texto('.foto-cabeza figcaption')).toBe('Todas las edades, en el mismo tatami');
+        expect(texto('.foto-cabeza figcaption')).toBe('Desde 12 años, en el mismo tatami');
       });
 
-      it('banda amarilla con la mancuerna y «todas las edades»', () => {
+      it('banda amarilla con la mancuerna y «desde 12 años»', () => {
         const banda = el().querySelector('.banda')!;
         expect(banda.classList).toContain('d-acond');
         expect(limpio(banda.querySelector('h2'))).toBe('Acondicionamiento físico');
-        expect(limpio(banda.querySelector('.edad'))).toBe('todas las edades');
+        expect(limpio(banda.querySelector('.edad'))).toBe('desde 12 años');
         expect(banda.querySelectorAll('svg rect').length).withContext('mancuerna').toBe(4);
       });
 

@@ -102,7 +102,7 @@ const NOTAS: readonly NotaClase[] = [
   {
     clase: 'acondicionamiento',
     titulo: 'Acondicionamiento físico',
-    edad: 'todas las edades',
+    edad: 'desde 12 años',
     linea: 'Fuerza y movilidad, todos juntos y cada uno a su nivel.',
     para: ['yo', 'peque'],
     // La misma foto (y el mismo texto alternativo) que la página de Acondicionamiento físico; no el banner.

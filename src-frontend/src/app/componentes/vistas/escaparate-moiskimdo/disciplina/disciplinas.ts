@@ -418,16 +418,17 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     claseReserva: 'acondicionamiento',
     h1: 'Acondicionamiento físico en Umbrete',
     tituloLargo: true,
-    entrada: "Fuerza, resistencia y movilidad. Niños, jóvenes y adultos entrenan juntos en Club Moi's Kim Do.",
+    entrada:
+      'Sesiones enfocadas en mejorar la condición física general mediante circuitos dinámicos que combinan fuerza, resistencia cardiovascular, movilidad, coordinación y estabilidad.',
     foto: {
       src: MEDIA + 'acondicionamiento_banner-720.webp',
       srcset: variantes('acondicionamiento_banner', ANCHOS_CABEZA),
-      alt: "Grupo de acondicionamiento físico de Moi's Kim Do, niños, jóvenes y adultos, en el tatami de Umbrete",
+      alt: "Grupo de acondicionamiento físico de Moi's Kim Do, jóvenes y adultos, en el tatami de Umbrete",
       ancho: 1280,
       alto: 960,
-      pie: 'Todas las edades, en el mismo tatami',
+      pie: 'Desde 12 años, en el mismo tatami',
     },
-    lineas: { acondicionamiento: 'Niños, jóvenes y adultos, en el mismo grupo.' },
+    lineas: { acondicionamiento: 'Jóvenes y adultos, en el mismo grupo.' },
     notaPara: 'Cada uno a su nivel: el profesor ajusta cada ejercicio a quien lo hace.',
     clasesPorSemana: '1 o 2',
     notaCuando: 'Vienes un día o los dos, como prefieras.',
@@ -463,8 +464,8 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       {
         titulo: '¿Qué es el acondicionamiento físico?',
         parrafos: [
-          'Una clase para ponerte en forma con pesas, todo tipo de material y tu propio cuerpo: fuerza, resistencia y movilidad, sobre el tatami de la escuela.',
-          'Si ya entrenas otro deporte con nosotros, te sirve de complemento. Si no, puede ser tu clase.',
+          'Trabajamos con el propio peso corporal y material funcional como mancuernas, bandas elásticas, steps, colchonetas y cajones.',
+          'Entrenamientos variados, adaptados a cada nivel y supervisados por un entrenador, para mejorar progresivamente el rendimiento físico y la salud.',
         ],
         claves: ['Fuerza y resistencia', 'Movilidad', 'Con pesas y material'],
       },
@@ -479,10 +480,10 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       {
         titulo: '¿Es para mí?',
         parrafos: [
-          'Sí. Niños, jóvenes y adultos entrenan juntos y cada uno va a su ritmo.',
+          'Sí, desde los 12 años. Jóvenes y adultos entrenan juntos y cada uno va a su ritmo.',
           'No necesitas experiencia: empiezas por la versión más sencilla de cada ejercicio y subes cuando puedas.',
         ],
-        claves: ['Todas las edades', 'A tu nivel', '1 o 2 días por semana'],
+        claves: ['Desde 12 años', 'A tu nivel', '1 o 2 días por semana'],
       },
     ],
     // Fotogramas de los vídeos de clase, recortados a 4:3.

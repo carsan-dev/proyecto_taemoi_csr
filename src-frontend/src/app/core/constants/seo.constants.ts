@@ -63,9 +63,9 @@ export const SEO_ROUTES = {
     ogImage: `${BASE_URL}/assets/media/defensa_personal_banner.webp`,
   },
   acondicionamiento: {
-    title: "Acondicionamiento Físico Moi's Kim Do Umbrete | Todas las edades",
+    title: "Acondicionamiento Físico Moi's Kim Do Umbrete | Desde 12 años",
     description:
-      "Clases de acondicionamiento físico en Umbrete con Moi's Kim Do. Fuerza, resistencia y movilidad para niños, jóvenes y adultos, viernes y sábados.",
+      "Clases de acondicionamiento físico en Umbrete con Moi's Kim Do: circuitos de fuerza, resistencia y movilidad, desde 12 años. Viernes y sábados.",
     canonical: `${BASE_URL}/acondicionamiento-fisico`,
     ogImage: `${BASE_URL}/assets/media/acondicionamiento_banner.webp`,
   },

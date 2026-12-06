@@ -36,7 +36,7 @@ describe('EscaparateTarifasComponent', () => {
       { nombre: 'Kickboxing Light', edad: 'desde 12 años', importe: '32 €/mes' },
       { nombre: 'Pilates Balance', edad: 'personas adultas', importe: 'desde 30 €/mes' },
       { nombre: 'Defensa personal femenina', edad: 'adultas', importe: '25 €/mes' },
-      { nombre: 'Acondicionamiento físico', edad: 'todas las edades', importe: 'desde 20 €/mes' },
+      { nombre: 'Acondicionamiento físico', edad: 'desde 12 años', importe: 'desde 20 €/mes' },
     ]);
   });
 

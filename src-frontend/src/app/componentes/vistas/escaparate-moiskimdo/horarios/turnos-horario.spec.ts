@@ -79,7 +79,7 @@ describe('turnos-horario (página de horarios)', () => {
       expect(deporteDelTurno(turno({ tipoGrupo: 'ACONDICIONAMIENTO FISICO', rangoEdadMax: 10 }))).toBe('acondicionamiento');
     });
 
-    it('cabe con «Para mí» y con «Para mi hijo o hija» (todas las edades)', () => {
+    it('cabe con «Para mí» y con «Para mi hijo o hija» (desde 12 años)', () => {
       expect(deporteParaQuien('acondicionamiento', 'yo')).toBeTrue();
       expect(deporteParaQuien('acondicionamiento', 'peque')).toBeTrue();
     });

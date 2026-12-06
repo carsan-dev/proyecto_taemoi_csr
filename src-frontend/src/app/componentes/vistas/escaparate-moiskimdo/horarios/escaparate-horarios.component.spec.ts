@@ -108,7 +108,7 @@ describe('EscaparateHorariosComponent', () => {
 
     it('Acondicionamiento físico sin grupo en el API: su horario fijo, un grupo de dos días, sin plazas', () => {
       const bloque = el().querySelector('.disciplina-cab.d-acond')!.closest('section')!;
-      expect(bloque.querySelector('.edad')!.textContent).toBe('todas las edades');
+      expect(bloque.querySelector('.edad')!.textContent).toBe('desde 12 años');
       expect(bloque.querySelector('.precio')!.textContent!.trim()).toBe('desde 20 €/mes');
       const filas = bloque.querySelectorAll('.grupo-fila');
       expect(filas.length).toBe(1);

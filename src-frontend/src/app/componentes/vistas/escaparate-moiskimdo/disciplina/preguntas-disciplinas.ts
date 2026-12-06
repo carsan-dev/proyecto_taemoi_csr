@@ -137,9 +137,9 @@ export const PREGUNTAS_DISCIPLINA: Readonly<Record<ClaveDisciplina, readonly Pre
         'Ejercicios con pesas y material de entrenamiento, lanzamientos de balón medicinal, planchas, flexiones y trabajo de suelo, en grupo y con el profesor corrigiendo la postura de cada uno.',
     },
     {
-      pregunta: '¿Pueden venir niños?',
+      pregunta: '¿Desde qué edad se puede venir?',
       respuesta:
-        'Sí. Es una clase para todas las edades: niños, jóvenes y adultos entrenan juntos y cada uno hace el ejercicio a su nivel.',
+        'Desde los 12 años. Jóvenes y adultos entrenan juntos y cada uno hace el ejercicio a su nivel.',
     },
     {
       pregunta: '¿Tengo que venir los dos días?',

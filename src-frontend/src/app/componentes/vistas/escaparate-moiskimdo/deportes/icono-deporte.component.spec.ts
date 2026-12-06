@@ -44,7 +44,7 @@ describe('IconoDeporteComponent', () => {
     expect(acond.icono).toBe('pesa');
     expect(acond.clase).toBe('d-acond');
     expect(acond.pagina).toBe('/acondicionamiento-fisico');
-    expect(acond.edad).toBe('todas las edades');
+    expect(acond.edad).toBe('desde 12 años');
     expect(acond.precio).toBe('desde 20 €/mes');
     expect(DEPORTES.at(-1)).toBe(acond);
   });
