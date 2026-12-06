@@ -210,6 +210,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
     if (categoria.includes('kickboxing')) return 'Kickboxing';
     if (categoria.includes('pilates')) return 'Pilates';
     if (categoria.includes('defensa personal')) return 'D.P. Femenina';
+    if (categoria.includes('acondicion')) return 'Acondicionamiento físico';
     return categoriaOriginal;
   }
 
@@ -225,6 +226,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
     if (categoria.includes('kickboxing')) return 'kickboxing';
     if (categoria.includes('pilates')) return 'pilates';
     if (categoria.includes('defensa personal')) return 'defensa';
+    if (categoria.includes('acondicion')) return 'acondicionamiento';
     return 'taekwondo';
   }
 
@@ -239,6 +241,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
     if (sportNormalizado.includes('kickboxing')) return '🥊';
     if (sportNormalizado.includes('competicion')) return '🏆';
     if (sportNormalizado.includes('defensa')) return '🛡️';
+    if (sportNormalizado.includes('acondicion')) return '💪';
     return '🥋'; // Taekwondo default
   }
 

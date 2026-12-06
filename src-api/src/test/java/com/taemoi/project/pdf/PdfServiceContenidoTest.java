@@ -548,6 +548,59 @@ class PdfServiceContenidoTest {
 		assertTrue(texto.indexOf("Turno de 17:00 a 18:00") < texto.indexOf("Turno de 18:00 a 19:00"), "por hora");
 	}
 
+	/** Una disciplina activa que no es de las cuatro de siempre sale en el listado, con su nombre del catálogo. */
+	@Test
+	void listadoAsistenciaIncluyeDisciplinaActivaDelCatalogo() throws Exception {
+		com.taemoi.project.services.CatalogoDisciplinasService catalogo = org.mockito.Mockito.spy(datos.catalogo.catalogo());
+		com.taemoi.project.entities.Disciplina acondicionamiento = new com.taemoi.project.entities.Disciplina();
+		acondicionamiento.setCodigo("ACONDICIONAMIENTO");
+		acondicionamiento.setNombre("Acondicionamiento físico");
+		acondicionamiento.setEdadAdulto(14);
+		acondicionamiento.setOrden(5);
+		List<com.taemoi.project.entities.Disciplina> activas = new ArrayList<>(catalogo.listarTodas());
+		activas.add(acondicionamiento);
+		org.mockito.Mockito.doReturn(activas).when(catalogo).listarTodas();
+		org.mockito.Mockito.doReturn(Optional.of(acondicionamiento)).when(catalogo).buscarPorCodigo("ACONDICIONAMIENTO");
+		org.mockito.Mockito.doReturn(acondicionamiento).when(catalogo).obtenerPorCodigo("ACONDICIONAMIENTO");
+		org.mockito.Mockito.doReturn(14).when(catalogo).obtenerEdadAdulto("ACONDICIONAMIENTO");
+		ReflectionTestUtils.setField(servicio, "catalogoDisciplinas", catalogo);
+		com.taemoi.project.services.ProgresionGradosService progresion = org.mockito.Mockito
+				.spy(datos.catalogo.progresion());
+		org.mockito.Mockito.doReturn(false).when(progresion).tieneProgresion("ACONDICIONAMIENTO");
+		ReflectionTestUtils.setField(ReflectionTestUtils.getField(servicio, "alumnoDeporteService"), "progresion",
+				progresion);
+
+		com.taemoi.project.entities.Grupo grupo = new com.taemoi.project.entities.Grupo();
+		ReflectionTestUtils.setField(grupo, "id", 50L);
+		grupo.setNombre("Acondicionamiento tardes");
+		grupo.setDisciplina(acondicionamiento);
+		com.taemoi.project.entities.Turno turno = new com.taemoi.project.entities.Turno();
+		ReflectionTestUtils.setField(turno, "id", 51L);
+		turno.setDiaSemana("Jueves");
+		turno.setHoraInicio("18:00");
+		turno.setHoraFin("19:00");
+		turno.setGrupo(grupo);
+		com.taemoi.project.entities.Alumno eva = datos.eva;
+		turno.setAlumnos(new ArrayList<>(List.of(eva)));
+		eva.setTurnos(new ArrayList<>(List.of(turno)));
+		AlumnoDeporte inscripcion = new AlumnoDeporte();
+		inscripcion.setAlumno(eva);
+		inscripcion.setDisciplina(acondicionamiento);
+		inscripcion.setActivo(true);
+		when(alumnoDeporteRepository.findActivosByDeporteIn(anyList())).thenAnswer(
+				inv -> inv.<List<String>>getArgument(0).contains("ACONDICIONAMIENTO") ? new ArrayList<>(List.of(inscripcion))
+						: new ArrayList<AlumnoDeporte>());
+
+		String sinFiltro = String.join("\n", ContenidoPdf
+				.lineas(conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Jueves"), null))));
+		String filtrado = String.join("\n", ContenidoPdf.lineas(
+				conHoy(() -> servicio.generarListadoAsistencia(2026, 10, List.of("Jueves"), "ACONDICIONAMIENTO"))));
+		for (String texto : List.of(sinFiltro, filtrado)) {
+			assertTrue(texto.contains("Eva Prueba Cinco"), texto);
+			assertTrue(texto.contains("Acondicionamiento físico"), texto);
+		}
+	}
+
 	/** Gestión sin marcar: la hoja en blanco de siempre, sin buscar quién tiene lista guardada. */
 	@Test
 	void asistenciaDeGestionSinMarcarNoAnadeANadie() throws Exception {

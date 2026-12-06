@@ -131,4 +131,13 @@ describe('HorariosComponent', () => {
       expect(component.diasSemana.length).toBe(7);
     });
   });
+
+  it('Acondicionamiento físico tiene su propia etiqueta, color, emoticono y disciplina, sin caer en Taekwondo', () => {
+    const turno = { id: 5, tipoGrupo: 'Acondicionamiento físico' };
+    expect(component.obtenerEtiquetaColor(turno)).toBe('acondicionamiento');
+    expect(component.obtenerNombreMostrado(turno)).toBe('Acondicionamiento físico');
+    expect(component.obtenerEmoticonoCategoria('acondicionamiento')).toBe('💪');
+    component.navegarAPreinscripcion(turno);
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/preinscripcion'], { queryParams: { deporte: 'ACONDICIONAMIENTO', turnoId: 5 } });
+  });
 });

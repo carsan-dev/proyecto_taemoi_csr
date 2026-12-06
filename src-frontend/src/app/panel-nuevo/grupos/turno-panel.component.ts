@@ -13,7 +13,7 @@ import { contextoErrorLocal } from '../carga/lecturas-panel.service';
 import { PanelLateralComponent } from '../panel-lateral/panel-lateral.component';
 
 export const TIPOS_TURNO = ['Taekwondo Infantil', 'Taekwondo Joven', 'Taekwondo Adulto', 'Kickboxing',
-  'Pilates', 'Defensa Personal Femenina', 'Competición'] as const;
+  'Pilates', 'Acondicionamiento físico', 'Defensa Personal Femenina', 'Competición'] as const;
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
