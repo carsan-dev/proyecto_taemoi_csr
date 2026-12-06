@@ -62,6 +62,22 @@ describe('EscaparateHorariosComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('acondicionamiento lleno (sin disciplina en la base)', () => {
+    beforeEach(() => {
+      turnos$ = () =>
+        of([
+          t(1, 'Lunes', '17:00', '18:00', 'Taekwondo Primer Turno Lunes'),
+          t(9, 'Viernes', '19:00', '20:30', 'Acondicionamiento Físico Viernes', { completo: true, ocupacionEfectiva: 36 }),
+        ]);
+      crear();
+    });
+
+    it('no ofrece lista de espera ni enlace a la preinscripción, pero sí muestra «Completo»', () => {
+      expect(todos('.plaza').map((p) => p.textContent!.trim())).toContain('Completo');
+      expect(todos('a.g-espera, a.espera').length).toBe(0);
+    });
+  });
+
   describe('con turnos', () => {
     beforeEach(() => {
       turnos$ = () => of(TURNOS);
@@ -74,7 +90,7 @@ describe('EscaparateHorariosComponent', () => {
 
     it('h1 corto, entrada y cabecera con «Horarios» como página actual', () => {
       expect(texto('h1')).toBe('Horarios');
-      expect(texto('.entrada')).toBe('Clases de lunes a sábado en Umbrete. 2 clases por semana (acondicionamiento físico, 1 o 2).');
+      expect(texto('.entrada')).toBe('Clases de lunes a sábado en Umbrete. 2 clases por semana; acondicionamiento físico, 1 o 2.');
     });
 
     it('por clase: un bloque por deporte con clases, sin competición', () => {

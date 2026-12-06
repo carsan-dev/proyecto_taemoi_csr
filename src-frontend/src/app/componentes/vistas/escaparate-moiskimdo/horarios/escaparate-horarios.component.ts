@@ -270,6 +270,11 @@ export class EscaparateHorariosComponent {
     return g.nombre ?? NOTA_GRUPO[g.clave] ?? null;
   }
 
+  /** Solo los deportes con disciplina en la base tienen preinscripción online, y con ella lista de espera. */
+  admiteEspera(turno: TurnoHorario): boolean {
+    return disciplinaDeEtiquetaHorario(deporte(turno.clave).etiquetaHorario) !== null;
+  }
+
   /** Lista de espera de un turno completo: la preinscripción con su deporte y el turno, como la página de siempre. */
   esperaParams(turno: TurnoHorario): Record<string, string | number> {
     const params: Record<string, string | number> = {};

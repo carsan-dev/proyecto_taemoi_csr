@@ -19,7 +19,7 @@ describe('EscaparateTarifasComponent', () => {
   it('h1 corto y entrada del boceto', () => {
     expect(texto(el().querySelector('h1'))).toBe('Tarifas');
     expect(texto(el().querySelector('.entrada'))).toBe(
-      'Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana (acondicionamiento físico, 1 o 2), sin permanencia. Primera clase gratis.'
+      'Clases de artes marciales en Umbrete (Sevilla). 2 clases por semana; acondicionamiento físico, 1 o 2, sin permanencia. Primera clase gratis.'
     );
   });
 

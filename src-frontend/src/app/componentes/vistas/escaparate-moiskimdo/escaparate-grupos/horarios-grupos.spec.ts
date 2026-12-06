@@ -55,9 +55,14 @@ describe('horarios-grupos', () => {
       ]);
       expect(r?.texto).toBe('L, X y V 17:00–18:00');
     });
-    it('a igual hora ordena por el primer día', () => {
+    it('ordena por el primer día de la franja y luego por hora', () => {
       const r = formatearHorario([t('Martes', '17:00', '18:00', 'x'), t('Lunes', '17:00', '19:00', 'x')]);
-      expect(r?.texto).toBe('L 17:00–19:00 · M 17:00–18:00'.split(' · ').reverse().join(' · '));
+      expect(r?.texto).toBe('L 17:00–19:00 · M 17:00–18:00');
+    });
+    it('el viernes de tarde va antes que el sábado de mañana (acondicionamiento)', () => {
+      const r = formatearHorario([t('Sábado', '10:00', '11:30', 'x'), t('Viernes', '19:00', '20:30', 'x')]);
+      expect(r?.texto).toBe('V 19:00–20:30 · S 10:00–11:30');
+      expect(r?.etiqueta).toBe('Viernes de 19:00 a 20:30; sábado de 10:00 a 11:30');
     });
     it('sin turnos válidos da null', () => {
       expect(formatearHorario([])).toBeNull();
@@ -81,8 +86,8 @@ describe('horarios-grupos', () => {
   describe('horario fijo de Acondicionamiento físico', () => {
     it('sin turnos suyos en el API, horariosPorFila publica viernes y sábado', () => {
       const r = horariosPorFila([t('Martes', '19:00', '20:00', 'Pilates Martes')]);
-      expect(r.acondicionamiento?.texto).toBe('S 10:00–11:30 · V 19:00–20:30');
-      expect(r.acondicionamiento?.etiqueta).toBe('Sábado de 10:00 a 11:30; viernes de 19:00 a 20:30');
+      expect(r.acondicionamiento?.texto).toBe('V 19:00–20:30 · S 10:00–11:30');
+      expect(r.acondicionamiento?.etiqueta).toBe('Viernes de 19:00 a 20:30; sábado de 10:00 a 11:30');
     });
     it('si el API ya trae un turno suyo, manda el API y no se añade el fijo', () => {
       const api = [t('Lunes', '18:00', '19:00', 'Acondicionamiento físico')];

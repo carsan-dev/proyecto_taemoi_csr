@@ -24,14 +24,14 @@
 
 <ng-template #estadoTurno let-t>
   <ng-container *ngTemplateOutlet="plazas; context: { $implicit: t }" />
-  @if (t.estado === 'lleno') {
+  @if (t.estado === 'lleno' && admiteEspera(t)) {
     <a class="espera" routerLink="/preinscripcion" [queryParams]="esperaParams(t)">Apúntate a la lista de espera</a>
   }
 </ng-template>
 
 <app-escaparate-interior
   titulo="Horarios"
-  entrada="Clases de lunes a sábado en Umbrete. 2 clases por semana (acondicionamiento físico, 1 o 2)."
+  entrada="Clases de lunes a sábado en Umbrete. 2 clases por semana; acondicionamiento físico, 1 o 2."
   idTitulo="h1-horarios"
   [enlacesCierre]="enlacesCierre"
 >
@@ -155,7 +155,7 @@
                           @if (!g.sinPlazas) {
                             <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
                           }
-                          @if (g.turnoEspera) {
+                          @if (g.turnoEspera && admiteEspera(g.turnoEspera)) {
                             <a class="g-espera" routerLink="/preinscripcion" [queryParams]="esperaParams(g.turnoEspera)"
                               >Apúntate a la lista de espera</a
                             >

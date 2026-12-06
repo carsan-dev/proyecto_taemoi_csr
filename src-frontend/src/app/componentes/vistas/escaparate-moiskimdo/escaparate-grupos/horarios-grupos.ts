@@ -98,7 +98,7 @@ function unir(nombres: string[]): string {
   return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
 }
 
-/** Agrupa los días que comparten franja y ordena por hora y día. `null` si no hay ningún turno válido. */
+/** Agrupa los días que comparten franja y ordena por el primer día de cada franja y luego por hora. `null` si no hay ningún turno válido. */
 export function formatearHorario(turnos: TurnoPublico[]): HorarioFila | null {
   const franjas = new Map<string, { inicio: string; fin: string; dias: Set<number> }>();
   for (const turno of turnos) {
@@ -114,7 +114,7 @@ export function formatearHorario(turnos: TurnoPublico[]): HorarioFila | null {
   if (franjas.size === 0) return null;
   const ordenadas = [...franjas.values()]
     .map((f) => ({ ...f, dias: [...f.dias].sort((a, b) => a - b) }))
-    .sort((a, b) => a.inicio.localeCompare(b.inicio) || a.fin.localeCompare(b.fin) || a.dias[0] - b.dias[0]);
+    .sort((a, b) => a.dias[0] - b.dias[0] || a.inicio.localeCompare(b.inicio) || a.fin.localeCompare(b.fin));
   const texto = ordenadas.map((f) => `${unir(f.dias.map((d) => DIAS[d].corto))} ${f.inicio}–${f.fin}`).join(' · ');
   const etiqueta = ordenadas
     .map((f) => `${unir(f.dias.map((d) => DIAS[d].largo))} de ${f.inicio} a ${f.fin}`)

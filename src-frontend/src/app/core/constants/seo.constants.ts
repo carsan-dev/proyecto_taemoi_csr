@@ -72,7 +72,7 @@ export const SEO_ROUTES = {
   horarios: {
     title: 'Horarios de Deporte en Umbrete | Taekwondo, Kickboxing, Pilates y Defensa',
     description:
-      'Consulta horarios de clases en Umbrete (Sevilla y Aljarafe) para taekwondo, kickboxing light, pilates balance y defensa personal femenina.',
+      'Consulta horarios de clases en Umbrete (Sevilla y Aljarafe) para taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento físico.',
     canonical: `${BASE_URL}/horarios`,
     ogImage: `${BASE_URL}/assets/media/interior_escuela.webp`,
   },

@@ -24,7 +24,7 @@ export const PREGUNTAS: readonly Pregunta[] = [
   {
     pregunta: '¿Cuánto cuesta apuntarse a taekwondo en Umbrete?',
     respuesta:
-      'Las tarifas varían según la edad y la disciplina. Las clases son 2 días semanales. Ofrecemos matrícula reducida en determinadas épocas del año. Contáctanos y te enviamos la información detallada sin compromiso.',
+      'Las tarifas varían según la edad y la disciplina. Las clases son 2 días semanales (acondicionamiento físico, 1 o 2). Ofrecemos matrícula reducida en determinadas épocas del año. Contáctanos y te enviamos la información detallada sin compromiso.',
   },
   {
     pregunta: "¿Qué descuentos ofrecéis en Moi's Kim Do?",

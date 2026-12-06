@@ -303,7 +303,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(filasVale()).toEqual([
         ['Para', 'Ana Pérez'],
         ['Clase', 'Pilates Balance'],
-        ['Horario', 'M 10:00–11:00 · L y X 19:00–20:00'],
+        ['Horario', 'L y X 19:00–20:00 · M 10:00–11:00'],
         ['Pedido el', formatearFechaVale(new Date())],
       ]);
       expect(vale.querySelector('.nota')?.textContent?.trim()).toBe(
@@ -351,7 +351,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(filasVale()[2]).toEqual(['Horario', TEXTO_SIN_HORARIO]);
       turnos.next(turnosPilates);
       fixture.detectChanges();
-      expect(filasVale()[2]).toEqual(['Horario', 'M 10:00–11:00 · L y X 19:00–20:00']);
+      expect(filasVale()[2]).toEqual(['Horario', 'L y X 19:00–20:00 · M 10:00–11:00']);
     });
 
     it('«Descargar vale» pide la imagen con los datos del vale', async () => {
