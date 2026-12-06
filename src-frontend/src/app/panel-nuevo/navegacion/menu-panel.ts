@@ -19,6 +19,9 @@ export type IdSeccion = 'inicio' | 'alumnos' | 'grupos' | 'tesoreria' | 'solicit
  * - `cuenta`: `gestion` o `profesor` («Mi perfil», decisión 419); falla cerrado si el contexto no trae ninguno.
  * - `webPlantilla`: `propietario` y una escuela de la web por plantilla, no Moiskimdo (W7; fase4-web-plan.md §9 n.º 8);
  *   falla cerrado si el contexto no sabe aún si es la organización legado.
+ * - `claseGratis`: `gestion` (ROLE_ADMIN o ROLE_MANAGER: membresía PROPIETARIO o ADMINISTRADOR) y una escuela cuya web
+ *   ofrece la clase gratis, que hoy es solo la de Moiskimdo (`legado === true`, `comportamientoLegadoTaemoi` del
+ *   catálogo). Falla cerrado sin catálogo; el responsable de sede no la tiene en su lista de permitidas.
  */
 export type Condicion =
   | 'propietario'
@@ -29,10 +32,11 @@ export type Condicion =
   | 'sedes'
   | 'miembros'
   | 'cuenta'
-  | 'webPlantilla';
+  | 'webPlantilla'
+  | 'claseGratis';
 
 export type ContextoMenu = Readonly<
-  Record<Exclude<Condicion, 'gestion' | 'sedes' | 'miembros' | 'cuenta' | 'webPlantilla'>, boolean> & {
+  Record<Exclude<Condicion, 'gestion' | 'sedes' | 'miembros' | 'cuenta' | 'webPlantilla' | 'claseGratis'>, boolean> & {
     soloProfesor?: boolean;
     /** La capacidad PANEL_SEDE de `GET /api/auth/permisos`: el menú de la decisión 370. */
     panelSede?: boolean;
@@ -84,6 +88,7 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
     entradas: [
       { etiqueta: 'Listado de alumnos', ruta: '/alumnosListar', icono: 'bi-list-ul' },
       { etiqueta: 'Preinscripciones', ruta: '/preinscripciones', icono: 'bi-clipboard2-check' },
+      { etiqueta: 'Clases gratis', ruta: '/clases-gratis', icono: 'bi-shield-check', condicion: 'claseGratis' },
       { etiqueta: 'Convocatorias', ruta: '/convocatoriasListar', icono: 'bi-clipboard-check' },
       { etiqueta: 'Crear alumno', ruta: '/alumnosCrear', icono: 'bi-person-plus', grupo: 'Fichas' },
       { etiqueta: 'Eliminar alumno', ruta: '/alumnosEliminar', icono: 'bi-trash' },
@@ -95,6 +100,7 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       '/alumnosEliminar',
       '/alumnos',
       '/preinscripciones',
+      '/clases-gratis',
       '/convocatoriasListar',
     ],
   },
@@ -249,6 +255,9 @@ export function visible(entrada: EntradaMenu, contexto: ContextoMenu): boolean {
   }
   if (entrada.condicion === 'webPlantilla') {
     return contexto.propietario === true && contexto.legado === false;
+  }
+  if (entrada.condicion === 'claseGratis') {
+    return contexto.gestion === true && contexto.legado === true;
   }
   return !entrada.condicion || contexto[entrada.condicion] === true;
 }

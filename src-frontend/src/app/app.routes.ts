@@ -4,6 +4,7 @@ import { roleGuard } from './guards/role.guard';
 import { areaClasicaGuard, areaNuevaGuard } from './guards/area-clasica.guard';
 import { adminOnlyGuard } from './guards/admin-only.guard';
 import { sinLegadoTaemoiGuard } from './guards/sin-legado-taemoi.guard';
+import { claseGratisWebGuard } from './guards/clase-gratis-web.guard';
 import { plataformaGuard } from './guards/plataforma.guard';
 import { profesorGuard } from './guards/profesor.guard';
 import { misGruposGuard } from './guards/mis-grupos.guard';
@@ -445,6 +446,16 @@ export const routes: Routes = [
     loadComponent: () => import('./panel-nuevo/preinscripciones/preinscripciones.component').then(m => m.PreinscripcionesPanelComponent),
     canActivate: [roleGuard],
     canDeactivate: [salirSinGuardarGuard],
+    resolve: CATALOGO_RESOLVE,
+  },
+  {
+    // Alumnos › Clases gratis: las aceptaciones de responsabilidad de la clase gratis de la web. Propietario y
+    // administradores (gestión), solo en la escuela cuya web la ofrece (hoy Moiskimdo). Solo lectura.
+    path: 'clases-gratis',
+    canMatch: [estilosPanelGuard],
+    data: privateRouteData(ROUTE_ROLE_SETS.management),
+    loadComponent: () => import('./panel-nuevo/clases-gratis/clases-gratis.component').then(m => m.ClasesGratisComponent),
+    canActivate: [roleGuard, claseGratisWebGuard],
     resolve: CATALOGO_RESOLVE,
   },
   {
