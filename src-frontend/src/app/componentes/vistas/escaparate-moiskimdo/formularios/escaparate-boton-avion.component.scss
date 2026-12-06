@@ -33,7 +33,9 @@
   stroke-width: 1.5;
   stroke-linecap: round;
 }
-// «Enviando…» va a la izquierda dentro del ancho que tenía el rótulo en reposo.
+// «Enviando…» va a la izquierda dentro del ancho que tenía el rótulo en reposo. Hereda la fuente del botón: sin esto la
+// regla global `* { font-family: Montserrat }` lo pinta en Montserrat y la web descarga esa fuente de Google.
 .rotulo {
   text-align: left;
+  font-family: inherit;
 }
