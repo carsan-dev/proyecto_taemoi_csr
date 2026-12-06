@@ -29,6 +29,8 @@ describe('EscaparatePuertaComponent', () => {
   let movil: boolean;
   /** Avisos de «en reposo» pendientes: el test decide cuándo llegan. */
   let enReposo: (() => void)[];
+  /** `img.decode()` de las fotos del interior: por defecto termina enseguida. */
+  let decodificar: jasmine.Spy;
 
   function montar() {
     TestBed.configureTestingModule({
@@ -58,7 +60,7 @@ describe('EscaparatePuertaComponent', () => {
     enReposo[0]();
     fixture.detectChanges();
     for (const paso of PASOS) {
-      llega(raiz, paso);
+      await llega(raiz, paso);
       fixture.detectChanges();
     }
   }
@@ -81,6 +83,7 @@ describe('EscaparatePuertaComponent', () => {
           removeEventListener: () => undefined,
         }) as unknown as MediaQueryList
     );
+    decodificar = spyOn(HTMLImageElement.prototype, 'decode').and.returnValue(Promise.resolve());
     spyOn(globalThis, 'requestIdleCallback').and.callFake(((avisar: () => void) => {
       enReposo.push(avisar);
       return enReposo.length;
@@ -135,9 +138,10 @@ describe('EscaparatePuertaComponent', () => {
     expect(raiz.querySelector('img[src*="maki"]')).toBeNull();
   });
 
-  /** Simula que llega una foto del paso (su evento load). */
-  function llega(raiz: HTMLElement, paso: (typeof PASOS)[number]) {
+  /** Simula que llega una foto del paso (su evento load) y deja terminar su decodificación. */
+  async function llega(raiz: HTMLElement, paso: (typeof PASOS)[number]) {
     capa(raiz, `.${paso} img`).dispatchEvent(new Event('load'));
+    await esperar(0);
   }
 
   it('las fotos del paso no se piden al cargar: llegan en reposo, tras el load, una detrás de otra', async () => {
@@ -170,7 +174,7 @@ describe('EscaparatePuertaComponent', () => {
       if (siguiente) {
         expect(raiz.querySelector(`.${siguiente} img`)).withContext(`${siguiente} espera a ${paso}`).toBeNull();
       }
-      llega(raiz, paso);
+      await llega(raiz, paso);
       fixture.detectChanges();
     }
     expect(raiz.querySelectorAll('img[fetchpriority="high"]').length).withContext('solo la fachada es prioritaria').toBe(1);
@@ -190,14 +194,60 @@ describe('EscaparatePuertaComponent', () => {
     expect(capa(raiz, '.fachada').style.opacity).toBe('1');
     expect(capa(raiz, '.umbral').style.opacity).toBe('0');
     const quieta = leer(capa(raiz, '.fachada').style.transform).escala;
-    llega(raiz, 'umbral');
+    await llega(raiz, 'umbral');
     fixture.detectChanges();
     expect(capa(raiz, '.fachada').style.opacity).withContext('sin tatami tampoco cruza').toBe('1');
     expect(leer(capa(raiz, '.fachada').style.transform).escala).toBeCloseTo(quieta, 4);
-    llega(raiz, 'tatami');
+    await llega(raiz, 'tatami');
     // Con las dos, el mismo progreso ya está dentro: la fachada y el umbral quedaron atrás.
     expect(capa(raiz, '.fachada').style.opacity).toBe('0');
     expect(capa(raiz, '.tatami').style.opacity).toBe('1');
+    fixture.destroy();
+  });
+
+  it('cada foto del interior se decodifica antes de que la cámara la use (si falla la decodificación, se usa igual)', async () => {
+    const pendientes: (() => void)[] = [];
+    decodificar.and.callFake(
+      () => new Promise<void>((resolver, rechazar) => pendientes.push(pendientes.length ? resolver : () => rechazar(new Error('x'))))
+    );
+    const { fixture, componente, raiz } = montarMedido();
+    await esperar();
+    enReposo[0]();
+    fixture.detectChanges();
+    componente.pintar(0.7);
+    await llega(raiz, 'umbral');
+    fixture.detectChanges();
+    await llega(raiz, 'tatami');
+    fixture.detectChanges();
+    expect(decodificar).toHaveBeenCalledTimes(2);
+    // Han llegado las dos pero aún se decodifican: la cámara sigue ante la fachada.
+    expect(capa(raiz, '.fachada').style.opacity).toBe('1');
+    expect(capa(raiz, '.umbral').style.opacity).toBe('0');
+    pendientes[0]();
+    await esperar(0);
+    expect(capa(raiz, '.fachada').style.opacity).withContext('falta el tatami').toBe('1');
+    pendientes[1]();
+    await esperar(0);
+    expect(capa(raiz, '.fachada').style.opacity).toBe('0');
+    expect(capa(raiz, '.tatami').style.opacity).toBe('1');
+    fixture.destroy();
+  });
+
+  it('con el interior listo, los tres planos se preparan como capas (will-change) aún arriba, antes del primer scroll', async () => {
+    const { fixture, componente, raiz } = montarMedido();
+    componente.pintar(0);
+    for (const selector of ['.fachada', '.umbral', '.tatami']) {
+      expect(capa(raiz, selector).style.willChange).withContext(`${selector} sin interior`).toBe('');
+    }
+    await conInterior(fixture, raiz);
+    for (const selector of ['.fachada', '.umbral', '.tatami']) {
+      expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('transform, opacity');
+    }
+    // Volver arriba del todo no las quita: el siguiente recorrido no tiene que volver a prepararlas.
+    componente.pintar(0.3);
+    componente.pintar(0);
+    await esperar(900);
+    expect(capa(raiz, '.umbral').style.willChange).toBe('transform, opacity');
     fixture.destroy();
   });
 

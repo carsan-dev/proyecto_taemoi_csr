@@ -71,11 +71,13 @@ type NavegadorConConexion = Navigator & { connection?: { saveData?: boolean } };
  * escribe (`pintar`).
  *
  * Lo que se pinta no salta al progreso del scroll: lo persigue con inercia (`pasoInercia`), en un requestAnimationFrame
- * propio que solo vive mientras no se ha asentado. Solo se tocan `transform` y `opacity` (y `will-change` mientras dura
- * el recorrido).
+ * propio que solo vive mientras no se ha asentado. Solo se tocan `transform` y `opacity` (y `will-change`, ver abajo).
  *
- * Las dos fotos del interior se piden en reposo tras la carga, una detrás de otra; mientras falta alguna, la cámara no
- * pasa de la fachada (por el hueco solo se ve el fondo oscuro). Con menos movimiento o ahorro de datos no hay
+ * Las dos fotos del interior se piden en reposo tras la carga, una detrás de otra, y cada una se decodifica
+ * (`img.decode()`) antes de darla por lista; mientras falta alguna, la cámara no pasa de la fachada (por el hueco solo se
+ * ve el fondo oscuro). Con las dos listas, los tres planos llevan `will-change` ya arriba, antes del primer scroll, y lo
+ * conservan hasta llegar al final: así el navegador sube las fotos grandes a la GPU mientras se mira la portada y no en
+ * los primeros fotogramas del recorrido (en frío daban tirones de 100–200 ms; medido con trazas de Chrome). Con menos movimiento o ahorro de datos no hay
  * recorrido: la fachada fija con el titular y el botón, sin entrada animada, y el interior (umbral y tatami) fijo tras el
  * hueco, colocado una sola vez como en el fotograma 0.
  */
@@ -116,6 +118,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
   readonly pedidas = signal(0);
   /** Las fotos del interior que ya han llegado. */
   private readonly listas: FotosListas = { umbral: false, tatami: false };
+  /** Las fotos del interior que ya se están decodificando (un segundo `load` no las vuelve a decodificar). */
+  private readonly decodificando = new Set<PasoPuerta>();
 
   /** La consulta de las fotos verticales: se lee en cada pintado (girar la pantalla cambia de foto y de medidas). */
   private consultaMovil: MediaQueryList | undefined;
@@ -130,7 +134,8 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private altoEscenario = 0;
   /** La escena montada para el encuadre y las medidas actuales (se rehace solo si cambian). */
   private escena: Escena | undefined;
-  private enRecorrido = false;
+  /** Los tres planos llevan `will-change`. */
+  private capasPreparadas = false;
   private avisoQuieto = false;
   private destruido = false;
   private reposo = 0;
@@ -171,7 +176,10 @@ export class EscaparatePuertaComponent implements OnDestroy {
     this.reserva.irAReserva();
   }
 
-  /** Llegó (o falló) una foto del interior: se pide la siguiente y, si llegó, se repinta con ella. */
+  /**
+   * Llegó (o falló) una foto del interior: se pide la siguiente y, si llegó, se decodifica y se repinta con ella. Sin
+   * recorrido no se decodifica aparte: la foto queda fija y el navegador la decodifica al pintarla.
+   */
   fotoTerminada(paso: PasoPuerta, llego: boolean): void {
     if (this.destruido) {
       return;
@@ -180,10 +188,42 @@ export class EscaparatePuertaComponent implements OnDestroy {
     if (siguiente <= PASOS.length && this.pedidas() < siguiente) {
       this.pedidas.set(siguiente);
     }
-    if (llego && !this.listas[paso]) {
-      this.listas[paso] = true;
-      if (this.pintado !== null) {
-        this.pintarCapas(this.pintado);
+    if (!llego || this.decodificando.has(paso) || this.sinRecorrido) {
+      return;
+    }
+    this.decodificando.add(paso);
+    const imagen = this[paso]()?.nativeElement.querySelector('img');
+    // Si la decodificación falla, la foto se usa igual (el navegador la decodificará al pintarla).
+    const decodificada = imagen?.decode ? imagen.decode().catch(() => undefined) : Promise.resolve();
+    decodificada.then(() => this.fotoLista(paso));
+  }
+
+  private fotoLista(paso: PasoPuerta): void {
+    if (this.destruido || this.listas[paso]) {
+      return;
+    }
+    this.listas[paso] = true;
+    if (this.pintado !== null) {
+      this.pintarCapas(this.pintado);
+    } else if (this.interiorListo()) {
+      this.prepararCapas(true);
+    }
+  }
+
+  private interiorListo(): boolean {
+    return this.listas.umbral && this.listas.tatami;
+  }
+
+  /** `will-change` en los tres planos: se pone o se quita solo cuando cambia. */
+  private prepararCapas(preparar: boolean): void {
+    if (preparar === this.capasPreparadas) {
+      return;
+    }
+    this.capasPreparadas = preparar;
+    const cambio = preparar ? 'transform, opacity' : '';
+    for (const plano of [this.fachada(), this.umbral(), this.tatami()]) {
+      if (plano) {
+        plano.nativeElement.style.willChange = cambio;
       }
     }
   }
@@ -363,16 +403,9 @@ export class EscaparatePuertaComponent implements OnDestroy {
       tatami: this.tatami()?.nativeElement.style,
     };
 
-    const enRecorrido = p > 0 && p < 1;
-    if (enRecorrido !== this.enRecorrido) {
-      this.enRecorrido = enRecorrido;
-      const cambio = enRecorrido ? 'transform, opacity' : '';
-      for (const estilo of [capas.fachada, capas.umbral, capas.tatami]) {
-        if (estilo) {
-          estilo.willChange = cambio;
-        }
-      }
-    }
+    // Durante el recorrido y, con el interior listo, también arriba del todo (preparadas antes del primer scroll); al
+    // final se quitan para que el tatami quieto se pinte nítido.
+    this.prepararCapas(p < 1 && (p > 0 || this.interiorListo()));
     if (p > 0 && !this.avisoQuieto) {
       // El vaivén es el único bucle: se para con el primer scroll y no vuelve.
       this.avisoQuieto = true;
