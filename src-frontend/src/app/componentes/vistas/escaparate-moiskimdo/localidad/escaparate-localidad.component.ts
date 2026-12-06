@@ -61,7 +61,8 @@ export class EscaparateLocalidadComponent {
     { texto: 'Contactar →', ruta: '/contacto' },
   ];
 
-  readonly clases: readonly ClaseLocalidad[] = ORDEN_DISCIPLINAS.map((c) => {
+  // Acondicionamiento físico no está en el boceto de las páginas de localidad: siguen con sus cuatro clases.
+  readonly clases: readonly ClaseLocalidad[] = ORDEN_DISCIPLINAS.filter((c) => c !== 'acondicionamiento').map((c) => {
     const d = DISCIPLINAS[c];
     return {
       ruta: d.ruta,

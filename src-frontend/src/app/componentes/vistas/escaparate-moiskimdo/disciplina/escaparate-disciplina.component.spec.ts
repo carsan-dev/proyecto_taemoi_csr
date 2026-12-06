@@ -188,16 +188,124 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(limpio(detalles[0].querySelector('p'))).toBe(DISCIPLINAS.pilates.preguntas[0].respuesta);
     });
 
-    it('«También ofrecemos»: las otras tres con su identidad, edades y precio', () => {
+    it('«También ofrecemos»: las otras cuatro con su identidad, edades y precio, a dos columnas', () => {
       crear('kickboxing');
       const otras = todos('.otras a');
-      expect(otras.map((a) => a.getAttribute('href'))).toEqual(['/taekwondo', '/pilates', '/defensa-personal-femenina']);
+      expect(otras.map((a) => a.getAttribute('href'))).toEqual([
+        '/taekwondo',
+        '/pilates',
+        '/defensa-personal-femenina',
+        '/acondicionamiento-fisico',
+      ]);
       expect(otras.map((a) => limpio(a.querySelector('small')))).toEqual([
         '4 a 12 años · desde 13 años · desde 30 €/mes',
         'adultos · desde 30 €/mes',
         'adultas · 25 €/mes',
+        'todas las edades · desde 20 €/mes',
       ]);
       expect(otras[0].querySelector('.sello')!.classList).toContain('d-tkd');
+      expect(otras[3].querySelector('.sello')!.classList).toContain('d-acond');
+      expect(el().querySelector('.otras')!.classList).toContain('pares');
+    });
+
+    describe('Acondicionamiento físico (boceto «fase2-acondicionamiento»)', () => {
+      beforeEach(() => crear('acondicionamiento'));
+
+      it('cabeza con su foto y el h1 de palabra larga', () => {
+        expect(texto('h1')).toBe('Acondicionamiento físico en Umbrete');
+        expect(el().querySelector('.cabeza')!.classList).toContain('titulo-palabra');
+        expect(el().querySelector('.foto-cabeza img')!.getAttribute('src')).toBe(
+          'assets/media/acondicionamiento_banner.webp',
+        );
+        expect(texto('.foto-cabeza figcaption')).toBe('Todas las edades, en el mismo tatami');
+      });
+
+      it('banda amarilla con la mancuerna y «todas las edades»', () => {
+        const banda = el().querySelector('.banda')!;
+        expect(banda.classList).toContain('d-acond');
+        expect(limpio(banda.querySelector('h2'))).toBe('Acondicionamiento físico');
+        expect(limpio(banda.querySelector('.edad'))).toBe('todas las edades');
+        expect(banda.querySelectorAll('svg rect').length).withContext('mancuerna').toBe(4);
+      });
+
+      it('«Cuándo · 1 o 2 clases por semana»: viernes y sábado del horario fijo, con su nota', () => {
+        expect(texto('.col-cuando h3')).toBe('Cuándo · 1 o 2 clases por semana');
+        expect(cuando()).toEqual(['Viernes 19:00 – 20:30', 'Sábado 10:00 – 11:30']);
+        expect(texto('.col-cuando .nota-vistazo')).toBe('Vienes un día o los dos, como prefieras.');
+      });
+
+      it('«Cuánto»: la tabla 2 × 2 (caso × días) con las cuatro cifras exactas de tarifas.ts', () => {
+        const casos = todos('.caso').map((c) => ({
+          quien: limpio(c.querySelector('.caso-quien')),
+          detalle: limpio(c.querySelector('.caso-detalle')),
+          filas: Array.from(c.querySelectorAll('.cuanto li')).map(
+            (li) => `${limpio(li.querySelector('.quien'))}: ${limpio(li.querySelector('.importe'))}`,
+          ),
+        }));
+        expect(casos).toEqual([
+          {
+            quien: "Si ya entrenas en Moi's Kim Do",
+            detalle: 'En taekwondo, kickboxing o defensa personal femenina.',
+            filas: ['1 día por semana viernes o sábado: 20 €/mes', '2 días por semana viernes y sábado: 30 €/mes'],
+          },
+          {
+            quien: 'Si vienes solo a esta clase',
+            detalle: '',
+            filas: ['1 día por semana viernes o sábado: 25 €/mes', '2 días por semana viernes y sábado: 40 €/mes'],
+          },
+        ]);
+        const sellos = todos('.caso-quien .sellos .sello');
+        expect(sellos.map((x) => x.className.match(/d-\w+/)![0])).toEqual(['d-tkd', 'd-kick', 'd-dpf']);
+        expect(el().querySelector('.caso-quien .sellos')!.getAttribute('aria-hidden')).toBe('true');
+        expect(el().querySelector('.vistazo')!.classList).toContain('con-casos');
+        expect(texto('.col-cuanto > .nota-vistazo')).toBe('Sin permanencia. Ver tarifas');
+      });
+
+      it('sin preinscripción online: «Pide tu clase gratis» con su clase, «Ver horarios» y el teléfono', () => {
+        expect(enlace('Pide tu clase gratis').getAttribute('href')).toBe('/?clase=acondicionamiento#reserva');
+        expect(enlace('Ver horarios').getAttribute('href')).toBe('/horarios?deporte=acondicionamiento');
+        expect(todos('a').some((a) => limpio(a) === 'Ver horarios y plazas libres')).toBeFalse();
+        expect(texto('.ya-conoces')).toBe('¿Prefieres hablarlo? Llámanos al 625 752 354');
+        expect(el().querySelector('.ya-conoces a')!.getAttribute('href')).toBe('tel:+34625752354');
+        // El pie común lleva su «Preinscripción» general; la página no enlaza a la preinscripción, y nada con su deporte.
+        expect(el().querySelector('app-escaparate-hoja a[href^="/preinscripcion"]')).toBeNull();
+        expect(el().querySelector('a[href*="/preinscripcion?"]')).toBeNull();
+      });
+
+      it('«Quién da la clase» con el retrato de Moisés Sánchez Román', () => {
+        const profe = el().querySelector('.profe')!;
+        expect(limpio(profe.querySelector('h2'))).toBe('Quién da la clase');
+        expect(limpio(profe.querySelector('.cargo'))).toBe(
+          'Moisés Sánchez Román, preparador físico y cinturón negro 3.º DAN.',
+        );
+        const img = profe.querySelector('img')!;
+        expect(img.getAttribute('src')).toBe('assets/media/profesor_moises_roman.webp');
+        expect(img.getAttribute('loading')).toBe('lazy');
+        expect(limpio(profe.querySelector('figcaption'))).toBe('Moisés Sánchez Román');
+      });
+
+      it('tres fotos en el tablón, siete preguntas y las otras cuatro clases', () => {
+        expect(todos('.tablon-fotos img').map((i) => i.getAttribute('src'))).toEqual([
+          'assets/media/acondicionamiento_1.webp',
+          'assets/media/acondicionamiento_2.webp',
+          'assets/media/acondicionamiento_3.webp',
+        ]);
+        expect(todos('.preguntas details').length).toBe(7);
+        expect(todos('.otras a').map((a) => a.getAttribute('href'))).toEqual([
+          '/taekwondo',
+          '/kickboxing',
+          '/pilates',
+          '/defensa-personal-femenina',
+        ]);
+      });
+    });
+
+    it('las otras páginas siguen con «2 clases por semana», sin profesor y con la preinscripción', () => {
+      crear('pilates');
+      expect(texto('.col-cuando h3')).toBe('Cuándo · 2 clases por semana');
+      expect(el().querySelector('.profe')).toBeNull();
+      expect(el().querySelector('.caso')).toBeNull();
+      expect(enlace('Ver horarios y plazas libres')).toBeDefined();
     });
 
     it('cierre con horarios, tarifas y contacto', () => {

@@ -15,13 +15,14 @@ import { Subscription } from 'rxjs';
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { Deporte, deporte } from '../deportes/deportes';
 import { IconoDeporteComponent } from '../deportes/icono-deporte.component';
+import { conHorarioFijo } from '../escaparate-grupos/horarios-grupos';
 import { PARAMETRO_CLASE } from '../escaparate-reserva.service';
 import { PARAMETRO_DEPORTE, TurnoApi, TurnoHorario, prepararTurnos } from '../horarios/turnos-horario';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
 import { FRAGMENTO_RESERVA, RUTA_RESERVA } from '../interior/escaparate-reserva-interior.service';
-import { Tarifa, precioTexto, tarifaDe } from '../tarifas/tarifas';
+import { Tarifa, importeVariante, precioTexto, tarifaDe } from '../tarifas/tarifas';
 import { TELEFONOS } from '../contacto/datos-contacto';
 import { DISCIPLINAS, Disciplina, ORDEN_DISCIPLINAS, esClaveDisciplina } from './disciplinas';
 import { SemanaDeporte, semanaDeDisciplina } from './semana-disciplina';
@@ -36,6 +37,14 @@ interface FilaDisciplina {
   readonly tarifa: Tarifa;
 }
 
+/** Un caso de «Cuánto» por casos, con sus filas de días ya con la cifra de `tarifas.ts`. */
+interface CasoVista {
+  readonly titulo: string;
+  readonly detalle: string;
+  readonly sellos: readonly Deporte[];
+  readonly filas: readonly { readonly texto: string; readonly detalle: string; readonly importe: number }[];
+}
+
 /** Otra disciplina de «También ofrecemos en Umbrete». */
 interface OtraDisciplina {
   readonly ruta: string;
@@ -45,8 +54,8 @@ interface OtraDisciplina {
 
 /**
  * Página de una disciplina de la web de Moiskimdo (fase 2 del rediseño, boceto «fase2-bloque2»): una sola plantilla
- * para `/taekwondo`, `/kickboxing`, `/pilates` y `/defensa-personal-femenina`, que la ruta elige con
- * `data.disciplina`. Textos en `disciplinas.ts`; días y horas de `/api/turnos/dto` (como Horarios); precios de
+ * para `/taekwondo`, `/kickboxing`, `/pilates`, `/defensa-personal-femenina` y `/acondicionamiento-fisico` (boceto
+ * «fase2-acondicionamiento»), que la ruta elige con `data.disciplina`. Textos en `disciplinas.ts`; días y horas de `/api/turnos/dto` (como Horarios); precios de
  * `tarifas/tarifas.ts` (como Tarifas).
  */
 @Component({
@@ -66,6 +75,8 @@ export class EscaparateDisciplinaComponent {
   readonly d: Disciplina;
   readonly principal: Deporte;
   readonly filas: readonly FilaDisciplina[];
+  /** «Cuánto» por casos y días (Acondicionamiento físico); `null`, una fila por deporte. */
+  readonly casos: readonly CasoVista[] | null;
   /** Las edades de sus filas, para la banda («4 a 12 años · desde 13 años»). */
   readonly edades: string;
   readonly otras: readonly OtraDisciplina[];
@@ -94,6 +105,20 @@ export class EscaparateDisciplinaComponent {
     this.principal = deporte(this.d.principal);
     this.filas = this.d.filas.map((c) => ({ deporte: deporte(c), linea: this.d.lineas[c] ?? '', tarifa: tarifaDe(c) }));
     this.edades = this.filas.map((f) => f.deporte.edad).join(' · ');
+    const porCasos = this.d.cuantoPorCasos;
+    const tarifa = tarifaDe(this.d.principal);
+    this.casos = porCasos
+      ? porCasos.casos.map((c) => ({
+          titulo: c.titulo,
+          detalle: c.detalle,
+          sellos: c.sellos.map(deporte),
+          filas: porCasos.dias.map((x) => ({
+            texto: x.texto,
+            detalle: x.detalle,
+            importe: importeVariante(tarifa, c.caso, x.dias),
+          })),
+        }))
+      : null;
     this.otras = ORDEN_DISCIPLINAS.filter((c) => c !== this.d.clave).map((c) => {
       const o = DISCIPLINAS[c];
       const edades = o.filas.map((f) => deporte(f).edad).join(' · ');
@@ -120,7 +145,8 @@ export class EscaparateDisciplinaComponent {
       .subscribe({
         next: (turnos: TurnoApi[]) => {
           // Aquí no se pintan plazas: el límite común no hace falta.
-          this.turnos.set(prepararTurnos(Array.isArray(turnos) ? turnos : [], 0));
+          // Con el horario fijo de Acondicionamiento físico mientras su grupo no esté en la base.
+          this.turnos.set(prepararTurnos(conHorarioFijo(Array.isArray(turnos) ? turnos : []), 0));
           this.estado.set('listo');
         },
         error: () => this.estado.set('error'),

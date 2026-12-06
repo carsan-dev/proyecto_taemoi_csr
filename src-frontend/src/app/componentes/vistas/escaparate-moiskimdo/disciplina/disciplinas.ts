@@ -1,5 +1,6 @@
 import { ClaveDeporte } from '../deportes/deportes';
 import { ClaseEscaparate } from '../escaparate-reserva.service';
+import { CasoTarifa, DiasTarifa } from '../tarifas/tarifas';
 import { ClaveDisciplina, PREGUNTAS_DISCIPLINA, PreguntaFrecuente } from './preguntas-disciplinas';
 
 export type { ClaveDisciplina, PreguntaFrecuente } from './preguntas-disciplinas';
@@ -19,6 +20,39 @@ export interface ApartadoDisciplina {
   readonly claves: readonly string[];
 }
 
+/** Uno de los casos de «Cuánto» cuando la tarifa tiene variantes (Acondicionamiento físico). */
+export interface CasoCuanto {
+  readonly caso: CasoTarifa;
+  /** Rótulo que decide qué caso te toca («Si ya entrenas en Moi's Kim Do»). */
+  readonly titulo: string;
+  /** Línea bajo el rótulo; vacía si no hay. */
+  readonly detalle: string;
+  /** Deportes cuyo sello va junto al rótulo (los que dan el precio reducido). */
+  readonly sellos: readonly ClaveDeporte[];
+}
+
+/** Una fila de días de cada caso de «Cuánto»: la cifra sale de `tarifas.ts`. */
+export interface DiasCuanto {
+  readonly dias: DiasTarifa;
+  readonly texto: string;
+  /** Qué días son («viernes o sábado»). */
+  readonly detalle: string;
+}
+
+/** «Cuánto» por casos y días (solo si la tarifa del deporte principal tiene variantes). */
+export interface CuantoPorCasos {
+  readonly casos: readonly CasoCuanto[];
+  readonly dias: readonly DiasCuanto[];
+}
+
+/** «Quién da la clase» (pieza al pie de «Cómo es»), con el retrato del equipo en pequeño. */
+export interface ProfesorDisciplina {
+  readonly nombre: string;
+  readonly cargo: string;
+  readonly texto: string;
+  readonly foto: FotoDisciplina;
+}
+
 export interface Disciplina {
   readonly clave: ClaveDisciplina;
   readonly ruta: string;
@@ -32,12 +66,27 @@ export interface Disciplina {
    */
   readonly claseReserva: ClaseEscaparate | null;
   readonly h1: string;
+  /** El h1 es una palabra larga («Acondicionamiento»): un punto menos para que quepa a 390 px. */
+  readonly tituloLargo: boolean;
   readonly entrada: string;
   /** Foto de la cabeza, con su pie a mano. */
   readonly foto: FotoDisciplina & { readonly pie: string };
   /** Línea de cada fila de «Para quién». */
   readonly lineas: Readonly<Partial<Record<ClaveDeporte, string>>>;
   readonly notaPara: string;
+  /** «Cuándo · {clasesPorSemana} clases por semana». */
+  readonly clasesPorSemana: string;
+  /** Nota bajo los días de «Cuándo»; vacía si no hay. */
+  readonly notaCuando: string;
+  /** «Cuánto» por casos y días; `null`: una fila por deporte, como siempre. */
+  readonly cuantoPorCasos: CuantoPorCasos | null;
+  /**
+   * ¿Tiene preinscripción online? Sin ella, «¿Ya nos conoces? Inscríbete directamente →» se cambia por el teléfono y
+   * «Ver horarios» va sin «y plazas libres».
+   */
+  readonly preinscripcion: boolean;
+  /** «Quién da la clase»; `null`, no se pinta. */
+  readonly profesor: ProfesorDisciplina | null;
   /** Nota de «Cuánto» tras «Sin permanencia.»; vacía si no hay (solo taekwondo lleva los descuentos). */
   readonly notaCuanto: string;
   readonly como: readonly ApartadoDisciplina[];
@@ -49,10 +98,12 @@ export interface Disciplina {
 const MEDIA = 'assets/media/';
 
 /**
- * Las cuatro páginas de disciplina de la web de Moiskimdo (boceto aprobado «fase2-bloque2»): una sola plantilla
+ * Las cinco páginas de disciplina de la web de Moiskimdo (boceto aprobado «fase2-bloque2»; Acondicionamiento físico,
+ * «fase2-acondicionamiento»): una sola plantilla
  * (`EscaparateDisciplinaComponent`) y estos datos. Los textos salen de las páginas viejas (`vistas/taekwondo/`,
  * `kickboxing/`, `pilates/`, `defensa-personal-femenina/`) y de la home; las preguntas, de `preguntas-disciplinas.ts`.
- * Días, horas y precios no van aquí: salen del API de turnos y de `tarifas/tarifas.ts`.
+ * Días, horas y precios no van aquí: salen del API de turnos (Acondicionamiento físico, de su horario fijo mientras no
+ * tenga grupo en la base: `conHorarioFijo`) y de `tarifas/tarifas.ts`.
  */
 export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
   taekwondo: {
@@ -62,6 +113,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     filas: ['tkd-inf', 'tkd'],
     claseReserva: null,
     h1: 'Taekwondo en Umbrete para niños y adultos',
+    tituloLargo: false,
     entrada: "Disciplina y técnica. Clases para todas las edades en Club Moi's Kim Do.",
     foto: {
       src: MEDIA + 'taekwondo_banner.webp',
@@ -75,6 +127,11 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
       tkd: 'Para empezar de cero o retomar. Nunca es tarde.',
     },
     notaPara: 'Desde iniciación hasta avanzado.',
+    clasesPorSemana: '2',
+    notaCuando: '',
+    cuantoPorCasos: null,
+    preinscripcion: true,
+    profesor: null,
     notaCuanto: 'Descuentos para familias, hermanos o hermanas y discapacidad (solo en taekwondo).',
     como: [
       {
@@ -121,6 +178,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     filas: ['kick'],
     claseReserva: 'kick',
     h1: 'Kickboxing Light en Umbrete, Aljarafe',
+    tituloLargo: false,
     entrada: "Cardio y técnica. Entrena con seguridad en Club Moi's Kim Do.",
     foto: {
       src: MEDIA + 'kickboxing_grupo.webp',
@@ -131,6 +189,11 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     },
     lineas: { kick: 'Técnica y cardio, con contacto ligero.' },
     notaPara: 'No necesitas experiencia previa: empezamos desde cero y adaptamos la intensidad a tu nivel.',
+    clasesPorSemana: '2',
+    notaCuando: '',
+    cuantoPorCasos: null,
+    preinscripcion: true,
+    profesor: null,
     notaCuanto: '',
     como: [
       {
@@ -178,6 +241,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     filas: ['pilates'],
     claseReserva: 'pilates',
     h1: 'Pilates Balance en Umbrete, Aljarafe',
+    tituloLargo: false,
     entrada: "Postura y movilidad. Clases guiadas para todos los niveles en Club Moi's Kim Do.",
     foto: {
       src: MEDIA + 'pilates_suelo.webp',
@@ -188,6 +252,11 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     },
     lineas: { pilates: 'Fuerza y espalda, a tu ritmo.' },
     notaPara: 'Principiantes o con experiencia: adaptamos los ejercicios para avanzar sin prisas.',
+    clasesPorSemana: '2',
+    notaCuando: '',
+    cuantoPorCasos: null,
+    preinscripcion: true,
+    profesor: null,
     notaCuanto: '',
     como: [
       {
@@ -226,6 +295,7 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     filas: ['dpf'],
     claseReserva: 'dpf',
     h1: 'Defensa personal femenina en Umbrete',
+    tituloLargo: false,
     entrada: "Seguridad y confianza. Clases prácticas en Club Moi's Kim Do, en Umbrete y el Aljarafe.",
     foto: {
       src: MEDIA + 'dp_grupo.webp',
@@ -236,6 +306,11 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     },
     lineas: { dpf: 'Técnicas sencillas para sentirte segura.' },
     notaPara: 'Para mujeres de cualquier nivel: no necesitas experiencia previa para empezar.',
+    clasesPorSemana: '2',
+    notaCuando: '',
+    cuantoPorCasos: null,
+    preinscripcion: true,
+    profesor: null,
     notaCuanto: '',
     como: [
       {
@@ -280,10 +355,114 @@ export const DISCIPLINAS: Readonly<Record<ClaveDisciplina, Disciplina>> = {
     ],
     preguntas: PREGUNTAS_DISCIPLINA.defensa,
   },
+  // Boceto aprobado «fase2-acondicionamiento»: la misma plantilla, sin preinscripción online y con «Quién da la clase».
+  acondicionamiento: {
+    clave: 'acondicionamiento',
+    ruta: '/acondicionamiento-fisico',
+    principal: 'acondicionamiento',
+    filas: ['acondicionamiento'],
+    claseReserva: 'acondicionamiento',
+    h1: 'Acondicionamiento físico en Umbrete',
+    tituloLargo: true,
+    entrada: "Fuerza, resistencia y movilidad. Niños, jóvenes y adultos entrenan juntos en Club Moi's Kim Do.",
+    foto: {
+      src: MEDIA + 'acondicionamiento_banner.webp',
+      alt: "Grupo de acondicionamiento físico de Moi's Kim Do, niños, jóvenes y adultos, en el tatami de Umbrete",
+      ancho: 1280,
+      alto: 960,
+      pie: 'Todas las edades, en el mismo tatami',
+    },
+    lineas: { acondicionamiento: 'Niños, jóvenes y adultos, en el mismo grupo.' },
+    notaPara: 'Cada uno a su nivel: el profesor ajusta cada ejercicio a quien lo hace.',
+    clasesPorSemana: '1 o 2',
+    notaCuando: 'Vienes un día o los dos, como prefieras.',
+    cuantoPorCasos: {
+      casos: [
+        {
+          caso: 'ya-entrena',
+          titulo: "Si ya entrenas en Moi's Kim Do",
+          detalle: 'En taekwondo, kickboxing o defensa personal femenina.',
+          sellos: ['tkd', 'kick', 'dpf'],
+        },
+        { caso: 'solo-esta', titulo: 'Si vienes solo a esta clase', detalle: '', sellos: [] },
+      ],
+      dias: [
+        { dias: 1, texto: '1 día por semana', detalle: 'viernes o sábado' },
+        { dias: 2, texto: '2 días por semana', detalle: 'viernes y sábado' },
+      ],
+    },
+    preinscripcion: false,
+    profesor: {
+      nombre: 'Moisés Sánchez Román',
+      cargo: 'Moisés Sánchez Román, preparador físico y cinturón negro 3.º DAN.',
+      texto: 'Prepara cada sesión y corrige a cada alumno durante la clase.',
+      foto: {
+        src: MEDIA + 'profesor_moises_roman.webp',
+        alt: 'Moisés Sánchez Román, preparador físico, con dobok',
+        ancho: 240,
+        alto: 320,
+      },
+    },
+    notaCuanto: '',
+    como: [
+      {
+        titulo: '¿Qué es el acondicionamiento físico?',
+        parrafos: [
+          'Una clase para ponerte en forma con pesas, todo tipo de material y tu propio cuerpo: fuerza, resistencia y movilidad, sobre el tatami de la escuela.',
+          'Si ya entrenas otro deporte con nosotros, te sirve de complemento. Si no, puede ser tu clase.',
+        ],
+        claves: ['Fuerza y resistencia', 'Movilidad', 'Con pesas y material'],
+      },
+      {
+        titulo: 'Qué hacemos en clase',
+        parrafos: [
+          'Ejercicios con pesas y material de entrenamiento, lanzamientos de balón medicinal, planchas, flexiones y trabajo de suelo, todo en grupo.',
+          'Mientras entrenáis, el profesor pasa por cada uno y le corrige la postura.',
+        ],
+        claves: ['Pesas y balón medicinal', 'Planchas y flexiones', 'Trabajo de suelo'],
+      },
+      {
+        titulo: '¿Es para mí?',
+        parrafos: [
+          'Sí. Niños, jóvenes y adultos entrenan juntos y cada uno va a su ritmo.',
+          'No necesitas experiencia: empiezas por la versión más sencilla de cada ejercicio y subes cuando puedas.',
+        ],
+        claves: ['Todas las edades', 'A tu nivel', '1 o 2 días por semana'],
+      },
+    ],
+    // Fotogramas de los vídeos de clase, recortados a 4:3.
+    fotos: [
+      {
+        src: MEDIA + 'acondicionamiento_1.webp',
+        alt: 'Alumnos haciendo planchas laterales con el brazo arriba mientras el profesor los corrige',
+        ancho: 720,
+        alto: 540,
+      },
+      {
+        src: MEDIA + 'acondicionamiento_2.webp',
+        alt: 'Trabajo de suelo en una clase de acondicionamiento físico en Umbrete',
+        ancho: 720,
+        alto: 540,
+      },
+      {
+        src: MEDIA + 'acondicionamiento_3.webp',
+        alt: "Alumno en plancha lateral con el brazo arriba en el tatami de Moi's Kim Do",
+        ancho: 960,
+        alto: 720,
+      },
+    ],
+    preguntas: PREGUNTAS_DISCIPLINA.acondicionamiento,
+  },
 };
 
-/** Orden de las disciplinas en la web (el de la home). */
-export const ORDEN_DISCIPLINAS: readonly ClaveDisciplina[] = ['taekwondo', 'kickboxing', 'pilates', 'defensa'];
+/** Orden de las disciplinas en la web (el de la home y, al final, Acondicionamiento físico). */
+export const ORDEN_DISCIPLINAS: readonly ClaveDisciplina[] = [
+  'taekwondo',
+  'kickboxing',
+  'pilates',
+  'defensa',
+  'acondicionamiento',
+];
 
 export function esClaveDisciplina(valor: unknown): valor is ClaveDisciplina {
   return typeof valor === 'string' && (ORDEN_DISCIPLINAS as readonly string[]).includes(valor);

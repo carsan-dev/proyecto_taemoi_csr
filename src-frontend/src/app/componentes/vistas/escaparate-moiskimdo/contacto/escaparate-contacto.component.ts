@@ -29,6 +29,7 @@ export const DEPORTES_CONTACTO: readonly { valor: string; etiqueta: string }[] =
   { valor: 'Kickboxing Light', etiqueta: 'Kickboxing Light' },
   { valor: 'Pilates Balance', etiqueta: 'Pilates Balance' },
   { valor: 'Defensa Personal Femenina', etiqueta: 'Defensa personal femenina' },
+  { valor: 'Acondicionamiento Físico', etiqueta: 'Acondicionamiento físico' },
 ];
 
 export type EstadoEnvio = 'nada' | 'enviado' | 'fallo';

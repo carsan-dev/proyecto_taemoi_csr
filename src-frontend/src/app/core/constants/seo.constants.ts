@@ -62,6 +62,13 @@ export const SEO_ROUTES = {
     canonical: `${BASE_URL}/defensa-personal-femenina`,
     ogImage: `${BASE_URL}/assets/media/defensa_personal_banner.webp`,
   },
+  acondicionamiento: {
+    title: "Acondicionamiento Físico Moi's Kim Do Umbrete | Todas las edades",
+    description:
+      "Clases de acondicionamiento físico en Umbrete con Moi's Kim Do. Fuerza, resistencia y movilidad para niños, jóvenes y adultos, viernes y sábados.",
+    canonical: `${BASE_URL}/acondicionamiento-fisico`,
+    ogImage: `${BASE_URL}/assets/media/acondicionamiento_banner.webp`,
+  },
   horarios: {
     title: 'Horarios de Deporte en Umbrete | Taekwondo, Kickboxing, Pilates y Defensa',
     description:

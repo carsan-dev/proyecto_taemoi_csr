@@ -60,6 +60,10 @@ export class SeoService {
       { name: 'Inicio', url: '/' },
       { name: 'Defensa Personal Femenina', url: '/defensa-personal-femenina' },
     ],
+    '/acondicionamiento-fisico': [
+      { name: 'Inicio', url: '/' },
+      { name: 'Acondicionamiento Físico', url: '/acondicionamiento-fisico' },
+    ],
     '/horarios': [
       { name: 'Inicio', url: '/' },
       { name: 'Horarios', url: '/horarios' },
@@ -356,6 +360,8 @@ export class SeoService {
         return SEO_ROUTES.pilates;
       case '/defensa-personal-femenina':
         return SEO_ROUTES.defensaPersonal;
+      case '/acondicionamiento-fisico':
+        return SEO_ROUTES.acondicionamiento;
       case '/horarios':
         return SEO_ROUTES.horarios;
       case '/eventos':
@@ -515,6 +521,17 @@ export class SeoService {
           ),
           this.buildFaqSchema(this.preguntasDisciplina('defensa'), '/defensa-personal-femenina'),
         ];
+      case '/acondicionamiento-fisico':
+        return [
+          this.buildPageSchema('/acondicionamiento-fisico'),
+          this.buildSportsServiceSchema(
+            '/acondicionamiento-fisico',
+            'Acondicionamiento Físico',
+            SEO_ROUTES.acondicionamiento.title ?? SEO_DEFAULTS.title,
+            SEO_ROUTES.acondicionamiento.description ?? SEO_DEFAULTS.description,
+          ),
+          this.buildFaqSchema(this.preguntasDisciplina('acondicionamiento'), '/acondicionamiento-fisico'),
+        ];
       case '/horarios':
         return [
           this.buildPageSchema('/horarios', {
@@ -523,6 +540,7 @@ export class SeoService {
               { '@type': 'Thing', name: 'Kickboxing' },
               { '@type': 'Thing', name: 'Pilates' },
               { '@type': 'Thing', name: 'Defensa Personal Femenina' },
+              { '@type': 'Thing', name: 'Acondicionamiento Físico' },
             ],
           }),
         ];

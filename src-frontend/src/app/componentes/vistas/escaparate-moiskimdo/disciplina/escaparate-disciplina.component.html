@@ -3,6 +3,7 @@
   [entrada]="d.entrada"
   idTitulo="h1-disciplina"
   [conFoto]="true"
+  [tituloLargo]="d.tituloLargo ? 'palabra' : ''"
   [enlacesCierre]="enlacesCierre"
 >
   <figure cabezaFoto class="foto foto-cabeza">
@@ -26,7 +27,7 @@
         <span class="edad">{{ edades }}</span>
       </div>
 
-      <div class="vistazo">
+      <div class="vistazo" [class.con-casos]="!!casos">
         <div>
           <h3>Para quién</h3>
           <ul class="para">
@@ -44,7 +45,7 @@
         </div>
 
         <div class="col-cuando" #cuando tabindex="-1">
-          <h3>Cuándo · 2 clases por semana</h3>
+          <h3>Cuándo · {{ d.clasesPorSemana }} clases por semana</h3>
           @switch (estado()) {
             @case ('cargando') {
               <div class="esqueleto" role="status" aria-busy="true" aria-label="Cargando el horario">
@@ -94,26 +95,62 @@
                   <p>Llama al <a [href]="telefono.href">{{ telefono.texto }}</a> y te contamos.</p>
                 </div>
               }
+              @if (d.notaCuando && semana().length) {
+                <p class="nota-vistazo">{{ d.notaCuando }}</p>
+              }
             }
           }
         </div>
 
-        <div>
+        <div class="col-cuanto">
           <h3>Cuánto</h3>
-          <ul class="cuanto">
-            @for (f of filas; track f.deporte.clave) {
-              <li>
-                <span class="quien">{{ filas.length > 1 ? mayuscula(f.deporte.edad) : '' }}</span>
-                <span class="importe">
-                  @if (f.tarifa.desde) {
-                    <!-- El espacio, dentro: para que el lector de pantalla no lea «desde30». -->
-                    <span class="desde">desde </span>
+          @if (casos) {
+            <!-- Por casos (boceto «fase2-acondicionamiento»): el rótulo decide el caso; luego, la fila de tus días. -->
+            @for (c of casos; track c.titulo) {
+              <div class="caso">
+                <p class="caso-quien">
+                  {{ c.titulo }}
+                  @if (c.sellos.length) {
+                    <span class="sellos" aria-hidden="true">
+                      @for (s of c.sellos; track s.clave) {
+                        <span class="sello" [class]="s.clase"
+                          ><svg escaparateIconoDeporte class="icono" [icono]="s.icono"></svg
+                        ></span>
+                      }
+                    </span>
                   }
-                  <span class="cifra">{{ f.tarifa.importe }}&nbsp;€</span><span class="mes">/mes</span>
-                </span>
-              </li>
+                </p>
+                @if (c.detalle) {
+                  <p class="caso-detalle">{{ c.detalle }}</p>
+                }
+                <ul class="cuanto">
+                  @for (f of c.filas; track f.texto) {
+                    <li>
+                      <span class="quien">{{ f.texto }} <small>{{ f.detalle }}</small></span>
+                      <span class="importe"
+                        ><span class="cifra">{{ f.importe }}&nbsp;€</span><span class="mes">/mes</span></span
+                      >
+                    </li>
+                  }
+                </ul>
+              </div>
             }
-          </ul>
+          } @else {
+            <ul class="cuanto">
+              @for (f of filas; track f.deporte.clave) {
+                <li>
+                  <span class="quien">{{ filas.length > 1 ? mayuscula(f.deporte.edad) : '' }}</span>
+                  <span class="importe">
+                    @if (f.tarifa.desde) {
+                      <!-- El espacio, dentro: para que el lector de pantalla no lea «desde30». -->
+                      <span class="desde">desde </span>
+                    }
+                    <span class="cifra">{{ f.tarifa.importe }}&nbsp;€</span><span class="mes">/mes</span>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
           <p class="nota-vistazo">
             Sin permanencia.
             {{ d.notaCuanto }}
@@ -126,12 +163,20 @@
         <a class="boton" [routerLink]="rutaReserva" [queryParams]="paramsReserva" [fragment]="fragmentoReserva"
           ><span class="rueda" data-rueda="Pide tu clase gratis"><span class="rueda-a">Pide tu clase gratis</span></span></a
         >
-        <a class="boton-contorno" routerLink="/horarios" [queryParams]="paramsHorarios">Ver horarios y plazas libres</a>
-        <!-- La misma línea secundaria que en la home, junto a la clase gratis. -->
-        <p class="ya-conoces">
-          ¿Ya nos conoces?
-          <a routerLink="/preinscripcion">Inscríbete directamente <span class="flecha-t" aria-hidden="true">→</span></a>
-        </p>
+        @if (d.preinscripcion) {
+          <a class="boton-contorno" routerLink="/horarios" [queryParams]="paramsHorarios">Ver horarios y plazas libres</a>
+          <!-- La misma línea secundaria que en la home, junto a la clase gratis. -->
+          <p class="ya-conoces">
+            ¿Ya nos conoces?
+            <a routerLink="/preinscripcion">Inscríbete directamente <span class="flecha-t" aria-hidden="true">→</span></a>
+          </p>
+        } @else {
+          <!-- Sin preinscripción online: «Ver horarios» sin plazas que contar y, en vez de inscribirse, el teléfono. -->
+          <a class="boton-contorno" routerLink="/horarios" [queryParams]="paramsHorarios">Ver horarios</a>
+          <p class="ya-conoces">
+            ¿Prefieres hablarlo? Llámanos al <a class="telefono" [href]="telefono.href">{{ telefono.texto }}</a>
+          </p>
+        }
       </div>
     </div>
   </app-escaparate-hoja>
@@ -155,6 +200,28 @@
         </article>
       }
     </div>
+    @if (d.profesor; as p) {
+      <!-- Quién da la clase: el retrato del equipo, en pequeño (boceto «fase2-acondicionamiento»). -->
+      <div class="en-hoja profe">
+        <figure class="hueco">
+          <span class="chincheta" aria-hidden="true"></span>
+          <img
+            [src]="p.foto.src"
+            [alt]="p.foto.alt"
+            [attr.width]="p.foto.ancho"
+            [attr.height]="p.foto.alto"
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption>{{ p.nombre }}</figcaption>
+        </figure>
+        <div>
+          <h2 class="hoja-h2">Quién da la clase</h2>
+          <p class="cargo">{{ p.cargo }}</p>
+          <p>{{ p.texto }}</p>
+        </div>
+      </div>
+    }
   </app-escaparate-hoja>
 
   <!-- Fotos reales clavadas en el tablón -->
@@ -191,7 +258,7 @@
   <app-escaparate-hoja [papel]="true">
     <div class="en-hoja">
       <h2 class="hoja-h2">También ofrecemos en Umbrete</h2>
-      <ul class="otras">
+      <ul class="otras" [class.pares]="otras.length % 2 === 0">
         @for (o of otras; track o.ruta) {
           <li>
             <a class="otra" [routerLink]="o.ruta">

@@ -28,7 +28,7 @@
   <script>
     (function () {
       var ruta = location.pathname.replace(/\/+$/, '');
-      if (/^(\/(aljarafe|sevilla|taekwondo|kickboxing|pilates|defensa-personal-femenina|horarios|eventos|eventos\/[^/]+|contacto|politica-privacidad|politica-cookies|aviso-legal|tarifas|preinscripcion))?$/.test(ruta)) {
+      if (/^(\/(aljarafe|sevilla|taekwondo|kickboxing|pilates|defensa-personal-femenina|acondicionamiento-fisico|horarios|eventos|eventos\/[^/]+|contacto|politica-privacidad|politica-cookies|aviso-legal|tarifas|preinscripcion))?$/.test(ruta)) {
         document.documentElement.classList.add('escaparate-carga');
         // Red de seguridad: si el escaparate no llega a montarse (sesión iniciada que es redirigida al panel), la clase
         // se quita sola al terminar de cargar la página, para que no quede en el panel toda la sesión.
@@ -301,6 +301,21 @@
               "@type": "Audience",
               "audienceType": "Mujeres"
             }
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "item": {
+            "@type": "Course",
+            "name": "Acondicionamiento Físico Moi's Kim Do Umbrete",
+            "description": "Clases de acondicionamiento físico en Umbrete con Moi's Kim Do. Fuerza, resistencia y movilidad para niños, jóvenes y adultos, viernes y sábados.",
+            "provider": {"@id": "https://moiskimdo.es/#club"},
+            "url": "https://moiskimdo.es/acondicionamiento-fisico",
+            "educationalLevel": "Todos los niveles",
+            "teaches": ["Fuerza", "Resistencia", "Movilidad", "Condicion fisica"],
+            "availableLanguage": "es",
+            "courseMode": "presencial"
           }
         }
       ]

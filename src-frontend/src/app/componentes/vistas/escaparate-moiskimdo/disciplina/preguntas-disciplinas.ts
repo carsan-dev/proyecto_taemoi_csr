@@ -1,5 +1,8 @@
-/** Las cuatro páginas de disciplina de la web de Moiskimdo. */
-export type ClaveDisciplina = 'taekwondo' | 'kickboxing' | 'pilates' | 'defensa';
+import { TELEFONOS, telefonoSinCortes } from '../contacto/datos-contacto';
+import { importeVariante, tarifaDe } from '../tarifas/tarifas';
+
+/** Las cinco páginas de disciplina de la web de Moiskimdo. */
+export type ClaveDisciplina = 'taekwondo' | 'kickboxing' | 'pilates' | 'defensa' | 'acondicionamiento';
 
 export interface PreguntaFrecuente {
   readonly pregunta: string;
@@ -9,8 +12,16 @@ export interface PreguntaFrecuente {
 /**
  * Preguntas frecuentes de cada disciplina. Fuente única: la página las muestra y `SeoService` las publica en el JSON-LD
  * `FAQPage` de su ruta (Google pide que el marcado coincida con lo visible). Fichero aparte y sin dependencias para que
- * el servicio de SEO, que va en el paquete inicial, no arrastre el resto de la página.
+ * el servicio de SEO, que va en el paquete inicial, no arrastre el resto de la página (solo los datos de contacto y las
+ * tarifas, que tampoco tienen dependencias: las cifras de Acondicionamiento físico salen de `tarifas.ts`).
  */
+const ACONDICIONAMIENTO = tarifaDe('acondicionamiento');
+
+/** «20 €», de las variantes de Acondicionamiento físico en `tarifas.ts`. */
+function euros(caso: 'ya-entrena' | 'solo-esta', dias: 1 | 2): string {
+  return `${importeVariante(ACONDICIONAMIENTO, caso, dias)} €`;
+}
+
 export const PREGUNTAS_DISCIPLINA: Readonly<Record<ClaveDisciplina, readonly PreguntaFrecuente[]>> = {
   taekwondo: [
     {
@@ -117,6 +128,39 @@ export const PREGUNTAS_DISCIPLINA: Readonly<Record<ClaveDisciplina, readonly Pre
     {
       pregunta: '¿Atendéis alumnas de Sevilla y del Aljarafe?',
       respuesta: 'Sí. La escuela de Umbrete recibe alumnas de Sevilla y municipios cercanos.',
+    },
+  ],
+  acondicionamiento: [
+    {
+      pregunta: '¿Qué se hace en una clase de acondicionamiento físico?',
+      respuesta:
+        'Ejercicios con pesas y material de entrenamiento, lanzamientos de balón medicinal, planchas, flexiones y trabajo de suelo, en grupo y con el profesor corrigiendo la postura de cada uno.',
+    },
+    {
+      pregunta: '¿Pueden venir niños?',
+      respuesta:
+        'Sí. Es una clase para todas las edades: niños, jóvenes y adultos entrenan juntos y cada uno hace el ejercicio a su nivel.',
+    },
+    {
+      pregunta: '¿Tengo que venir los dos días?',
+      respuesta:
+        'No. Puedes venir un día por semana, el viernes o el sábado, o los dos. El precio depende de los días que vengas.',
+    },
+    {
+      pregunta: '¿Cuánto cuesta si ya entreno en la escuela?',
+      respuesta: `Si ya entrenas taekwondo, kickboxing o defensa personal femenina en Moi's Kim Do, ${euros('ya-entrena', 1)} al mes por un día a la semana y ${euros('ya-entrena', 2)} por dos. Si vienes solo a esta clase, ${euros('solo-esta', 1)} y ${euros('solo-esta', 2)}. Sin permanencia.`,
+    },
+    {
+      pregunta: '¿Necesito experiencia o estar en forma?',
+      respuesta: 'No. Empiezas por la versión más sencilla de cada ejercicio y el profesor te ajusta la intensidad.',
+    },
+    {
+      pregunta: '¿Qué tengo que traer?',
+      respuesta: 'Ropa deportiva cómoda. Se entrena sobre el tatami.',
+    },
+    {
+      pregunta: '¿Cómo pruebo una clase gratis?',
+      respuesta: `Pide tu clase gratis en la web o llámanos al ${TELEFONOS.map(telefonoSinCortes).join(' o al ')}.`,
     },
   ],
 };

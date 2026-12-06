@@ -63,6 +63,12 @@
     }
   }
 }
+// Disciplina con una palabra larga en el título (boceto «fase2-acondicionamiento»): «Acondicionamiento» no cabe a 390 px
+// con el 10,5vw de la plantilla.
+.cabeza.con-foto.titulo-palabra h1 {
+  font-size: clamp(2.1rem, 8.6vw, 4.5rem);
+  overflow-wrap: break-word;
+}
 // Títulos largos (boceto «fase2-bloque3»): el h1 de Eventos y el título de cada evento.
 .cabeza.titulo-largo {
   h1 {

@@ -76,9 +76,10 @@ export class EscaparateInteriorComponent {
   readonly conFoto = input(false);
   /**
    * Títulos largos (boceto «fase2-bloque3»): `pagina` para el h1 de Eventos y `evento` para el título de un evento,
-   * más pequeños que el de las páginas de una palabra. Vacío, el tamaño de siempre.
+   * más pequeños que el de las páginas de una palabra. `palabra`: página de disciplina con una palabra larga en el
+   * título («Acondicionamiento», boceto «fase2-acondicionamiento»). Vacío, el tamaño de siempre.
    */
-  readonly tituloLargo = input<'' | 'pagina' | 'evento' | 'largo'>('');
+  readonly tituloLargo = input<'' | 'pagina' | 'evento' | 'largo' | 'palabra'>('');
   /** Barra fija del móvil con «Pide tu clase gratis» (Contacto no la lleva). */
   readonly barraReserva = input(true);
   /** Cierre con la clase gratis (los textos legales no lo llevan: tras el contenido va el pie). */

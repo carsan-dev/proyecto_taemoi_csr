@@ -21,17 +21,18 @@ const t = (dia: string, inicio: string, fin: string, tipoGrupo: string, extra: P
 });
 
 describe('Datos de las páginas de disciplina', () => {
-  it('las cuatro disciplinas, en el orden de la home y con su ruta', () => {
-    expect(ORDEN_DISCIPLINAS).toEqual(['taekwondo', 'kickboxing', 'pilates', 'defensa']);
+  it('las cinco disciplinas, en el orden de la home (Acondicionamiento físico al final) y con su ruta', () => {
+    expect(ORDEN_DISCIPLINAS).toEqual(['taekwondo', 'kickboxing', 'pilates', 'defensa', 'acondicionamiento']);
     expect(ORDEN_DISCIPLINAS.map((c) => DISCIPLINAS[c].ruta)).toEqual([
       '/taekwondo',
       '/kickboxing',
       '/pilates',
       '/defensa-personal-femenina',
+      '/acondicionamiento-fisico',
     ]);
   });
 
-  for (const clave of ['taekwondo', 'kickboxing', 'pilates', 'defensa'] as const) {
+  for (const clave of ['taekwondo', 'kickboxing', 'pilates', 'defensa', 'acondicionamiento'] as const) {
     it(`${clave}: todos los bloques del boceto tienen texto`, () => {
       const d = DISCIPLINAS[clave];
       expect(d.clave).toBe(clave);
@@ -73,11 +74,33 @@ describe('Datos de las páginas de disciplina', () => {
 
   it('solo Taekwondo lleva los descuentos y no elige clase en la reserva', () => {
     expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].notaCuanto)).toEqual(['taekwondo']);
-    expect(ORDEN_DISCIPLINAS.map((c) => DISCIPLINAS[c].claseReserva)).toEqual([null, 'kick', 'pilates', 'dpf']);
+    expect(ORDEN_DISCIPLINAS.map((c) => DISCIPLINAS[c].claseReserva)).toEqual([
+      null,
+      'kick',
+      'pilates',
+      'dpf',
+      'acondicionamiento',
+    ]);
   });
 
-  it('esClaveDisciplina solo acepta las cuatro', () => {
+  it('solo Acondicionamiento físico: sin preinscripción online, «1 o 2» clases, «Cuánto» por casos y profesor', () => {
+    expect(ORDEN_DISCIPLINAS.filter((c) => !DISCIPLINAS[c].preinscripcion)).toEqual(['acondicionamiento']);
+    expect(ORDEN_DISCIPLINAS.map((c) => DISCIPLINAS[c].clasesPorSemana)).toEqual(['2', '2', '2', '2', '1 o 2']);
+    expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].cuantoPorCasos)).toEqual(['acondicionamiento']);
+    expect(ORDEN_DISCIPLINAS.filter((c) => DISCIPLINAS[c].profesor)).toEqual(['acondicionamiento']);
+    expect(DISCIPLINAS.acondicionamiento.profesor?.foto.src).toBe('assets/media/profesor_moises_roman.webp');
+  });
+
+  it('la pregunta del precio de Acondicionamiento físico dice las cifras de tarifas.ts', () => {
+    const precio = DISCIPLINAS.acondicionamiento.preguntas.find((p) => p.pregunta.includes('Cuánto cuesta'));
+    expect(precio?.respuesta).toBe(
+      "Si ya entrenas taekwondo, kickboxing o defensa personal femenina en Moi's Kim Do, 20 € al mes por un día a la semana y 30 € por dos. Si vienes solo a esta clase, 25 € y 40 €. Sin permanencia.",
+    );
+  });
+
+  it('esClaveDisciplina solo acepta las cinco', () => {
     expect(esClaveDisciplina('pilates')).toBeTrue();
+    expect(esClaveDisciplina('acondicionamiento')).toBeTrue();
     expect(esClaveDisciplina('karate')).toBeFalse();
     expect(esClaveDisciplina(undefined)).toBeFalse();
   });

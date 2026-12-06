@@ -261,6 +261,16 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'acondicionamiento-fisico',
+    // Quinta página de disciplina (boceto «fase2-acondicionamiento»): la misma plantilla; trae la cabecera y el pie de
+    // la home (sinMarcoGlobal).
+    data: { seo: SEO_ROUTES.acondicionamiento, sinMarcoGlobal: true, disciplina: 'acondicionamiento' },
+    loadComponent: () =>
+      import('./componentes/vistas/escaparate-moiskimdo/disciplina/escaparate-disciplina.component').then(
+        (m) => m.EscaparateDisciplinaComponent
+      ),
+  },
+  {
     path: 'horarios',
     // Página interior nueva (rediseño web, fase 2): trae la cabecera y el pie de la home (sinMarcoGlobal).
     data: { seo: SEO_ROUTES.horarios, sinMarcoGlobal: true },

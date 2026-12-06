@@ -20,7 +20,7 @@ describe('EscaparatePieComponent', () => {
     expect(reabrir).toHaveBeenCalledTimes(1);
   });
 
-  it('«Clases»: los cuatro deportes, Horarios, Tarifas, Preinscripción y Eventos', () => {
+  it('«Clases»: los cinco deportes, Horarios, Tarifas, Preinscripción y Eventos', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(EscaparatePieComponent);
     fixture.detectChanges();
@@ -34,6 +34,7 @@ describe('EscaparatePieComponent', () => {
       ['Kickboxing Light', '/kickboxing'],
       ['Pilates Balance', '/pilates'],
       ['Defensa personal femenina', '/defensa-personal-femenina'],
+      ['Acondicionamiento físico', '/acondicionamiento-fisico'],
       ['Horarios', '/horarios'],
       ['Tarifas', '/tarifas'],
       ['Preinscripción', '/preinscripcion'],

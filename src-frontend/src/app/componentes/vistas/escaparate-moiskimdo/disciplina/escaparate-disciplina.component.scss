@@ -85,6 +85,24 @@ summary:focus-visible {
     }
   }
 }
+// «Cuánto» por casos (boceto «fase2-acondicionamiento»): trae cuatro precios, así que se lleva la columna ancha y
+// «Cuándo» (dos días) la estrecha.
+.vistazo.con-casos {
+  @media (min-width: $bp-tablet) {
+    .col-cuando {
+      grid-column: auto;
+    }
+    .col-cuanto {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 1100px) {
+    grid-template-columns: 4fr 3fr 5fr;
+    .col-cuanto {
+      grid-column: auto;
+    }
+  }
+}
 // Destino del foco al «Volver a intentar»: no es un control, no necesita anillo.
 .col-cuando:focus {
   outline: none;
@@ -242,6 +260,59 @@ summary:focus-visible {
     font-weight: 700;
   }
 }
+// Cada caso: el rótulo decide cuál te toca (el primero, con los sellos de los deportes que dan el precio reducido);
+// debajo, la misma fila de la plantilla (días a la izquierda, cifra a la derecha).
+.caso + .caso {
+  margin-top: 18px;
+}
+.caso-quien {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 14px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  .sellos {
+    display: inline-flex;
+  }
+  .sello {
+    width: 28px;
+    height: 28px;
+    box-shadow: 0 0 0 2px #fff;
+    .icono {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  .sello + .sello {
+    margin-left: -6px;
+  }
+}
+.caso-detalle {
+  margin-top: 2px;
+  color: $tinta-2;
+  font-size: 0.9375rem;
+}
+.caso .cuanto {
+  gap: 0;
+  margin-top: 6px;
+  li {
+    padding: 8px 0;
+    border-bottom: 1px solid #e6e5df;
+  }
+  li:first-child {
+    border-top: 1px solid #e6e5df;
+  }
+  .quien small {
+    display: block;
+    color: $tinta-2;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+}
+
 .importe {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -339,6 +410,60 @@ summary:focus-visible {
   }
 }
 
+// ───────── Quién da la clase: el retrato del equipo (marco 3:4 con pie a mano), en pequeño ─────────
+.profe {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 20px 24px;
+  align-items: center;
+  margin-top: 40px;
+  padding-top: 22px;
+  border-top: 2px solid $negro;
+  .hoja-h2 {
+    font-size: clamp(1.4rem, 5vw, 1.65rem);
+  }
+  p {
+    margin-top: 8px;
+    max-width: 56ch;
+  }
+  .cargo {
+    font-weight: 700;
+  }
+  @media (min-width: $bp-tablet) {
+    grid-template-columns: 168px 1fr;
+    gap: 32px;
+  }
+}
+.hueco {
+  position: relative;
+  margin: 0;
+  padding: 7px 7px 0;
+  background: #fff;
+  box-shadow:
+    0 8px 18px rgba(8, 26, 64, 0.3),
+    0 1px 3px rgba(8, 26, 64, 0.25);
+  transform: rotate(-2deg);
+  .chincheta {
+    left: 50%;
+    margin-left: -10px;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    object-position: 50% 20%;
+  }
+  figcaption {
+    padding: 6px 2px 9px;
+    color: #1a1a1a;
+    font-family: $f-mano;
+    font-size: 1.05rem;
+    line-height: 1.15;
+  }
+}
+
 // ───────── Fotos sueltas en el tablón, entre hojas ─────────
 .tablon-fotos {
   display: grid;
@@ -381,6 +506,12 @@ summary:focus-visible {
   margin-top: 18px;
   @media (min-width: $bp-escritorio) {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+// Con un número par de clases (cuatro, ahora que hay cinco disciplinas), dos columnas: sin una banda sola debajo.
+.otras.pares {
+  @media (min-width: $bp-escritorio) {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 .otra {

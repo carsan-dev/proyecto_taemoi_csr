@@ -19,6 +19,7 @@ export const ATAJOS_NO_ENCONTRADA: readonly { readonly texto: string; readonly r
   { texto: 'Kickboxing Light', ruta: '/kickboxing', icono: 'kickboxing' },
   { texto: 'Pilates Balance', ruta: '/pilates', icono: 'pilates' },
   { texto: 'Defensa personal femenina', ruta: '/defensa-personal-femenina', icono: 'defensa' },
+  { texto: 'Acondicionamiento físico', ruta: '/acondicionamiento-fisico', icono: 'acondicionamiento' },
   { texto: 'Eventos', ruta: '/eventos', icono: 'calendario' },
 ];
 

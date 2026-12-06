@@ -54,7 +54,7 @@ describe('EscaparateNoEncontradaComponent (404 de la web de Moiskimdo)', () => {
       );
     });
 
-    it('hoja de papel con «¿Qué buscabas?» y los ocho atajos', () => {
+    it('hoja de papel con «¿Qué buscabas?» y los nueve atajos', () => {
       const hoja = el().querySelector('app-escaparate-hoja')!;
       expect(hoja.classList).toContain('papel');
       expect(texto(hoja.querySelector('h2'))).toBe('¿Qué buscabas?');
@@ -67,6 +67,7 @@ describe('EscaparateNoEncontradaComponent (404 de la web de Moiskimdo)', () => {
         'Kickboxing Light',
         'Pilates Balance',
         'Defensa personal femenina',
+        'Acondicionamiento físico',
         'Eventos',
       ]);
       expect(atajos.map((a) => a.getAttribute('href'))).toEqual([
@@ -77,6 +78,7 @@ describe('EscaparateNoEncontradaComponent (404 de la web de Moiskimdo)', () => {
         '/kickboxing',
         '/pilates',
         '/defensa-personal-femenina',
+        '/acondicionamiento-fisico',
         '/eventos',
       ]);
       expect(el().querySelector('ul.atajos')!.getAttribute('aria-labelledby')).toBe(hoja.querySelector('h2')!.id);
