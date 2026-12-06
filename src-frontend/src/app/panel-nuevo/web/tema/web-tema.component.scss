@@ -169,9 +169,11 @@ h1 { margin: 0; font: var(--pn-titulo-pantalla); letter-spacing: var(--pn-titulo
 .esq .e-linea.corta { width: 34%; }
 .esq .e-fila { display: flex; gap: 4%; margin: 0 6%; background: none; }
 .esq .e-fila i { flex: 1; height: 120px; }
-@media (prefers-reduced-motion: no-preference) {
-  .esq i { animation: pulso 1.6s ease-in-out infinite; }
-  .esq .e-fila { animation: none; }
+// La referencia al @keyframes va fuera de @media: Angular no la renombra dentro y la animación no correría.
+.esq i { animation: pulso 1.6s ease-in-out infinite; }
+.esq .e-fila { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .esq i { animation: none; }
 }
 @keyframes pulso { 50% { opacity: 0.55; } }
 
