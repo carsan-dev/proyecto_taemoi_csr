@@ -11,8 +11,9 @@ const esperar = (ms = 60) => new Promise<void>((r) => setTimeout(r, ms));
 
 const RUTA = 'assets/media/escaparate/puerta/';
 
-/** Capas que pinta el recorrido: solo pueden llevar transform, opacity y (mientras dura) will-change. */
+/** Capas que pinta el recorrido: solo pueden llevar transform y opacity (y los tres planos, will-change). */
 const CAPAS_PINTADAS = ['.fachada', '.umbral', '.tatami', '.penumbra', '.destello', '.texto-a', '.texto-b', '.aviso'];
+const PLANOS = ['.fachada', '.umbral', '.tatami'];
 
 /** La transformación que escribe el componente: translate + una sola escala. */
 const TRANSFORMACION = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)$/;
@@ -360,7 +361,8 @@ describe('EscaparatePuertaComponent', () => {
     expect(capa(raiz, '.texto-b').style.transform).toBe('scale(1)');
     for (const selector of CAPAS_PINTADAS) {
       const lista = propiedades(capa(raiz, selector));
-      expect(lista.every((p) => p === 'transform' || p === 'opacity'))
+      const permitidas = PLANOS.includes(selector) ? ['transform', 'opacity', 'will-change'] : ['transform', 'opacity'];
+      expect(lista.every((p) => permitidas.includes(p)))
         .withContext(`${selector}: ${lista.join(', ')}`)
         .toBeTrue();
     }
@@ -379,7 +381,7 @@ describe('EscaparatePuertaComponent', () => {
     fixture.destroy();
   });
 
-  it('a mitad del recorrido la fachada se acerca relativa a su caja, con will-change, que se quita al llegar', async () => {
+  it('a mitad del recorrido la fachada se acerca relativa a su caja, con will-change, que se conserva al llegar', async () => {
     const { fixture, componente, raiz } = montarMedido();
     await conInterior(fixture, raiz);
     componente.pintar(0.5);
@@ -394,13 +396,59 @@ describe('EscaparatePuertaComponent', () => {
       expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('transform, opacity');
     }
 
-    // La inercia lleva lo pintado hasta el final; al asentarse en 1 ya no hace falta.
+    // La inercia lleva lo pintado hasta el final; al asentarse en 1 las capas siguen preparadas.
     const reloj = relojSimulado();
     componente.pintar(1);
     expect(capa(raiz, '.fachada').style.willChange).withContext('aún en camino').toBe('transform, opacity');
     expect(reloj.hastaAsentarse()).toBeLessThan(1000);
-    for (const selector of ['.fachada', '.umbral', '.tatami']) {
-      expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('');
+    for (const selector of PLANOS) {
+      expect(capa(raiz, selector).style.willChange).withContext(selector).toBe('transform, opacity');
+    }
+    fixture.destroy();
+  });
+
+  it('al asentarse en el final no suelta ninguna capa: el tatami quieto no pasa por un fotograma sin su foto', async () => {
+    const { fixture, componente, raiz } = montarMedido(412, 915);
+    await conInterior(fixture, raiz);
+    componente.pintar(0);
+    // Cada valor de will-change que tuvo un plano antes de cada escritura de su estilo (los fotogramas simulados corren
+    // seguidos, así que se lee el valor anterior de cada cambio y no el de cuando avisa el observador).
+    const escritos = new Map(PLANOS.map((s) => [s, [] as string[]]));
+    const leerWillChange = (estilo: string | null) => {
+      const el = document.createElement('div');
+      el.setAttribute('style', estilo ?? '');
+      return el.style.willChange;
+    };
+    const anotar = (cambios: MutationRecord[]) => {
+      for (const c of cambios) {
+        const s = PLANOS.find((p) => (c.target as HTMLElement).matches(p))!;
+        escritos.get(s)!.push(leerWillChange(c.oldValue));
+      }
+    };
+    const observador = new MutationObserver(anotar);
+    for (const s of PLANOS) {
+      observador.observe(capa(raiz, s), { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+    }
+    const reloj = relojSimulado();
+    // Baja hasta el final, se asienta, sigue quieto y vuelve a subir un poco: la capa nunca se suelta ni se rehace.
+    componente.pintar(0.6);
+    reloj.hastaAsentarse();
+    componente.pintar(1);
+    expect(reloj.hastaAsentarse()).withContext('se asienta en 1').toBeLessThan(1000);
+    expect(capa(raiz, '.tatami').style.opacity).toBe('1');
+    for (let i = 0; i < 30; i++) {
+      reloj.fotograma();
+    }
+    componente.pintar(0.9);
+    reloj.hastaAsentarse();
+    anotar(observador.takeRecords());
+    observador.disconnect();
+    for (const s of PLANOS) {
+      expect(escritos.get(s)!.length).withContext(`${s}: se ha pintado`).toBeGreaterThan(0);
+      expect(capa(raiz, s).style.willChange).withContext(s).toBe('transform, opacity');
+      expect(escritos.get(s)!.every((v) => v === 'transform, opacity'))
+        .withContext(`${s}: ${escritos.get(s)!.join(' → ')}`)
+        .toBeTrue();
     }
     fixture.destroy();
   });
