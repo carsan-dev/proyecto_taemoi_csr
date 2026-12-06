@@ -25,7 +25,15 @@ export const PROFESORES: readonly Profesor[] = [
   },
   { nombre: 'Rafael Castaño Conejo', cargo: 'Defensa personal femenina', danes: 4 },
   { nombre: 'Minerva Teodoro Sanz', cargo: 'Instructora de Pilates', danes: null },
-  { nombre: 'Moisés Sánchez Román', cargo: 'Preparador físico', danes: 3 },
+  {
+    nombre: 'Moisés Sánchez Román',
+    cargo: 'Preparador físico',
+    danes: 3,
+    foto: {
+      src: 'assets/media/profesor_moises_roman.webp',
+      alt: 'Moisés Sánchez Román, preparador físico, con dobok',
+    },
+  },
 ];
 
 /** Escalón entre los balanceos de los cinturones de una misma fila, en ms. */

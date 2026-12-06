@@ -48,12 +48,15 @@ describe('EscaparateEquipoComponent', () => {
     }
   });
 
-  it('usa la foto de Lola y el hueco «Retrato pendiente» en las demás', () => {
+  it('usa las fotos de Lola y Moisés Román y el hueco «Retrato pendiente» en las demás', () => {
     const foto = tarjetas()[1].querySelector('img');
     expect(foto?.getAttribute('src')).toBe('assets/media/profesora_podio.webp');
     expect(foto?.getAttribute('alt')).toBe(
       'Lola Román Ruíz, presidenta del club, con dobok, cinturón negro y medalla en el podio'
     );
-    expect(fixture.nativeElement.querySelectorAll('.huecos .retrato:not(img)').length).toBe(4);
+    const fotoMoises = tarjetas()[4].querySelector('img');
+    expect(fotoMoises?.getAttribute('src')).toBe('assets/media/profesor_moises_roman.webp');
+    expect(fotoMoises?.getAttribute('alt')).toBe('Moisés Sánchez Román, preparador físico, con dobok');
+    expect(fixture.nativeElement.querySelectorAll('.huecos .retrato:not(img)').length).toBe(3);
   });
 });
