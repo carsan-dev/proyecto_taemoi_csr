@@ -67,8 +67,9 @@ describe('Datos de las páginas de disciplina', () => {
   }
 
   it('Pilates lleva sus fotos reales y ninguna foto es de banco', () => {
-    expect(DISCIPLINAS.pilates.foto.src).toContain('pilates_clase_suelo');
+    expect(DISCIPLINAS.pilates.foto.src).toContain('pilates_suelo');
     expect(DISCIPLINAS.pilates.fotos.map((f) => f.src)).toEqual([
+      'assets/media/pilates_alumna_primer_plano.webp',
       'assets/media/pilates_alumna_toalla.webp',
       'assets/media/pilates_clase_guiada.webp',
     ]);

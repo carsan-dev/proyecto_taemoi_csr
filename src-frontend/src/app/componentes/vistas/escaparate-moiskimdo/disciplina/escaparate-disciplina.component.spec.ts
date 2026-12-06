@@ -177,7 +177,7 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(todos('.como article')[2].querySelectorAll('.claves li').length).toBe(2);
     });
 
-    it('fotos del tablón con medidas, carga diferida y sin pie; Pilates sin tira', () => {
+    it('fotos del tablón con medidas, carga diferida y sin pie; Pilates con sus tres fotos', () => {
       crear('defensa');
       const fotos = todos('.tablon-fotos img') as HTMLImageElement[];
       expect(fotos.length).toBe(3);
@@ -185,7 +185,7 @@ describe('EscaparateDisciplinaComponent', () => {
       expect(el().querySelector('.tablon-fotos figcaption')).toBeNull();
       TestBed.resetTestingModule();
       crear('pilates');
-      expect(el().querySelector('.tablon-fotos')).toBeNull();
+      expect((todos('.tablon-fotos img') as HTMLImageElement[]).length).toBe(3);
     });
 
     it('preguntas frecuentes visibles: las de la disciplina, en acordeón nativo cerrado que se abre', () => {

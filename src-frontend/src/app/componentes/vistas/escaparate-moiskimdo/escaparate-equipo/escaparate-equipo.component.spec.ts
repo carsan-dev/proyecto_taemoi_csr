@@ -50,9 +50,9 @@ describe('EscaparateEquipoComponent', () => {
 
   it('usa la foto de cada profesor en su tarjeta, sin huecos «Retrato pendiente»', () => {
     const fotoFajardo = tarjetas()[0].querySelector('img');
-    expect(fotoFajardo?.getAttribute('src')).toBe('assets/media/profesor_moises_fajardo.webp');
+    expect(fotoFajardo?.getAttribute('src')).toBe('assets/media/profesor_moises_fajardo_puno.webp');
     expect(fotoFajardo?.getAttribute('alt')).toBe(
-      'Moisés Sánchez Fajardo, director de la escuela, en el podio de una competición'
+      'Moisés Sánchez Fajardo, director de la escuela, durante una exhibición de taekwondo'
     );
     const fotoRafael = tarjetas()[2].querySelector('img');
     expect(fotoRafael?.getAttribute('src')).toBe('assets/media/profesor_rafael_castano.webp');

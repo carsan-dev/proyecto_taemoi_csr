@@ -18,8 +18,8 @@ export const PROFESORES: readonly Profesor[] = [
     cargo: 'Director',
     danes: 6,
     foto: {
-      src: 'assets/media/profesor_moises_fajardo.webp',
-      alt: 'Moisés Sánchez Fajardo, director de la escuela, en el podio de una competición',
+      src: 'assets/media/profesor_moises_fajardo_puno.webp',
+      alt: 'Moisés Sánchez Fajardo, director de la escuela, durante una exhibición de taekwondo',
     },
   },
   {
