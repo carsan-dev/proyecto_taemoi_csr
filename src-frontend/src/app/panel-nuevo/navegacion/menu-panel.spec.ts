@@ -346,3 +346,38 @@ describe('menu-panel: Web · Contenido (W12d)', () => {
     expect(seccionActiva('/web-contenido')).toBe('escuela');
   });
 });
+
+describe('menu-panel: Alumnos › Clases gratis', () => {
+  const alumnos = (contexto: ContextoMenu) => menuVisible(contexto).find((s) => s.id === 'alumnos')?.entradas.map((e) => e.ruta) ?? [];
+  // Los roles de `GET /api/auth/roles` (ROLE_*): PROPIETARIO → ROLE_ADMIN y ADMINISTRADOR → ROLE_MANAGER (RolMembresia).
+  const propietario: ContextoMenu = { propietario: true, gestion: true, profesor: false, misGrupos: false, plataforma: false };
+  const administrador: ContextoMenu = { propietario: false, gestion: true, profesor: false, misGrupos: false, plataforma: false };
+
+  it('va justo debajo de Preinscripciones, con su ruta y el icono del escudo', () => {
+    const entradas = MENU_PANEL.find((s) => s.id === 'alumnos')!.entradas;
+    const i = entradas.findIndex((e) => e.ruta === '/preinscripciones');
+    expect(entradas[i + 1]).toEqual(
+      jasmine.objectContaining({ etiqueta: 'Clases gratis', ruta: '/clases-gratis', icono: 'bi-shield-check', condicion: 'claseGratis' })
+    );
+    expect(seccionActiva('/clases-gratis')).toBe('alumnos');
+  });
+
+  it('la ven el propietario y el administrador en la escuela cuya web ofrece la clase gratis (Moiskimdo, legado)', () => {
+    expect(alumnos({ ...propietario, legado: true })).toContain('/clases-gratis');
+    expect(alumnos({ ...administrador, legado: true })).toContain('/clases-gratis');
+  });
+
+  it('no la ven en una escuela de la web por plantilla, ni sin catálogo (falla cerrado)', () => {
+    expect(alumnos({ ...propietario, legado: false })).not.toContain('/clases-gratis');
+    expect(alumnos({ ...propietario })).not.toContain('/clases-gratis');
+  });
+
+  it('no la ven el responsable de sede, el profesor ni el solo-profesor', () => {
+    const responsable: ContextoMenu = { propietario: false, profesor: false, misGrupos: false, plataforma: false, panelSede: true, legado: true };
+    expect(alumnos(responsable)).not.toContain('/clases-gratis');
+    expect(rutasDeGestion(responsable)).not.toContain('/clases-gratis');
+    const profesor: ContextoMenu = { propietario: false, profesor: true, misGrupos: true, plataforma: false, legado: true };
+    expect(rutasDeGestion(profesor)).not.toContain('/clases-gratis');
+    expect(rutasDeGestion({ ...profesor, soloProfesor: true })).not.toContain('/clases-gratis');
+  });
+});
