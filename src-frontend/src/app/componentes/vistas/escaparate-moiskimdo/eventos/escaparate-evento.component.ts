@@ -8,7 +8,7 @@ import Swal from 'sweetalert2';
 import { EventoFotosApiService, FotoEventoApi } from '../../../../panel-nuevo/eventos/evento-fotos-api.service';
 import { EndpointsService } from '../../../../servicios/endpoints/endpoints.service';
 import { SeoService } from '../../../../servicios/generales/seo.service';
-import { urlFotoConAncho } from '../../eventos/evento-detalle/evento-fotos-url';
+import { urlFotoConAncho } from './evento-fotos-url';
 import { EnlaceCierre } from '../interior/escaparate-cierre.component';
 import { EscaparateHojaComponent } from '../interior/escaparate-hoja.component';
 import { EscaparateInteriorComponent } from '../interior/escaparate-interior.component';
