@@ -74,7 +74,7 @@ describe('EscaparateMoiskimdoComponent', () => {
       'Pasa al tatami.',
       '¡Anímate a probar!',
       'Conoce a quienes te van a enseñar',
-      '4,9 en Google · 50 reseñas',
+      '4,9 en Google · 56 reseñas',
       'Sin permanencia y sin compromiso.',
       'Prefiero WhatsApp',
     ]) {
