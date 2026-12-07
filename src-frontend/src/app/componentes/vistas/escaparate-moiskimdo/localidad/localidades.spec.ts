@@ -249,15 +249,15 @@ describe('SEO de las páginas de localidad', () => {
     }
   });
 
-  it('la FAQ de la home sobre las clases incluye acondicionamiento fisico', () => {
+  it('la FAQ de la home sobre las clases incluye acondicionamiento físico', () => {
     const esquemas = seo['getRouteSchemas']('/inicio') as Esquema[];
     const faq = esquemas.find((e) => e['@type'] === 'FAQPage') as {
       mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }>;
     };
-    const clases = faq.mainEntity.find((q) => q.name.startsWith('Que clases'))!;
+    const clases = faq.mainEntity.find((q) => q.name.startsWith('¿Qué clases'))!;
     expect(clases.acceptedAnswer.text).toBe(
       'Ofrecemos clases de taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento ' +
-        'fisico para ninos, jovenes y adultos de todos los niveles.'
+        'físico para niños, jóvenes y adultos de todos los niveles.'
     );
   });
 
