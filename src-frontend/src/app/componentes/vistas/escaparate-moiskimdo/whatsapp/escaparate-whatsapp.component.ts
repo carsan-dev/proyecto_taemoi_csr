@@ -1,9 +1,11 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
   NgZone,
+  PLATFORM_ID,
   computed,
   inject,
   input,
@@ -126,6 +128,10 @@ export class EscaparateWhatsappComponent {
       )
       .subscribe((e) => this.ruta.set(rutaSinParametros(e.urlAfterRedirects)));
 
+    // En el servidor (prerender) no hay foco ni scroll que vigilar, ni `document` global.
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+      return;
+    }
     // Fuera de la zona: solo se vuelve a ella cuando cambia si el foco queda tapado.
     const alEnfocar = () => this.revisarFoco();
     const alMover = () => {

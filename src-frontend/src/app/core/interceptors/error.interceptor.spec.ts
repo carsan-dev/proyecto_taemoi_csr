@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import Swal from 'sweetalert2';
@@ -72,5 +72,36 @@ describe('Errores de informes parciales', () => {
       confirmButtonText: 'Aceptar',
       customClass: { popup: 'swal-error-http' },
     } as never);
+  });
+});
+
+describe('errorInterceptor sin ErrorEvent (servidor del prerender)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]),
+      provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()] });
+    spyOn(Swal, 'fire');
+  });
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('en el navegador, un ErrorEvent de red sigue siendo «Error de Conexión»', () => {
+    spyOn(console, 'error');
+    TestBed.inject(HttpClient).get('/red').subscribe({ error: () => {} });
+    TestBed.inject(HttpTestingController).expectOne('/red').error(new ErrorEvent('error', { message: 'sin red' }));
+    expect(Swal.fire).toHaveBeenCalledWith(jasmine.objectContaining({ title: 'Error de Conexión' }));
+  });
+
+  it('si ErrorEvent no existe (Node), trata el fallo por su código sin romper', () => {
+    const global = globalThis as unknown as Record<string, unknown>;
+    const original = global['ErrorEvent'];
+    delete global['ErrorEvent'];
+    try {
+      const error = jasmine.createSpy('error');
+      TestBed.inject(HttpClient).get('/otra').subscribe({ error });
+      TestBed.inject(HttpTestingController).expectOne('/otra').flush({}, { status: 500, statusText: 'Error' });
+      expect(error).toHaveBeenCalledWith(jasmine.any(HttpErrorResponse));
+      expect(Swal.fire).toHaveBeenCalledWith(jasmine.objectContaining({ title: 'Error del Servidor' }));
+    } finally {
+      global['ErrorEvent'] = original;
+    }
   });
 });

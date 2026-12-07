@@ -32,7 +32,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       let errorTitle = 'Error';
 
       // Handle different error types
-      if (error.error instanceof ErrorEvent) {
+      // ErrorEvent no existe en Node (prerender en el servidor).
+      if (typeof ErrorEvent !== 'undefined' && error.error instanceof ErrorEvent) {
         // Client-side or network error
         errorMessage = 'Error de conexión. Por favor, verifica tu conexión a internet.';
         errorTitle = 'Error de Conexión';
