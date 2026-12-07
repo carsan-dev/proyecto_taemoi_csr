@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { RUTAS_PRERENDER } from './colocar-prerender.mjs';
+
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 const APP = join(SCRIPTS, '..', 'src', 'app');
 const NGINX = join(SCRIPTS, '..', '..', 'nginx');
@@ -133,11 +135,14 @@ const RUTAS_ANGULAR = rutasDe(join(APP, 'app.routes.ts'));
 /** URL de ejemplo de una ruta de Angular: cada `:parametro`, un valor real cualquiera. */
 const urlDe = (ruta) => `/${ruta.split('/').map((s) => (s.startsWith(':') ? '5' : s)).join('/')}`;
 
-/** El map `$uri $spa_conocida` de una conf, con la semántica de nginx: cadenas exactas primero, luego regex en orden. */
-function mapaSpa(conf) {
+/**
+ * Un map de una conf (`map <fuente> <variable> { … }`), con la semántica de nginx: cadenas exactas primero, luego regex
+ * en orden. Los valores entre comillas se devuelven sin ellas.
+ */
+function mapa(conf, cabecera) {
   const texto = readFileSync(join(NGINX, conf), 'utf8');
-  const m = /map \$uri \$spa_conocida \{([^}]*)\}/.exec(texto);
-  assert.ok(m, `${conf}: map $uri $spa_conocida`);
+  const m = new RegExp(`${cabecera.replace(/\$/g, '\\$')} \\{([^}]*)\\}`).exec(texto);
+  assert.ok(m, `${conf}: ${cabecera}`);
   let porDefecto = null;
   const exactas = new Map();
   const regex = [];
@@ -146,9 +151,10 @@ function mapaSpa(conf) {
     if (!limpia || limpia.startsWith('#')) {
       continue;
     }
-    const e = /^(\S+)\s+(\S+);$/.exec(limpia);
+    const e = /^(\S+)\s+("[^"]*"|\S+);$/.exec(limpia);
     assert.ok(e, `${conf}: entrada del map ilegible: ${limpia}`);
-    const [, clave, valor] = e;
+    const clave = e[1];
+    const valor = e[2].replace(/^"(.*)"$/, '$1');
     if (clave === 'default') {
       porDefecto = valor;
     } else if (clave.startsWith('~*')) {
@@ -168,6 +174,25 @@ function mapaSpa(conf) {
   };
   return { texto, porDefecto, entradas: [...exactas.values(), ...regex], evaluar };
 }
+
+const mapaSpa = (conf) => mapa(conf, 'map $uri $spa_conocida');
+const mapaRobots = (conf) => mapa(conf, 'map $request_uri $robots_privado');
+
+/**
+ * Las rutas públicas de moiskimdo.es (sin noindex): las 15 prerenderizadas, la ficha de un evento, la preinscripción y
+ * las redirecciones de Angular hacia públicas. Todas las demás de Angular son privadas (sesión o enlace con token).
+ */
+const RUTAS_PUBLICAS = [
+  ...RUTAS_PRERENDER,
+  'eventos/:eventoId',
+  'preinscripcion',
+  'inicio',
+  'eltaekwondo',
+  'defensapersonalfemenina',
+];
+
+/** Las de la web por plantilla: públicas en los hosts de escuela, que también reciben X-Robots-Tag por el mismo map. */
+const RUTAS_PLANTILLA = rutasDe(join(APP, 'web-plantilla', 'web-plantilla.routes.ts'), 'WEB_PLANTILLA_ROUTES');
 
 test('la extracción ve las rutas de primer nivel, las hijas de userpage y las perezosas, sin las de la plantilla', () => {
   for (const ruta of [
@@ -260,9 +285,50 @@ for (const conf of CONFS) {
   });
 }
 
+test('las rutas públicas existen en Angular (la lista no se queda vieja)', () => {
+  assert.deepEqual(RUTAS_PUBLICAS.filter((ruta) => !RUTAS_ANGULAR.includes(ruta)), []);
+  for (const ruta of ['sedes/:slug', 'legales', 'eventos/:id']) {
+    assert.ok(RUTAS_PLANTILLA.includes(ruta), `falta «${ruta}» de la web por plantilla en ${JSON.stringify(RUTAS_PLANTILLA)}`);
+  }
+});
+
+for (const conf of CONFS) {
+  test(`${conf}: cada ruta privada de Angular lleva X-Robots-Tag noindex (map $robots_privado)`, () => {
+    const { evaluar } = mapaRobots(conf);
+    const sinNoindex = [];
+    for (const ruta of RUTAS_ANGULAR.filter((r) => !RUTAS_PUBLICAS.includes(r))) {
+      for (const url of [urlDe(ruta), `${urlDe(ruta)}/`, `${urlDe(ruta)}?x=1`]) {
+        if (!/noindex/.test(evaluar(url).valor)) {
+          sinNoindex.push(url);
+        }
+      }
+    }
+    assert.deepEqual(sinNoindex, [], 'rutas privadas que se podrían indexar');
+  });
+
+  test(`${conf}: ni las públicas de moiskimdo.es ni las de la web por plantilla llevan noindex`, () => {
+    const { evaluar } = mapaRobots(conf);
+    const urls = [
+      ...RUTAS_PUBLICAS.map(urlDe),
+      ...RUTAS_PLANTILLA.map(urlDe),
+      '/eventos/5?x=1',
+      '/llms.txt',
+      '/robots.txt',
+      '/sitemap.xml',
+    ];
+    assert.deepEqual(
+      urls.filter((url) => evaluar(url).valor !== ''),
+      [],
+      'públicas con noindex'
+    );
+  });
+}
+
 test('las dos confs llevan el mismo map', () => {
-  const [a, b] = CONFS.map((conf) => mapaSpa(conf).entradas.map((e) => `${e.clave} ${e.valor}`));
-  assert.deepEqual(a, b);
+  for (const leer of [mapaSpa, mapaRobots]) {
+    const [a, b] = CONFS.map((conf) => leer(conf).entradas.map((e) => `${e.clave} ${e.valor}`));
+    assert.deepEqual(a, b);
+  }
 });
 
 test('los hosts de la web por plantilla no usan el map', () => {
