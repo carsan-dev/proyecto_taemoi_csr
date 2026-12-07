@@ -1,4 +1,5 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { Inject, Injectable, OnDestroy, Optional, PLATFORM_ID } from '@angular/core';
 import {
   NavigationCancel,
   NavigationEnd,
@@ -33,11 +34,13 @@ export class RouteScrollCoordinator implements OnDestroy {
 
   constructor(
     private readonly router: Router,
-    private readonly pageScroll: PageScrollService
+    private readonly pageScroll: PageScrollService,
+    @Optional() @Inject(PLATFORM_ID) private readonly platformId: Object | null = null
   ) {}
 
+  /** Only in the browser: on the server (prerender) there is no history or window to scroll. */
   start(): void {
-    if (this.subscription) {
+    if (this.subscription || !isPlatformBrowser(this.platformId ?? 'browser')) {
       return;
     }
 

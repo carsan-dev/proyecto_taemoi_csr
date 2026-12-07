@@ -182,6 +182,7 @@
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-intro/escaparate-intro.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-puerta/escaparate-puerta.animacion.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-puerta/escaparate-puerta.component.spec.ts",
+    "src/app/componentes/vistas/escaparate-moiskimdo/interior/escaparate-hoja.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-cabecera/escaparate-cabecera.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/escaparate-pie/escaparate-pie.component.spec.ts",
     "src/app/componentes/vistas/escaparate-moiskimdo/horarios/turnos-horario.spec.ts",

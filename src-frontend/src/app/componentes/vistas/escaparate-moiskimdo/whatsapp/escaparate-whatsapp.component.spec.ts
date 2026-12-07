@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -152,5 +152,36 @@ describe('EscaparateWhatsappComponent (botón flotante de WhatsApp del escritori
     expect(saludar).toHaveBeenCalledTimes(1);
     enlace().dispatchEvent(new FocusEvent('focus'));
     expect(saludar).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('EscaparateWhatsappComponent · plataforma', () => {
+  const escuchas = () => {
+    const enDocumento = spyOn(document, 'addEventListener').and.callThrough();
+    const enVentana = spyOn(globalThis, 'addEventListener').and.callThrough();
+    return {
+      foco: () => enDocumento.calls.allArgs().some(([tipo]) => tipo === 'focusin'),
+      scroll: () => enVentana.calls.allArgs().some(([tipo]) => tipo === 'scroll'),
+    };
+  };
+
+  it('en el navegador escucha el foco del documento y el scroll de la ventana', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'browser' }] });
+    const espias = escuchas();
+    const fixture = TestBed.createComponent(EscaparateWhatsappComponent);
+    expect(espias.foco()).toBeTrue();
+    expect(espias.scroll()).toBeTrue();
+    fixture.destroy();
+  });
+
+  it('en el servidor (prerender) se crea sin tocar document ni window', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: PLATFORM_ID, useValue: 'server' }] });
+    const espias = escuchas();
+    const quitar = spyOn(document, 'removeEventListener').and.callThrough();
+    const fixture = TestBed.createComponent(EscaparateWhatsappComponent);
+    expect(espias.foco()).toBeFalse();
+    expect(espias.scroll()).toBeFalse();
+    fixture.destroy();
+    expect(quitar.calls.allArgs().some(([tipo]) => tipo === 'focusin')).toBeFalse();
   });
 });
