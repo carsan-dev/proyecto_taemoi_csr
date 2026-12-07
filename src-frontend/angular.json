@@ -41,6 +41,7 @@
               "src/apple-touch-icon.png",
               "src/robots.txt",
               "src/sitemap.xml",
+              "src/llms.txt",
               "src/assets",
               {
                 "glob": "pdf.worker.min.mjs",
@@ -199,6 +200,7 @@
               "src/apple-touch-icon.png",
               "src/robots.txt",
               "src/sitemap.xml",
+              "src/llms.txt",
               "src/assets",
               {
                 "glob": "pdf.worker.min.mjs",
