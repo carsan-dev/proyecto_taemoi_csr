@@ -202,6 +202,9 @@ jobs:
           CHROME_BIN: ${{ github.workspace }}/src-frontend/chrome-no-sandbox
         run: npm test -- --watch=false --browsers=ChromeHeadlessStable
 
+      - name: Run frontend script tests
+        run: npm run test:scripts
+
       - name: Build frontend for production
         run: npm run build:production
 

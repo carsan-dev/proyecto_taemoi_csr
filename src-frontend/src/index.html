@@ -24,17 +24,33 @@
        data.sinMarcoGlobal en app.routes.ts, menos el comodín); el panel, el acceso y el área de usuarios no casan y
        quedan como siempre. La web por plantilla usa index-plantilla.html. El azul deja de aplicarse solo en cuanto se
        pinta cualquier página: main#content ya tiene algo más que el router-outlet (la web trae su propio azul). Sin
-       soporte de :has la regla no vale y todo queda como antes. -->
+       soporte de :has la regla no vale y todo queda como antes.
+       La home llega prerenderizada (app.routes.server.ts): en la primera visita de la sesión, si va a salir la
+       introducción (mismas condiciones que EscaparateIntroComponent: sin su marca en sessionStorage, sin ancla y sin
+       ahorro de datos), la clase escaparate-intro-pendiente la tapa de azul hasta que la introducción arranca y la quita,
+       como antes del prerender (decisión d573). -->
   <script>
     (function () {
       var ruta = location.pathname.replace(/\/+$/, '');
       if (/^(\/(aljarafe|sevilla|taekwondo|kickboxing|pilates|defensa-personal-femenina|acondicionamiento-fisico|horarios|eventos|eventos\/[^/]+|contacto|politica-privacidad|politica-cookies|aviso-legal|tarifas|preinscripcion))?$/.test(ruta)) {
         document.documentElement.classList.add('escaparate-carga');
-        // Red de seguridad: si el escaparate no llega a montarse (sesión iniciada que es redirigida al panel), la clase
-        // se quita sola al terminar de cargar la página, para que no quede en el panel toda la sesión.
+        if (ruta === '') {
+          var vista = false;
+          try {
+            vista = sessionStorage.getItem('moiskimdo.escaparate.intro-vista') === '1';
+          } catch (e) {
+            // Sin almacenamiento la introducción sale igual.
+          }
+          var ahorro = !!(navigator.connection && navigator.connection.saveData);
+          if (!vista && !location.hash && !ahorro) {
+            document.documentElement.classList.add('escaparate-intro-pendiente');
+          }
+        }
+        // Red de seguridad: si el escaparate no llega a montarse (sesión iniciada que es redirigida al panel), las clases
+        // se quitan solas al terminar de cargar la página, para que no queden en el panel toda la sesión.
         window.addEventListener('load', function () {
           setTimeout(function () {
-            document.documentElement.classList.remove('escaparate-carga');
+            document.documentElement.classList.remove('escaparate-carga', 'escaparate-intro-pendiente');
           }, 5000);
         });
       }
@@ -44,6 +60,15 @@
     html.escaparate-carga:not(:has(#content > :not(router-outlet))),
     html.escaparate-carga:not(:has(#content > :not(router-outlet))) body {
       background: #1f5fbf;
+    }
+
+    html.escaparate-intro-pendiente,
+    html.escaparate-intro-pendiente body {
+      background: #1f5fbf;
+    }
+
+    html.escaparate-intro-pendiente app-root {
+      visibility: hidden;
     }
   </style>
   <meta name="description"

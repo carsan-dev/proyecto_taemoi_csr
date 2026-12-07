@@ -1,11 +1,11 @@
-import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationEnd, NavigationError, Router, Routes } from '@angular/router';
 import { Subject, catchError, filter, from, map, of, skip, switchMap, take } from 'rxjs';
 import { FooterComponent } from '../footer/footer.component';
 import { HeaderComponent } from '../header/header.component';
 import { BotonscrollComponent } from '../../../generales/botonscroll/botonscroll.component';
-import { CommonModule, DOCUMENT, Location } from '@angular/common';
+import { CommonModule, DOCUMENT, Location, isPlatformBrowser } from '@angular/common';
 import { borrarCookiesGa, cargarScriptGtag, urlSinToken } from '../../../../utils/analitica.util';
 import { casaConHijaDeclarada, resolverPortalContexto, routes } from '../../../../app.routes';
 import { PermisosSesionService } from '../../../../servicios/authentication/permisos-sesion.service';
@@ -119,6 +119,11 @@ export class SkeletonComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly avisoCookiesService = inject(AvisoCookiesService);
   private readonly document = inject(DOCUMENT);
+  /**
+   * En el prerender del build (servidor) no hay almacenamiento ni consentimiento: ni aviso de cookies en el HTML ni
+   * analítica. El navegador lo decide al arrancar, como siempre.
+   */
+  private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID));
   private analiticaActiva = false;
   private ultimaPagina: string | null = null;
   private readonly injector = inject(Injector);
@@ -219,8 +224,8 @@ export class SkeletonComponent implements OnInit {
       )
       .subscribe((e) => {
         this.alCambiarDeRuta(e.urlAfterRedirects);
-        if (this.conMetaPlantilla) {
-          return; // host de la web por plantilla: sin GA4 en ninguna ruta, ni `set` ni page_view
+        if (this.conMetaPlantilla || !this.navegador) {
+          return; // host de la web por plantilla o prerender: sin GA4 en ninguna ruta, ni `set` ni page_view
         }
         const pagina = urlSinToken(`${globalThis.location?.origin ?? ''}${e.urlAfterRedirects}`);
         this.fijarPagina(pagina);
@@ -249,8 +254,10 @@ export class SkeletonComponent implements OnInit {
     if (this.rutaPanel()) {
       this.evaluarSesionPanel();
     }
-    if (this.conMetaPlantilla) {
-      return; // host de la web por plantilla: ni aviso ni GA4, y la decisión guardada no se aplica en ninguna ruta
+    if (this.conMetaPlantilla || !this.navegador) {
+      // Host de la web por plantilla: ni aviso ni GA4, y la decisión guardada no se aplica en ninguna ruta. Prerender
+      // (servidor): tampoco; el navegador lee la decisión y pinta el aviso al arrancar.
+      return;
     }
     // La decisión guardada se vuelve a aplicar igual que al pulsar el botón (volver a guardarla no cambia nada).
     const stored = this.getStored();

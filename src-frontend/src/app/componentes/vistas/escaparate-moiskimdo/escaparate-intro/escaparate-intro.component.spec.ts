@@ -1,7 +1,9 @@
+import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 
 import {
   CLAVE_INTRO_VISTA,
+  CLASE_INTRO_PENDIENTE,
   DURACION_INTRO_MS,
   DURACION_INTRO_REDUCIDA_MS,
   DURACION_SALTO_MS,
@@ -298,4 +300,47 @@ describe('EscaparateIntroComponent', () => {
     fixture.destroy();
     expect(quitar).toHaveBeenCalledWith('pointerdown', jasmine.any(Function), jasmine.anything());
   }));
+
+  /**
+   * Home prerenderizada (decisión d573): el script de index.html tapa de azul la primera visita con
+   * `html.escaparate-intro-pendiente` hasta que la introducción arranca. Ella quita la clase al montarse.
+   */
+  describe('el azul de la home prerenderizada (clase del index.html)', () => {
+    const html = document.documentElement;
+
+    afterEach(() => html.classList.remove(CLASE_INTRO_PENDIENTE));
+
+    it('la clase es la que pone el script de index.html', () => {
+      expect(CLASE_INTRO_PENDIENTE).toBe('escaparate-intro-pendiente');
+    });
+
+    it('navegador, primera visita: la quita al montarse y la capa de la intro ya está pintada', fakeAsync(() => {
+      html.classList.add(CLASE_INTRO_PENDIENTE);
+      const { fixture, raiz } = montar();
+      expect(html.classList).not.toContain(CLASE_INTRO_PENDIENTE);
+      expect(capa(raiz)).not.toBeNull();
+      fixture.destroy();
+    }));
+
+    it('navegador, sin intro (segunda visita): la quita igual, para que se vea la home', fakeAsync(() => {
+      sessionStorage.setItem(CLAVE_INTRO_VISTA, '1');
+      html.classList.add(CLASE_INTRO_PENDIENTE);
+      const { raiz } = montar();
+      expect(html.classList).not.toContain(CLASE_INTRO_PENDIENTE);
+      expect(capa(raiz)).toBeNull();
+    }));
+
+    it('servidor (prerender): ni capa ni toca el documento', fakeAsync(() => {
+      html.classList.add(CLASE_INTRO_PENDIENTE);
+      TestBed.configureTestingModule({
+        imports: [EscaparateIntroComponent],
+        providers: [{ provide: PLATFORM_ID, useValue: 'server' }],
+      });
+      const fixture = TestBed.createComponent(EscaparateIntroComponent);
+      fixture.detectChanges();
+      expect(capa(fixture.nativeElement)).toBeNull();
+      expect(html.classList).toContain(CLASE_INTRO_PENDIENTE);
+      expect(sessionStorage.getItem(CLAVE_INTRO_VISTA)).withContext('no la marca como vista').toBeNull();
+    }));
+  });
 });
