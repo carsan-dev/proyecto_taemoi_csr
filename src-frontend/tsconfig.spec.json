@@ -244,6 +244,7 @@
     "src/app/app.routes.web-plantilla.spec.ts",
     "src/app/componentes/vistas/layout/skeleton/skeleton.web-plantilla.spec.ts",
     "src/app/servicios/generales/seo.service.web-plantilla.spec.ts",
+    "src/app/servicios/generales/seo.service.servidor.spec.ts",
     "src/app/web-plantilla/datos/web-publica.service.spec.ts",
     "src/app/web-plantilla/comun/seo-escuela.service.spec.ts",
     "src/app/web-plantilla/comun/pagina-web.spec.ts",

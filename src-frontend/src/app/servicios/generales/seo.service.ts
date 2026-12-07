@@ -254,10 +254,6 @@ export class SeoService {
   }
 
   private setCanonical(url: string): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     let link = this.document.querySelector(
       "link[rel='canonical']",
     ) as HTMLLinkElement | null;
@@ -270,10 +266,6 @@ export class SeoService {
   }
 
   private setHreflang(url: string): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     this.setOrCreateLink('alternate', 'es-ES', url);
     this.setOrCreateLink('alternate', 'x-default', url);
   }
@@ -316,10 +308,6 @@ export class SeoService {
   }
 
   private setBreadcrumbSchema(breadcrumbs: BreadcrumbItem[]): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     this.removeSchemaBySelector('script[data-breadcrumb]');
 
     const schema: JsonLdSchema = {
@@ -650,10 +638,6 @@ export class SeoService {
   }
 
   private setRouteSchemas(schemas: JsonLdSchema[]): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     this.removeSchemasBySelector('script[data-route-schema]');
 
     schemas.forEach((schema, index) => {
@@ -666,10 +650,6 @@ export class SeoService {
   }
 
   private removeSchemaBySelector(selector: string): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     const script = this.document.querySelector(selector);
     if (script) {
       script.remove();
@@ -677,10 +657,6 @@ export class SeoService {
   }
 
   private removeSchemasBySelector(selector: string): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-
     this.document
       .querySelectorAll(selector)
       .forEach((element) => element.remove());
