@@ -12,10 +12,14 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * @param quien    para quién es la clase
  * @param edad     edad del hijo o hija (3-17), solo con {@link Quien#PEQUE}; opcional
  * @param clase    clase que interesa
+ * @param participante          nombre del hijo o hija (obligatorio con {@link Quien#PEQUE}, hasta 50); con
+ *                              {@link Quien#YO} se ignora
+ * @param aceptaResponsabilidad casilla de asunción de responsabilidad: tiene que llegar a {@code true}
+ * @param versionTexto          versión del texto de responsabilidad aceptado: tiene que ser la vigente
  * @param web      campo trampa: lo rellenan los bots, nunca una persona
  */
 public record SolicitudClasePruebaRequest(String nombre, String contacto, Quien quien, Integer edad, Clase clase,
-		String web) {
+		String participante, Boolean aceptaResponsabilidad, Integer versionTexto, String web) {
 
 	public enum Quien {
 		YO("yo"),

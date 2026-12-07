@@ -40,7 +40,7 @@ export class EscaparateLegalComponent {
 
   readonly textos = TEXTOS_LEGALES;
   readonly texto: TextoLegal = TEXTOS_LEGALES.find((t) => t.clave === this.clave) ?? TEXTOS_LEGALES[0];
-  readonly actualizada = ULTIMA_ACTUALIZACION;
+  readonly actualizada = ULTIMA_ACTUALIZACION[this.texto.clave];
   readonly idTitulo = ID_TITULO_LEGAL;
 
   /**

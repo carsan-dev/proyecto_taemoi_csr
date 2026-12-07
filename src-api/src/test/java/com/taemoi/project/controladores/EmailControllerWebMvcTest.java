@@ -38,6 +38,7 @@ import com.taemoi.project.config.SecurityConfiguration;
 import com.taemoi.project.controllers.EmailController;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
+import com.taemoi.project.services.AceptacionClasePruebaService;
 import com.taemoi.project.services.AuditoriaPayloadSanitizer;
 import com.taemoi.project.services.AuditoriaService;
 import com.taemoi.project.services.EmailService;
@@ -102,6 +103,10 @@ class EmailControllerWebMvcTest {
 
 	@MockitoBean
 	private MarcaEscuelaService marcaEscuela;
+
+	/** Lo usa solo la solicitud de clase de prueba (mismo controlador); el contacto no guarda nada. */
+	@MockitoBean
+	private AceptacionClasePruebaService aceptaciones;
 
 	@BeforeEach
 	void buzonDeLaEscuela() {

@@ -42,8 +42,9 @@ describe('EscaparateLegalComponent (textos legales)', () => {
         expect(el().querySelector('.cabeza')!.classList).toContain('titulo-medio');
         expect(texto(el().querySelector('.entrada'))).toBe(t.entrada);
         const fecha = el().querySelector('app-escaparate-hoja .actualizada')!;
-        expect(texto(fecha)).toBe('Última actualización: 03/02/2026');
-        expect(fecha.querySelector('time')!.getAttribute('datetime')).toBe('2026-02-03');
+        const esperada = t.clave === 'privacidad' ? { texto: '07/12/2026', fecha: '2026-12-07' } : { texto: '03/02/2026', fecha: '2026-02-03' };
+        expect(texto(fecha)).toBe('Última actualización: ' + esperada.texto);
+        expect(fecha.querySelector('time')!.getAttribute('datetime')).toBe(esperada.fecha);
       });
 
       it('chips a las tres páginas, con aria-current solo en la actual', () => {
@@ -151,6 +152,19 @@ describe('EscaparateLegalComponent (textos legales)', () => {
       expect(aepd.target).toBe('_blank');
       expect(aepd.rel).toBe('noopener noreferrer');
       expect(el().querySelector('.legal-texto button')).withContext('«Configurar cookies» solo en la de cookies').toBeNull();
+    });
+
+    it('privacidad: la clase de prueba dice qué se guarda, para qué y cuánto tiempo', async () => {
+      await abrir('/politica-privacidad');
+      const seccion = el().querySelector('#pr-clase-prueba')!;
+      expect(texto(seccion)).toBe('10. Clase de prueba');
+      const cuerpo = texto(el().querySelector('.legal-texto article'));
+      expect(cuerpo).toContain('Si pides una clase de prueba gratis desde esta web, guardamos:');
+      expect(cuerpo).toContain('El nombre y la edad de tu hijo o hija, si la pides para él o ella.');
+      expect(cuerpo).toContain(
+        'La fecha y la hora en que aceptaste la asunción de responsabilidad, y la versión del texto que aceptaste.'
+      );
+      expect(cuerpo).toContain('Los guardamos durante 5 años como prueba de esa aceptación. Pasado ese plazo, se borran solos.');
     });
 
     it('cookies: tabla con sus dos cookies (etiquetas para el móvil) y los cuatro navegadores', async () => {

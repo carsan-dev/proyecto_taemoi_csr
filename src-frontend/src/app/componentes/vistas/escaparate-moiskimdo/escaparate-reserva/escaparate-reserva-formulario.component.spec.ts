@@ -12,16 +12,22 @@ import { environment } from '../../../../../environments/environment';
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
 import { SolicitudClasePrueba } from './solicitud-clase-prueba';
-import { SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
+import { RespuestaClasePrueba, SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
 import { GeneradorValeService } from './escaparate-vale/generador-vale.service';
 import { DatosVale, TEXTO_SIN_HORARIO, formatearFechaVale } from './vale-clase-gratis';
+
+const ACEPTA_YO =
+  'He leído y acepto que, al no estar federado/a, asumo la responsabilidad por los accidentes o lesiones propios de la práctica en mi clase de prueba.';
+const ACEPTA_PEQUE =
+  'Como padre, madre o tutor, acepto que, al no estar federado/a, asumo la responsabilidad por los accidentes o lesiones propios de la práctica en la clase de prueba de mi hijo o hija.';
+const PIE_ANA = 'Responsabilidad aceptada por Ana Pérez el 07/12/2026 a las 10:30 ·\u00a0N.º\u00a00007';
 
 describe('EscaparateReservaFormularioComponent', () => {
   let reserva: EscaparateReservaService;
   let raiz: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<EscaparateReservaFormularioComponent>>;
   let envios: SolicitudClasePrueba[];
-  let respuesta: Subject<void>;
+  let respuesta: Subject<RespuestaClasePrueba>;
   let generador: jasmine.SpyObj<GeneradorValeService>;
   let turnos: ReplaySubject<TurnoPublico[]>;
 
@@ -30,7 +36,7 @@ describe('EscaparateReservaFormularioComponent', () => {
     generador.descargar.and.resolveTo();
     turnos = new ReplaySubject<TurnoPublico[]>(1);
     envios = [];
-    respuesta = new Subject<void>();
+    respuesta = new Subject<RespuestaClasePrueba>();
     const envio = {
       enviar: (solicitud: SolicitudClasePrueba) => {
         envios.push(solicitud);
@@ -75,10 +81,24 @@ describe('EscaparateReservaFormularioComponent', () => {
     botonEnviar().click();
     fixture.detectChanges();
   };
+  const casilla = () => campo('acepta')!;
+  const marcar = (marcada = true) => {
+    if (casilla().checked !== marcada) {
+      casilla().click();
+    }
+    fixture.detectChanges();
+  };
   const rellenar = () => {
     escribir('nombre', '  Ana Pérez ');
     escribir('contacto', '625 75 23 54');
+    marcar();
   };
+  const paraPeque = (nombre = 'Marta') => {
+    radio('reserva-quien', 'peque').click();
+    fixture.detectChanges();
+    escribir('participante', nombre);
+  };
+  const textoCasilla = () => raiz.querySelector(`label[for="${casilla().id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
 
   describe('campos y textos de la maqueta', () => {
     it('pinta los campos, la ayuda, los chips y el texto legal', () => {
@@ -101,8 +121,9 @@ describe('EscaparateReservaFormularioComponent', () => {
       ]);
       expect(botonEnviar().textContent?.trim()).toBe('Pedir mi clase gratis');
       expect(raiz.querySelector('.legal')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Al enviar aceptas la política de privacidad. Solo usamos tus datos para tu clase de prueba.',
+        'Solo usamos tus datos para tu clase de prueba. Más en la política de privacidad.',
       );
+      expect(raiz.querySelector('.legal')?.textContent).not.toContain('aceptas');
       expect(raiz.querySelector('.legal a')?.getAttribute('href')).toBe('/politica-privacidad');
       expect(raiz.textContent).not.toContain('Maqueta');
     });
@@ -119,6 +140,120 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(edad.getAttribute('inputmode')).toBe('numeric');
       expect(edad.min).toBe('3');
       expect(edad.max).toBe('17');
+      const participante = campo('participante')!;
+      expect(participante.type).toBe('text');
+      expect(participante.maxLength).toBe(50);
+      expect(participante.getAttribute('autocomplete')).toBe('off');
+      expect(participante.required).toBeTrue();
+    });
+
+    it('«Nombre de tu hijo o hija» solo para su hijo o hija, antes de «Su edad»', () => {
+      expect(campo('participante')).toBeNull();
+      reserva.elegirQuien('peque');
+      fixture.detectChanges();
+      const participante = campo('participante')!;
+      expect(raiz.querySelector(`label[for="${participante.id}"]`)?.textContent?.trim()).toBe('Nombre de tu hijo o hija');
+      const fila = participante.closest('.fila-peque')!;
+      expect(fila.contains(campo('edad'))).toBeTrue();
+      expect(participante.compareDocumentPosition(campo('edad')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('la casilla, obligatoria, va antes de «Pedir mi clase gratis» y su texto cambia con «¿Para quién es?»', () => {
+      expect(casilla().type).toBe('checkbox');
+      expect(casilla().required).toBeTrue();
+      expect(casilla().checked).toBeFalse();
+      expect(casilla().compareDocumentPosition(botonEnviar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(textoCasilla()).toBe(ACEPTA_YO);
+      radio('reserva-quien', 'peque').click();
+      fixture.detectChanges();
+      expect(textoCasilla()).toBe(ACEPTA_PEQUE);
+      radio('reserva-quien', 'yo').click();
+      fixture.detectChanges();
+      expect(textoCasilla()).toBe(ACEPTA_YO);
+    });
+  });
+
+  describe('«Leer el documento»', () => {
+    const leer = () =>
+      Array.from(raiz.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Leer el documento')!;
+    const dialogo = () => raiz.querySelector<HTMLDialogElement>('dialog')!;
+    const abrir = () => {
+      leer().focus();
+      leer().click();
+      fixture.detectChanges();
+    };
+
+    it('es un botón que no envía ni marca la casilla, y anuncia el diálogo', () => {
+      expect(leer().type).toBe('button');
+      expect(leer().getAttribute('aria-haspopup')).toBe('dialog');
+      expect(leer().getAttribute('aria-controls')).toBe(dialogo().id);
+      abrir();
+      expect(envios.length).toBe(0);
+      expect(casilla().checked).toBeFalse();
+      dialogo().close();
+    });
+
+    it('abre el documento como modal, con su título, versión y «Cerrar»', () => {
+      expect(dialogo().open).toBeFalse();
+      abrir();
+      expect(dialogo().open).toBeTrue();
+      expect(dialogo().matches(':modal')).toBeTrue();
+      const titulo = dialogo().querySelector('h2')!;
+      expect(titulo.textContent?.replace(/\s+/g, ' ').trim()).toBe('Asunción de responsabilidad · Clase de prueba');
+      expect(dialogo().getAttribute('aria-labelledby')).toBe(titulo.id);
+      expect(dialogo().textContent).toContain('Versión 1 · diciembre de 2026');
+      expect(dialogo().textContent).toContain('Quien acepta declara:');
+      const cerrar = dialogo().querySelector<HTMLButtonElement>('.doc-pie button')!;
+      expect(cerrar.textContent?.trim()).toBe('Cerrar');
+      expect(cerrar.type).toBe('button');
+      dialogo().close();
+    });
+
+    it('con el documento abierto, un elemento fijo con z-index alto (el aviso de cookies) queda bajo el velo e inerte', () => {
+      const aviso = document.createElement('section');
+      aviso.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px;z-index:1045';
+      aviso.innerHTML = '<button type="button">Aceptar</button>';
+      document.body.appendChild(aviso);
+      try {
+        abrir();
+        expect(dialogo().matches(':modal')).toBeTrue();
+        // El velo (::backdrop) pertenece al diálogo: si algo estuviera por encima, el impacto daría otro elemento.
+        expect(document.elementFromPoint(20, 20)).toBe(dialogo());
+        aviso.querySelector('button')!.focus();
+        expect(document.activeElement).not.toBe(aviso.querySelector('button'));
+        dialogo().close();
+        expect(aviso.contains(document.elementFromPoint(20, 20))).toBeTrue();
+      } finally {
+        aviso.remove();
+      }
+    });
+
+    it('«Cerrar» lo cierra y el foco vuelve a «Leer el documento»', () => {
+      abrir();
+      dialogo().querySelector<HTMLButtonElement>('.doc-pie button')!.click();
+      fixture.detectChanges();
+      expect(dialogo().open).toBeFalse();
+      expect(document.activeElement).toBe(leer());
+    });
+
+    it('un clic fuera (en el velo) lo cierra; uno dentro, no', () => {
+      abrir();
+      dialogo().querySelector<HTMLElement>('.doc-cuerpo p')!.click();
+      expect(dialogo().open).toBeTrue();
+      dialogo().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(dialogo().open).toBeFalse();
+      expect(document.activeElement).toBe(leer());
+    });
+
+    it('cerrado como con Esc (cancel + close), el foco vuelve a «Leer el documento»', () => {
+      abrir();
+      (document.activeElement as HTMLElement | null)?.blur();
+      dialogo().dispatchEvent(new Event('cancel', { cancelable: true }));
+      dialogo().close();
+      fixture.detectChanges();
+      expect(dialogo().open).toBeFalse();
+      expect(document.activeElement).toBe(leer());
     });
   });
 
@@ -162,14 +297,59 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(campo('nombre')!.getAttribute('aria-invalid')).toBe('false');
     });
 
-    it('vacío: marca los dos campos, los asocia y lleva el foco al primero; no envía', () => {
+    it('vacío: marca los campos y la casilla, los asocia y lleva el foco al primero; no envía', () => {
       enviar();
       expect(envios.length).toBe(0);
       expect(campo('nombre')!.getAttribute('aria-invalid')).toBe('true');
       expect(campo('contacto')!.getAttribute('aria-invalid')).toBe('true');
+      expect(casilla().getAttribute('aria-invalid')).toBe('true');
       expect(error(campo('nombre')!)).toBe('Escribe tu nombre.');
       expect(error(campo('contacto')!)).toBe('Escribe un teléfono o un correo.');
+      expect(error(casilla())).toBe('Marca la casilla para reservar tu clase gratis.');
       expect(document.activeElement).toBe(campo('nombre'));
+    });
+
+    it('todo bien salvo la casilla: no envía, la marca y lleva el foco a ella', () => {
+      escribir('nombre', 'Ana');
+      escribir('contacto', '625752354');
+      enviar();
+      expect(envios.length).toBe(0);
+      expect(casilla().getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(casilla());
+      marcar();
+      expect(casilla().getAttribute('aria-invalid')).toBe('false');
+      expect(error(casilla())).toBeUndefined();
+    });
+
+    it('para su hijo o hija sin su nombre: error propio y foco en él antes que en la edad y la casilla', () => {
+      escribir('nombre', 'Ana');
+      escribir('contacto', '625752354');
+      paraPeque('  ');
+      escribir('edad', '40');
+      enviar();
+      expect(envios.length).toBe(0);
+      expect(campo('participante')!.getAttribute('aria-invalid')).toBe('true');
+      expect(error(campo('participante')!)).toBe('Escribe el nombre de tu hijo o hija.');
+      expect(campo('edad')!.getAttribute('aria-invalid')).toBe('true');
+      expect(casilla().getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(campo('participante'));
+    });
+
+    it('con contacto mal y el nombre del hijo o hija vacío, el foco va al contacto', () => {
+      escribir('nombre', 'Ana');
+      escribir('contacto', '12');
+      paraPeque('');
+      enviar();
+      expect(document.activeElement).toBe(campo('contacto'));
+    });
+
+    it('la edad mal va antes que la casilla', () => {
+      escribir('nombre', 'Ana');
+      escribir('contacto', '625752354');
+      paraPeque('Marta');
+      escribir('edad', '40');
+      enviar();
+      expect(document.activeElement).toBe(campo('edad'));
     });
 
     it('con nombre y contacto no válido, el foco va al contacto', () => {
@@ -191,8 +371,7 @@ describe('EscaparateReservaFormularioComponent', () => {
 
     it('edad fuera de 3–17 para su hijo o hija: no envía y lleva el foco a la edad', () => {
       rellenar();
-      radio('reserva-quien', 'peque').click();
-      fixture.detectChanges();
+      paraPeque();
       escribir('edad', '25');
       enviar();
       expect(envios.length).toBe(0);
@@ -200,16 +379,25 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(document.activeElement).toBe(campo('edad'));
     });
 
-    it('una edad escrita y luego «Para mí» no bloquea ni se envía', () => {
+    it('una edad y un nombre de hijo o hija escritos y luego «Para mí» no bloquean ni se envían', () => {
       rellenar();
-      radio('reserva-quien', 'peque').click();
-      fixture.detectChanges();
+      paraPeque('Marta');
       escribir('edad', '25');
       radio('reserva-quien', 'yo').click();
       fixture.detectChanges();
       enviar();
       expect(envios.length).toBe(1);
       expect(envios[0].edad).toBeNull();
+      expect(envios[0].participante).toBeNull();
+    });
+
+    it('«Para mi hijo o hija» con el nombre vacío pero luego «Para mí» no bloquea', () => {
+      rellenar();
+      paraPeque('');
+      radio('reserva-quien', 'yo').click();
+      fixture.detectChanges();
+      enviar();
+      expect(envios.length).toBe(1);
     });
   });
 
@@ -218,10 +406,19 @@ describe('EscaparateReservaFormularioComponent', () => {
       rellenar();
       reserva.elegirClase('tkd-inf');
       fixture.detectChanges();
+      escribir('participante', ' Marta ');
       escribir('edad', '8');
       enviar();
       expect(envios).toEqual([
-        { nombre: 'Ana Pérez', contacto: '625752354', tipoContacto: 'telefono', quien: 'peque', edad: 8, clase: 'tkd-inf' },
+        {
+          nombre: 'Ana Pérez',
+          contacto: '625752354',
+          tipoContacto: 'telefono',
+          quien: 'peque',
+          participante: 'Marta',
+          edad: 8,
+          clase: 'tkd-inf',
+        },
       ]);
     });
 
@@ -237,6 +434,7 @@ describe('EscaparateReservaFormularioComponent', () => {
           contacto: '625752354',
           tipoContacto: 'telefono',
           quien: 'yo',
+          participante: null,
           edad: null,
           clase: 'acondicionamiento',
         },
@@ -254,8 +452,9 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(envios.length).toBe(1);
     });
 
-    const responderBien = async () => {
-      respuesta.next();
+    const ACEPTADA_EN = new Date('2026-12-07T10:30:00+01:00');
+    const responderBien = async (cuerpo: RespuestaClasePrueba = { numero: 7, aceptadaEn: ACEPTADA_EN }) => {
+      respuesta.next(cuerpo);
       respuesta.complete();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -289,7 +488,9 @@ describe('EscaparateReservaFormularioComponent', () => {
       { diaSemana: 'MARTES', horaInicio: '10:00:00', horaFin: '11:00:00', tipoGrupo: 'Pilates' },
     ];
 
-    it('éxito: el vale con Maki, sus cuatro filas, la nota y «Descargar vale»', async () => {
+    const pieVale = () => raiz.querySelector('app-escaparate-vale .acepta')?.textContent?.trim();
+
+    it('éxito: el vale con Maki, sus cuatro filas, la nota, el pie de la aceptación y «Descargar vale»', async () => {
       turnos.next(turnosPilates);
       rellenar();
       reserva.elegirClase('pilates');
@@ -304,13 +505,37 @@ describe('EscaparateReservaFormularioComponent', () => {
         ['Para', 'Ana Pérez'],
         ['Clase', 'Pilates Balance'],
         ['Horario', 'L y X 19:00–20:00 · M 10:00–11:00'],
-        ['Pedido el', formatearFechaVale(new Date())],
+        ['Pedido el', '7 de diciembre de 2026'],
       ]);
       expect(vale.querySelector('.nota')?.textContent?.trim()).toBe(
         'Enséñalo en la escuela cuando vengas a probar. Sin permanencia y sin compromiso.',
       );
+      expect(pieVale()).toBe(PIE_ANA);
       expect(botonDescargar()).toBeDefined();
-      expect(vale.textContent).not.toMatch(/caduca|válido hasta|código|nº/i);
+      expect(vale.querySelector('.filas')?.textContent).not.toMatch(/caduca|válido hasta|código|n\.?º/i);
+    });
+
+    it('para su hijo o hija: Reserva · Participante · Clase · Horario · Pedido el, y el pie nombra a quien reserva', async () => {
+      rellenar();
+      reserva.elegirClase('tkd-inf');
+      fixture.detectChanges();
+      escribir('participante', 'Martina Ortega');
+      enviar();
+      await responderBien();
+      expect(filasVale().map((f) => f[0])).toEqual(['Reserva', 'Participante', 'Clase', 'Horario', 'Pedido el']);
+      expect(filasVale()[0]).toEqual(['Reserva', 'Ana Pérez']);
+      expect(filasVale()[1]).toEqual(['Participante', 'Martina Ortega']);
+      expect(pieVale()).toBe(PIE_ANA);
+      expect(raiz.querySelector('.hecho-titulo')?.textContent?.trim()).toBe('Hecho, Ana Pérez');
+    });
+
+    it('respuesta sin número (campo trampa): éxito igual, sin pie y con la fecha de hoy', async () => {
+      rellenar();
+      enviar();
+      await responderBien({ numero: null, aceptadaEn: null });
+      expect(raiz.querySelector('[role="status"]')).not.toBeNull();
+      expect(raiz.querySelector('app-escaparate-vale .acepta')).toBeNull();
+      expect(filasVale()[3]).toEqual(['Pedido el', formatearFechaVale(new Date())]);
     });
 
     it('con «Aún no lo sé» la clase del vale es «Por decidir» y el horario remite a la web', async () => {
@@ -366,9 +591,11 @@ describe('EscaparateReservaFormularioComponent', () => {
       fixture.detectChanges();
       expect(generador.descargar).toHaveBeenCalledOnceWith({
         nombre: 'Ana Pérez',
+        participante: null,
         clase: 'Kickboxing Light',
         horario: 'V 20:00–21:00',
-        fecha: formatearFechaVale(new Date()),
+        fecha: '7 de diciembre de 2026',
+        pie: PIE_ANA,
       } satisfies DatosVale);
       expect(raiz.querySelector('.sin-imagen')).toBeNull();
     });
@@ -391,6 +618,7 @@ describe('EscaparateReservaFormularioComponent', () => {
     it('el nombre se pinta como texto: «<b>» no se interpreta', async () => {
       escribir('nombre', '<b>Ana</b>');
       escribir('contacto', '625752354');
+      marcar();
       enviar();
       await responderBien();
       expect(raiz.querySelector('[role="status"] b')).toBeNull();
@@ -412,7 +640,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       rellenar();
       enviar();
       expect(() => fixture.destroy()).not.toThrow();
-      expect(() => respuesta.next()).not.toThrow();
+      expect(() => respuesta.next({ numero: 7, aceptadaEn: new Date() })).not.toThrow();
     });
 
     it('fallo: aviso con «Volver a intentar» y el teléfono, conservando los datos', () => {
@@ -428,6 +656,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(aviso.textContent).toContain('o llama al 625 752 354');
       expect(campo('nombre')!.value).toBe('  Ana Pérez ');
       expect(campo('contacto')!.value).toBe('625 75 23 54');
+      expect(casilla().checked).toBeTrue();
       expect(radio('reserva-clase', 'kick').checked).toBeTrue();
       expect(botonEnviar().disabled).toBeFalse();
       expect(form()).not.toBeNull();
@@ -439,7 +668,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       respuesta.error(new Error('500'));
       fixture.detectChanges();
 
-      respuesta = new Subject<void>();
+      respuesta = new Subject<RespuestaClasePrueba>();
       const reintentar = raiz.querySelector<HTMLButtonElement>('[role="alert"] button')!;
       expect(reintentar.textContent?.trim()).toBe('Volver a intentar');
       reintentar.click();
@@ -487,6 +716,7 @@ describe('EscaparateReservaFormularioComponent', () => {
       rellenar();
       reserva.elegirClase('tkd-inf');
       fixture.detectChanges();
+      escribir('participante', 'Marta');
       escribir('edad', '8');
       enviar();
       expect(botonEnviar().disabled).toBeTrue();
@@ -496,11 +726,14 @@ describe('EscaparateReservaFormularioComponent', () => {
         nombre: 'Ana Pérez',
         contacto: '625752354',
         quien: 'peque',
+        participante: 'Marta',
         edad: 8,
         clase: 'tkd-inf',
+        aceptaResponsabilidad: true,
+        versionTexto: 1,
         web: '',
       });
-      req.flush('');
+      req.flush({ numero: 7, aceptadaEn: '2026-12-07T10:30:00+01:00' });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(raiz.querySelector('[role="status"]')).not.toBeNull();
@@ -510,9 +743,10 @@ describe('EscaparateReservaFormularioComponent', () => {
         { diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:00', tipoGrupo: 'Taekwondo', rangoEdadMin: 4, rangoEdadMax: 12 },
       ]);
       fixture.detectChanges();
-      const filaHorario = raiz.querySelectorAll('app-escaparate-vale .fila')[2];
+      const filaHorario = raiz.querySelectorAll('app-escaparate-vale .fila')[3];
       expect(filaHorario.querySelector('dt')?.textContent?.trim()).toBe('Horario');
       expect(filaHorario.querySelector('dd')?.textContent?.trim()).toBe('L 17:00–18:00');
+      expect(raiz.querySelector('app-escaparate-vale .acepta')?.textContent?.trim()).toBe(PIE_ANA);
     });
 
     it('el valor del campo trampa viaja tal cual', () => {
@@ -524,11 +758,12 @@ describe('EscaparateReservaFormularioComponent', () => {
       req.flush('');
     });
 
-    it('«Para mí» no envía edad', () => {
+    it('«Para mí» no envía edad ni participante', () => {
       rellenar();
       enviar();
       const req = http.expectOne(url);
       expect('edad' in req.request.body).toBeFalse();
+      expect('participante' in req.request.body).toBeFalse();
       req.flush('');
     });
 

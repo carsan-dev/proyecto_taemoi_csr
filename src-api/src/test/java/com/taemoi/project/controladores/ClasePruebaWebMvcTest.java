@@ -1,5 +1,6 @@
 package com.taemoi.project.controladores;
 
+import static com.taemoi.project.controllers.EmailController.ACEPTACION_OBLIGATORIA;
 import static com.taemoi.project.controllers.EmailController.CLASE_OBLIGATORIA;
 import static com.taemoi.project.controllers.EmailController.CONTACTO_LARGO;
 import static com.taemoi.project.controllers.EmailController.CONTACTO_OBLIGATORIO;
@@ -8,24 +9,33 @@ import static com.taemoi.project.controllers.EmailController.EDAD_FUERA_DE_RANGO
 import static com.taemoi.project.controllers.EmailController.EDAD_SOLO_PEQUE;
 import static com.taemoi.project.controllers.EmailController.NOMBRE_LARGO;
 import static com.taemoi.project.controllers.EmailController.NOMBRE_OBLIGATORIO;
+import static com.taemoi.project.controllers.EmailController.PARTICIPANTE_LARGO;
+import static com.taemoi.project.controllers.EmailController.PARTICIPANTE_OBLIGATORIO;
 import static com.taemoi.project.controllers.EmailController.QUIEN_OBLIGATORIO;
 import static com.taemoi.project.controllers.EmailController.SOLICITUD_NO_VALIDA;
 import static com.taemoi.project.controllers.EmailController.TELEFONO_NO_VALIDO;
+import static com.taemoi.project.controllers.EmailController.VERSION_NO_VIGENTE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +67,9 @@ import com.taemoi.project.config.SecurityConfiguration;
 import com.taemoi.project.controllers.EmailController;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
+import com.taemoi.project.services.AceptacionClasePruebaService;
+import com.taemoi.project.services.AceptacionClasePruebaService.Aceptacion;
+import com.taemoi.project.services.AceptacionClasePruebaService.NuevaAceptacion;
 import com.taemoi.project.services.AuditoriaPayloadSanitizer;
 import com.taemoi.project.services.AuditoriaService;
 import com.taemoi.project.services.EmailService;
@@ -71,6 +84,12 @@ import com.taemoi.project.services.UsuarioService;
  * Solicitud pública de clase de prueba ({@code POST /api/mail/clase-prueba}): va al mismo buzón que el contacto
  * (decisión 391; sin buzón, 409), con la misma plantilla y marca. El servidor decide si el contacto es un teléfono
  * español o un correo; el campo trampa {@code web} lleno responde 200 sin enviar nada. Ningún dato personal en los logs.
+ *
+ * <p>Asunción de responsabilidad (versión 1): casilla obligatoria, versión vigente y, para un hijo o hija, el nombre del
+ * participante. Orden: validar, buzón (409), guardar ({@link AceptacionClasePruebaService}, aquí simulado: ejecuta el
+ * aviso como el real tras el commit) y responder el número y la hora con su desfase. Que el correo salga solo tras el
+ * commit y que un fallo del envío no quite la aceptación ni cambie la respuesta lo prueban
+ * {@code AceptacionClasePruebaServiceTest} y {@code ClasePruebaAceptacionIntegrationTest} (contra MySQL).
  */
 @WebMvcTest(controllers = EmailController.class)
 @Import({ SecurityConfiguration.class, MethodSecurityCompatibilityConfig.class,
@@ -84,6 +103,11 @@ class ClasePruebaWebMvcTest {
 
 	private static final String DESTINO = "buzon@escuela-contacto.example";
 	private static final String RUTA = "/api/mail/clase-prueba";
+	private static final long NUMERO = 42L;
+	/** 14/03/2026 18:05:09 en Madrid (CET, +01:00). */
+	private static final OffsetDateTime ACEPTADA_EN = OffsetDateTime.parse("2026-03-14T18:05:09+01:00");
+	private static final String LINEA_RESPONSABILIDAD = "Responsabilidad aceptada por %s el 14/03/2026 a las 18:05 "
+			+ "(versión 1) · N.º %s";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -124,13 +148,30 @@ class ClasePruebaWebMvcTest {
 	@MockitoBean
 	private MarcaEscuelaService marcaEscuela;
 
+	@MockitoBean
+	private AceptacionClasePruebaService aceptaciones;
+
 	@BeforeEach
 	void buzonDeLaEscuela() {
 		when(marcaEscuela.buzonDeActiva()).thenReturn(DESTINO);
 		when(marcaEscuela.deActiva()).thenReturn(MarcaEscuelaPruebas.moiskimdoSinLogos());
+		registraConNumero(NUMERO);
 	}
 
-	/** La plantilla del correo de contacto de Moiskimdo (logo externo y pie de siempre) con el cuerpo de la solicitud. */
+	/** Como el servicio real tras el commit: «guarda» con ese número y ejecuta el aviso. */
+	@SuppressWarnings("unchecked")
+	private void registraConNumero(long numero) {
+		doAnswer(invocacion -> {
+			Aceptacion aceptacion = new Aceptacion(numero, ACEPTADA_EN);
+			((Consumer<Aceptacion>) invocacion.getArgument(1)).accept(aceptacion);
+			return aceptacion;
+		}).when(aceptaciones).registrarYAvisar(any(), any());
+	}
+
+	/**
+	 * La plantilla del correo de contacto de Moiskimdo (logo externo y pie de siempre) con el cuerpo de la solicitud; sin
+	 * participante (clase para quien escribe) y con el número {@link #NUMERO}.
+	 */
 	private static String htmlMoiskimdo(String nombre, String contacto, String para, String clase) {
 		return "<!DOCTYPE html>" + "<html>" + "<head>" + "<style>"
 				+ "body {font-family: Arial, sans-serif; background-color: #f9f9f9; margin: 0; padding: 20px;}"
@@ -147,6 +188,7 @@ class ClasePruebaWebMvcTest {
 				+ "<div class='content'><label>Contacto:</label> <div>" + contacto + "</div></div>"
 				+ "<div class='content'><label>Para:</label> <div>" + para + "</div></div>"
 				+ "<div class='content'><label>Clase:</label> <div>" + clase + "</div></div>"
+				+ "<div class='content'>" + String.format(LINEA_RESPONSABILIDAD, nombre, "0042") + "</div>"
 				+ "<div class='footer'>Atentamente,<br>La aplicación de mensajería del Club Moiskimdo Taekwondo</div>"
 				+ "</div>" + "</body>" + "</html>";
 	}
@@ -155,7 +197,9 @@ class ClasePruebaWebMvcTest {
 
 	@Test
 	void moiskimdo_conTelefono_plantillaDeSiempreYSinRemitentePropio() throws Exception {
-		enviar(solicitud("Lucía", "612 345 678", "yo", null, "tkd")).andExpect(status().isOk());
+		enviar(solicitud("Lucía", "612 345 678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.numero").value(NUMERO))
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-03-14T18:05:09+01:00"));
 
 		ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
 		verify(emailService).sendEmail(eq(DESTINO), eq("Solicitud de clase de prueba: Lucía"), html.capture());
@@ -384,7 +428,11 @@ class ClasePruebaWebMvcTest {
 			"edad|5.7", "edad|5.0", "edad|\"5\"", "edad|1e20", "edad|99999999999", "edad|-99999999999",
 			"edad|123456789012345678901234567890", "edad|true", "edad|\"siete\"", "edad|{}", "edad|[5]",
 			"nombre|123", "nombre|true", "nombre|{}", "nombre|[\"Ana\"]",
-			"contacto|612345678", "contacto|true", "contacto|{}" })
+			"contacto|612345678", "contacto|true", "contacto|{}",
+			"participante|123", "participante|true", "participante|{}", "participante|[\"Leo\"]",
+			"aceptaResponsabilidad|\"true\"", "aceptaResponsabilidad|1", "aceptaResponsabilidad|\"si\"",
+			"aceptaResponsabilidad|{}", "versionTexto|\"1\"", "versionTexto|1.0", "versionTexto|1.5",
+			"versionTexto|true", "versionTexto|99999999999", "versionTexto|{}" })
 	void tipoOValorNoAdmitido_400(String campo, String literal) throws Exception {
 		rechazadaCruda(conCampo(campo, literal), SOLICITUD_NO_VALIDA);
 	}
@@ -419,12 +467,13 @@ class ClasePruebaWebMvcTest {
 
 	// --- Campo trampa ---
 
+	/** Sin guardar nada y con el cuerpo vacío (sin número): el frontend lo trata como un envío correcto sin número. */
 	@Test
 	void honeypotLleno_200SinEnviar() throws Exception {
 		Map<String, Object> cuerpo = solicitud("Ana", "612345678", "yo", null, "tkd");
 		cuerpo.put("web", "https://spam.example");
-		enviar(cuerpo).andExpect(status().isOk());
-		verifyNoInteractions(emailService);
+		enviar(cuerpo).andExpect(status().isOk()).andExpect(content().string(""));
+		verifyNoInteractions(emailService, aceptaciones);
 	}
 
 	@Test
@@ -432,7 +481,7 @@ class ClasePruebaWebMvcTest {
 		Map<String, Object> cuerpo = solicitud("", "no", "otro", 99, "boxeo");
 		cuerpo.put("web", "x");
 		enviar(cuerpo).andExpect(status().isOk());
-		verifyNoInteractions(emailService);
+		verifyNoInteractions(emailService, aceptaciones);
 	}
 
 	@Test
@@ -441,7 +490,7 @@ class ClasePruebaWebMvcTest {
 		Map<String, Object> cuerpo = solicitud("Ana", "612345678", "yo", null, "tkd");
 		cuerpo.put("web", "x");
 		enviar(cuerpo).andExpect(status().isOk());
-		verifyNoInteractions(emailService);
+		verifyNoInteractions(emailService, aceptaciones);
 	}
 
 	@Test
@@ -449,7 +498,7 @@ class ClasePruebaWebMvcTest {
 		Map<String, Object> cuerpo = solicitud("Ana", "612345678", "yo", null, "tkd");
 		cuerpo.put("web", 1);
 		enviar(cuerpo).andExpect(status().isOk());
-		verifyNoInteractions(emailService);
+		verifyNoInteractions(emailService, aceptaciones);
 	}
 
 	@Test
@@ -470,7 +519,160 @@ class ClasePruebaWebMvcTest {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.mensaje").value("La escuela no tiene un correo de contacto configurado."));
 
+		verifyNoInteractions(emailService, aceptaciones);
+	}
+
+	// --- Asunción de responsabilidad ---
+
+	@Test
+	void sinCasillaOSinMarcar_400() throws Exception {
+		Map<String, Object> sinCasilla = solicitud("Ana", "612345678", "yo", null, "tkd");
+		sinCasilla.remove("aceptaResponsabilidad");
+		rechazada(sinCasilla, ACEPTACION_OBLIGATORIA);
+		rechazada(con(solicitud("Ana", "612345678", "yo", null, "tkd"), "aceptaResponsabilidad", false),
+				ACEPTACION_OBLIGATORIA);
+		rechazada(con(solicitud("Ana", "612345678", "peque", 7, "tkd-inf"), "aceptaResponsabilidad", null),
+				ACEPTACION_OBLIGATORIA);
+		assertThat(ACEPTACION_OBLIGATORIA).isEqualTo("Hay que aceptar la asunción de responsabilidad.");
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { 0, 2, -1, 100 })
+	void versionDistintaDeLaVigente_400(int version) throws Exception {
+		rechazada(con(solicitud("Ana", "612345678", "yo", null, "tkd"), "versionTexto", version), VERSION_NO_VIGENTE);
+	}
+
+	@Test
+	void sinVersion_400() throws Exception {
+		Map<String, Object> sinVersion = solicitud("Ana", "612345678", "yo", null, "tkd");
+		sinVersion.remove("versionTexto");
+		rechazada(sinVersion, VERSION_NO_VIGENTE);
+		rechazada(con(solicitud("Ana", "612345678", "yo", null, "tkd"), "versionTexto", null), VERSION_NO_VIGENTE);
+	}
+
+	@Test
+	void menorSinParticipante_400() throws Exception {
+		Map<String, Object> sinParticipante = solicitud("Ana", "612345678", "peque", 7, "tkd-inf");
+		sinParticipante.remove("participante");
+		rechazada(sinParticipante, PARTICIPANTE_OBLIGATORIO);
+		for (String vacio : new String[] { "", "   ", "\u200B\uFEFF", "...", "\u00A0-\u3000" }) {
+			rechazada(con(solicitud("Ana", "612345678", "peque", 7, "tkd-inf"), "participante", vacio),
+					PARTICIPANTE_OBLIGATORIO);
+		}
+		rechazada(con(solicitud("Ana", "612345678", "peque", 7, "tkd-inf"), "participante", null),
+				PARTICIPANTE_OBLIGATORIO);
+	}
+
+	@Test
+	void participanteDeMasDe50_400_yDe50SeAcepta() throws Exception {
+		rechazada(con(solicitud("Ana", "612345678", "peque", 7, "tkd-inf"), "participante", "L".repeat(51)),
+				PARTICIPANTE_LARGO);
+		enviar(con(solicitud("Ana", "612345678", "peque", 7, "tkd-inf"), "participante", " " + "L".repeat(50) + "\u200B"))
+				.andExpect(status().isOk());
+		assertThat(registrada().participante()).isEqualTo("L".repeat(50));
+	}
+
+	/** Lo pedido y la hora del servidor se guardan; la respuesta da el número (el id) y la hora con su desfase. */
+	@Test
+	void menorConParticipante_seGuardaYRespondeNumeroYHora() throws Exception {
+		enviar(con(solicitud(" Ana ", " 612345678 ", "peque", 7, "tkd-inf"), "participante", "\u200B Leo Ruiz "))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.numero").value(NUMERO))
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-03-14T18:05:09+01:00"))
+				.andExpect(jsonPath("$.length()").value(2));
+
+		assertThat(registrada()).isEqualTo(new NuevaAceptacion("Ana", "612345678", "peque", "Leo Ruiz", 7, "tkd-inf",
+				AceptacionClasePruebaService.VERSION_TEXTO_VIGENTE));
+		assertThat(htmlEnviado())
+				.contains("<label>Para:</label> <div>su hijo o hija (7 años)</div></div>"
+						+ "<div class='content'><label>Participante:</label> <div>Leo Ruiz</div></div>"
+						+ "<div class='content'><label>Clase:</label>")
+				.contains("<div class='content'>" + String.format(LINEA_RESPONSABILIDAD, "Ana", "0042") + "</div>");
+	}
+
+	/** Para quien escribe, el participante no se pide: llegue lo que llegue, ni se guarda ni sale en el correo. */
+	@ParameterizedTest
+	@ValueSource(strings = { "", "Leo" })
+	void adultoConParticipante_seIgnora(String participante) throws Exception {
+		enviar(con(solicitud("Ana", "612345678", "yo", null, "tkd"), "participante", participante))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.numero").value(NUMERO));
+
+		assertThat(registrada().participante()).isNull();
+		assertThat(registrada().quien()).isEqualTo("yo");
+		assertThat(htmlEnviado()).doesNotContain("Participante");
+	}
+
+	@Test
+	void adultoSinEdadNiParticipante_seGuardaConNulos() throws Exception {
+		enviar(solicitud("Ana", "ana@example.com", "yo", null, "pilates")).andExpect(status().isOk());
+		assertThat(registrada()).isEqualTo(new NuevaAceptacion("Ana", "ana@example.com", "yo", null, null, "pilates",
+				AceptacionClasePruebaService.VERSION_TEXTO_VIGENTE));
+	}
+
+	@Test
+	void numeroDeMasDeCuatroCifras_sinRecortar() throws Exception {
+		registraConNumero(123456L);
+		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.numero").value(123456));
+		assertThat(htmlEnviado()).contains(String.format(LINEA_RESPONSABILIDAD, "Ana", "123456"));
+	}
+
+	@Test
+	void horaDeVerano_conSuDesfase() throws Exception {
+		doReturn(new Aceptacion(7L, OffsetDateTime.parse("2026-07-01T09:00:00+02:00"))).when(aceptaciones)
+				.registrarYAvisar(any(), any());
+		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.numero").value(7))
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-07-01T09:00:00+02:00"));
+	}
+
+	/**
+	 * Segunda pasada de la hora repetida de octubre (01:30 UTC): la respuesta lleva el desfase con el que se aceptó
+	 * (+01:00), no el primero que da la hora local; el correo dice la hora local.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	void horaRepetidaDeOctubre_conElDesfaseConElQueSeAcepto() throws Exception {
+		doAnswer(invocacion -> {
+			Aceptacion aceptacion = new Aceptacion(8L, OffsetDateTime.parse("2026-10-25T02:30:00+01:00"));
+			((Consumer<Aceptacion>) invocacion.getArgument(1)).accept(aceptacion);
+			return aceptacion;
+		}).when(aceptaciones).registrarYAvisar(any(), any());
+
+		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-10-25T02:30:00+01:00"));
+		assertThat(htmlEnviado()).contains("Responsabilidad aceptada por Ana el 25/10/2026 a las 02:30 (versión 1)");
+	}
+
+	@Test
+	void participanteYNombreEscapadosEnElCorreo() throws Exception {
+		enviar(con(solicitud("<b>Ana</b>", "612345678", "peque", null, "tkd-inf"), "participante", "<i>Leo</i>&"))
+				.andExpect(status().isOk());
+		assertThat(htmlEnviado()).doesNotContain("<i>").doesNotContain("<b>")
+				.contains("<label>Participante:</label> <div>&lt;i&gt;Leo&lt;/i&gt;&amp;</div>")
+				.contains("Responsabilidad aceptada por &lt;b&gt;Ana&lt;/b&gt; el ");
+	}
+
+	/**
+	 * El correo solo sale desde el aviso, que el servicio ejecuta tras el commit: si aún no lo ha ejecutado (o el envío
+	 * falló y el servicio lo apuntó en el log), el controlador no envía nada por su cuenta y responde 200 con el número.
+	 */
+	@Test
+	void elCorreoSoloSaleDelAviso_laRespuestaNoDependeDelEnvio() throws Exception {
+		doReturn(new Aceptacion(9L, ACEPTADA_EN)).when(aceptaciones).registrarYAvisar(any(), any());
+
+		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.numero").value(9))
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-03-14T18:05:09+01:00"));
 		verifyNoInteractions(emailService);
+	}
+
+	/** Sin buzón no se llega a guardar: 409 antes de llamar al servicio. */
+	@Test
+	void sinBuzon_noSeGuarda() throws Exception {
+		when(marcaEscuela.buzonDeActiva()).thenReturn(null);
+		enviar(solicitud("Ana", "612345678", "peque", 7, "tkd-inf")).andExpect(status().isConflict());
+		verifyNoInteractions(aceptaciones, emailService);
 	}
 
 	// --- Logs ---
@@ -480,8 +682,13 @@ class ClasePruebaWebMvcTest {
 		String nombre = "Nombrezqx";
 		String telefono = "699887766";
 		String correo = "correozqx@example.com";
-		enviar(solicitud(nombre, telefono, "peque", 9, "tkd-inf")).andExpect(status().isOk());
+		enviar(con(solicitud(nombre, telefono, "peque", 9, "tkd-inf"), "participante", "Participantezqx"))
+				.andExpect(status().isOk());
 		enviar(solicitud(nombre, correo, "yo", null, "tkd")).andExpect(status().isOk());
+		rechazada(con(solicitud(nombre, telefono, "peque", 9, "tkd-inf"), "participante", "Pzqx".repeat(20)),
+				PARTICIPANTE_LARGO);
+		rechazada(con(solicitud(nombre, telefono, "yo", null, "tkd"), "aceptaResponsabilidad", false),
+				ACEPTACION_OBLIGATORIA);
 		rechazada(solicitud(nombre + "A".repeat(50), telefono, "yo", null, "tkd"), NOMBRE_LARGO);
 		rechazada(solicitud(nombre, "699887766x", "yo", null, "tkd"), TELEFONO_NO_VALIDO);
 		rechazada(solicitud(nombre, telefono, "yo", 9, "tkd"), EDAD_SOLO_PEQUE);
@@ -499,22 +706,34 @@ class ClasePruebaWebMvcTest {
 		assertThat(salida.getAll()).doesNotContain("zqx").doesNotContain("699887766");
 	}
 
+	private NuevaAceptacion registrada() {
+		ArgumentCaptor<NuevaAceptacion> datos = ArgumentCaptor.forClass(NuevaAceptacion.class);
+		verify(aceptaciones).registrarYAvisar(datos.capture(), any());
+		return datos.getValue();
+	}
+
+	private static Map<String, Object> con(Map<String, Object> cuerpo, String campo, Object valor) {
+		cuerpo.put(campo, valor);
+		return cuerpo;
+	}
+
 	private String htmlEnviado() {
 		ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
 		verify(emailService).sendEmail(eq(DESTINO), anyString(), html.capture());
 		return html.getValue();
 	}
 
-	/** 400 con el mensaje fijo esperado y sin ningún envío de correo en esa petición. */
+	/** 400 con el mensaje fijo esperado, sin guardar nada y sin ningún envío de correo en esa petición. */
 	private void rechazada(Map<String, Object> cuerpo, String mensaje) throws Exception {
 		rechazadaCruda(objectMapper.writeValueAsString(cuerpo), mensaje);
 	}
 
 	private void rechazadaCruda(String json, String mensaje) throws Exception {
-		clearInvocations(emailService);
+		clearInvocations(emailService, aceptaciones);
 		mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content(json))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").value(mensaje));
 		verifyNoInteractions(emailService);
+		verify(aceptaciones, never()).registrarYAvisar(any(), any());
 	}
 
 	private ResultActions enviar(Map<String, Object> cuerpo) throws Exception {
@@ -531,7 +750,10 @@ class ClasePruebaWebMvcTest {
 		campos.put("nombre", "\"Ana\"");
 		campos.put("contacto", "\"612345678\"");
 		campos.put("quien", "\"peque\"");
+		campos.put("participante", "\"Leo\"");
 		campos.put("clase", "\"tkd-inf\"");
+		campos.put("aceptaResponsabilidad", "true");
+		campos.put("versionTexto", "1");
 		campos.put(campo, literal);
 		StringBuilder json = new StringBuilder("{");
 		campos.forEach((clave, valor) -> json.append(json.length() > 1 ? "," : "").append('"').append(clave)
@@ -539,16 +761,22 @@ class ClasePruebaWebMvcTest {
 		return json.append('}').toString();
 	}
 
+	/** Solicitud con la responsabilidad aceptada en la versión vigente; para un hijo o hija, con participante «Leo». */
 	private static Map<String, Object> solicitud(String nombre, String contacto, String quien, Integer edad,
 			String clase) {
 		Map<String, Object> cuerpo = new LinkedHashMap<>();
 		cuerpo.put("nombre", nombre);
 		cuerpo.put("contacto", contacto);
 		cuerpo.put("quien", quien);
+		if ("peque".equals(quien)) {
+			cuerpo.put("participante", "Leo");
+		}
 		if (edad != null) {
 			cuerpo.put("edad", edad);
 		}
 		cuerpo.put("clase", clase);
+		cuerpo.put("aceptaResponsabilidad", true);
+		cuerpo.put("versionTexto", 1);
 		return cuerpo;
 	}
 
