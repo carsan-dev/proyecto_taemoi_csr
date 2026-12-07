@@ -14,6 +14,12 @@ const APP = join(SCRIPTS, '..', 'src', 'app');
 const NGINX = join(SCRIPTS, '..', '..', 'nginx');
 const CONFS = ['nginx-production.conf', 'nginx-production-http-only.conf'];
 
+/**
+ * Matchers de ruta revisados a mano. `casaBajoUserpage` (app.routes.ts): `/userpage/<lo que sea>`, que el map cubre con
+ * `~^/userpage(/.*)?$` y el noindex con `userpage`.
+ */
+const MATCHERS_CONOCIDOS = ['casaBajoUserpage'];
+
 /** Índice justo después de la cadena que empieza en `i` (comillas simples, dobles o plantilla sin `${}` anidado). */
 function finDeCadena(texto, i) {
   const comilla = texto[i];
@@ -66,11 +72,19 @@ function marcosDe(texto, desde = 0, bloque = false) {
       const palabra = /^[A-Za-z_$][\w$]*/.exec(texto.slice(i))[0];
       const resto = texto.slice(i + palabra.length, i + palabra.length + 300);
       const marco = pila.at(-1);
-      if (marco && palabra === 'path') {
-        const m = /^\s*:\s*'([^']*)'/.exec(resto);
-        if (m) {
-          marco.path = m[1];
-        }
+      if (palabra === 'path' && /^\s*:/.test(resto)) {
+        // Solo se sabe leer un literal con comilla simple: con comillas dobles, plantilla o variable, la ruta se
+        // escaparía del test (y del map de nginx) sin avisar.
+        const m = /^\s*:\s*'([^'\\]*)'/.exec(resto);
+        assert.ok(m && marco, `path que no es un literal con comilla simple: path${resto.slice(0, 60)}`);
+        marco.path = m[1];
+      } else if (palabra === 'matcher' && /^\s*:/.test(resto)) {
+        // Un matcher decide en código qué URL casan: el test no puede saberlas. Cada uno, revisado a mano.
+        const m = /^\s*:\s*([A-Za-z_$][\w$]*)\s*[,}\n]/.exec(resto);
+        assert.ok(
+          m && MATCHERS_CONOCIDOS.includes(m[1]),
+          `matcher sin revisar (añádelo al map de nginx y a MATCHERS_CONOCIDOS): matcher${resto.slice(0, 60)}`
+        );
       } else if (marco && palabra === 'esWebPlantilla') {
         marco.plantilla = true;
       } else if (marco && palabra === 'loadChildren') {
