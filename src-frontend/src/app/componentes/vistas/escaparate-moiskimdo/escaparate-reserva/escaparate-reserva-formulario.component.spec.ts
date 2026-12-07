@@ -11,6 +11,7 @@ import { environment } from '../../../../../environments/environment';
 
 import { EscaparateReservaService } from '../escaparate-reserva.service';
 import { EscaparateReservaFormularioComponent } from './escaparate-reserva-formulario.component';
+import { TEXTOS_RESPONSABILIDAD } from './responsabilidad-clase-prueba';
 import { SolicitudClasePrueba } from './solicitud-clase-prueba';
 import { RespuestaClasePrueba, SolicitudClasePruebaService } from './solicitud-clase-prueba.service';
 import { GeneradorValeService } from './escaparate-vale/generador-vale.service';
@@ -203,6 +204,14 @@ describe('EscaparateReservaFormularioComponent', () => {
       expect(dialogo().getAttribute('aria-labelledby')).toBe(titulo.id);
       expect(dialogo().textContent).toContain('Versión 1 · diciembre de 2026');
       expect(dialogo().textContent).toContain('Quien acepta declara:');
+      // El documento sale de la misma fuente que el panel (versión vigente).
+      const parrafos = Array.from(dialogo().querySelectorAll('.doc-cuerpo > p:not(.doc-version)')).map((p) =>
+        p.textContent?.trim(),
+      );
+      expect(parrafos).toEqual([...TEXTOS_RESPONSABILIDAD[1].parrafos]);
+      expect(dialogo().querySelector('.declara p:last-child')?.textContent?.trim()).toBe(
+        `«${TEXTOS_RESPONSABILIDAD[1].declaracion}»`,
+      );
       const cerrar = dialogo().querySelector<HTMLButtonElement>('.doc-pie button')!;
       expect(cerrar.textContent?.trim()).toBe('Cerrar');
       expect(cerrar.type).toBe('button');
