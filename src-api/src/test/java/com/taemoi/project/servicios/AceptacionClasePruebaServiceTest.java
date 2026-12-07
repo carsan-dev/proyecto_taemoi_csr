@@ -21,11 +21,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.task.TaskRejectedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
+import com.taemoi.project.dtos.response.AceptacionClasePruebaPanelResponse;
 import com.taemoi.project.entities.AceptacionClasePrueba;
 import com.taemoi.project.repositories.AceptacionClasePruebaRepository;
 import com.taemoi.project.services.AceptacionClasePruebaService;
@@ -134,6 +139,49 @@ class AceptacionClasePruebaServiceTest {
 
 		assertThat(aceptacion.aceptadaEn()).isEqualTo(OffsetDateTime.of(2026, 10, 25, 2, 30, 0, 0, ZoneOffset.ofHours(2)));
 		assertThat(guardadas.get(0).getAceptadaEn()).isEqualTo(LocalDateTime.of(2026, 10, 25, 2, 30, 0));
+	}
+
+	/**
+	 * El panel lee la columna local, que no guarda el desfase: en la hora repetida de octubre toma el primero (el de
+	 * verano, regla de {@code ZonedDateTime.of}); limitación aceptada. Fuera de esa hora el desfase es exacto.
+	 */
+	@SuppressWarnings("unchecked")
+	@Test
+	void panel_horaRepetidaDeOctubre_tomaElPrimerDesfase_yFueraDeEllaElExacto() {
+		List<AceptacionClasePrueba> filas = List.of(
+				fila(LocalDateTime.of(2026, 10, 25, 2, 30, 0)),
+				fila(LocalDateTime.of(2026, 10, 25, 3, 30, 0)),
+				fila(LocalDateTime.of(2026, 10, 25, 1, 30, 0)));
+		when(repositorio.findAll(any(Specification.class), any(Pageable.class)))
+				.thenAnswer(invocacion -> new PageImpl<>(filas, invocacion.getArgument(1), filas.size()));
+
+		Page<AceptacionClasePruebaPanelResponse> pagina = servicio(Instant.parse("2026-12-07T10:00:00Z")).listar(null,
+				null, null, null, null);
+
+		assertThat(pagina.getContent()).extracting(AceptacionClasePruebaPanelResponse::aceptadaEn).containsExactly(
+				"2026-10-25T02:30:00+02:00", "2026-10-25T03:30:00+01:00", "2026-10-25T01:30:00+02:00");
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test
+	void panel_paginaEnorme_seAcotaYNoDesbordaElDesplazamiento() {
+		when(repositorio.findAll(any(Specification.class), any(Pageable.class)))
+				.thenAnswer(invocacion -> new PageImpl<>(List.of(), invocacion.getArgument(1), 0));
+
+		Page<AceptacionClasePruebaPanelResponse> pagina = servicio(Instant.parse("2026-12-07T10:00:00Z")).listar(null,
+				null, null, Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+		assertThat(pagina.getContent()).isEmpty();
+		assertThat(pagina.getPageable().getPageSize()).isEqualTo(200);
+		assertThat(pagina.getPageable().getPageNumber()).isEqualTo(99_999);
+		assertThat(pagina.getPageable().getOffset()).isLessThan(Integer.MAX_VALUE);
+	}
+
+	private static AceptacionClasePrueba fila(LocalDateTime aceptadaEn) {
+		AceptacionClasePrueba fila = new AceptacionClasePrueba("Nombrezqx", "612345678", "yo", null, null, "tkd-inf", 1,
+				aceptadaEn);
+		ReflectionTestUtils.setField(fila, "id", 7L);
+		return fila;
 	}
 
 	@Test

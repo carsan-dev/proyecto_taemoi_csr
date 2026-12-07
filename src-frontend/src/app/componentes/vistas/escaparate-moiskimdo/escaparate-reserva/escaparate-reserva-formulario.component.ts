@@ -30,6 +30,8 @@ import { RespuestaClasePrueba, SolicitudClasePruebaService } from './solicitud-c
 import {
   FECHA_VERSION_RESPONSABILIDAD,
   TEXTO_CASILLA_RESPONSABILIDAD,
+  TEXTO_RESPONSABILIDAD_VIGENTE,
+  TITULO_DOCUMENTO_RESPONSABILIDAD,
   VERSION_TEXTO_RESPONSABILIDAD,
 } from './responsabilidad-clase-prueba';
 import { AceptacionVale, EscaparateValeComponent } from './escaparate-vale/escaparate-vale.component';
@@ -97,6 +99,8 @@ export class EscaparateReservaFormularioComponent {
   protected readonly edadMaxima = EDAD_MAXIMA;
   protected readonly versionTexto = VERSION_TEXTO_RESPONSABILIDAD;
   protected readonly fechaVersion = FECHA_VERSION_RESPONSABILIDAD;
+  protected readonly tituloDocumento = TITULO_DOCUMENTO_RESPONSABILIDAD;
+  protected readonly textoDocumento = TEXTO_RESPONSABILIDAD_VIGENTE;
 
   protected readonly formulario = new FormGroup({
     nombre: new FormControl('', { nonNullable: true }),

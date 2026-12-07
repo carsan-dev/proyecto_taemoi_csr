@@ -1,0 +1,176 @@
+<div class="pn acg" pnAcento>
+  <div class="acg__pagina" #principal>
+    <nav class="acg__migas" aria-label="Ruta"><a routerLink="/alumnosListar">Alumnos</a><span aria-hidden="true">/</span></nav>
+    <header class="acg__cabecera">
+      <h1 class="acg__titulo">Clases gratis</h1>
+      <p class="acg__subtitulo">{{ subtitulo }}@if (aceptaciones !== null && !error) {&ngsp;<strong data-cifras>{{ contador }}</strong>.}</p>
+    </header>
+
+    <form class="acg__filtros" role="search" aria-label="Buscar aceptaciones" novalidate (submit)="buscarYa($event)">
+      <div class="acg__campo acg__campo--buscar">
+        <label class="acg__etiqueta" for="acg-buscar">Buscar</label>
+        <div class="acg__buscador">
+          <svg class="acg__lupa" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+          <input #buscador id="acg-buscar" class="acg__control" type="search" autocomplete="off" placeholder="Nombre, teléfono, correo o N.º"
+            [value]="filtros.texto" (input)="escribir($event)" />
+          @if (filtros.texto) {
+          <button type="button" class="acg__borrar" aria-label="Borrar la búsqueda" (click)="borrarBusqueda()">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+          </button>
+          }
+        </div>
+      </div>
+      <div class="acg__campo">
+        <label class="acg__etiqueta" for="acg-desde">Desde <span class="acg__op">(opcional)</span></label>
+        <input id="acg-desde" class="acg__control" type="date" [value]="filtros.desde ?? ''" [attr.aria-invalid]="cruzadas ? 'true' : 'false'"
+          aria-describedby="acg-fechas-error" (change)="ponerFecha('desde', $event)" />
+      </div>
+      <div class="acg__campo">
+        <label class="acg__etiqueta" for="acg-hasta">Hasta <span class="acg__op">(opcional)</span></label>
+        <input id="acg-hasta" class="acg__control" type="date" [value]="filtros.hasta ?? ''" [attr.aria-invalid]="cruzadas ? 'true' : 'false'"
+          aria-describedby="acg-fechas-error" (change)="ponerFecha('hasta', $event)" />
+      </div>
+      @if (conFiltros) {
+      <button type="button" class="acg__boton-texto acg__quitar" (click)="quitarFiltros()">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"></path><path d="M19.5 4.5v4h-4"></path></svg>
+        <span>Quitar filtros</span>
+      </button>
+      }
+      <p class="acg__error" id="acg-fechas-error" [hidden]="!cruzadas">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></svg>
+        <span>{{ mensajeFechas }}</span>
+      </p>
+    </form>
+
+    @if (aceptaciones === null && cargando) {
+    <section class="acg__bloque">
+      <pn-esqueleto etiqueta="Cargando…">
+        <div class="acg__esq acg__esq--escritorio">
+          @for (i of [1, 2, 3, 4, 5, 6, 7]; track i) {
+          <div class="acg__esq-fila">@for (j of [1, 2, 3, 4, 5, 6, 7]; track j) {<span></span>}</div>
+          }
+        </div>
+        <div class="acg__esq acg__esq--movil">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="acg__esq-fila"><span></span><span></span><span class="acg__esq-corta"></span></div>
+          }
+        </div>
+      </pn-esqueleto>
+    </section>
+    } @else if (error) {
+    <section class="acg__bloque">
+      <pn-bloque-error titulo="No se han podido cargar las aceptaciones."
+        texto="Puede ser la conexión. Las aceptaciones siguen guardadas: vuelve a intentarlo." (reintentar)="cargar()" />
+    </section>
+    } @else if (vacio) {
+    <pn-bloque-vacio pose="esperar" titulo="Aún no hay aceptaciones"
+      texto="Aparecen aquí cuando alguien pide la clase gratis en la web y acepta la asunción de responsabilidad. Cada una lleva el N.º que sale en su vale." />
+    } @else if (aceptaciones !== null && aceptaciones.length === 0) {
+    <pn-bloque-vacio pose="buscar" [titulo]="tituloSinResultados" [texto]="textoSinResultados" accion="Quitar filtros" (accionar)="quitarFiltros()" />
+    } @else if (aceptaciones !== null) {
+    <section class="acg__bloque" aria-labelledby="acg-t-lista" [attr.aria-busy]="cargando ? 'true' : null">
+      <h2 class="acg__oculto" id="acg-t-lista">Aceptaciones</h2>
+      <div class="acg__lista-escritorio">
+        <table class="acg__tabla">
+          <thead>
+            <tr>
+              <th class="acg__col-num" scope="col">N.º</th>
+              <th class="acg__col-fecha" scope="col">Fecha y hora</th>
+              <th scope="col">Quién reserva</th>
+              <th scope="col">Participante</th>
+              <th scope="col">Contacto</th>
+              <th scope="col">Clase</th>
+              <th class="acg__col-version" scope="col">Versión</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of aceptaciones; track a.numero) {
+            <tr [attr.data-numero]="a.numero" [attr.aria-current]="detalle?.numero === a.numero ? 'true' : null">
+              <td class="acg__num" data-cifras>{{ numeroVale(a.numero) }}</td>
+              <td class="acg__fecha"><time [attr.datetime]="a.aceptadaEn">{{ dia(a) }} <span>{{ horaMadrid(a.aceptadaEn) }}</span></time></td>
+              <td><button type="button" class="acg__abrir" [attr.aria-label]="etiquetaFila(a)" (click)="verDetalle(a)">{{ a.nombre }}</button></td>
+              <td>
+                @if (a.quien === 'peque') {
+                {{ a.participante }}<br /><span class="acg__suave acg__edad">{{ textoEdad(a.edad) }}</span>
+                } @else {
+                <span class="acg__suave">Para sí</span>
+                }
+              </td>
+              <td class="acg__contacto">{{ contactoVisible(a.contacto) }}</td>
+              <td>
+                @if (nombreClase(a.clase); as clase) {
+                {{ clase }}
+                } @else {
+                <span class="acg__suave">{{ sinClase }}</span>
+                }
+              </td>
+              <td class="acg__version" data-cifras>{{ a.versionTexto }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ul class="acg__filas acg__lista-movil">
+        @for (a of aceptaciones; track a.numero) {
+        <li>
+          <button type="button" class="acg__fila" [attr.data-numero]="a.numero" [attr.aria-current]="detalle?.numero === a.numero ? 'true' : null"
+            [attr.aria-label]="etiquetaFila(a)" (click)="verDetalle(a)">
+            <span class="acg__fila-l1">
+              <span class="acg__fila-nombre">{{ a.nombre }}</span>
+              <time class="acg__fila-cuando" [attr.datetime]="a.aceptadaEn">{{ dia(a) }} · {{ horaMadrid(a.aceptadaEn) }}</time>
+            </span>
+            <span class="acg__fila-l2">
+              @if (a.quien === 'peque') {
+              Para <strong>{{ a.participante }}</strong>, {{ textoEdad(a.edad) }}
+              } @else {
+              Para sí
+              }
+              · {{ nombreClase(a.clase) ?? sinClase }}
+            </span>
+            <span class="acg__fila-l3">N.º {{ numeroVale(a.numero) }} · {{ contactoVisible(a.contacto) }} · versión {{ a.versionTexto }}</span>
+            <svg class="acg__fila-flecha" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"></path></svg>
+          </button>
+        </li>
+        }
+      </ul>
+      @if (totalPaginas > 1) {
+      <nav class="acg__paginacion" aria-label="Páginas de aceptaciones">
+        <p class="acg__rango" data-cifras>{{ rango }}</p>
+        <div class="acg__paginas">
+          <button type="button" class="acg__pag" [disabled]="pagina === 1 || cargando" (click)="irAPagina(pagina - 1)">Anterior</button>
+          @for (n of paginas; track $index) {
+          @if (n === null) {
+          <span class="acg__salto" aria-hidden="true">…</span>
+          } @else {
+          <button type="button" class="acg__pag" data-cifras [disabled]="cargando" [attr.aria-current]="n === pagina ? 'page' : null"
+            [attr.aria-label]="'Página ' + numero(n)" (click)="irAPagina(n)">{{ numero(n) }}</button>
+          }
+          }
+          <button type="button" class="acg__pag" [disabled]="pagina === totalPaginas || cargando" (click)="irAPagina(pagina + 1)">Siguiente</button>
+        </div>
+      </nav>
+      }
+    </section>
+    }
+  </div>
+
+  @if (detalle; as d) {
+  <pn-panel-lateral [titulo]="'Aceptación N.º ' + numeroVale(d.numero)"
+    [descripcion]="'Aceptada el ' + fechaMadrid(d.aceptadaEn) + ' a las ' + horaMadrid(d.aceptadaEn)" (cerrar)="cerrarDetalle()">
+    <pn-detalle-aceptacion [aceptacion]="d" />
+    <div pnPie class="acg__pie">
+      <button type="button" class="acg__boton-texto" (click)="cerrarDetalle()">Cerrar</button>
+      <button type="button" class="acg__boton-secundario" (click)="imprimir()">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round"><path d="M7 9V4h10v5"></path><rect x="4" y="9" width="16" height="8" rx="1.5"></rect><path d="M7 14h10v6H7z"></path></svg>
+        <span>Imprimir justificante</span>
+      </button>
+    </div>
+  </pn-panel-lateral>
+  <pn-justificante-impresion [aceptacion]="d" />
+  }
+</div>

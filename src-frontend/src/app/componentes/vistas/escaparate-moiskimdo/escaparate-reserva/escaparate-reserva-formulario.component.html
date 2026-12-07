@@ -200,20 +200,14 @@
     (close)="documentoCerrado()"
   >
     <div class="doc-cuerpo">
-      <h2 class="doc-titulo" id="reserva-documento-titulo">Asunción de responsabilidad&nbsp;· Clase de prueba</h2>
+      <h2 class="doc-titulo" id="reserva-documento-titulo">{{ tituloDocumento }}</h2>
       <p class="doc-version">Versión {{ versionTexto }} · {{ fechaVersion }}</p>
-      <p>
-        El Club Moi's Kim Do Taekwondo informa de que las personas que no estén federadas en la Federación Andaluza de
-        Taekwondo en la fecha de la clase asumen personalmente la responsabilidad por los accidentes o lesiones propios
-        de la práctica deportiva.
-      </p>
-      <p>Si quien practica es menor de edad, esa responsabilidad la asume su padre, madre o tutor legal.</p>
+      @for (parrafo of textoDocumento.parrafos; track $index) {
+        <p>{{ parrafo }}</p>
+      }
       <div class="declara">
         <p>Quien acepta declara:</p>
-        <p>
-          «He sido informado/a de que la responsabilidad por accidentes o lesiones de quien practica sin licencia
-          federativa la asume la persona que practica o su tutor legal.»
-        </p>
+        <p>«{{ textoDocumento.declaracion }}»</p>
       </div>
     </div>
     <div class="doc-pie">
