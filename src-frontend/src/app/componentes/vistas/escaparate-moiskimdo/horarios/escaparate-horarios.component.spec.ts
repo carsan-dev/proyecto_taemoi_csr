@@ -99,6 +99,71 @@ describe('EscaparateHorariosComponent', () => {
     });
   });
 
+  // «Quedan pocas plazas» y su cifra: dentro de la tarjeta a cualquier ancho, con el borde derecho alineado con la cifra
+  // de las otras filas; junto a la hora, la etiqueta va encima de la cifra.
+  describe('fila con «Quedan pocas plazas» (maquetación)', () => {
+    beforeEach(() => {
+      turnos$ = () =>
+        of([
+          t(1, 'Martes', '10:00', '11:15', 'Pilates Martes', { grupoId: 1, ocupacionEfectiva: 32 }),
+          t(2, 'Jueves', '10:00', '11:15', 'Pilates Jueves', { grupoId: 1, ocupacionEfectiva: 32 }),
+          t(3, 'Lunes', '20:15', '21:15', 'Kickboxing Lunes', { grupoId: 2, ocupacionEfectiva: 32 }),
+          t(4, 'Miércoles', '20:00', '21:00', 'Kickboxing Miércoles', { grupoId: 2, ocupacionEfectiva: 32 }),
+          t(5, 'Martes', '19:00', '20:00', 'Pilates Tarde Martes', { grupoId: 3, ocupacionEfectiva: 12 }),
+        ]);
+      crear();
+    });
+
+    afterEach(() => el().removeAttribute('style'));
+
+    /** Mide con las animaciones de entrada ya acabadas (en curso, desplazan las filas una fracción de píxel). */
+    const ancho = (px: number) => {
+      el().style.display = 'block';
+      el().style.width = `${px}px`;
+      document.getAnimations().forEach((a) => a.finish());
+    };
+
+    for (const px of [300, 380, 440, 520, 560, 760]) {
+      it(`a ${px} px: etiqueta encima de la cifra, dentro de la tarjeta y alineadas a la derecha con las otras filas`, () => {
+        ancho(px);
+        for (const tarjeta of todos('.por-clase .disciplina').filter((d) => d.querySelector('.plaza.pocas'))) {
+          const borde = tarjeta.querySelector('.grupos')!.getBoundingClientRect().right;
+          const bordes = Array.from(tarjeta.querySelectorAll('.grupo-fila .plaza, .grupo-fila .ocupacion')).map(
+            (e) => e.getBoundingClientRect().right
+          );
+          for (const derecha of bordes) {
+            expect(derecha).withContext('dentro de la tarjeta').toBeLessThanOrEqual(borde + 0.5);
+            expect(derecha).withContext('alineada con las demás').toBeCloseTo(Math.max(...bordes), 0);
+          }
+          for (const fila of Array.from(tarjeta.querySelectorAll('.grupo-fila'))) {
+            const plaza = fila.querySelector('.plaza');
+            if (!plaza) continue;
+            const etiqueta = plaza.getBoundingClientRect();
+            const cifra = fila.querySelector('.ocupacion')!.getBoundingClientRect();
+            expect(etiqueta.bottom).withContext('etiqueta encima de la cifra').toBeLessThanOrEqual(cifra.top + 2);
+          }
+          for (const hora of Array.from(tarjeta.querySelectorAll('.g-horas'))) {
+            expect(hora.getBoundingClientRect().right).withContext('hora dentro de la tarjeta').toBeLessThanOrEqual(borde + 0.5);
+          }
+        }
+      });
+    }
+
+    it('con sitio junto a la hora, la etiqueta va encima de la cifra y la fila solo crece lo que mide la pareja', () => {
+      ancho(900);
+      const fila = todos('.por-clase .grupo-fila').find((f) => f.querySelector('.plaza.pocas') && f.querySelectorAll('.linea-horario').length === 1)!;
+      const plaza = fila.querySelector('.plaza')!.getBoundingClientRect();
+      const cifra = fila.querySelector('.ocupacion')!.getBoundingClientRect();
+      const hora = fila.querySelector('.g-horas')!.getBoundingClientRect();
+      expect(plaza.bottom).withContext('etiqueta encima de la cifra').toBeLessThanOrEqual(cifra.top + 2);
+      expect(plaza.left).withContext('a la derecha de la hora').toBeGreaterThan(hora.right);
+      expect(plaza.top).withContext('a la altura de la hora').toBeLessThan(hora.bottom);
+      const estilo = getComputedStyle(fila);
+      const alto = fila.getBoundingClientRect().height - parseFloat(estilo.paddingTop) - parseFloat(estilo.paddingBottom);
+      expect(alto).toBeLessThanOrEqual(Math.max(cifra.bottom, hora.bottom) - Math.min(plaza.top, hora.top) + 1);
+    });
+  });
+
   // Acondicionamiento físico ya es disciplina en la base (V32_13), pero se apunta por teléfono: sin preinscripción
   // online ni, por tanto, lista de espera.
   describe('acondicionamiento lleno (con disciplina en la base, sin preinscripción online)', () => {
@@ -131,8 +196,8 @@ describe('EscaparateHorariosComponent', () => {
       expect(obtenerTurnosDTO).toHaveBeenCalledWith(true, true);
     });
 
-    it('h1 corto, entrada y cabecera con «Horarios» como página actual', () => {
-      expect(texto('h1')).toBe('Horarios');
+    it('h1 con Umbrete, entrada y cabecera con «Horarios» como página actual', () => {
+      expect(texto('h1')).toBe('Horarios de clases en Umbrete');
       expect(texto('.entrada')).toBe('Clases de lunes a sábado en Umbrete. 2 clases por semana; acondicionamiento físico, 1 o 2.');
     });
 

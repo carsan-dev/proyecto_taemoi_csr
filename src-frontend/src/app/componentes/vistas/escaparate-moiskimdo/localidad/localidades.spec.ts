@@ -8,7 +8,7 @@ import { SeoService } from '../../../../servicios/generales/seo.service';
 import { TurnoApi, prepararTurnos } from '../horarios/turnos-horario';
 import { calcular, diasTexto, lineaHoras, tramos } from './horario-localidad';
 import { LOCALIDADES, ORDEN_LOCALIDADES, TextoPagina, esClaveLocalidad } from './localidades';
-import { PREGUNTAS_LOCALIDAD, textoLlano } from './preguntas-localidades';
+import { PREGUNTAS_LOCALIDAD, TRAYECTOS_EN_COCHE, textoLlano } from './preguntas-localidades';
 
 const t = (dia: string, inicio: string, fin: string, tipoGrupo: string): TurnoApi => ({
   diaSemana: dia,
@@ -85,9 +85,13 @@ describe('Datos de las páginas de localidad', () => {
     expect(l.zona.nota.titulo).toBe('Por la mañana, Pilates Balance');
     expect(l.preguntasTitulo).toBe('Preguntas sobre las clases en el Aljarafe');
     expect(l.donde[1]).toBe(
-      'Nos tienes cerca si vives en Bollullos de la Mitación, Benacazón, Espartinas, Villanueva del Ariscal o Sanlúcar la Mayor.'
+      'Nos tienes cerca si vives en Benacazón, Espartinas, Villanueva del Ariscal, Bollullos de la Mitación, ' +
+        'Sanlúcar la Mayor, Huévar del Aljarafe, Gines, Bormujos o Pilas.'
     );
     expect(l.llegar.map((f) => f.como)).toEqual(['En coche', 'Aparcar']);
+    expect(l.llegar[0].texto).toBe(
+      'Desde Benacazón o Espartinas, unos 10 minutos; desde Mairena del Aljarafe o Pilas, unos 20–25 minutos.'
+    );
     expect(l.zona.razones![1]).toEqual(['Grupos por edad: Taekwondo infantil de 4 a 12 años y Taekwondo desde 13 años.']);
   });
 
@@ -102,6 +106,10 @@ describe('Datos de las páginas de localidad', () => {
     expect(l.zona.nota.titulo).toBe('Clases para adultos al final de la tarde');
     expect(l.preguntasTitulo).toBe('Preguntas si vienes desde Sevilla');
     expect(l.llegar.map((f) => f.como)).toEqual(['En coche', 'En autobús', 'Aparcar']);
+    expect(l.llegar[0].texto).toBe('Por la autovía A-49, dirección Huelva, salida de Umbrete.');
+    expect(l.llegar[1].texto).toBe(
+      'Línea M-168 del Consorcio de Transportes de Sevilla desde la estación de Plaza de Armas, en unos 45 minutos.'
+    );
   });
 
   for (const clave of ['aljarafe', 'sevilla'] as const) {
@@ -114,10 +122,10 @@ describe('Datos de las páginas de localidad', () => {
       }
     });
 
-    it(`${clave}: seis preguntas, con su signo de interrogación`, () => {
+    it(`${clave}: siete preguntas, con su signo de interrogación`, () => {
       const preguntas = LOCALIDADES[clave].preguntas;
       expect(preguntas).toBe(PREGUNTAS_LOCALIDAD[clave]);
-      expect(preguntas.length).toBe(6);
+      expect(preguntas.length).toBe(7);
       for (const p of preguntas) {
         expect(p.pregunta).toMatch(/^¿.+\?$/);
         expect(textoLlano(p.respuesta)).toBeTruthy();
@@ -126,7 +134,7 @@ describe('Datos de las páginas de localidad', () => {
   }
 
   it('los precios de la respuesta de Sevilla salen de Tarifas', () => {
-    const r = textoLlano(PREGUNTAS_LOCALIDAD.sevilla[2].respuesta).replace(/\u00a0/g, ' ');
+    const r = textoLlano(PREGUNTAS_LOCALIDAD.sevilla[3].respuesta).replace(/\u00a0/g, ' ');
     expect(r).toBe(
       'Taekwondo infantil (4 a 12 años), desde 30 € al mes; Taekwondo (desde 13 años), desde 32 €; Kickboxing Light, ' +
         '32 €; Pilates Balance, desde 30 €; Defensa personal femenina, 25 €, y Acondicionamiento físico, desde 20 €. Son ' +
@@ -135,24 +143,57 @@ describe('Datos de las páginas de localidad', () => {
   });
 
   it('las respuestas sobre la hora cuentan Acondicionamiento físico el sábado por la mañana', () => {
-    const aljarafe = textoLlano(PREGUNTAS_LOCALIDAD.aljarafe[4].respuesta);
+    const aljarafe = textoLlano(PREGUNTAS_LOCALIDAD.aljarafe[5].respuesta);
     expect(aljarafe).toBe(
       'Taekwondo, Kickboxing Light y Defensa personal femenina son por la tarde; Pilates Balance, por la mañana, y ' +
         'Acondicionamiento físico, por la tarde y el sábado por la mañana. Las horas de cada grupo están en Horarios.'
     );
-    const sevilla = textoLlano(PREGUNTAS_LOCALIDAD.sevilla[4].respuesta);
+    const sevilla = textoLlano(PREGUNTAS_LOCALIDAD.sevilla[5].respuesta);
     expect(sevilla).toBe(
       'Sí. Las clases son por la tarde, hasta última hora. Por la mañana solo hay Pilates Balance, entre semana, y ' +
         'Acondicionamiento físico, el sábado. Tienes las horas exactas en Horarios.'
     );
     expect(sevilla).not.toMatch(/única de mañana/);
-    expect(textoLlano(PREGUNTAS_LOCALIDAD.sevilla[3].respuesta)).toMatch(/^Sí. Las cinco disciplinas /);
+    expect(textoLlano(PREGUNTAS_LOCALIDAD.sevilla[4].respuesta)).toMatch(/^Sí. Las cinco disciplinas /);
+  });
+
+  it('Aljarafe: «¿A cuánto estáis de mi pueblo?», con los trayectos en coche ordenados por distancia', () => {
+    const p = PREGUNTAS_LOCALIDAD.aljarafe[2];
+    expect(p.pregunta).toBe('¿A cuánto estáis de mi pueblo?');
+    expect(sinDuros(textoLlano(p.respuesta))).toBe(
+      'En coche desde la escuela, según Google Maps: Benacazón, 4,3 km (unos 8 minutos); Espartinas, 4,3 km (unos 10 ' +
+        'minutos); Villanueva del Ariscal, 5,8 km (unos 11 minutos); Bollullos de la Mitación, 7,6 km (unos 12 ' +
+        'minutos); Sanlúcar la Mayor, 8 km (unos 14 minutos); Olivares, 11,5 km (unos 16 minutos); Huévar del ' +
+        'Aljarafe, 12,3 km (unos 12 minutos); Gines, 13 km (unos 18 minutos); Bormujos, 13,9 km (unos 14 minutos); ' +
+        'Castilleja de la Cuesta, 13,9 km (unos 14 minutos); Mairena del Aljarafe, 15,7 km (unos 21 minutos); ' +
+        'Carrión de los Céspedes, 18,4 km (unos 16 minutos), y Pilas, 19,1 km (unos 24 minutos).'
+    );
+    const km = TRAYECTOS_EN_COCHE.filter((t) => t.paginas.includes('aljarafe')).map((t) => parseFloat(t.km.replace(',', '.')));
+    expect(km).toEqual([...km].sort((a, b) => a - b));
+  });
+
+  it('Sevilla: «¿A cuánto estáis de Sevilla?», con los pueblos del camino y Sevilla centro, de la misma tabla', () => {
+    const p = PREGUNTAS_LOCALIDAD.sevilla[2];
+    expect(p.pregunta).toBe('¿A cuánto estáis de Sevilla?');
+    expect(sinDuros(textoLlano(p.respuesta))).toBe(
+      'En coche desde la escuela, según Google Maps: Gines, 13 km (unos 18 minutos); Bormujos, 13,9 km (unos 14 ' +
+        'minutos); Castilleja de la Cuesta, 13,9 km (unos 14 minutos); Mairena del Aljarafe, 15,7 km (unos 21 ' +
+        'minutos), y Sevilla centro (Plaza de Armas), 19,6 km (unos 20–25 minutos).'
+    );
+  });
+
+  it('los kilómetros no se separan de su número al final de línea', () => {
+    for (const clave of ['aljarafe', 'sevilla'] as const) {
+      const r = textoLlano(PREGUNTAS_LOCALIDAD[clave][2].respuesta);
+      expect(r).not.toMatch(/\d km/);
+      expect(r).toMatch(/\d\u00a0km/);
+    }
   });
 
   it('las respuestas sin horas remiten a Horarios con un enlace', () => {
     const conEnlace = (r: readonly unknown[]) => r.some((x) => typeof x === 'object' && (x as { ruta: string }).ruta === '/horarios');
-    expect(conEnlace(PREGUNTAS_LOCALIDAD.aljarafe[4].respuesta)).toBeTrue();
-    expect(conEnlace(PREGUNTAS_LOCALIDAD.sevilla[4].respuesta)).toBeTrue();
+    expect(conEnlace(PREGUNTAS_LOCALIDAD.aljarafe[5].respuesta)).toBeTrue();
+    expect(conEnlace(PREGUNTAS_LOCALIDAD.sevilla[5].respuesta)).toBeTrue();
   });
 });
 
@@ -274,6 +315,14 @@ describe('SEO de las páginas de localidad', () => {
       'City:Espartinas',
       'City:Villanueva del Ariscal',
       'City:Sanlúcar la Mayor',
+      'City:Olivares',
+      'City:Huévar del Aljarafe',
+      'City:Gines',
+      'City:Bormujos',
+      'City:Castilleja de la Cuesta',
+      'City:Mairena del Aljarafe',
+      'City:Carrión de los Céspedes',
+      'City:Pilas',
     ]);
   });
 });

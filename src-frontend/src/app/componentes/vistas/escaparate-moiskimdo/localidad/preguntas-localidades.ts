@@ -43,6 +43,55 @@ function cifra(t: Tarifa): string {
   return `${t.desde ? 'desde ' : ''}${t.importe}\u00a0€`;
 }
 
+/** Un trayecto en coche desde la escuela: distancia y tiempo como los da Google Maps. */
+export interface Trayecto {
+  readonly lugar: string;
+  /** Con coma decimal, como se lee: «4,3». */
+  readonly km: string;
+  /** Lo que se lee tras «unos»: «8» o un intervalo, «20–25». */
+  readonly minutos: string;
+  /** Páginas cuya pregunta de distancias lo nombra. */
+  readonly paginas: readonly ClaveLocalidad[];
+  /** Vienen alumnos de ahí: sale en «Nos tienes cerca si vives en…» de Aljarafe. */
+  readonly cerca?: boolean;
+}
+
+/**
+ * Trayectos en coche desde la escuela (Calle Parada de la Cigüeña 36, Umbrete), medidos en Google Maps el 07/12/2026,
+ * ordenados por distancia. Fuente única de la pregunta de distancias de Aljarafe y Sevilla y de la lista de pueblos
+ * cercanos de Aljarafe.
+ */
+export const TRAYECTOS_EN_COCHE: readonly Trayecto[] = [
+  { lugar: 'Benacazón', km: '4,3', minutos: '8', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Espartinas', km: '4,3', minutos: '10', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Villanueva del Ariscal', km: '5,8', minutos: '11', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Bollullos de la Mitación', km: '7,6', minutos: '12', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Sanlúcar la Mayor', km: '8', minutos: '14', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Olivares', km: '11,5', minutos: '16', paginas: ['aljarafe'] },
+  { lugar: 'Huévar del Aljarafe', km: '12,3', minutos: '12', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Gines', km: '13', minutos: '18', paginas: ['aljarafe', 'sevilla'], cerca: true },
+  { lugar: 'Bormujos', km: '13,9', minutos: '14', paginas: ['aljarafe', 'sevilla'], cerca: true },
+  { lugar: 'Castilleja de la Cuesta', km: '13,9', minutos: '14', paginas: ['aljarafe', 'sevilla'] },
+  { lugar: 'Mairena del Aljarafe', km: '15,7', minutos: '21', paginas: ['aljarafe', 'sevilla'] },
+  { lugar: 'Carrión de los Céspedes', km: '18,4', minutos: '16', paginas: ['aljarafe'] },
+  { lugar: 'Pilas', km: '19,1', minutos: '24', paginas: ['aljarafe'], cerca: true },
+  { lugar: 'Sevilla centro (Plaza de Armas)', km: '19,6', minutos: '20–25', paginas: ['sevilla'] },
+];
+
+/** «a, b y c» (o con «o»). */
+export function enumerar(partes: readonly string[], conjuncion: 'y' | 'o'): string {
+  return partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} ${conjuncion} ${partes[partes.length - 1]}`;
+}
+
+/** La respuesta a «¿A cuánto estáis…?» de una página, con sus trayectos y el kilómetro pegado a su número. */
+function distancias(clave: ClaveLocalidad): string {
+  const trayectos = TRAYECTOS_EN_COCHE.filter((t) => t.paginas.includes(clave)).map(
+    (t) => `${t.lugar}, ${t.km} km (unos ${t.minutos} minutos)`
+  );
+  const ultimo = trayectos.pop();
+  return `En coche desde la escuela, según Google Maps: ${trayectos.join('; ')}, y ${ultimo}.`;
+}
+
 const PRECIOS =
   `Taekwondo infantil (${TKD_INF.edad}), ${cifra(TKD_INF)} al mes; Taekwondo (${TKD.edad}), ${cifra(TKD)}; ` +
   `Kickboxing Light, ${cifra(KICK)}; Pilates Balance, ${cifra(PILATES)}; Defensa personal femenina, ${cifra(DPF)}, y ` +
@@ -66,6 +115,10 @@ export const PREGUNTAS_LOCALIDAD: Readonly<Record<ClaveLocalidad, readonly Pregu
     {
       pregunta: '¿Dais clases en otros pueblos del Aljarafe?',
       respuesta: ['No. Todas las clases son en nuestra escuela de Umbrete, que es la única que tenemos.'],
+    },
+    {
+      pregunta: '¿A cuánto estáis de mi pueblo?',
+      respuesta: [distancias('aljarafe')],
     },
     {
       pregunta: '¿Desde qué edad pueden empezar los niños?',
@@ -113,6 +166,10 @@ export const PREGUNTAS_LOCALIDAD: Readonly<Record<ClaveLocalidad, readonly Pregu
         `Busca nuestra dirección, ${DIRECCION.calle}, ${DIRECCION.localidad}, en Google Maps: te indica la ruta en ` +
           `coche o en transporte público. Si tienes dudas, llámanos al ${TELEFONOS_TEXTO}.`,
       ],
+    },
+    {
+      pregunta: '¿A cuánto estáis de Sevilla?',
+      respuesta: [distancias('sevilla')],
     },
     {
       pregunta: '¿Cuánto cuestan las clases?',

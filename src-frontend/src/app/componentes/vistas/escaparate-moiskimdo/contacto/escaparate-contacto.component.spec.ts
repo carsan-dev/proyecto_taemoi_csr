@@ -69,7 +69,7 @@ describe('EscaparateContactoComponent', () => {
 
   describe('contenido', () => {
     it('h1, entrada y «Cómo llegar» y «Llama o escribe» antes del formulario', () => {
-      expect(texto(q('h1'))).toBe('Contacto');
+      expect(texto(q('h1'))).toBe('Contacta con nuestra escuela de Umbrete');
       expect(texto(q('.entrada'))).toBe('Estamos en Umbrete, en el Aljarafe, Sevilla.');
       expect(todos('.hoja-h2').map(texto)).toEqual(['Cómo llegar', 'Llama o escribe', 'Escríbenos un mensaje']);
     });
