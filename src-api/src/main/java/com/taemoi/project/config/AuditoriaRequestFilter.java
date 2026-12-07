@@ -303,7 +303,9 @@ public class AuditoriaRequestFilter extends OncePerRequestFilter {
 			// Pieza 394: la ruta no lee parámetros, pero un GET con ?cif=… no debe guardarlos.
 			Pattern.compile("^/api/escuela/datos/?$"), CLAVES_DATOS_ESCUELA,
 			// Pieza R1: el nombre del fichero de una subida fallida, tal como lo escribió quien la hizo.
-			Pattern.compile("^/api/material-examen/[^/]+/[^/]+/(videos|documentacion)/?$"), Set.of("nombre"));
+			Pattern.compile("^/api/material-examen/[^/]+/[^/]+/(videos|documentacion)/?$"), Set.of("nombre"),
+			// Aceptaciones de la clase gratis en el panel: la búsqueda (un nombre, un teléfono o un correo).
+			Pattern.compile("^/api/clase-prueba/aceptaciones/?$"), Set.of("texto"));
 	static final String VALOR_REDACTADO = "[redactado]";
 
 	private final AuditoriaService auditoriaService;

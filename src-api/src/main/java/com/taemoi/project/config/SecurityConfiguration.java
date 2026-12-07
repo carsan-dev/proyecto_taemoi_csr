@@ -269,6 +269,10 @@ public class SecurityConfiguration {
 						.hasAnyAuthority(Roles.ROLE_ADMIN.toString(), AutoridadPlataforma.ADMIN_PLATAFORMA)
 						.requestMatchers("/api/escuela", "/api/escuela/**")
 						.hasAnyAuthority(Roles.ROLE_ADMIN.toString(), Roles.ROLE_MANAGER.toString())
+						// Aceptaciones de la clase gratis en el panel (AceptacionClasePruebaController): solo P y G; fuera de
+						// la lista blanca solo-profesor. La solicitud pública sigue en POST /api/mail/clase-prueba.
+						.requestMatchers("/api/clase-prueba", "/api/clase-prueba/**")
+						.hasAnyAuthority(Roles.ROLE_ADMIN.toString(), Roles.ROLE_MANAGER.toString())
 						// Catálogo: el público (disciplinas activas) para cualquiera; el completo, con sesión de la
 						// escuela (las tarifas solo para gestión, en CatalogoController). Toda sesión de escuela tiene
 						// alguno de estos tres roles; la de un administrador de plataforma sin membresía y la solo-profesor

@@ -148,6 +148,23 @@ class AuditoriaRequestFilterClavesRedactadasTest {
 		}
 	}
 
+	/**
+	 * Aceptaciones de la clase gratis en el panel: la búsqueda ({@code texto}: un nombre o un teléfono) no se guarda; la
+	 * página y las fechas, sí.
+	 */
+	@Test
+	void aceptacionesClaseGratis_texto_redactado() {
+		for (String ruta : List.of("/api/clase-prueba/aceptaciones", "/api/clase-prueba/aceptaciones/",
+				"/API/CLASE-PRUEBA/ACEPTACIONES", "/api//clase-prueba/aceptaciones", "/api/clase-prueba/%61ceptaciones")) {
+			Map<String, String[]> guardados = AuditoriaRequestFilter.parametrosAuditables(ruta,
+					parametros("texto", "688 000 898", "page", "2", "size", "25", "desde", "2027-03-01"));
+			assertArrayEquals(new String[] { "[redactado]" }, guardados.get("texto"), ruta);
+			assertArrayEquals(new String[] { "2" }, guardados.get("page"), ruta);
+			assertArrayEquals(new String[] { "25" }, guardados.get("size"), ruta);
+			assertArrayEquals(new String[] { "2027-03-01" }, guardados.get("desde"), ruta);
+		}
+	}
+
 	private static Map<String, String[]> parametros(String... claveValor) {
 		Map<String, String[]> mapa = new LinkedHashMap<>();
 		for (int i = 0; i < claveValor.length; i += 2) {
