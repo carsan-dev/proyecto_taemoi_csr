@@ -140,22 +140,27 @@
                     <ul class="grupos">
                       @for (g of b.grupos; track $index) {
                         <li class="grupo-fila">
-                          @for (l of g.lineas; track $index) {
-                            <span class="linea-horario"
-                              ><span class="g-dias">
-                                @if (l.y) {
-                                  <span class="y">y</span>
-                                }
-                                {{ l.dias }}</span
-                              ><span class="g-horas"><ng-container *ngTemplateOutlet="horas; context: { $implicit: l }" /></span
-                            ></span>
-                          }
+                          <!-- Las líneas de horario y, a su derecha, el aviso y la cifra; si no caben juntos, el aviso baja. -->
+                          <div class="g-principal">
+                            <span class="g-lineas">
+                              @for (l of g.lineas; track $index) {
+                                <span class="linea-horario"
+                                  ><span class="g-dias">
+                                    @if (l.y) {
+                                      <span class="y">y</span>
+                                    }
+                                    {{ l.dias }}</span
+                                  ><span class="g-horas"><ng-container *ngTemplateOutlet="horas; context: { $implicit: l }" /></span
+                                ></span>
+                              }
+                            </span>
+                            <!-- Grupo del horario fijo (aún sin grupo en la base): sin cifra de plazas. -->
+                            @if (!g.sinPlazas && (g.mostrarPlazas || g.estado === 'lleno')) {
+                              <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
+                            }
+                          </div>
                           @if (notaGrupo(g); as nota) {
                             <span class="g-nombre">{{ nota }}</span>
-                          }
-                          <!-- Grupo del horario fijo (aún sin grupo en la base): sin cifra de plazas. -->
-                          @if (!g.sinPlazas && (g.mostrarPlazas || g.estado === 'lleno')) {
-                            <span class="g-aviso"><ng-container *ngTemplateOutlet="plazas; context: { $implicit: g }" /></span>
                           }
                           @if (g.turnoEspera && admiteEspera(g.turnoEspera)) {
                             <a class="g-espera" routerLink="/preinscripcion" [queryParams]="esperaParams(g.turnoEspera)"

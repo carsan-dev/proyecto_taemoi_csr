@@ -304,15 +304,32 @@ legend {
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
 }
-// Un grupo = una fila. Dentro, una línea por horario distinto: «Lunes 20:15 – 21:15» / «y miércoles 20:00 – 21:00».
+// Un grupo = una fila. Arriba, las líneas de horario («Lunes 20:15 – 21:15» / «y miércoles 20:00 – 21:00») y, a su
+// derecha, el aviso y la cifra; debajo, el nombre del grupo y la lista de espera.
 .grupo-fila {
   display: grid;
-  grid-template-columns: 9.75rem 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 3px;
+  padding: 13px 0;
+  border-bottom: 1px solid #e6e5df;
+}
+// Si el aviso no cabe junto a la hora (móvil, o tarjeta estrecha en dos columnas), baja a su propia línea, pegado a la
+// derecha: nunca se sale de la tarjeta.
+.g-principal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 14px;
+  min-width: 0;
+}
+// La columna de los días cede en el móvil (la tarjeta mide unos 285 px a 375): la hora nunca se sale por la derecha.
+.g-lineas {
+  display: grid;
+  grid-template-columns: minmax(0, 9.75rem) auto;
   column-gap: 14px;
   row-gap: 3px;
   align-items: baseline;
-  padding: 13px 0;
-  border-bottom: 1px solid #e6e5df;
+  min-width: 0;
 }
 .linea-horario {
   display: contents;
@@ -332,22 +349,22 @@ legend {
   line-height: 1.3;
   white-space: nowrap;
 }
-// Aviso (si quedan pocas o está completo) y la cifra de ocupación; en el móvil, en su propia línea.
+// Aviso (si quedan pocas o está completo) encima de la cifra de ocupación, los dos a la derecha: el borde derecho de la
+// etiqueta queda alineado con la cifra de las otras filas.
 .g-aviso {
-  grid-column: 1 / -1;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 10px;
-  margin-top: 4px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
 }
 .g-nombre {
-  grid-column: 1 / -1;
   color: $tinta-2;
   font-size: 0.9375rem;
 }
 .g-espera {
-  grid-column: 1 / -1;
   font-weight: 700;
   font-size: 0.9375rem;
   // El subrayado va solo bajo el texto, no a lo ancho de la fila.
@@ -356,17 +373,12 @@ legend {
   color: $negro;
 }
 @media (min-width: $bp-tablet) {
-  .grupo-fila {
-    grid-template-columns: 10.5rem auto 1fr;
+  .g-principal {
     column-gap: 18px;
   }
-  .g-aviso {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-    align-self: baseline;
-    justify-content: flex-end;
-    margin-top: 0;
+  // Días a 9,75rem, como en el móvil: con dos columnas, a 1280 px, el aviso cabe junto a la hora.
+  .g-lineas {
+    column-gap: 18px;
   }
   .g-espera {
     justify-self: end;
