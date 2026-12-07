@@ -190,16 +190,37 @@ function mapa(conf, cabecera) {
 }
 
 const mapaSpa = (conf) => mapa(conf, 'map $uri $spa_conocida');
-const mapaRobots = (conf) => mapa(conf, 'map $request_uri $robots_privado');
+const HOST_MOISKIMDO = 'moiskimdo.es';
+const HOST_PLANTILLA = 'club.example';
 
 /**
- * Las rutas públicas de moiskimdo.es (sin noindex): las 15 prerenderizadas, la ficha de un evento, la preinscripción y
- * las redirecciones de Angular hacia públicas. Todas las demás de Angular son privadas (sesión o enlace con token).
+ * El map $robots_privado, con la semántica de nginx. Un valor `$variable` (la preinscripción: noindex solo en el
+ * server de moiskimdo.es, no en los hosts de escuela) se resuelve con el map de esa variable sobre el host.
+ */
+function mapaRobots(conf) {
+  const privado = mapa(conf, 'map $request_uri $robots_privado');
+  const porHost = (variable) => {
+    const m = mapa(conf, `map $host ${variable}`);
+    return (host) => m.evaluar(host).valor;
+  };
+  const evaluar = (uri, host = HOST_MOISKIMDO) => {
+    const e = privado.evaluar(uri);
+    const variable = /^\$(\w+)$/.exec(e.valor);
+    return variable ? { ...e, valor: porHost(variable[0])(host) } : e;
+  };
+  return { ...privado, evaluar };
+}
+
+/**
+ * Las rutas públicas de moiskimdo.es (sin noindex): las 15 prerenderizadas, la ficha de un evento y las redirecciones
+ * de Angular hacia públicas. Todas las demás de Angular son privadas (sesión o enlace con token), incluida
+ * `preinscripcion`: Angular ya le pone noindex (SEO_ROUTES.noIndex) y nginx lo repite en la cabecera, porque su HTML
+ * sin JavaScript (no está prerenderizada) dice index,follow con el canonical de la home. En los hosts de escuela la
+ * preinscripción sí se indexa (está en su sitemap), así que ahí no lleva noindex.
  */
 const RUTAS_PUBLICAS = [
   ...RUTAS_PRERENDER,
   'eventos/:eventoId',
-  'preinscripcion',
   'inicio',
   'eltaekwondo',
   'defensapersonalfemenina',
@@ -322,19 +343,33 @@ for (const conf of CONFS) {
 
   test(`${conf}: ni las públicas de moiskimdo.es ni las de la web por plantilla llevan noindex`, () => {
     const { evaluar } = mapaRobots(conf);
-    const urls = [
-      ...RUTAS_PUBLICAS.map(urlDe),
-      ...RUTAS_PLANTILLA.map(urlDe),
-      '/eventos/5?x=1',
-      '/llms.txt',
-      '/robots.txt',
-      '/sitemap.xml',
-    ];
+    const urls = [...RUTAS_PUBLICAS.map(urlDe), '/eventos/5?x=1', '/llms.txt', '/robots.txt', '/sitemap.xml'];
     assert.deepEqual(
       urls.filter((url) => evaluar(url).valor !== ''),
       [],
       'públicas con noindex'
     );
+    const urlsPlantilla = [...RUTAS_PLANTILLA.map(urlDe), '/preinscripcion?x=1', '/preinscripcion/'];
+    assert.deepEqual(
+      urlsPlantilla.filter((url) => evaluar(url, HOST_PLANTILLA).valor !== ''),
+      [],
+      'rutas de la web por plantilla con noindex en un host de escuela'
+    );
+  });
+
+  test(`${conf}: /preinscripcion lleva noindex en moiskimdo.es y no en un host de escuela`, () => {
+    const { evaluar } = mapaRobots(conf);
+    for (const host of [HOST_MOISKIMDO, `www.${HOST_MOISKIMDO}`]) {
+      for (const url of ['/preinscripcion', '/preinscripcion/', '/preinscripcion?x=1', '/Preinscripcion']) {
+        assert.match(evaluar(url, host).valor, /noindex/, `${host}${url}`);
+      }
+    }
+    for (const url of ['/preinscripcion', '/preinscripcion/', '/preinscripcion?x=1']) {
+      assert.equal(evaluar(url, HOST_PLANTILLA).valor, '', `${HOST_PLANTILLA}${url}`);
+    }
+    // Parecidas que no son esta ruta: /preinscripciones es otra (privada, del panel, ya con noindex por su propia entrada).
+    assert.equal(evaluar('/preinscripcionesX', HOST_MOISKIMDO).valor, '');
+    assert.match(evaluar('/preinscripciones', HOST_MOISKIMDO).valor, /noindex/);
   });
 }
 
