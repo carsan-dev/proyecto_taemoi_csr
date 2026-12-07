@@ -131,8 +131,8 @@ describe('EscaparateHorariosComponent', () => {
       expect(obtenerTurnosDTO).toHaveBeenCalledWith(true, true);
     });
 
-    it('h1 corto, entrada y cabecera con «Horarios» como página actual', () => {
-      expect(texto('h1')).toBe('Horarios');
+    it('h1 con Umbrete, entrada y cabecera con «Horarios» como página actual', () => {
+      expect(texto('h1')).toBe('Horarios de clases en Umbrete');
       expect(texto('.entrada')).toBe('Clases de lunes a sábado en Umbrete. 2 clases por semana; acondicionamiento físico, 1 o 2.');
     });
 

@@ -622,7 +622,8 @@ export class SeoService {
   }
 
   private getAreaServed(): JsonLdSchema[] {
-    // Igual que el `areaServed` de `#club` en `index.html`; los pueblos, confirmados por el propietario (05/12/2026).
+    // Igual que el `areaServed` de `#club` en `index.html`; los pueblos, confirmados por el propietario (05/12/2026)
+    // y ampliados el 07/12/2026 con los de la pregunta de distancias de Aljarafe.
     return [
       { '@type': 'City', name: 'Umbrete' },
       { '@type': 'City', name: 'Sevilla' },
@@ -634,6 +635,14 @@ export class SeoService {
       { '@type': 'City', name: 'Espartinas' },
       { '@type': 'City', name: 'Villanueva del Ariscal' },
       { '@type': 'City', name: 'Sanlúcar la Mayor' },
+      { '@type': 'City', name: 'Olivares' },
+      { '@type': 'City', name: 'Huévar del Aljarafe' },
+      { '@type': 'City', name: 'Gines' },
+      { '@type': 'City', name: 'Bormujos' },
+      { '@type': 'City', name: 'Castilleja de la Cuesta' },
+      { '@type': 'City', name: 'Mairena del Aljarafe' },
+      { '@type': 'City', name: 'Carrión de los Céspedes' },
+      { '@type': 'City', name: 'Pilas' },
     ];
   }
 

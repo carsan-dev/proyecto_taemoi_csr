@@ -1,6 +1,14 @@
 import { tarifaDe } from '../tarifas/tarifas';
 import { Calculo } from './horario-localidad';
-import { ClaveLocalidad, EnlaceTexto, PREGUNTAS_LOCALIDAD, PreguntaLocalidad, TELEFONOS_TEXTO } from './preguntas-localidades';
+import {
+  ClaveLocalidad,
+  EnlaceTexto,
+  PREGUNTAS_LOCALIDAD,
+  PreguntaLocalidad,
+  TELEFONOS_TEXTO,
+  TRAYECTOS_EN_COCHE,
+  enumerar,
+} from './preguntas-localidades';
 
 export type { ClaveLocalidad, PreguntaLocalidad } from './preguntas-localidades';
 
@@ -75,10 +83,18 @@ export const LOCALIDADES: Readonly<Record<ClaveLocalidad, Localidad>> = {
     dondeTitulo: 'Dónde estamos: en Umbrete',
     donde: [
       'Tenemos una sola escuela y está en Umbrete. No damos clases en otros pueblos de la comarca.',
-      'Nos tienes cerca si vives en Bollullos de la Mitación, Benacazón, Espartinas, Villanueva del Ariscal o ' +
-        'Sanlúcar la Mayor.',
+      `Nos tienes cerca si vives en ${enumerar(
+        TRAYECTOS_EN_COCHE.filter((t) => t.cerca).map((t) => t.lugar),
+        'o'
+      )}.`,
     ],
-    llegar: [{ como: 'En coche', texto: 'Desde esos pueblos se llega en unos 10 minutos.' }, APARCAR],
+    llegar: [
+      {
+        como: 'En coche',
+        texto: 'Desde Benacazón o Espartinas, unos 10 minutos; desde Mairena del Aljarafe o Pilas, unos 20–25 minutos.',
+      },
+      APARCAR,
+    ],
     clasesTitulo: 'Qué clases hay en Umbrete',
     clasesSub: [
       'Grupos por edad y nivel, con dos clases por semana en cada disciplina. Consulta los ',
@@ -127,7 +143,8 @@ export const LOCALIDADES: Readonly<Record<ClaveLocalidad, Localidad>> = {
       { como: 'En coche', texto: 'Por la autovía A-49, dirección Huelva, salida de Umbrete.' },
       {
         como: 'En autobús',
-        texto: 'Autobuses del Consorcio de Transportes de Sevilla desde la estación de Plaza de Armas.',
+        texto:
+          'Línea M-168 del Consorcio de Transportes de Sevilla desde la estación de Plaza de Armas, en unos 45 minutos.',
       },
       APARCAR,
     ],
