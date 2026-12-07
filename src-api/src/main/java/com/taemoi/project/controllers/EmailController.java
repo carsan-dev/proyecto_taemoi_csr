@@ -1,7 +1,7 @@
 package com.taemoi.project.controllers;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.regex.Pattern;
 
@@ -23,7 +23,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 
-import com.taemoi.project.config.ValidacionRelojConfig;
 import com.taemoi.project.dtos.request.EmailRequest;
 import com.taemoi.project.dtos.request.SolicitudClasePruebaRequest;
 import com.taemoi.project.dtos.response.AceptacionClasePruebaResponse;
@@ -133,8 +132,9 @@ public class EmailController {
 	 * <p>Asunción de responsabilidad (decisión del propietario): la casilla {@code aceptaResponsabilidad} tiene que llegar
 	 * a {@code true} con la versión vigente del texto ({@code versionTexto}) y, para un hijo o hija, el nombre del
 	 * participante; para quien escribe, {@code participante} se ignora. Orden: validar, buzón (sin él, 409 sin guardar
-	 * nada), guardar la aceptación en la escuela de la petición y enviar el correo en la misma transacción (si el envío
-	 * falla, no queda guardada y el error es el de siempre). Responde {@code {"numero", "aceptadaEn"}}.
+	 * nada), guardar la aceptación en la escuela de la petición y, solo tras el commit, enviar el correo (asíncrono, como
+	 * el de contacto: si el envío falla, la aceptación queda y la respuesta no cambia). Responde
+	 * {@code {"numero", "aceptadaEn"}}, con el desfase horario del momento de aceptar.
 	 *
 	 * <p>Con el campo trampa {@code web} lleno responde 200 con el cuerpo vacío, sin validar, guardar ni enviar nada.
 	 */
@@ -180,19 +180,19 @@ public class EmailController {
 
 		NuevaAceptacion datos = new NuevaAceptacion(nombre, contacto, solicitud.quien().valor(), participante,
 				solicitud.edad(), solicitud.clase().valor(), AceptacionClasePruebaService.VERSION_TEXTO_VIGENTE);
-		// Guardar y enviar van juntos: si el envío lanza, el servicio deshace el guardado.
+		// El servicio ejecuta el aviso tras el commit: el correo nunca lleva un N.º sin guardar.
 		Aceptacion aceptacion = aceptaciones.registrarYAvisar(datos,
 				guardada -> enviarConMarca(buzon, "Solicitud de clase de prueba: " + nombreUnaLinea,
 						documento(marca, cabecera + lineaResponsabilidad(nombreUnaLinea, datos.versionTexto(), guardada)),
 						marca));
 		logger.info("Solicitud de clase de prueba enviada");
 		return ResponseEntity.ok(new AceptacionClasePruebaResponse(aceptacion.numero(),
-				DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(aceptacion.aceptadaEn().atZone(ValidacionRelojConfig.ZONA))));
+				DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(aceptacion.aceptadaEn())));
 	}
 
 	/** «Responsabilidad aceptada por … el dd/MM/yyyy a las HH:mm (versión N) · N.º 0042», con el nombre escapado. */
 	private static String lineaResponsabilidad(String nombreUnaLinea, int versionTexto, Aceptacion aceptacion) {
-		LocalDateTime en = aceptacion.aceptadaEn();
+		OffsetDateTime en = aceptacion.aceptadaEn();
 		return "<div class='content'>Responsabilidad aceptada por " + html(nombreUnaLinea) + " el "
 				+ FECHA_CORREO.format(en) + " a las " + HORA_CORREO.format(en) + " (versión " + versionTexto
 				+ ") · N.º " + String.format("%04d", aceptacion.numero()) + "</div>";

@@ -58,7 +58,9 @@ describe('EscaparateMoiskimdoComponent', () => {
     const raiz: HTMLElement = (await montar()).nativeElement;
     expect(raiz.querySelectorAll('h1').length).toBe(1);
     expect(raiz.querySelector('h1')?.textContent).toContain("Moi's Kim Do");
-    const h2 = Array.from(raiz.querySelectorAll('h2')).map((h) => h.textContent?.trim());
+    // El documento de la reserva («Leer el documento») lleva su propio h2 dentro de un <dialog> cerrado: no cuenta.
+    const h2 = Array.from(raiz.querySelectorAll('h2:not(dialog h2)')).map((h) => h.textContent?.trim());
+    expect(raiz.querySelectorAll('dialog h2').length).toBe(1);
     expect(h2).toEqual([
       '¿Quién viene?',
       'Así es tu primera clase',

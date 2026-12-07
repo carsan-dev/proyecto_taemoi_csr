@@ -17,6 +17,10 @@ public interface OrganizacionRepository extends JpaRepository<Organizacion, Long
 
 	List<Organizacion> findByActivaTrueOrderByIdAsc();
 
+	/** Ids de todas las organizaciones, activas o no, en orden. */
+	@Query("SELECT o.id FROM Organizacion o ORDER BY o.id")
+	List<Long> idsDeTodas();
+
 	Optional<Organizacion> findBySlug(String slug);
 
 	/** Pieza E7-7a: la escuela bloqueada para cambiar su logo (dos subidas a la vez no dejan un logo huérfano). */

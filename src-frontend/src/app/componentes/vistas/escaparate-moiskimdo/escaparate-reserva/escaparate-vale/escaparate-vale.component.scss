@@ -1,7 +1,8 @@
 @use '../../estilos/comun' as *;
 
-// El vale como un tique: franja azul con Maki arriba, corte discontinuo con muescas y cuatro filas debajo. Va sobre el
-// panel negro de la reserva (las muescas son de ese negro). Lo mismo se dibuja en el PNG de `vale-clase-gratis.ts`.
+// El vale como un tique: franja azul con Maki arriba, corte discontinuo con muescas, las filas y el pie debajo. Va
+// sobre el panel negro de la reserva (las muescas son de ese negro). Lo mismo se dibuja en el PNG de
+// `vale-clase-gratis.ts`.
 
 $secundario: #3d4350;
 $corte: #b9c3d3;
@@ -131,6 +132,18 @@ $separador: #e6e8ee;
   font-size: 0.9375rem;
   line-height: 1.45;
   color: $secundario;
+}
+
+// Pie: constancia de quién aceptó la responsabilidad, cuándo y con qué número. Cifras tabulares.
+.acepta {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid $separador;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: $secundario;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
 }
 
 .descargar {

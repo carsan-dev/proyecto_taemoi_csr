@@ -28,12 +28,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -52,7 +51,6 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
@@ -88,10 +86,10 @@ import com.taemoi.project.services.UsuarioService;
  * español o un correo; el campo trampa {@code web} lleno responde 200 sin enviar nada. Ningún dato personal en los logs.
  *
  * <p>Asunción de responsabilidad (versión 1): casilla obligatoria, versión vigente y, para un hijo o hija, el nombre del
- * participante. Orden: validar, buzón (409), guardar y enviar el correo dentro de la misma transacción
- * ({@link AceptacionClasePruebaService}, aquí simulado: ejecuta el aviso como el real) y responder el número y la hora.
- * Que un correo fallido no deja la aceptación guardada lo prueba {@code ClasePruebaAceptacionIntegrationTest} contra
- * MySQL.
+ * participante. Orden: validar, buzón (409), guardar ({@link AceptacionClasePruebaService}, aquí simulado: ejecuta el
+ * aviso como el real tras el commit) y responder el número y la hora con su desfase. Que el correo salga solo tras el
+ * commit y que un fallo del envío no quite la aceptación ni cambie la respuesta lo prueban
+ * {@code AceptacionClasePruebaServiceTest} y {@code ClasePruebaAceptacionIntegrationTest} (contra MySQL).
  */
 @WebMvcTest(controllers = EmailController.class)
 @Import({ SecurityConfiguration.class, MethodSecurityCompatibilityConfig.class,
@@ -107,7 +105,7 @@ class ClasePruebaWebMvcTest {
 	private static final String RUTA = "/api/mail/clase-prueba";
 	private static final long NUMERO = 42L;
 	/** 14/03/2026 18:05:09 en Madrid (CET, +01:00). */
-	private static final LocalDateTime ACEPTADA_EN = LocalDateTime.of(2026, 3, 14, 18, 5, 9);
+	private static final OffsetDateTime ACEPTADA_EN = OffsetDateTime.parse("2026-03-14T18:05:09+01:00");
 	private static final String LINEA_RESPONSABILIDAD = "Responsabilidad aceptada por %s el 14/03/2026 a las 18:05 "
 			+ "(versión 1) · N.º %s";
 
@@ -160,7 +158,7 @@ class ClasePruebaWebMvcTest {
 		registraConNumero(NUMERO);
 	}
 
-	/** Como el servicio real: «guarda» con ese número y ejecuta el aviso; si el aviso falla, la excepción sale. */
+	/** Como el servicio real tras el commit: «guarda» con ese número y ejecuta el aviso. */
 	@SuppressWarnings("unchecked")
 	private void registraConNumero(long numero) {
 		doAnswer(invocacion -> {
@@ -621,11 +619,29 @@ class ClasePruebaWebMvcTest {
 
 	@Test
 	void horaDeVerano_conSuDesfase() throws Exception {
-		doReturn(new Aceptacion(7L, LocalDateTime.of(2026, 7, 1, 9, 0, 0))).when(aceptaciones)
+		doReturn(new Aceptacion(7L, OffsetDateTime.parse("2026-07-01T09:00:00+02:00"))).when(aceptaciones)
 				.registrarYAvisar(any(), any());
 		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.numero").value(7))
 				.andExpect(jsonPath("$.aceptadaEn").value("2026-07-01T09:00:00+02:00"));
+	}
+
+	/**
+	 * Segunda pasada de la hora repetida de octubre (01:30 UTC): la respuesta lleva el desfase con el que se aceptó
+	 * (+01:00), no el primero que da la hora local; el correo dice la hora local.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	void horaRepetidaDeOctubre_conElDesfaseConElQueSeAcepto() throws Exception {
+		doAnswer(invocacion -> {
+			Aceptacion aceptacion = new Aceptacion(8L, OffsetDateTime.parse("2026-10-25T02:30:00+01:00"));
+			((Consumer<Aceptacion>) invocacion.getArgument(1)).accept(aceptacion);
+			return aceptacion;
+		}).when(aceptaciones).registrarYAvisar(any(), any());
+
+		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-10-25T02:30:00+01:00"));
+		assertThat(htmlEnviado()).contains("Responsabilidad aceptada por Ana el 25/10/2026 a las 02:30 (versión 1)");
 	}
 
 	@Test
@@ -637,25 +653,18 @@ class ClasePruebaWebMvcTest {
 				.contains("Responsabilidad aceptada por &lt;b&gt;Ana&lt;/b&gt; el ");
 	}
 
-	/** Correo rechazado al encolarlo o al enviarlo: el error sale del aviso (el servicio deshace el guardado). */
+	/**
+	 * El correo solo sale desde el aviso, que el servicio ejecuta tras el commit: si aún no lo ha ejecutado (o el envío
+	 * falló y el servicio lo apuntó en el log), el controlador no envía nada por su cuenta y responde 200 con el número.
+	 */
 	@Test
-	void correoFallido_409ComoHoy_yElErrorSaleDelAviso() throws Exception {
-		doThrow(new IllegalStateException("No se pudo enviar el correo")).when(emailService)
-				.sendEmail(anyString(), anyString(), anyString());
+	void elCorreoSoloSaleDelAviso_laRespuestaNoDependeDelEnvio() throws Exception {
+		doReturn(new Aceptacion(9L, ACEPTADA_EN)).when(aceptaciones).registrarYAvisar(any(), any());
 
-		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isConflict())
-				.andExpect(jsonPath("$.mensaje").value("No se pudo enviar el correo"))
-				.andExpect(jsonPath("$.numero").doesNotExist());
-		verify(aceptaciones).registrarYAvisar(any(), any());
-	}
-
-	@Test
-	void correoRechazadoPorElEjecutor_laExcepcionSaleSinRespuestaDeExito() {
-		doThrow(new TaskRejectedException("cola llena")).when(emailService).sendEmail(anyString(), anyString(),
-				anyString());
-
-		Exception e = assertThrows(Exception.class, () -> enviar(solicitud("Ana", "612345678", "yo", null, "tkd")));
-		assertThat(e).hasRootCauseInstanceOf(TaskRejectedException.class);
+		enviar(solicitud("Ana", "612345678", "yo", null, "tkd")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.numero").value(9))
+				.andExpect(jsonPath("$.aceptadaEn").value("2026-03-14T18:05:09+01:00"));
+		verifyNoInteractions(emailService);
 	}
 
 	/** Sin buzón no se llega a guardar: 409 antes de llamar al servicio. */

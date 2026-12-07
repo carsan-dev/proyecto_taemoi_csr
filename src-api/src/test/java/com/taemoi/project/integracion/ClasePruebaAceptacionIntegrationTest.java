@@ -3,17 +3,21 @@ package com.taemoi.project.integracion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -22,6 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -54,6 +60,8 @@ import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.AceptacionClasePruebaRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.AceptacionClasePruebaService;
+import com.taemoi.project.services.AceptacionClasePruebaService.Aceptacion;
+import com.taemoi.project.services.AceptacionClasePruebaService.NuevaAceptacion;
 import com.taemoi.project.services.EmailService;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.JwtService;
@@ -65,9 +73,12 @@ import jakarta.servlet.http.Cookie;
  * <ul>
  * <li>se guarda en la escuela de la petición (visitante: la por defecto; con sesión: la de la sesión), nunca en otra,
  * y la respuesta da su id y la hora guardada;</li>
- * <li>si el envío del correo falla, sin buzón, con el campo trampa o con un 400, no queda nada guardado;</li>
+ * <li>el correo a la escuela sale solo tras el commit: no sale si la transacción se deshace, y si falla la aceptación
+ * queda y la respuesta es 200 con su número;</li>
+ * <li>la hora de la respuesta lleva su desfase real, también en la hora repetida de octubre;</li>
+ * <li>sin buzón, con el campo trampa o con un 400, no queda nada guardado;</li>
  * <li>el borrado a los cinco años: solo por fecha (estrictamente anteriores), solo en la escuela activa, y la tarea
- * recorre las escuelas que le da el ejecutor sin escribir datos personales en el log.</li>
+ * recorre TODAS las escuelas (también las desactivadas) sin escribir datos personales en el log.</li>
  * </ul>
  * Datos inventados.
  */
@@ -80,6 +91,8 @@ class ClasePruebaAceptacionIntegrationTest extends MySqlIntegrationTest {
 	private static final String RUTA = "/api/mail/clase-prueba";
 	private static final String BUZON_OTRA = "buzon-clase-prueba-it@example.test";
 	private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+	private static final NuevaAceptacion DATOS = new NuevaAceptacion("Ana Prueba", "612345678", "peque", "Leo Prueba", 7,
+			"tkd-inf", 1);
 
 	@Autowired MockMvc mvc;
 	@Autowired ObjectMapper json;
@@ -90,6 +103,8 @@ class ClasePruebaAceptacionIntegrationTest extends MySqlIntegrationTest {
 	@Autowired AceptacionClasePruebaService servicio;
 	@Autowired AceptacionClasePruebaRepository repositorio;
 	@Autowired PlatformTransactionManager txManager;
+	@Autowired DataSource dataSource;
+	@Autowired AceptacionClasePruebaPurgaJob purga;
 
 	@MockitoBean EmailService email;
 
@@ -166,32 +181,80 @@ class ClasePruebaAceptacionIntegrationTest extends MySqlIntegrationTest {
 		verify(email).sendEmail(eq(BUZON_OTRA), anyString(), anyString(), any());
 	}
 
-	// ------------------------------------------------------------------ nada guardado
+	// ------------------------------------------------------------------ correo tras el commit
 
+	/** El correo sale con la aceptación ya confirmada: otra conexión la ve en el momento del envío. */
 	@Test
-	void correoFallido_noQuedaGuardada_yElErrorEsElDeSiempre() throws Exception {
-		doThrow(new IllegalStateException("No se pudo enviar el correo")).when(email).sendEmail(anyString(),
-				anyString(), anyString());
-		doThrow(new IllegalStateException("No se pudo enviar el correo")).when(email).sendEmail(anyString(),
-				anyString(), anyString(), any());
+	void elCorreoSaleTrasElCommit_conLaFilaYaConfirmada() throws Exception {
+		List<Integer> vistasAlEnviar = new ArrayList<>();
+		doAnswer(invocacion -> {
+			vistasAlEnviar.add(contarConOtraConexion(1L));
+			return null;
+		}).when(email).sendEmail(anyString(), anyString(), anyString());
 
 		MvcResult r = solicitar(peque(), null);
-		assertEquals(409, r.getResponse().getStatus(), contenido(r));
-		assertEquals("No se pudo enviar el correo", json.readTree(contenido(r)).path("mensaje").asText());
-		assertEquals(0, contar(1L));
 
-		r = solicitar(adulto(), tokenOtra);
-		assertEquals(409, r.getResponse().getStatus(), contenido(r));
+		assertEquals(200, r.getResponse().getStatus(), contenido(r));
+		assertEquals(List.of(1), vistasAlEnviar, "al enviar, la aceptación ya está confirmada");
+	}
+
+	/** Si la transacción se deshace (aquí, una exterior marcada para deshacer), no queda nada y el correo no sale. */
+	@Test
+	void transaccionDeshecha_elCorreoNoSale_yNoQuedaNada() {
+		List<Aceptacion> avisos = new ArrayList<>();
+		TransactionTemplate tx = new TransactionTemplate(txManager);
+
+		TenantContext.ejecutarCon(e.org, () -> tx.executeWithoutResult(s -> {
+			servicio.registrarYAvisar(DATOS, avisos::add);
+			s.setRollbackOnly();
+		}));
+
+		assertTrue(avisos.isEmpty(), "sin commit no hay aviso");
 		assertEquals(0, contar(e.org));
 	}
 
+	/**
+	 * Correo fallido tras el commit (error del envío o cola del ejecutor llena): la aceptación queda guardada y la persona
+	 * recibe su número (200), como hoy el formulario de contacto, que no informa de un fallo del envío asíncrono.
+	 */
 	@Test
-	void correoRechazadoPorElEjecutor_noQuedaGuardada() {
-		doThrow(new TaskRejectedException("cola llena")).when(email).sendEmail(anyString(), anyString(), anyString());
+	void correoFallido_laFilaQueda_y200ConSuNumero(CapturedOutput salida) throws Exception {
+		doThrow(new IllegalStateException("No se pudo enviar el correo")).when(email).sendEmail(anyString(),
+				anyString(), anyString());
+		doThrow(new TaskRejectedException("cola llena")).when(email).sendEmail(anyString(), anyString(), anyString(),
+				any());
 
-		assertThrows(Exception.class, () -> solicitar(peque(), null));
-		assertEquals(0, contar(1L));
+		MvcResult r = solicitar(peque(), null);
+		assertEquals(200, r.getResponse().getStatus(), contenido(r));
+		long numero = json.readTree(contenido(r)).path("numero").asLong();
+		assertEquals(List.of(numero), ids(1L));
+
+		r = solicitar(adulto(), tokenOtra);
+		assertEquals(200, r.getResponse().getStatus(), contenido(r));
+		numero = json.readTree(contenido(r)).path("numero").asLong();
+		assertEquals(List.of(numero), ids(e.org));
+		assertFalse(salida.getAll().contains("Ana Prueba") || salida.getAll().contains("612345678"),
+				"ningún dato personal en el log del fallo");
 	}
+
+	/** Segunda pasada de la hora repetida de octubre: la fila guarda 02:30 local y la respuesta lleva +01:00. */
+	@Test
+	void horaRepetidaDeOctubre_laFilaLocalYElDesfaseReal() {
+		AceptacionClasePruebaService conRelojFijo = new AceptacionClasePruebaService(repositorio,
+				Clock.fixed(Instant.parse("2026-10-25T01:30:00Z"), MADRID));
+		TransactionTemplate tx = new TransactionTemplate(txManager);
+		List<Aceptacion> avisos = new ArrayList<>();
+
+		Aceptacion aceptacion = TenantContext.calcularCon(e.org,
+				() -> tx.execute(s -> conRelojFijo.registrarYAvisar(DATOS, avisos::add)));
+
+		assertEquals(OffsetDateTime.parse("2026-10-25T02:30:00+01:00"), aceptacion.aceptadaEn());
+		assertEquals(List.of(aceptacion), avisos);
+		assertEquals(LocalDateTime.of(2026, 10, 25, 2, 30, 0), jdbc.queryForObject(
+				"SELECT aceptada_en FROM aceptacion_clase_prueba WHERE id = ?", LocalDateTime.class, aceptacion.numero()));
+	}
+
+	// ------------------------------------------------------------------ nada guardado
 
 	@Test
 	void sinBuzon_409_sinGuardar() throws Exception {
@@ -264,7 +327,7 @@ class ClasePruebaAceptacionIntegrationTest extends MySqlIntegrationTest {
 		assertFalse(ids(e.org).contains(unSegundoAntes));
 	}
 
-	/** La tarea recorre las escuelas que da el ejecutor, cada una con la suya fijada; en el log, solo recuentos. */
+	/** La tarea recorre todas las escuelas que da el ejecutor, cada una con la suya fijada; en el log, solo recuentos. */
 	@Test
 	void laTarea_recorreLasEscuelasDelEjecutor_yNoEscribeDatosPersonales(CapturedOutput salida) {
 		LocalDateTime ahora = LocalDateTime.now(MADRID).withNano(0);
@@ -275,7 +338,7 @@ class ClasePruebaAceptacionIntegrationTest extends MySqlIntegrationTest {
 		List<Long> vistas = new ArrayList<>();
 		EjecutorPorOrganizacion soloDelTest = new EjecutorPorOrganizacion(null, null) {
 			@Override
-			public int paraCadaOrganizacionActiva(String tarea, Consumer<Long> accion) {
+			public int paraCadaOrganizacion(String tarea, Consumer<Long> accion) {
 				TenantContext.ejecutarCon(e.org, () -> {
 					vistas.add(TenantContext.get());
 					accion.accept(e.org);
@@ -293,7 +356,39 @@ class ClasePruebaAceptacionIntegrationTest extends MySqlIntegrationTest {
 		assertFalse(salida.getAll().contains("Purgazqx"), "ningún dato personal en el log");
 	}
 
+	/**
+	 * Con la tarea real: una escuela desactivada (puede seguir recibiendo solicitudes por su dominio) también se purga; la
+	 * reciente se queda.
+	 */
+	@Test
+	void laTareaReal_purgaTambienUnaEscuelaDesactivada() {
+		LocalDateTime ahora = LocalDateTime.now(MADRID).withNano(0);
+		fila(e.org, ahora.minusYears(6));
+		long reciente = fila(e.org, ahora.minusYears(1));
+		jdbc.update("UPDATE organizacion SET activa = FALSE WHERE id = ?", e.org);
+		try {
+			purga.ejecutarPurga();
+		} finally {
+			jdbc.update("UPDATE organizacion SET activa = TRUE WHERE id = ?", e.org);
+		}
+
+		assertEquals(List.of(reciente), ids(e.org));
+	}
+
 	// ------------------------------------------------------------------ utilidades
+
+	/** Cuenta con una conexión propia del pool: solo ve lo ya confirmado. */
+	private int contarConOtraConexion(long organizacion) throws Exception {
+		try (Connection conexion = dataSource.getConnection();
+				PreparedStatement consulta = conexion
+						.prepareStatement("SELECT COUNT(*) FROM aceptacion_clase_prueba WHERE organizacion_id = ?")) {
+			consulta.setLong(1, organizacion);
+			try (ResultSet fila = consulta.executeQuery()) {
+				fila.next();
+				return fila.getInt(1);
+			}
+		}
+	}
 
 	private MvcResult solicitar(Map<String, Object> cuerpo, String token) throws Exception {
 		MockHttpServletRequestBuilder peticion = post(RUTA).contentType(MediaType.APPLICATION_JSON)
