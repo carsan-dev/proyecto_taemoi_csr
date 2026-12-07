@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -646,5 +646,23 @@ describe('EscaparatePuertaComponent', () => {
     const { componente, raiz } = montar();
     spyOn(capa(raiz, '.cta'), 'getBoundingClientRect').and.returnValue({ top: 321 } as DOMRect);
     expect(componente.bordeSuperiorCta()).toBe(321);
+  });
+
+  it('en el navegador, al destruirse cancela el fotograma de la inercia', () => {
+    const cancelar = spyOn(globalThis, 'cancelAnimationFrame').and.callThrough();
+    const { fixture } = montar(() => TestBed.overrideProvider(PLATFORM_ID, { useValue: 'browser' }));
+    fixture.destroy();
+    expect(cancelar).toHaveBeenCalled();
+  });
+
+  it('en el servidor (prerender) no pide ni cancela fotogramas: ni al pintar ni al destruirse', () => {
+    const pedir = spyOn(globalThis, 'requestAnimationFrame').and.callThrough();
+    const cancelar = spyOn(globalThis, 'cancelAnimationFrame').and.callThrough();
+    const { fixture, componente } = montar(() => TestBed.overrideProvider(PLATFORM_ID, { useValue: 'server' }));
+    componente.pintar(0);
+    componente.pintar(0.7);
+    fixture.destroy();
+    expect(pedir).not.toHaveBeenCalled();
+    expect(cancelar).not.toHaveBeenCalled();
   });
 });

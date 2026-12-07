@@ -143,8 +143,11 @@ export class EscaparatePuertaComponent implements OnDestroy {
   private reposo = 0;
   private readonly alCargar = () => this.esperarReposo();
 
+  /** En el servidor (prerender) no hay fotogramas ni scroll: la puerta se pinta quieta. */
+  private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID)) && typeof window !== 'undefined';
+
   constructor() {
-    const navegador = isPlatformBrowser(inject(PLATFORM_ID)) && typeof window !== 'undefined';
+    const navegador = this.navegador;
     const consulta = (q: string) => (navegador ? (globalThis.matchMedia?.(q).matches ?? false) : false);
     const ahorroDatos = navegador && (globalThis.navigator as NavegadorConConexion | undefined)?.connection?.saveData === true;
     this.sinRecorrido = consulta('(prefers-reduced-motion: reduce)') || ahorroDatos;
@@ -168,7 +171,9 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destruido = true;
-    cancelAnimationFrame(this.rafInercia);
+    if (this.navegador) {
+      cancelAnimationFrame(this.rafInercia);
+    }
     if (this.reposo) {
       globalThis.cancelIdleCallback?.(this.reposo);
     }
@@ -246,7 +251,7 @@ export class EscaparatePuertaComponent implements OnDestroy {
 
   /** Pide pintar el progreso p. La primera vez se pinta tal cual; después, con inercia hacia p. */
   pintar(p: number | null): void {
-    if (p === null || this.sinRecorrido || this.destruido) {
+    if (p === null || this.sinRecorrido || this.destruido || !this.navegador) {
       return;
     }
     this.objetivo = p;

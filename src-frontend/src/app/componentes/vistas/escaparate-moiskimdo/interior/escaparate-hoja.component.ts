@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, afterNextRender, inject, input } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  PLATFORM_ID,
+  afterNextRender,
+  inject,
+  input,
+} from '@angular/core';
 
 import { EscaparateInteriorComponent } from './escaparate-interior.component';
 import { revelarAlBajar } from './revelar-al-bajar';
@@ -37,6 +48,10 @@ export class EscaparateHojaComponent {
     if (turno !== null) {
       hoja.classList.add('cuelga');
       hoja.style.setProperty('--i', String(turno));
+    }
+    // En el servidor (prerender) no hay fotogramas ni pantalla que medir: la hoja sale quieta.
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+      return;
     }
     // Se mide cuando el router ya ha llevado la página a su sitio (arriba, o el ancla): lo hace en un setTimeout al
     // acabar la navegación, que se encola antes que este. Fuera de la zona: solo se tocan clases.

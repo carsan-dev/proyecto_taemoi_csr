@@ -98,4 +98,32 @@ describe('RouteScrollCoordinator', () => {
     expect(pageScroll.restoreSnapshotAfterNextRender).not.toHaveBeenCalled();
     expect(pageScroll.scrollToTopAfterNextRender).toHaveBeenCalledOnceWith('auto');
   });
+
+  it('in the browser (PLATFORM_ID browser) it takes over history restoration and listens to the router', () => {
+    const enNavegador = new RouteScrollCoordinator(router, pageScroll, 'browser');
+    pageScroll.setManualHistoryRestoration.calls.reset();
+    enNavegador.start();
+
+    expect(pageScroll.setManualHistoryRestoration).toHaveBeenCalledTimes(1);
+    enNavegador.ngOnDestroy();
+  });
+
+  it('on the server (prerender) it does nothing: no history, no scroll, no router subscription', () => {
+    const servidor = new RouteScrollCoordinator(router, pageScroll, 'server');
+    pageScroll.setManualHistoryRestoration.calls.reset();
+    pageScroll.cancelPendingRestoration.calls.reset();
+    coordinator.ngOnDestroy();
+    servidor.start();
+
+    events.next(new NavigationStart(1, '/contacto'));
+    const end = new NavigationEnd(1, '/contacto', '/contacto');
+    events.next(end);
+    events.next(new Scroll(end, null, null));
+
+    expect(pageScroll.setManualHistoryRestoration).not.toHaveBeenCalled();
+    expect(pageScroll.cancelPendingRestoration).toHaveBeenCalledTimes(1);
+    expect(pageScroll.captureSnapshot).not.toHaveBeenCalled();
+    expect(pageScroll.scrollToTopAfterNextRender).not.toHaveBeenCalled();
+    servidor.ngOnDestroy();
+  });
 });
