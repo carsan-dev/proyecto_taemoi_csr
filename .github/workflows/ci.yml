@@ -320,6 +320,10 @@ jobs:
               && needs.frontend-tests.result == 'success'
               && needs.e2e.result == 'success')) }}
     runs-on: ubuntu-latest
+    # Serializa comprobación y push por rama y servicio (ver paso «punta»).
+    concurrency:
+      group: publish-images-${{ github.ref }}-${{ matrix.name }}
+      cancel-in-progress: false
     strategy:
       matrix:
         include:
@@ -343,15 +347,31 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # 07/12/2026 (#311/#313): tres PR fusionadas en segundos; la CI del commit más
+      # antiguo acabó después que la del más nuevo y la etiqueta develop quedó en la
+      # imagen vieja. Solo la punta de la rama mueve develop/latest; sha- se publica siempre.
+      - name: Comprobar que el commit es la punta de la rama
+        id: punta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          punta=$(gh api "repos/${{ github.repository }}/git/ref/heads/${{ github.ref_name }}" --jq .object.sha)
+          if [ "$punta" = "${{ github.sha }}" ]; then
+            echo "es_punta=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "es_punta=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${{ github.sha }} ya no es la punta de ${{ github.ref_name }} (ahora $punta): no mueve la etiqueta de rama ni latest."
+          fi
+
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ env.GHCR_NAMESPACE }}/taemoi-${{ matrix.name }}
           tags: |
-            type=ref,event=branch
+            type=ref,event=branch,enable=${{ steps.punta.outputs.es_punta == 'true' }}
             type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ github.ref_name == github.event.repository.default_branch && steps.punta.outputs.es_punta == 'true' }}
 
       - name: Build and push ${{ matrix.name }} image
         uses: docker/build-push-action@v7
