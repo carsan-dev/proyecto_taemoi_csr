@@ -105,9 +105,9 @@ export function limpiarImpresionPendiente(): void {
 
 /**
  * Abre la hoja de impresión del navegador (también «Guardar como PDF») con solo el justificante: pone `CLASE_IMPRIMIENDO`
- * en `<body>` y la quita al acabar. `print()` bloquea en la mayoría de navegadores, así que se quita al volver de él; el
- * `afterprint` cubre a los que lo lanzan sin bloquear, y `ngOnDestroy` del componente a quien no llegue ninguno de los dos.
- * Siempre hay a lo sumo un `afterprint` pendiente.
+ * en `<body>` y la quita en `afterprint`, o en `ngOnDestroy` si ese evento no llega. No se quita al volver de `print()`:
+ * en navegadores donde `print()` no bloquea (Chrome Android) el diálogo sigue abierto y la hoja se pintaría sin la clase.
+ * Solo se quita al volver de `print()` si lanza una excepción. Siempre hay a lo sumo un `afterprint` pendiente.
  */
 export function imprimirJustificante(documento: Document): void {
   const ventana = documento.defaultView;
@@ -128,7 +128,8 @@ export function imprimirJustificante(documento: Document): void {
   ventana.addEventListener('afterprint', quitar);
   try {
     ventana.print();
-  } finally {
+  } catch (error) {
     quitar();
+    throw error;
   }
 }

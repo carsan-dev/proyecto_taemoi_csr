@@ -10,7 +10,7 @@ describe('imprimirJustificante', () => {
     document.body.classList.remove(CLASE_IMPRIMIENDO);
   });
 
-  it('pone la clase durante print() y la quita al volver, sin esperar a afterprint', () => {
+  it('pone la clase durante print() y la deja al volver, hasta afterprint', () => {
     let durante = false;
     spyOn(window, 'print').and.callFake(() => {
       durante = document.body.classList.contains(CLASE_IMPRIMIENDO);
@@ -19,6 +19,18 @@ describe('imprimirJustificante', () => {
     imprimirJustificante(document);
 
     expect(durante).toBeTrue();
+    expect(document.body.classList).toContain(CLASE_IMPRIMIENDO);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(document.body.classList).not.toContain(CLASE_IMPRIMIENDO);
+  });
+
+  it('una impresión que no bloquea (print() vuelve al momento) mantiene la clase hasta afterprint', () => {
+    spyOn(window, 'print');
+
+    imprimirJustificante(document);
+
+    expect(document.body.classList).toContain(CLASE_IMPRIMIENDO);
+    window.dispatchEvent(new Event('afterprint'));
     expect(document.body.classList).not.toContain(CLASE_IMPRIMIENDO);
   });
 
@@ -41,7 +53,7 @@ describe('imprimirJustificante', () => {
     const altas = alta.calls.allArgs().filter(([tipo]) => tipo === 'afterprint').length;
     const bajas = baja.calls.allArgs().filter(([tipo]) => tipo === 'afterprint').length;
     expect(altas).toBe(2);
-    expect(bajas).toBe(2);
+    expect(altas - bajas).withContext('solo queda un afterprint pendiente').toBe(1);
   });
 
   it('limpiarImpresionPendiente quita la clase si print() no ha vuelto', () => {

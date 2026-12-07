@@ -373,6 +373,8 @@ describe('ClasesGratisComponent (Alumnos › Clases gratis, boceto aprobado)', (
     expect(texto(hoja.querySelector('.acd__borrado'))).toContain('15/03/2032');
     boton(p, 'Imprimir justificante').click();
     expect(imprimir).toHaveBeenCalledTimes(1);
+    expect(document.body.classList).toContain(CLASE_IMPRIMIENDO);
+    window.dispatchEvent(new Event('afterprint'));
     expect(document.body.classList).not.toContain(CLASE_IMPRIMIENDO);
     boton(p.querySelector('.acg__pie')!, 'Cerrar').click();
     fixture.detectChanges();
