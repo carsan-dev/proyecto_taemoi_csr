@@ -45,7 +45,7 @@ export const RUTAS_PRERENDER = [
   'aviso-legal',
 ];
 
-/** Texto visible mínimo de una página (la más corta, /eventos sin datos, ronda los 1.300 caracteres). */
+/** Texto visible mínimo de una página (la más corta, /eventos sin datos, ronda los 1.060 caracteres). */
 export const TEXTO_MINIMO = 800;
 
 const nombreRuta = (ruta) => `/${ruta}`;
