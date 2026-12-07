@@ -12,6 +12,7 @@ import { bloqueoCambioEscuelaInterceptor } from './core/cambio-escuela-pestanas'
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { credentialsInterceptor } from './interceptors/credentials.interceptor';
 import { loadingInterceptor } from './interceptors/loading.interceptor';
+import { servidorSinApiInterceptor } from './interceptors/servidor-sin-api.interceptor';
 import { RecargaPorChunkErrorHandler, esErrorDeCargaDeChunk, recargarPaginaPorChunk } from './core/recarga-por-chunk';
 
 // Decisión 258 (8b-Z): español de España para toda la aplicación (pipes de fecha, número y moneda).
@@ -36,7 +37,11 @@ export const appConfig: ApplicationConfig = {
       })
     ),
     { provide: ErrorHandler, useFactory: () => new RecargaPorChunkErrorHandler() },
-    provideHttpClient(withFetch(), withInterceptors([bloqueoCambioEscuelaInterceptor, credentialsInterceptor, loadingInterceptor, errorInterceptor])),
+    // servidorSinApiInterceptor va primero: en el prerender del build ninguna petición sale (no hay API).
+    provideHttpClient(
+      withFetch(),
+      withInterceptors([servidorSinApiInterceptor, bloqueoCambioEscuelaInterceptor, credentialsInterceptor, loadingInterceptor, errorInterceptor])
+    ),
     provideAnimationsAsync(),
     // Las 15 páginas públicas llegan prerenderizadas (app.routes.server.ts): el navegador reutiliza ese DOM. En el resto
     // de rutas (cáscara sin renderizar) no hay nada que hidratar y la app arranca como siempre.

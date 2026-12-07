@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -15,6 +15,13 @@ import { EscaparateIntroService } from './escaparate-intro.service';
 
 /** Marca de la sesión: la introducción ya se vio y no se repite hasta cerrar la pestaña. */
 export const CLAVE_INTRO_VISTA = 'moiskimdo.escaparate.intro-vista';
+
+/**
+ * Clase que pone el script de `src/index.html` en la home cuando la introducción va a salir (decisión d573): con la
+ * home prerenderizada, tapa la página de azul hasta que la introducción arranca, como antes del prerender. Se quita al
+ * montarse este componente, salga o no la introducción.
+ */
+export const CLASE_INTRO_PENDIENTE = 'escaparate-intro-pendiente';
 
 /** Lo que dura la introducción entera (la hoja de estilos lleva los mismos tiempos: el telón acaba a los 2520 ms). */
 export const DURACION_INTRO_MS = 2600;
@@ -106,7 +113,12 @@ export class EscaparateIntroComponent implements OnDestroy {
   constructor() {
     const navegador = isPlatformBrowser(inject(PLATFORM_ID)) && typeof window !== 'undefined';
     this.reducida = navegador && (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-    if (!navegador || !this.debeMostrarse()) {
+    if (!navegador) {
+      return;
+    }
+    // Se quita antes de pintar: en el mismo ciclo sale la capa de la introducción (o la home, si no toca).
+    inject(DOCUMENT).documentElement.classList.remove(CLASE_INTRO_PENDIENTE);
+    if (!this.debeMostrarse()) {
       return;
     }
     marcarVista();
