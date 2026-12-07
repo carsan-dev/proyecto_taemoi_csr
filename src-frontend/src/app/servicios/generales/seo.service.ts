@@ -14,6 +14,7 @@ import {
   PREGUNTAS_LOCALIDAD,
   textoLlano,
 } from '../../componentes/vistas/escaparate-moiskimdo/localidad/preguntas-localidades';
+import { PREGUNTAS_TARIFAS } from '../../componentes/vistas/escaparate-moiskimdo/tarifas/preguntas-tarifas';
 
 export interface BreadcrumbItem {
   name: string;
@@ -440,34 +441,34 @@ export class SeoService {
           this.buildFaqSchema(
             [
               {
-                question: "Donde esta la escuela de taekwondo Moi's Kim Do en Umbrete?",
+                question: "¿Dónde está la escuela de taekwondo Moi's Kim Do en Umbrete?",
                 answer:
-                  'Estamos en Calle Parada de la Ciguena 36, 41806 Umbrete, Sevilla, en el Aljarafe sevillano. Facil acceso desde Sevilla y municipios cercanos.',
+                  'Estamos en Calle Parada de la Cigüeña 36, 41806 Umbrete, Sevilla, en el Aljarafe sevillano. Fácil acceso desde Sevilla y municipios cercanos.',
               },
               {
-                question: 'Que clases de artes marciales ofreceis en el Aljarafe y Sevilla?',
+                question: '¿Qué clases de artes marciales ofrecéis en el Aljarafe y Sevilla?',
                 answer:
-                  'Ofrecemos clases de taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento fisico para ninos, jovenes y adultos de todos los niveles.',
+                  'Ofrecemos clases de taekwondo, kickboxing light, pilates balance, defensa personal femenina y acondicionamiento físico para niños, jóvenes y adultos de todos los niveles.',
               },
               {
-                question: 'Hay clases de taekwondo para ninos en Umbrete?',
+                question: '¿Hay clases de taekwondo para niños en Umbrete?',
                 answer:
-                  'Si, tenemos grupos especificos para ninos desde 4 anos, jovenes y adultos. Cada grupo esta adaptado por edad y nivel de experiencia.',
+                  'Sí, tenemos grupos específicos para niños desde 4 años, jóvenes y adultos. Cada grupo está adaptado por edad y nivel de experiencia.',
               },
               {
-                question: 'Cual es el horario de las clases de artes marciales?',
+                question: '¿Cuál es el horario de las clases de artes marciales?',
                 answer:
-                  'Lunes 17:00-21:05, martes 17:00-21:00, miercoles 17:00-21:05, jueves 17:00-21:30, viernes 18:30-19:30. Consulta los horarios especificos de cada deporte en nuestra web.',
+                  'Lunes 17:00-21:05; martes 10:00-11:15 y 17:00-20:30; miércoles 17:00-21:05; jueves 10:00-11:15 y 17:00-20:00; viernes 19:00-20:30; sábado 10:00-11:30. Consulta los horarios específicos de cada deporte en nuestra web.',
               },
               {
-                question: 'Cuanto cuestan las clases de taekwondo o kickboxing?',
+                question: '¿Cuánto cuestan las clases de taekwondo o kickboxing?',
                 answer:
-                  'Tenemos diferentes tarifas segun la edad y modalidad. Ofrecemos descuentos familiares y la primera clase es gratuita. Contactanos para informacion detallada.',
+                  'Las cuotas van de 20 a 40 € al mes según la edad y la modalidad: taekwondo desde 30 € y kickboxing 32 €. Hay descuentos familiares y la primera clase es gratis.',
               },
               {
-                question: 'Necesito experiencia previa para apuntarme?',
+                question: '¿Necesito experiencia previa para apuntarme?',
                 answer:
-                  'No, aceptamos alumnos de todos los niveles. Tenemos grupos de iniciacion donde empezamos desde cero con atencion personalizada.',
+                  'No, aceptamos alumnos de todos los niveles. Tenemos grupos de iniciación donde empezamos desde cero con atención personalizada.',
               },
             ],
             '/',
@@ -543,6 +544,14 @@ export class SeoService {
               { '@type': 'Thing', name: 'Acondicionamiento Físico' },
             ],
           }),
+        ];
+      case '/tarifas':
+        return [
+          this.buildPageSchema('/tarifas'),
+          this.buildFaqSchema(
+            PREGUNTAS_TARIFAS.map((p) => ({ question: p.pregunta, answer: p.respuesta })),
+            '/tarifas',
+          ),
         ];
       case '/contacto':
         return [
@@ -713,7 +722,7 @@ export class SeoService {
         name: "Moi's Kim Do",
         address: {
           '@type': 'PostalAddress',
-          streetAddress: 'Calle Parada de la Ciguena, 36',
+          streetAddress: 'Calle Parada de la Cigüeña 36',
           addressLocality: 'Umbrete',
           addressRegion: 'Sevilla',
           postalCode: '41806',

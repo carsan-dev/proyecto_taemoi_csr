@@ -62,6 +62,11 @@ server {
         return 404;
     }
 
+    # El llms.txt estático es de Moiskimdo; la web por plantilla aún no tiene el suyo.
+    location = /llms.txt {
+        return 404;
+    }
+
     # robots.txt y sitemap.xml de la escuela los genera la API por Host (los estáticos son de Moiskimdo).
     location = /robots.txt {
         limit_req zone=api_limit burst=60 nodelay;

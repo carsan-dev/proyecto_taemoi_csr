@@ -92,6 +92,14 @@ describe('EscaparateGruposComponent', () => {
     expect(ultima.querySelector('.precio')?.textContent?.trim()).toBe('desde 20 €/mes');
   });
 
+  it('la línea «La escuela abre» da el horario real, el mismo que el JSON-LD de index.html', () => {
+    const f = montar();
+    expect(f.nativeElement.querySelector('.abre')?.textContent?.trim()).toBe(
+      'La escuela abre: L 17:00–21:05 · M 10:00–11:15 y 17:00–20:30 · X 17:00–21:05 · J 10:00–11:15 y 17:00–20:00 · V 19:00–20:30 · S 10:00–11:30'
+    );
+    http.expectOne((r) => r.url.endsWith('/turnos/dto'));
+  });
+
   it('con la lista vacía todas las filas enlazan a /horarios', () => {
     const f = montar();
     http.expectOne((r) => r.url.endsWith('/turnos/dto')).flush([]);
