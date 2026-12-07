@@ -12,7 +12,7 @@
     "build:local": "ng build --configuration=local",
     "build:production": "ng build --configuration=production && node scripts/colocar-prerender.mjs && node scripts/generar-index-plantilla.mjs",
     "generar:index-plantilla": "node scripts/generar-index-plantilla.mjs",
-    "test:scripts": "node --test scripts/generar-index-plantilla.test.mjs scripts/colocar-prerender.test.mjs",
+    "test:scripts": "node --test scripts/generar-index-plantilla.test.mjs scripts/colocar-prerender.test.mjs scripts/rutas-nginx.test.mjs",
     "audit:prod": "npm audit --omit=dev"
   },
   "private": true,
