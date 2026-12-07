@@ -142,6 +142,20 @@ class AceptacionesClasePruebaPanelIntegrationTest extends MySqlIntegrationTest {
 		}
 	}
 
+	@Test
+	void administradorDeLaEscuelaA_conLaEscuelaActivaB_nuncaRecibeLasFilasDeB() throws Exception {
+		fila(e.org, "Ana Uno", "611111111", LocalDateTime.of(2027, 3, 1, 10, 0));
+		fila(otra.org, "Berta Otra", "622222221", LocalDateTime.of(2027, 3, 3, 10, 0));
+		// Un administrador de A sin membresía en B, con la escuela activa B en su sesión.
+		String tokenGestorAEnB = otra.token(jwtService, usuarios, e.gestor);
+
+		MvcResult r = peticion(tokenGestorAEnB, Map.of());
+
+		int estado = r.getResponse().getStatus();
+		assertTrue(estado == 401 || estado == 403, "Esperaba 401 o 403 y salió " + estado + ": " + contenido(r));
+		assertFalse(contenido(r).contains("Berta Otra"));
+	}
+
 	// ------------------------------------------------------------------ orden y página
 
 	@Test

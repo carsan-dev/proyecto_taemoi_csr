@@ -90,22 +90,45 @@ export class JustificanteImpresionComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    limpiarImpresionPendiente();
     this.elemento.nativeElement.remove();
   }
 }
 
+/** Limpieza de la impresión en curso (clase de `<body>` y `afterprint`), para no acumular listeners ni dejar la clase. */
+let limpiezaPendiente: (() => void) | null = null;
+
+/** Quita ya la clase de `<body>` y el `afterprint` de la impresión en curso, si la hay. */
+export function limpiarImpresionPendiente(): void {
+  limpiezaPendiente?.();
+}
+
 /**
  * Abre la hoja de impresión del navegador (también «Guardar como PDF») con solo el justificante: pone `CLASE_IMPRIMIENDO`
- * en `<body>` y la quita al acabar (`afterprint`; en los navegadores en que `print()` bloquea, ya ha acabado al volver).
+ * en `<body>` y la quita al acabar. `print()` bloquea en la mayoría de navegadores, así que se quita al volver de él; el
+ * `afterprint` cubre a los que lo lanzan sin bloquear, y `ngOnDestroy` del componente a quien no llegue ninguno de los dos.
+ * Siempre hay a lo sumo un `afterprint` pendiente.
  */
 export function imprimirJustificante(documento: Document): void {
   const ventana = documento.defaultView;
   if (!ventana) {
     return;
   }
+  limpiarImpresionPendiente();
   const cuerpo = documento.body;
-  const quitar = () => cuerpo.classList.remove(CLASE_IMPRIMIENDO);
+  const quitar = () => {
+    cuerpo.classList.remove(CLASE_IMPRIMIENDO);
+    ventana.removeEventListener('afterprint', quitar);
+    if (limpiezaPendiente === quitar) {
+      limpiezaPendiente = null;
+    }
+  };
+  limpiezaPendiente = quitar;
   cuerpo.classList.add(CLASE_IMPRIMIENDO);
-  ventana.addEventListener('afterprint', quitar, { once: true });
-  ventana.print();
+  ventana.addEventListener('afterprint', quitar);
+  try {
+    ventana.print();
+  } finally {
+    quitar();
+  }
 }

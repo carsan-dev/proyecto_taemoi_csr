@@ -162,6 +162,21 @@ class AceptacionClasePruebaServiceTest {
 				"2026-10-25T02:30:00+02:00", "2026-10-25T03:30:00+01:00", "2026-10-25T01:30:00+02:00");
 	}
 
+	@SuppressWarnings("unchecked")
+	@Test
+	void panel_paginaEnorme_seAcotaYNoDesbordaElDesplazamiento() {
+		when(repositorio.findAll(any(Specification.class), any(Pageable.class)))
+				.thenAnswer(invocacion -> new PageImpl<>(List.of(), invocacion.getArgument(1), 0));
+
+		Page<AceptacionClasePruebaPanelResponse> pagina = servicio(Instant.parse("2026-12-07T10:00:00Z")).listar(null,
+				null, null, Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+		assertThat(pagina.getContent()).isEmpty();
+		assertThat(pagina.getPageable().getPageSize()).isEqualTo(200);
+		assertThat(pagina.getPageable().getPageNumber()).isEqualTo(99_999);
+		assertThat(pagina.getPageable().getOffset()).isLessThan(Integer.MAX_VALUE);
+	}
+
 	private static AceptacionClasePrueba fila(LocalDateTime aceptadaEn) {
 		AceptacionClasePrueba fila = new AceptacionClasePrueba("Nombrezqx", "612345678", "yo", null, null, "tkd-inf", 1,
 				aceptadaEn);

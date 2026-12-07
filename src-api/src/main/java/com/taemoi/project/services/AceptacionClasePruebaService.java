@@ -143,7 +143,7 @@ public class AceptacionClasePruebaService {
 	@Transactional(readOnly = true)
 	public Page<AceptacionClasePruebaPanelResponse> listar(String texto, LocalDate desde, LocalDate hasta,
 			Integer page, Integer size) {
-		int pagina = page == null || page < 1 ? 1 : page;
+		int pagina = page == null || page < 1 ? 1 : Math.min(page, PAGINA_MAXIMA);
 		int tamano = size == null ? TAMANO_POR_DEFECTO : Math.max(1, Math.min(size, TAMANO_MAXIMO));
 		Pageable pageable = PageRequest.of(pagina - 1, tamano,
 				Sort.by(Sort.Order.desc("aceptadaEn"), Sort.Order.desc("id")));
@@ -157,6 +157,8 @@ public class AceptacionClasePruebaService {
 	/** Tamaño de página por defecto y máximo (los del registro de acciones). */
 	static final int TAMANO_POR_DEFECTO = 25;
 	static final int TAMANO_MAXIMO = 200;
+	/** Página máxima (base 1): con tamaño 200 el desplazamiento llega a 20 millones y no desborda un {@code int}. */
+	static final int PAGINA_MAXIMA = 100_000;
 
 	/** Sin espacios: un prefijo opcional «N», «N.», «Nº», «N.º» (también «n.º», «N°») y de 1 a 4 cifras. */
 	private static final Pattern NUMERO = Pattern.compile("^(?:[Nn]\\.?[º°]?\\.?)?(\\d{1,4})$");
