@@ -6,6 +6,7 @@ import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler } from
 import { routes } from './app.routes';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { NgxSpinnerModule } from 'ngx-spinner';
 import { bloqueoCambioEscuelaInterceptor } from './core/cambio-escuela-pestanas';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
@@ -37,6 +38,9 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useFactory: () => new RecargaPorChunkErrorHandler() },
     provideHttpClient(withFetch(), withInterceptors([bloqueoCambioEscuelaInterceptor, credentialsInterceptor, loadingInterceptor, errorInterceptor])),
     provideAnimationsAsync(),
+    // Las 15 páginas públicas llegan prerenderizadas (app.routes.server.ts): el navegador reutiliza ese DOM. En el resto
+    // de rutas (cáscara sin renderizar) no hay nada que hidratar y la app arranca como siempre.
+    provideClientHydration(withEventReplay()),
     importProvidersFrom(NgxSpinnerModule.forRoot({ type: 'ball-clip-rotate' })),
   ],
 };

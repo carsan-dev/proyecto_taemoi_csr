@@ -109,7 +109,9 @@
               "extractLicenses": true,
               "allowedCommonJsDependencies": [
                 "sweetalert2"
-              ]
+              ],
+              "server": "src/main.server.ts",
+              "outputMode": "static"
             },
             "development": {
               "optimization": false,
