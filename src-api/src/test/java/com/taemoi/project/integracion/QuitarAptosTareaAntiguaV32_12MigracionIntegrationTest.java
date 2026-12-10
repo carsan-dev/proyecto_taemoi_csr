@@ -39,6 +39,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * de aplicar 32.12; después el script se relanza a mano con {@link ScriptUtils}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class QuitarAptosTareaAntiguaV32_12MigracionIntegrationTest extends MySqlIntegrationTest {

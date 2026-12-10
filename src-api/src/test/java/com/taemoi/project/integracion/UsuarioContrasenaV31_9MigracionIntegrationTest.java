@@ -30,6 +30,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * Ninguna fila ni ninguna otra columna cambia; una cuenta con contraseña NULL se puede guardar; repetirla no hace nada.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class UsuarioContrasenaV31_9MigracionIntegrationTest extends MySqlIntegrationTest {

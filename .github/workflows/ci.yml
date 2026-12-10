@@ -163,7 +163,8 @@ jobs:
           cache-dependency-path: src-api/pom.xml
 
       - name: Run backend tests
-        run: mvn --batch-mode --no-transfer-progress test
+        # -Dgroups= vacía el filtro del pom (!migracion-antigua): la CI pasa todos los tests.
+        run: mvn --batch-mode --no-transfer-progress test -Dgroups=
 
   frontend-tests:
     needs: ya-probado

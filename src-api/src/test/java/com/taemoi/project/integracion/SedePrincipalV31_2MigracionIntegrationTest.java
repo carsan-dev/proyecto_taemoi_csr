@@ -27,6 +27,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * ni las escuelas con varias sedes, y repetirla no cambia nada. Ejecuta {@code docs/multi-escuela/postcheck-v31_2.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SedePrincipalV31_2MigracionIntegrationTest extends MySqlIntegrationTest {
 

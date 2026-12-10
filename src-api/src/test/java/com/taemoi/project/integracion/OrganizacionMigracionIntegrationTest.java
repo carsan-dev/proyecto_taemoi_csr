@@ -28,6 +28,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * se migra a la última versión y se comprueba el resultado en information_schema.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OrganizacionMigracionIntegrationTest extends MySqlIntegrationTest {
 

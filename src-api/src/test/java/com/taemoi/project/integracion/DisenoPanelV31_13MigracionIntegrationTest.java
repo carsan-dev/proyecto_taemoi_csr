@@ -31,6 +31,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * columnas, claves de configuración y filas no cambian; repetirla no falla ni cambia nada. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DisenoPanelV31_13MigracionIntegrationTest extends MySqlIntegrationTest {

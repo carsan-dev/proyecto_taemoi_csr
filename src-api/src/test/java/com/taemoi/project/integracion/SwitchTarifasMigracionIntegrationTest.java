@@ -32,6 +32,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * docs/multi-escuela/postcheck-v27.sql y se repite V27.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SwitchTarifasMigracionIntegrationTest extends MySqlIntegrationTest {
 

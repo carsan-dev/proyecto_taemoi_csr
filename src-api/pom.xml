@@ -16,6 +16,9 @@
 	<description>Proyecto TaeMoi para final de grado</description>
 	<properties>
 		<java.version>21</java.version>
+		<!-- El verify local salta los tests de migraciones antiguas (ya desplegadas). La CI las pasa todas con
+		     -Dgroups= (vacío). -Dgroups=migracion corre todas las de migración; -DexcludedGroups=… sigue igual. -->
+		<groups>!migracion-antigua</groups>
 	</properties>
 	<dependencies>
 		<dependency>

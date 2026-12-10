@@ -33,6 +33,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * Ejecuta {@code docs/multi-escuela/postcheck-v31_5.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CobrosCajaV31_5MigracionIntegrationTest extends MySqlIntegrationTest {
