@@ -1213,6 +1213,56 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertNull(d.get("grado"));
 	}
 
+	/** d589: el alumno que ya está y ya es del grupo de la fila: se le añade la inscripción y sigue en el grupo una vez. */
+	@Test
+	void p26_alumnoQueYaEstaYYaEsDelGrupo_seAnadeLaInscripcionSinFallar() throws Exception {
+		Escuela e = escuela("p26", "TAEKWONDO", "KICKBOXING");
+		long grupoKick = grupo(e.org(), "Kick Mollina", e.mollina(), "KICKBOXING");
+		String dniPersona = dni();
+		int nTkd = numero();
+		enviar("carga", e.org(), new HojaDePrueba()
+				.fila(alumno(nTkd, nombre(1), ADULTO, "Mollina", "dni_nie", dniPersona)).xlsx(), 200,
+				"disciplina", "TAEKWONDO");
+		long id = id(e, nTkd);
+		// Ya es del grupo de kickboxing (desde el panel), sin la inscripción.
+		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", grupoKick, id);
+
+		JsonNode carga = enviar("carga", e.org(), new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(numero(), nombre(1), ADULTO, "Mollina", "dni_nie", dniPersona, "disciplina", "KICKBOXING",
+						"grupo", "Kick Mollina"))
+				.xlsx(), 200);
+		assertEquals(0, carga.get("errores").size(), carga.toString());
+		assertEquals(1, carga.get("inscripciones").asInt());
+		assertEquals(2, inscripciones(id).size());
+		assertEquals(1, gruposDe(id).stream().filter(g -> g == grupoKick).count());
+	}
+
+	/**
+	 * El número de la hoja es la licencia de un alumno de la escuela, pero la fila trae otro DNI que no está en la
+	 * escuela: no es ese alumno. Error, y su otra fila no se le añade.
+	 */
+	@Test
+	void p27_numeroDeOtroAlumnoConOtroDni_errorYNadaSeAnadeAlDueno() throws Exception {
+		Escuela e = escuela("p27", "TAEKWONDO", "KICKBOXING");
+		int nTkd = numero();
+		enviar("carga", e.org(), new HojaDePrueba()
+				.fila(alumno(nTkd, nombre(1), ADULTO, "Mollina", "dni_nie", dni())).xlsx(), 200,
+				"disciplina", "TAEKWONDO");
+		long dueno = id(e, nTkd);
+		String antes = huella();
+
+		String otroDni = dni();
+		JsonNode informe = enviar("carga", e.org(), new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(nTkd, nombre(2), MENOR, "Mollina", "dni_nie", otroDni, "disciplina", "TAEKWONDO"))
+				.fila(HojaDePrueba.valores("numero_federacion", "", "dni_nie", otroDni, "disciplina", "KICKBOXING"))
+				.xlsx(), 422);
+		assertEquals(List.of("Este número de federación es de otro alumno de la escuela en esta disciplina."),
+				motivos(informe.get("errores")), informe.toString());
+		assertEquals(2, informe.get("errores").get(0).get("fila").asInt());
+		assertEquals(antes, huella());
+		assertEquals(1, inscripciones(dueno).size());
+	}
+
 	/** Tres filas válidas de la misma sede y el mismo grupo; la segunda con el número {@code segunda}. */
 	private HojaDePrueba tresFilasConGrupo(Escuela e, int segunda) {
 		HojaDePrueba hoja = new HojaDePrueba();

@@ -390,8 +390,15 @@ class ValidacionFilasTest {
 		assertEquals(List.of(), f.avisos());
 		assertEquals("TAEKWONDO", f.disciplina());
 		// Ya cargada no cuenta como repetida.
-		List<FilaValidada> dos = validar(List.of(fila("numero_federacion", "900"), fila("numero_federacion", "900")));
+		List<FilaValidada> dos = validar(List.of(HojaDePrueba.valores("numero_federacion", "900"),
+				HojaDePrueba.valores("numero_federacion", "900")));
 		assertTrue(dos.get(0).yaCargada() && dos.get(1).yaCargada());
+		assertEquals(List.of(), dos.get(1).errores());
+		// Con el número de 500 pero el nombre y la fecha de otra persona: no es 500, es un error.
+		FilaValidada otra = una(fila("numero_federacion", "900"));
+		assertFalse(otra.yaCargada());
+		assertNull(otra.alumnoExistente());
+		assertEquals(List.of("numero_federacion: " + ValidacionFilas.NUMERO_DE_OTRO), motivos(otra.errores()));
 		// El mismo número en otra disciplina no está cargado.
 		assertFalse(una(fila("numero_federacion", "900", "disciplina", "KICKBOXING", "grupo", "", "tarifa", ""))
 				.yaCargada());
@@ -445,7 +452,7 @@ class ValidacionFilasTest {
 		List<FilaValidada> dni = validar(List.of(fila("numero_federacion", "31"),
 				HojaDePrueba.valores("numero_federacion", "32", "nombre", "Ana", "apellidos", "Ficticia Uno",
 						"fecha_nacimiento", MENOR, "dni_nie", "11111111H", "disciplina", "KICKBOXING")));
-		assertEquals(List.of("dni_nie: No coincide con la fila 2 (la misma persona): déjalo vacío o escribe lo mismo."),
+		assertEquals(List.of("dni_nie: Ponlo en la fila 2 (la primera de esta persona)."),
 				motivos(dni.get(1).errores()));
 	}
 
@@ -529,6 +536,72 @@ class ValidacionFilasTest {
 				"grupo", "", "tarifa", ""));
 		assertEquals(List.of("numero_federacion: Este número de federación es de otro alumno de la escuela en esta "
 				+ "disciplina."), motivos(f.errores()));
+	}
+
+	/**
+	 * El número 900 es la licencia de 500 (DNI 12345678Z, Eva); la hoja lo pone a una persona con otro DNI que no está en
+	 * la escuela: no es 500. Error en esa fila, y su fila de kickboxing no se añade a 500.
+	 */
+	@Test
+	void numeroDeOtroAlumno_conDniDesconocido_errorYNoSeAnadeAlDueno() {
+		List<FilaValidada> filas = validar(List.of(
+				fila("numero_federacion", "900", "dni_nie", "11111111H"),
+				HojaDePrueba.valores("numero_federacion", "", "dni_nie", "11111111H", "disciplina", "KICKBOXING",
+						"grado", "VERDE", "grupo", "Kick Mollina")));
+		assertFalse(filas.get(0).yaCargada());
+		assertEquals(List.of("numero_federacion: " + ValidacionFilas.NUMERO_DE_OTRO), motivos(filas.get(0).errores()));
+		for (FilaValidada f : filas) {
+			assertNull(f.alumnoExistente());
+		}
+		// Igual con el nombre y la fecha de 500 pero otro DNI.
+		List<FilaValidada> mismoNombre = validar(List.of(
+				fila("numero_federacion", "900", "dni_nie", "11111111H", "nombre", "Eva", "apellidos", "Existente Uno",
+						"fecha_nacimiento", LocalDate.of(2000, 1, 1)),
+				HojaDePrueba.valores("numero_federacion", "", "dni_nie", "11111111H", "disciplina", "KICKBOXING",
+						"grado", "VERDE", "grupo", "Kick Mollina")));
+		assertEquals(List.of("numero_federacion: " + ValidacionFilas.NUMERO_DE_OTRO),
+				motivos(mismoNombre.get(0).errores()));
+		assertNull(mismoNombre.get(1).alumnoExistente());
+		// Sin DNI, con el nombre y la fecha de 500 (sin tildes ni mayúsculas): sí es 500, y ya cargada.
+		FilaValidada suya = una(fila("numero_federacion", "900", "nombre", "EVA", "apellidos", "existente uno",
+				"fecha_nacimiento", LocalDate.of(2000, 1, 1)));
+		assertTrue(suya.yaCargada());
+		assertEquals(500L, suya.alumnoExistente());
+	}
+
+	/** El número 950 es la licencia de un alumno eliminado (anonimizado, fuera de los alumnos): error, no «ya cargada». */
+	@Test
+	void numeroDeUnAlumnoEliminado_error() {
+		ContextoEscuela conEliminado = new ContextoEscuela(ESCUELA.disciplinaPorDefecto(), ESCUELA.disciplinas(),
+				ESCUELA.sedes(), ESCUELA.grupos(), ESCUELA.tarifas(), ESCUELA.grado(), ESCUELA.alumnos(),
+				Map.of(new ContextoEscuela.Licencia("TAEKWONDO", 950), 599L), ESCUELA.esEmail());
+		List<FilaValidada> filas = validar(conEliminado, List.of(
+				fila("numero_federacion", "950", "dni_nie", "11111111H"),
+				HojaDePrueba.valores("numero_federacion", "", "dni_nie", "11111111H", "disciplina", "KICKBOXING",
+						"grado", "VERDE", "grupo", "Kick Mollina")));
+		assertFalse(filas.get(0).yaCargada());
+		assertEquals(List.of("numero_federacion: " + ValidacionFilas.NUMERO_DE_ELIMINADO),
+				motivos(filas.get(0).errores()));
+		assertNull(filas.get(1).alumnoExistente());
+	}
+
+	/**
+	 * Dos personas de la hoja (DNI distintos, mismo nombre y fecha) que serían el mismo alumno sin DNI (501): error en la
+	 * segunda, no se juntan en silencio.
+	 */
+	@Test
+	void dosPersonasDeLaHoja_elMismoAlumnoDeLaEscuela_errorEnLaSegunda() {
+		List<FilaValidada> filas = validar(List.of(
+				fila("numero_federacion", "", "nombre", "Berta", "apellidos", "Existente Dos", "dni_nie", "11111111H",
+						"disciplina", "KICKBOXING", "grupo", "", "tarifa", ""),
+				fila("numero_federacion", "", "nombre", "Berta", "apellidos", "Existente Dos", "dni_nie", "12345679S",
+						"disciplina", "KICKBOXING", "grupo", "", "tarifa", "")));
+		assertFalse(filas.get(0).persona() == filas.get(1).persona());
+		assertEquals(501L, filas.get(0).alumnoExistente());
+		assertTrue(filas.get(0).lista(), motivos(filas.get(0).errores()).toString());
+		assertEquals(List.of("dni_nie: Es el mismo alumno de la escuela que la persona de la fila 2: "
+				+ "revisa el DNI/NIE de las dos."), motivos(filas.get(1).errores()));
+		assertFalse(filas.get(1).lista());
 	}
 
 	@Test

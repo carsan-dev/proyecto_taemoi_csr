@@ -80,6 +80,9 @@ final class ValidacionFilas {
 	static final String SIN_PUM = "En esta disciplina no hay PUM.";
 	static final String DE_BAJA = "Ya está en la escuela, pero de baja: dale de alta en el panel antes de cargar.";
 	static final String NUMERO_DE_OTRO = "Este número de federación es de otro alumno de la escuela en esta disciplina.";
+	static final String NUMERO_DE_ELIMINADO = "Este número de federación es de un alumno eliminado de la escuela en esta "
+			+ "disciplina: no se puede volver a usar.";
+	static final String MISMO_ALUMNO_QUE = "Es el mismo alumno de la escuela que la persona de la fila ";
 	static final String VARIOS_EN_LA_ESCUELA = "Hay varios alumnos en la escuela con este nombre y fecha de nacimiento: "
 			+ "escribe el DNI/NIE.";
 	static final String VARIAS_EN_LA_HOJA = "Hay varias personas en la hoja con este nombre y fecha de nacimiento: "
@@ -124,6 +127,7 @@ final class ValidacionFilas {
 		revisiones.forEach(this::identificar);
 		List<Persona> personas = agrupar(revisiones);
 		personas.forEach(this::resolverEnLaEscuela);
+		mismoAlumno(personas);
 		revisiones.forEach(this::revisar);
 		repetidas(revisiones, r -> r.numero == null || r.disciplina == null ? null
 				: r.disciplina.codigo() + "#" + r.numero, NUMERO_FEDERACION,
@@ -208,8 +212,9 @@ final class ValidacionFilas {
 
 	/**
 	 * La persona en la escuela: por DNI; sin él (o sin alumno con ese DNI), por nombre, apellidos y fecha de nacimiento
-	 * (solo alumnos sin DNI si la fila lo lleva); y si no, el alumno de su número de federación. Con ella, qué filas
-	 * están ya cargadas (esa disciplina ya la tiene).
+	 * (solo alumnos sin DNI si la fila lo lleva); y si no, el alumno de su número de federación, solo si es compatible
+	 * con lo que trae la hoja ({@link #compatible}). Con ella, qué filas están ya cargadas (esa disciplina ya la tiene).
+	 * Un número de otro alumno, o de un alumno eliminado, es un error de esa fila.
 	 */
 	private void resolverEnLaEscuela(Persona p) {
 		List<ContextoEscuela.AlumnoRef> coinciden = List.of();
@@ -236,15 +241,22 @@ final class ValidacionFilas {
 				continue;
 			}
 			ContextoEscuela.AlumnoRef suyo = alumnosPorId.get(dueno);
-			if (p.alumno == null && !p.ambigua && suyo != null) {
+			if (suyo == null) {
+				// Licencia de un alumno eliminado (anonimizado): no es «ya cargada» ni se reutiliza.
+				r.error(NUMERO_FEDERACION, NUMERO_DE_ELIMINADO);
+				r.numeroDeOtro = true;
+				continue;
+			}
+			if (p.alumno == null && !p.ambigua && compatible(p, suyo)) {
 				p.alumno = suyo;
 			}
-			if (p.alumno != null && !p.alumno.id().equals(dueno)) {
-				r.error(NUMERO_FEDERACION, NUMERO_DE_OTRO);
-				r.numeroDeOtro = true;
-			} else {
+			boolean suya = p.alumno == null ? p.ambigua && compatible(p, suyo) : p.alumno.id().equals(dueno);
+			if (suya) {
 				// Su número ya es una licencia de la disciplina en la escuela (como antes de la PR-D).
 				r.yaCargada = true;
+			} else {
+				r.error(NUMERO_FEDERACION, NUMERO_DE_OTRO);
+				r.numeroDeOtro = true;
 			}
 		}
 		for (Revision r : p.filas) {
@@ -255,6 +267,40 @@ final class ValidacionFilas {
 		}
 		if (p.alumno != null && !p.alumno.activo()) {
 			p.filas.stream().filter(r -> !r.yaCargada).findFirst().ifPresent(r -> r.error(null, DE_BAJA));
+		}
+	}
+
+	/**
+	 * El dueño de un número de federación puede ser la persona de la hoja solo si nada de lo que trae la hoja lo
+	 * contradice: su DNI/NIE (si los dos lo tienen, el mismo), y su nombre, apellidos y fecha de nacimiento (sin
+	 * mayúsculas, tildes ni espacios de más) si la hoja los trae. Una persona nueva de la hoja siempre trae nombre,
+	 * apellidos y fecha (si no, su primera fila tiene errores), así que nunca se escribe en un alumno sin comprobarlos.
+	 */
+	private static boolean compatible(Persona p, ContextoEscuela.AlumnoRef dueno) {
+		if (p.nif != null && dueno.nif() != null && !p.nif.equals(dueno.nif())) {
+			return false;
+		}
+		if (p.nombreId != null && !p.nombreId.equals(claveDePersona(dueno.nombre(), dueno.apellidos()))) {
+			return false;
+		}
+		return p.fecha == null || p.fecha.equals(dueno.fechaNacimiento());
+	}
+
+	/**
+	 * Dos personas de la hoja no pueden ser el mismo alumno de la escuela (p. ej., con DNI distintos y el mismo nombre y
+	 * fecha que un alumno sin DNI): error en la segunda, si tiene algo que cargar. No se juntan en silencio.
+	 */
+	private static void mismoAlumno(List<Persona> personas) {
+		Map<Long, Persona> porAlumno = new HashMap<>();
+		for (Persona p : personas) {
+			if (p.alumno == null) {
+				continue;
+			}
+			Persona primera = porAlumno.putIfAbsent(p.alumno.id(), p);
+			if (primera != null && p.filas.stream().anyMatch(r -> !r.yaCargada)) {
+				p.referencia.error(DNI_NIE, MISMO_ALUMNO_QUE + primera.referencia.fila.fila()
+						+ ": revisa el DNI/NIE de las dos.");
+			}
 		}
 	}
 
@@ -371,13 +417,18 @@ final class ValidacionFilas {
 		}
 	}
 
-	/** Una fila que no es la primera de su persona: cada dato personal, vacío o igual al de la primera. */
+	/**
+	 * Una fila que no es la primera de su persona: cada dato personal, vacío o igual al de la primera. Si la primera lo
+	 * tiene vacío, el dato va en ella (es la que cuenta).
+	 */
 	private static void comparar(Revision r, Revision primera) {
 		for (String columna : PERSONALES) {
 			if (r.conError(columna) || r.valor(columna).vacio()) {
 				continue;
 			}
-			if (!Objects.equals(comparable(r, columna), comparable(primera, columna))) {
+			if (!primera.conError(columna) && primera.texto(columna).isEmpty()) {
+				r.error(columna, "Ponlo en la fila " + primera.fila.fila() + " (la primera de esta persona).");
+			} else if (!Objects.equals(comparable(r, columna), comparable(primera, columna))) {
 				r.error(columna, "No coincide con la fila " + primera.fila.fila()
 						+ " (la misma persona): déjalo vacío o escribe lo mismo.");
 			}

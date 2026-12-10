@@ -110,6 +110,27 @@ class HojaRevisadaTest {
 		}
 	}
 
+	/** Una fila ya cargada con errores (los de los datos de su persona): solo los errores, sin la nota de ya cargada. */
+	@Test
+	void yaCargadaConErrores_revisarSoloLosErrores() throws IOException {
+		byte[] original = new HojaDePrueba()
+				.fila(valores("numero_federacion", 7, "nombre", "Ana", "telefono", "12"))
+				.fila(valores("numero_federacion", 8, "nombre", "Ana"))
+				.xlsx();
+		HojaAlumnos hoja = LectorHojaAlumnos.leer(original, "hoja.xlsx", XLSX);
+		InformeImportacion informe = new InformeImportacion(2, 0, 0, 1,
+				List.of(new Incidencia(2, 7, "TAEKWONDO", "telefono", "El teléfono no es válido."),
+						new Incidencia(3, 8, "KICKBOXING", null, "Corrige antes los datos de esta persona en la fila 2.")),
+				List.of(), List.of(new InformeImportacion.FilaYaCargada(2, 7, "TAEKWONDO")));
+		try (XSSFWorkbook libro = new XSSFWorkbook(
+				new ByteArrayInputStream(HojaRevisada.de(hoja, informe).contenido()))) {
+			Sheet alumnos = libro.getSheet("Alumnos");
+			int revisar = columna("revisar");
+			assertEquals("El teléfono no es válido.", alumnos.getRow(1).getCell(revisar).getStringCellValue());
+			assertTrue(enRojo(alumnos.getRow(1).getCell(columna("telefono"))));
+		}
+	}
+
 	@Test
 	void revisarEnLinea_conMotivos_sustituyeElTextoViejo_yConservaElEstilo() throws IOException {
 		byte[] original = new HojaDePrueba()

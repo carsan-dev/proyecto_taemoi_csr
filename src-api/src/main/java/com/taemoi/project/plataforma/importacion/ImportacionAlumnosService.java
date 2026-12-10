@@ -372,8 +372,10 @@ public class ImportacionAlumnosService {
 							deporte.getCodigoTarifa(), deporte.getCuantiaTarifa(), null, null, null, false, null, null,
 							null, null, deporte.getTieneLicencia(), deporte.getNumeroLicencia(),
 							deporte.getFechaLicencia());
-					if (fila.datos().grupoId() != null) {
-						grupoService.agregarAlumnoAGrupo(fila.datos().grupoId(), fila.alumnoExistente());
+					// Si ya es del grupo (puesto desde el panel), se deja como está: añadirlo otra vez es un error.
+					Long grupo = fila.datos().grupoId();
+					if (grupo != null && !grupos.existsByIdAndAlumnosId(grupo, fila.alumnoExistente())) {
+						grupoService.agregarAlumnoAGrupo(grupo, fila.alumnoExistente());
 					}
 				}
 				return false;

@@ -48,6 +48,9 @@ public interface GrupoRepository extends JpaRepository<Grupo, Long>, JpaSpecific
 	long contarDelAlumnoEnSede(@org.springframework.data.repository.query.Param("alumnoId") Long alumnoId,
 			@org.springframework.data.repository.query.Param("sedeId") Long sedeId);
 
+	/** Importador de alumnos: si el alumno ya es del grupo (añadirlo otra vez es un error de {@code GrupoService}). */
+	boolean existsByIdAndAlumnosId(Long grupoId, Long alumnoId);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@org.springframework.data.jpa.repository.Query("select g from Grupo g where g.id = :id")
 	Optional<Grupo> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
