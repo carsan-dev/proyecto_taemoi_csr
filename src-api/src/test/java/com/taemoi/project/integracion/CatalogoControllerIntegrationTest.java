@@ -380,17 +380,23 @@ class CatalogoControllerIntegrationTest extends MySqlIntegrationTest {
 	private void catalogoSegundaEscuela() {
 		jdbc.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, 'Judo', NULL)", org2);
 		sistemaOrg2 = jdbc.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ?", Long.class, org2);
+		// Deportes que no están en el molde: se crean de prueba (desactivados) para los vínculos NOT NULL (V32_20).
+		MoldeDePrueba.deporte(jdbc, "YOGA");
+		MoldeDePrueba.deporte(jdbc, "JUDO");
 		jdbc.update("""
 				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, permite_competicion,
-				  requiere_licencia, edad_adulto, orden, activa)
-				VALUES (?, 'YOGA', 'Yoga', NULL, FALSE, FALSE, 16, 2, FALSE),
-				       (?, 'JUDO', 'Judo', ?, TRUE, FALSE, 18, 1, TRUE)""", org2, org2, sistemaOrg2);
+				  requiere_licencia, edad_adulto, orden, activa, deporte_id)
+				VALUES (?, 'YOGA', 'Yoga', NULL, FALSE, FALSE, 16, 2, FALSE, (SELECT id FROM deporte WHERE codigo = 'YOGA')),
+				       (?, 'JUDO', 'Judo', ?, TRUE, FALSE, 18, 1, TRUE, (SELECT id FROM deporte WHERE codigo = 'JUDO'))""", org2, org2, sistemaOrg2);
 		jdbc.update("""
-				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a)
-				VALUES (?, ?, 'MARRON_JUDO', 'Marrón judo', 2, '#8B4513', NULL, 'TODOS'),
-				       (?, ?, 'BLANCO_JUDO', 'Blanco judo', 1, '#FAFAFA', NULL, 'TODOS'),
-				       (?, ?, 'SIN_ORDEN', 'Sin orden', NULL, NULL, NULL, 'TODOS')""",
-				org2, sistemaOrg2, org2, sistemaOrg2, org2, sistemaOrg2);
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a,
+				  deporte_grado_id)
+				VALUES (?, ?, 'MARRON_JUDO', 'Marrón judo', 2, '#8B4513', NULL, 'TODOS', ?),
+				       (?, ?, 'BLANCO_JUDO', 'Blanco judo', 1, '#FAFAFA', NULL, 'TODOS', ?),
+				       (?, ?, 'SIN_ORDEN', 'Sin orden', NULL, NULL, NULL, 'TODOS', ?)""",
+				org2, sistemaOrg2, MoldeDePrueba.grado(jdbc, "JUDO", "MARRON_JUDO"),
+				org2, sistemaOrg2, MoldeDePrueba.grado(jdbc, "JUDO", "BLANCO_JUDO"),
+				org2, sistemaOrg2, MoldeDePrueba.grado(jdbc, "JUDO", "SIN_ORDEN"));
 		long judo = jdbc.queryForObject("SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'JUDO'",
 				Long.class, org2);
 		jdbc.update("""

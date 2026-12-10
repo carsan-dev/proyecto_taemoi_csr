@@ -71,6 +71,7 @@ class OrganizacionAislamientoIntegrationTest extends MySqlIntegrationTest {
 	@Autowired AlumnoRepository alumnos;
 	@Autowired AlumnoDeporteRepository alumnoDeportes;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
 	@Autowired GrupoRepository grupos;
 	@Autowired TurnoRepository turnos;
 	@Autowired ProductoRepository productos;
@@ -292,7 +293,7 @@ class OrganizacionAislamientoIntegrationTest extends MySqlIntegrationTest {
 		d.alumnoId = alumnoGuardado.getId();
 		AlumnoDeporte deporte = new AlumnoDeporte();
 		deporte.setAlumno(alumnoGuardado);
-		deporte.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, "TAEKWONDO"));
+		deporte.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, moldeDeportes, "TAEKWONDO"));
 		deporte.setActivo(true);
 		deporte.setPrincipal(true);
 		deporte.setAptoParaExamen(true);
@@ -300,7 +301,7 @@ class OrganizacionAislamientoIntegrationTest extends MySqlIntegrationTest {
 
 		Grupo grupo = new Grupo();
 		grupo.setNombre("G " + marca);
-		grupo.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, "TAEKWONDO"));
+		grupo.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, moldeDeportes, "TAEKWONDO"));
 		grupo.setSedeId(sedeDe(TenantContext.get()));
 		grupo.getAlumnos().add(alumnos.findById(d.alumnoId).orElseThrow());
 		Grupo grupoGuardado = grupos.save(grupo);
@@ -323,7 +324,7 @@ class OrganizacionAislamientoIntegrationTest extends MySqlIntegrationTest {
 		// La misma plantilla (deporte, versión) y la misma identidad en las dos escuelas:
 		// los únicos ahora incluyen organizacion_id.
 		PlantillaPreinscripcion plantilla = new PlantillaPreinscripcion();
-		plantilla.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, "PILATES"));
+		plantilla.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, moldeDeportes, "PILATES"));
 		plantilla.setVersion(900);
 		plantilla.setActiva(false);
 		plantilla.setContenido("{}");
@@ -337,7 +338,7 @@ class OrganizacionAislamientoIntegrationTest extends MySqlIntegrationTest {
 		Preinscripcion p = new Preinscripcion();
 		p.setReferencia("IT" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
 		p.setTemporada("2099-2100");
-		p.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, "PILATES"));
+		p.setDisciplina(DisciplinasDePrueba.asegurar(disciplinas, moldeDeportes, "PILATES"));
 		p.setEstado(EstadoPreinscripcion.PENDIENTE);
 		p.setNombre("PRE " + marca);
 		p.setApellidos("PRUEBA");

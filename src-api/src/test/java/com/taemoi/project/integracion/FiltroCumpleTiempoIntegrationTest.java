@@ -530,18 +530,24 @@ class FiltroCumpleTiempoIntegrationTest extends MySqlIntegrationTest {
 				x.org);
 		long sistema = jdbc.queryForObject("SELECT MAX(id) FROM sistema_grados WHERE organizacion_id = ?", Long.class,
 				x.org);
+		// Vínculo con el molde (NOT NULL desde V32_20): SIN_MESES no están en el molde y se
+		// enlazan a grados de taekwondo que este sistema no usa.
 		jdbc.update("""
 				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, aplica_a,
-				  meses_minimos_menor, meses_minimos_adulto)
-				VALUES (?, ?, 'NARANJA', 'Naranja IT', 1, 'TODOS', 4, 6),
-				       (?, ?, 'NARANJA_VERDE', 'Naranja-verde IT', 2, 'MENORES', 4, NULL),
-				       (?, ?, 'ROJO', 'Rojo IT', 3, 'TODOS', 12, 12),
-				       (?, ?, 'SIN_MESES', 'Sin meses IT', 4, 'TODOS', NULL, NULL)""",
+				  meses_minimos_menor, meses_minimos_adulto, deporte_grado_id)
+				VALUES (?, ?, 'NARANJA', 'Naranja IT', 1, 'TODOS', 4, 6,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'NARANJA')),
+				       (?, ?, 'NARANJA_VERDE', 'Naranja-verde IT', 2, 'MENORES', 4, NULL,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'NARANJA_VERDE')),
+				       (?, ?, 'ROJO', 'Rojo IT', 3, 'TODOS', 12, 12,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'ROJO')),
+				       (?, ?, 'SIN_MESES', 'Sin meses IT', 4, 'TODOS', NULL, NULL,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'VERDE'))""",
 				x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', ?, 14, 1), (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2),
-				       (?, 'PILATES', 'Pilates IT', NULL, 14, 3)""",
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', ?, 14, 1, (SELECT id FROM deporte WHERE codigo = 'TAEKWONDO')), (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING')),
+				       (?, 'PILATES', 'Pilates IT', NULL, 14, 3, (SELECT id FROM deporte WHERE codigo = 'PILATES'))""",
 				x.org, sistema, x.org, sistema, x.org);
 		x.taekwondo = disciplina(x.org, "TAEKWONDO");
 		x.kickboxing = disciplina(x.org, "KICKBOXING");

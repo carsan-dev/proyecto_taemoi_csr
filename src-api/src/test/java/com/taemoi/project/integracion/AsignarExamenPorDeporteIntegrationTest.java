@@ -84,13 +84,14 @@ class AsignarExamenPorDeporteIntegrationTest extends MySqlIntegrationTest {
 				e.org);
 		long sistema = jdbc.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ?", Long.class, e.org);
 		jdbc.update("""
-				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a)
-				VALUES (?, ?, 'ROJO', 'Café', 1, '#8B4513', NULL, 'TODOS')""", e.org, sistema);
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a, deporte_grado_id)
+				VALUES (?, ?, 'ROJO', 'Café', 1, '#8B4513', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'KICKBOXING' AND dg.codigo = 'ROJO'))""", e.org, sistema);
 		long rojo = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'ROJO'",
 				Long.class, sistema);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 15, 2)""", e.org, sistema);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 15, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING'))""", e.org, sistema);
 		kickboxing = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
 
@@ -119,14 +120,16 @@ class AsignarExamenPorDeporteIntegrationTest extends MySqlIntegrationTest {
 		long sistema = jdbc.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ?", Long.class,
 				legado.org);
 		jdbc.update("""
-				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a)
-				VALUES (?, ?, 'AZUL', 'Azul', 1, '#0000FF', NULL, 'TODOS'),
-				       (?, ?, 'ROJO', 'Marrón', 2, '#8B4513', NULL, 'TODOS')""", legado.org, sistema, legado.org, sistema);
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a, deporte_grado_id)
+				VALUES (?, ?, 'AZUL', 'Azul', 1, '#0000FF', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'KICKBOXING' AND dg.codigo = 'AZUL')),
+				       (?, ?, 'ROJO', 'Marrón', 2, '#8B4513', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'KICKBOXING' AND dg.codigo = 'ROJO'))""", legado.org, sistema, legado.org, sistema);
 		long rojo = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'ROJO'",
 				Long.class, sistema);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'KICKBOXING', 'Kickboxing IT L', ?, 15, 2)""", legado.org, sistema);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT L', ?, 15, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING'))""", legado.org, sistema);
 		kickboxingLegado = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, legado.org);
 		examenRojoLegado = producto(legado, "DERECHO A EXAMEN ROJO", "EXAMEN_ROJO", "EXAMEN", rojo);

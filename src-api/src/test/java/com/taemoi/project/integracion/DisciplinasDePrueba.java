@@ -5,6 +5,8 @@ import com.taemoi.project.entities.Grado;
 import com.taemoi.project.entities.SistemaGrados;
 import com.taemoi.project.entities.Tarifa;
 import com.taemoi.project.legado.TipoGrado;
+import com.taemoi.project.repositories.DeporteGradoRepository;
+import com.taemoi.project.repositories.DeporteRepository;
 import com.taemoi.project.repositories.DisciplinaRepository;
 import com.taemoi.project.repositories.GradoRepository;
 import com.taemoi.project.repositories.SistemaGradosRepository;
@@ -25,11 +27,12 @@ final class DisciplinasDePrueba {
 
 	/**
 	 * Disciplina de la organización activa con ese código; si no existe, la crea sin sistema de grados
-	 * (edad adulta 14, sin competición ni licencia).
+	 * (edad adulta 14, sin competición ni licencia), enlazada al deporte del molde con ese código (V32_20).
 	 */
-	static Disciplina asegurar(DisciplinaRepository disciplinas, String codigo) {
+	static Disciplina asegurar(DisciplinaRepository disciplinas, DeporteRepository deportes, String codigo) {
 		return disciplinas.findByCodigo(codigo).orElseGet(() -> {
 			Disciplina nueva = new Disciplina();
+			nueva.setDeporte(MoldeDePrueba.deporte(deportes, codigo));
 			nueva.setCodigo(codigo);
 			nueva.setNombre(codigo);
 			nueva.setEdadAdulto(14);
@@ -52,10 +55,12 @@ final class DisciplinasDePrueba {
 
 	/**
 	 * Crea en la organización activa una disciplina con su propio sistema de grados, con esos grados
-	 * en ese orden (todos {@code TODOS}, 2 meses para menores y 3 para adultos).
+	 * en ese orden (todos {@code TODOS}, 2 meses para menores y 3 para adultos). Disciplina y grados, enlazados al
+	 * deporte del molde con ese código y a sus grados (V32_20).
 	 */
 	static Disciplina conGrados(DisciplinaRepository disciplinas, SistemaGradosRepository sistemas,
-			GradoRepository grados, String codigo, int edadAdulto, TipoGrado... tipos) {
+			GradoRepository grados, DeporteRepository deportes, DeporteGradoRepository gradosMolde, String codigo,
+			int edadAdulto, TipoGrado... tipos) {
 		SistemaGrados sistema = new SistemaGrados();
 		sistema.setNombre(codigo);
 		sistema.setPlantillaOrigen(codigo);
@@ -63,6 +68,7 @@ final class DisciplinasDePrueba {
 		int orden = 1;
 		for (TipoGrado tipo : tipos) {
 			Grado grado = new Grado();
+			grado.setDeporteGrado(MoldeDePrueba.grado(gradosMolde, codigo, tipo.name()));
 			grado.setCodigo(tipo.name());
 			grado.setNombre(tipo.getNombre());
 			grado.setOrden(orden++);
@@ -72,6 +78,7 @@ final class DisciplinasDePrueba {
 			grados.save(grado);
 		}
 		Disciplina disciplina = new Disciplina();
+		disciplina.setDeporte(MoldeDePrueba.deporte(deportes, codigo));
 		disciplina.setCodigo(codigo);
 		disciplina.setNombre(codigo);
 		disciplina.setSistemaGrados(sistema);

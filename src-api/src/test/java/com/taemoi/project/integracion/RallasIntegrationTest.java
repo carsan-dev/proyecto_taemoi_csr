@@ -110,8 +110,8 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		long sistema = sistemaDeGrados(e);
 		sistemaDeGrados(otra);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2)""", e.org, sistema);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING'))""", e.org, sistema);
 		kickboxing = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
 		grupoKb = grupo(e, "IT rayas KB " + e.marca, "KICKBOXING", e.sA);
@@ -1348,12 +1348,17 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		long sistema = jdbc.queryForObject("SELECT MAX(id) FROM sistema_grados WHERE organizacion_id = ?", Long.class,
 				x.org);
 		jdbc.update("""
-				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a)
-				VALUES (?, ?, 'BLANCO', 'Blanco IT', 1, '#FFFFFF', NULL, 'TODOS'),
-				       (?, ?, 'AMARILLO', 'Amarillo IT', 2, '#FFFF00', NULL, 'TODOS'),
-				       (?, ?, 'ROJO', 'Rojo IT', 3, '#FF0000', NULL, 'TODOS'),
-				       (?, ?, 'ROJO_NEGRO_1_PUM', 'Rojo-negro IT', 4, '#FF0000', '#000000', 'TODOS'),
-				       (?, ?, 'NEGRO_1_DAN', 'Negro IT', 5, '#000000', NULL, 'TODOS')""",
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a, deporte_grado_id)
+				VALUES (?, ?, 'BLANCO', 'Blanco IT', 1, '#FFFFFF', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'BLANCO')),
+				       (?, ?, 'AMARILLO', 'Amarillo IT', 2, '#FFFF00', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'AMARILLO')),
+				       (?, ?, 'ROJO', 'Rojo IT', 3, '#FF0000', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'ROJO')),
+				       (?, ?, 'ROJO_NEGRO_1_PUM', 'Rojo-negro IT', 4, '#FF0000', '#000000', 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'ROJO_NEGRO_1_PUM')),
+				       (?, ?, 'NEGRO_1_DAN', 'Negro IT', 5, '#000000', NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'NEGRO_1_DAN'))""",
 				x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema, x.org, sistema);
 		jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", sistema, x.disciplina);
 		if (x == e) {

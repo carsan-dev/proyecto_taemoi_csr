@@ -100,8 +100,9 @@ class FiltroDeporteAlumnosEquivalenciaIntegrationTest extends MySqlIntegrationTe
 		int orden = 2;
 		for (String codigo : List.of("KICKBOXING", "PILATES")) {
 			jdbc.update("""
-					INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-					VALUES (?, ?, ?, NULL, 14, ?)""", e.org, codigo, codigo + " IT", orden++);
+					INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+					VALUES (?, ?, ?, NULL, 14, ?, (SELECT id FROM deporte WHERE codigo = ?))""",
+					e.org, codigo, codigo + " IT", orden++, codigo);
 			disciplinas.put(codigo, jdbc.queryForObject(
 					"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = ?", Long.class, e.org, codigo));
 		}

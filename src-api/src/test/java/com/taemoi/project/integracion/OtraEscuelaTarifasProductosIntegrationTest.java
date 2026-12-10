@@ -66,6 +66,8 @@ class OtraEscuelaTarifasProductosIntegrationTest extends MySqlIntegrationTest {
 
 	@Autowired OrganizacionRepository organizaciones;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired GradoRepository grados;
 	@Autowired TarifaRepository tarifas;
@@ -202,7 +204,7 @@ class OtraEscuelaTarifasProductosIntegrationTest extends MySqlIntegrationTest {
 		TenantContext.ejecutarCon(org, () -> {
 			productos.save(new Producto("MENSUALIDAD", 31.0, null));
 			productos.save(new Producto("LICENCIA FEDERATIVA KICKBOXING ADULTO", 44.0, null));
-			DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, "KICKBOXING", 15, TipoGrado.BLANCO);
+			DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, moldeDeportes, moldeGrados, "KICKBOXING", 15, TipoGrado.BLANCO);
 		});
 		TenantContext.ejecutarCon(org, () -> {
 			assertEquals("MENSUALIDAD", catalogo.resolverProductoMensualidad("TAEKWONDO").orElseThrow().getConcepto());
@@ -244,7 +246,7 @@ class OtraEscuelaTarifasProductosIntegrationTest extends MySqlIntegrationTest {
 		// Como una escuela real tras V31: con su sede activa (sin ella, el alta da 400 desde la E10-4).
 		jdbc.update("INSERT INTO sede (organizacion_id, nombre, activa) VALUES (?, 'Sede principal', TRUE)", org);
 		TenantContext.ejecutarCon(org,
-				() -> DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, "TAEKWONDO", 14, TipoGrado.BLANCO));
+				() -> DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, moldeDeportes, moldeGrados, "TAEKWONDO", 14, TipoGrado.BLANCO));
 		return org;
 	}
 

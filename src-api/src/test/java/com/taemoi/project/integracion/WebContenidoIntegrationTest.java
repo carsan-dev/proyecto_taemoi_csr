@@ -1000,8 +1000,8 @@ class WebContenidoIntegrationTest extends MySqlIntegrationTest {
 		long sedeB = jdbc.queryForObject("SELECT id FROM sede WHERE organizacion_id = ? AND nombre = 'Sede B'",
 				Long.class, org);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, activa)
-				VALUES (?, 'TAEKWONDO', 'Taekwondo', NULL, 14, 1, TRUE)""", org);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, activa, deporte_id)
+				VALUES (?, 'TAEKWONDO', 'Taekwondo', NULL, 14, 1, TRUE, (SELECT id FROM deporte WHERE codigo = 'TAEKWONDO'))""", org);
 		String host = "w12a-" + org + "-" + marca + ".test";
 		jdbc.update("INSERT INTO organizacion_dominio (organizacion_id, host, principal) VALUES (?, ?, TRUE)", org, host);
 		hosts.add(host);

@@ -549,11 +549,15 @@ class RegistroUnicoProfesorIntegrationTest extends MySqlIntegrationTest {
 				e.org);
 		long sistema = jdbc.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ?", Long.class, e.org);
 		jdbc.update("""
-				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a)
-				VALUES (?, ?, 'BLANCO', 'Blanco IT', 1, NULL, NULL, 'TODOS'),
-				       (?, ?, 'AMARILLO', 'Amarillo IT', 2, NULL, NULL, 'TODOS'),
-				       (?, ?, 'ROJO', 'Rojo IT', 3, NULL, NULL, 'TODOS'),
-				       (?, ?, 'NEGRO_1_DAN', 'Negro IT', 4, NULL, NULL, 'TODOS')""",
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a, deporte_grado_id)
+				VALUES (?, ?, 'BLANCO', 'Blanco IT', 1, NULL, NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'BLANCO')),
+				       (?, ?, 'AMARILLO', 'Amarillo IT', 2, NULL, NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'AMARILLO')),
+				       (?, ?, 'ROJO', 'Rojo IT', 3, NULL, NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'ROJO')),
+				       (?, ?, 'NEGRO_1_DAN', 'Negro IT', 4, NULL, NULL, 'TODOS',
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'NEGRO_1_DAN'))""",
 				e.org, sistema, e.org, sistema, e.org, sistema, e.org, sistema);
 		jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", sistema, e.disciplina);
 		gAmarillo = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'AMARILLO'",

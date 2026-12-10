@@ -65,6 +65,8 @@ class AltaAlumnoDeportesIntegrationTest extends MySqlIntegrationTest {
 	@Autowired GradoRepository grados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired ProductoRepository productos;
 	@Autowired com.taemoi.project.repositories.TarifaRepository tarifas;
 	@Autowired ProductoAlumnoRepository productosAlumno;
@@ -94,10 +96,10 @@ class AltaAlumnoDeportesIntegrationTest extends MySqlIntegrationTest {
 			SistemaGrados tkd = sistema("Taekwondo");
 			int orden = 1;
 			for (TipoGrado tipo : List.of(TipoGrado.BLANCO, TipoGrado.AMARILLO, TipoGrado.VERDE)) {
-				grado(tkd, tipo, orden++);
+				grado(tkd, "TAEKWONDO", tipo, orden++);
 			}
 			SistemaGrados kb = sistema("Kickboxing");
-			grado(kb, TipoGrado.BLANCO, 1);
+			grado(kb, "KICKBOXING", TipoGrado.BLANCO, 1);
 			disciplina("TAEKWONDO", tkd, 14, 1);
 			disciplina("KICKBOXING", kb, 15, 2);
 			disciplina("PILATES", null, 14, 3);
@@ -137,8 +139,9 @@ class AltaAlumnoDeportesIntegrationTest extends MySqlIntegrationTest {
 		return sistemas.save(sistema);
 	}
 
-	private void grado(SistemaGrados sistema, TipoGrado tipo, int orden) {
+	private void grado(SistemaGrados sistema, String deporte, TipoGrado tipo, int orden) {
 		Grado g = new Grado();
+		g.setDeporteGrado(MoldeDePrueba.grado(moldeGrados, deporte, tipo.name()));
 		g.setCodigo(tipo.name());
 		g.setNombre(tipo.getNombre());
 		g.setOrden(orden);
@@ -150,6 +153,7 @@ class AltaAlumnoDeportesIntegrationTest extends MySqlIntegrationTest {
 
 	private void disciplina(String codigo, SistemaGrados sistema, int edadAdulto, int orden) {
 		Disciplina d = new Disciplina();
+		d.setDeporte(MoldeDePrueba.deporte(moldeDeportes, codigo));
 		d.setCodigo(codigo);
 		d.setNombre(codigo);
 		d.setSistemaGrados(sistema);

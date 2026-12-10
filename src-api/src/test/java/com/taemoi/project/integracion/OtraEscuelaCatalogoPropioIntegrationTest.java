@@ -73,6 +73,8 @@ class OtraEscuelaCatalogoPropioIntegrationTest extends MySqlIntegrationTest {
 
 	@Autowired OrganizacionRepository organizaciones;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired GradoRepository grados;
 	@Autowired TarifaRepository tarifas;
@@ -278,6 +280,8 @@ class OtraEscuelaCatalogoPropioIntegrationTest extends MySqlIntegrationTest {
 			grado(sistema, "CINTO_NARANJA", "Cinto naranja", 3, AplicaGrado.TODOS);
 			grado(sistema, "CINTO_VERDE", "Cinto verde", 4, AplicaGrado.ADULTOS);
 			Disciplina judo = new Disciplina();
+			// Judo no está en el molde: deporte de prueba (desactivado) para el vínculo NOT NULL (V32_20).
+			judo.setDeporte(moldeDeportes.getReferenceById(MoldeDePrueba.deporte(jdbc, "JUDO")));
 			judo.setCodigo("JUDO");
 			judo.setNombre("Judo");
 			judo.setSistemaGrados(sistema);
@@ -303,13 +307,14 @@ class OtraEscuelaCatalogoPropioIntegrationTest extends MySqlIntegrationTest {
 		assertNotEquals(ORG_TAEMOI, org);
 		// Como una escuela real tras V31: con su sede activa (sin ella, el alta da 400 desde la E10-4).
 		jdbc.update("INSERT INTO sede (organizacion_id, nombre, activa) VALUES (?, 'Sede principal', TRUE)", org);
-		TenantContext.ejecutarCon(org, () -> DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, "TAEKWONDO", 14,
+		TenantContext.ejecutarCon(org, () -> DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, moldeDeportes, moldeGrados, "TAEKWONDO", 14,
 				com.taemoi.project.legado.TipoGrado.BLANCO));
 		return org;
 	}
 
 	private void grado(SistemaGrados sistema, String codigo, String nombre, int orden, AplicaGrado aplica) {
 		Grado g = new Grado();
+		g.setDeporteGrado(moldeGrados.getReferenceById(MoldeDePrueba.grado(jdbc, "JUDO", codigo)));
 		g.setCodigo(codigo);
 		g.setNombre(nombre);
 		g.setOrden(orden);

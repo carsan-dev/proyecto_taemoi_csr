@@ -159,14 +159,16 @@ class AreaFamiliasApiIntegrationTest extends MySqlIntegrationTest {
 				e.org);
 		jdbc.update("""
 				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a,
-				  meses_minimos_menor, meses_minimos_adulto)
-				VALUES (?, ?, 'AMARILLO', 'Amarillo IT', 1, '#FFFF00', NULL, 'TODOS', 4, 6),
-				       (?, ?, 'ROJO', 'Rojo IT', 2, '#FF0000', NULL, 'TODOS', NULL, NULL)""",
+				  meses_minimos_menor, meses_minimos_adulto, deporte_grado_id)
+				VALUES (?, ?, 'AMARILLO', 'Amarillo IT', 1, '#FFFF00', NULL, 'TODOS', 4, 6,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'AMARILLO')),
+				       (?, ?, 'ROJO', 'Rojo IT', 2, '#FF0000', NULL, 'TODOS', NULL, NULL,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'ROJO'))""",
 				e.org, sistema, e.org, sistema);
 		jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", sistema, e.disciplina);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2)""", e.org, sistema);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING'))""", e.org, sistema);
 		long kickboxing = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
 		long amarillo = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'AMARILLO'",

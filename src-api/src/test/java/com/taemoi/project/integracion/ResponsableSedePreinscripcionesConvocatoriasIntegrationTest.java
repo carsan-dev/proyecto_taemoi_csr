@@ -762,8 +762,9 @@ class ResponsableSedePreinscripcionesConvocatoriasIntegrationTest extends MySqlI
 	/** Grupo de un segundo deporte (KICKBOXING) en la escuela de prueba; la disciplina se crea la primera vez. */
 	private long grupoKickboxing(long sede) {
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				SELECT ?, 'KICKBOXING', 'Kickboxing IT', NULL, 14, 2 FROM DUAL WHERE NOT EXISTS
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				SELECT ?, 'KICKBOXING', 'Kickboxing IT', NULL, 14, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING')
+				FROM DUAL WHERE NOT EXISTS
 				  (SELECT 1 FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING')""", e.org, e.org);
 		GrupoConAlumnosDTO dto = new GrupoConAlumnosDTO();
 		dto.setNombre("IT E6 gK " + UUID.randomUUID().toString().substring(0, 8));
@@ -857,8 +858,8 @@ class ResponsableSedePreinscripcionesConvocatoriasIntegrationTest extends MySqlI
 		jdbc.update("INSERT INTO organizacion (slug, nombre) VALUES (?, 'Escuela IT una sede')", slug);
 		u.org = jdbc.queryForObject("SELECT id FROM organizacion WHERE slug = ?", Long.class, slug);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', NULL, 14, 1)""", u.org);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', NULL, 14, 1, (SELECT id FROM deporte WHERE codigo = 'TAEKWONDO'))""", u.org);
 		jdbc.update("INSERT INTO sede (organizacion_id, nombre, activa) VALUES (?, 'Única', TRUE)", u.org);
 		u.sede = jdbc.queryForObject("SELECT id FROM sede WHERE organizacion_id = ?", Long.class, u.org);
 		jdbc.update("INSERT INTO tarifa (organizacion_id, codigo, nombre, importe) VALUES (?, ?, 'Tarifa IT', 30.00)",

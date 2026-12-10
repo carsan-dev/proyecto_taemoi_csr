@@ -58,6 +58,8 @@ class TarifaAsignableIntegrationTest extends MySqlIntegrationTest {
 
 	@Autowired OrganizacionRepository organizaciones;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired GradoRepository grados;
 	@Autowired TarifaRepository tarifas;
@@ -207,7 +209,7 @@ class TarifaAsignableIntegrationTest extends MySqlIntegrationTest {
 		assertNotEquals(ORG_TAEMOI, org);
 		jdbc.update("INSERT INTO sede (organizacion_id, nombre, activa) VALUES (?, 'Sede principal', TRUE)", org);
 		TenantContext.ejecutarCon(org,
-				() -> DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, "TAEKWONDO", 14, TipoGrado.BLANCO));
+				() -> DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, moldeDeportes, moldeGrados, "TAEKWONDO", 14, TipoGrado.BLANCO));
 		return org;
 	}
 

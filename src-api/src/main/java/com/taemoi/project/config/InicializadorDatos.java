@@ -275,8 +275,10 @@ public class InicializadorDatos implements CommandLineRunner {
 				nuevoGrado.setCodigo(codigo);
 				nuevoGrado.setNombre(CatalogoLegadoTaemoi.nombreGradoLegado(codigo));
 				// Vínculo con el molde (V32_16): los códigos legados son los de taekwondo.
-				deporteGradoRepository.porCodigo(CatalogoLegadoTaemoi.TAEKWONDO, codigo)
-						.ifPresent(nuevoGrado::setDeporteGrado);
+				nuevoGrado.setDeporteGrado(deporteGradoRepository.porCodigo(CatalogoLegadoTaemoi.TAEKWONDO, codigo)
+						.orElseThrow(() -> new IllegalStateException("El grado sembrado '" + codigo
+								+ "' no existe en el molde de grados del deporte '" + CatalogoLegadoTaemoi.TAEKWONDO
+								+ "': sin vínculo con el catálogo el grado no se puede crear.")));
 				gradoRepository.save(nuevoGrado);
 			}
 		}
