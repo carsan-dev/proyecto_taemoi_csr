@@ -1,12 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { CambiosDeDeporte, DeportesDeEscuela, FichaDeporte } from '../../../servicios/plataforma/deportes-plataforma.service';
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { AvisosService } from '../../avisos/avisos.service';
 import { EscuelaDeportesComponent } from './escuela-deportes.component';
 import { EscuelasPlataformaComponent } from './escuelas-plataforma.component';
@@ -86,9 +88,14 @@ describe('EscuelaDeportesComponent (catálogo común, estados 7-10)', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
   let avisos: jasmine.SpyObj<AvisosService>;
+  /** Escuela de la sesión (la del catálogo cargado). */
+  const escuelaDeLaSesion = signal<{ organizacion: { id: number } } | null>(null);
+  let recargarCatalogo: jasmine.Spy;
 
   beforeEach(async () => {
     avisos = jasmine.createSpyObj('Avisos', ['exito', 'error', 'info']);
+    escuelaDeLaSesion.set({ organizacion: { id: 2 } });
+    recargarCatalogo = jasmine.createSpy('recargar').and.returnValue(of({}));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -98,6 +105,7 @@ describe('EscuelaDeportesComponent (catálogo común, estados 7-10)', () => {
           { path: 'plataformaEscuelas/:id', component: EscuelaDeportesComponent },
         ]),
         { provide: AvisosService, useValue: avisos },
+        { provide: CatalogoService, useValue: { catalogo: escuelaDeLaSesion, recargar: recargarCatalogo } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -146,6 +154,8 @@ describe('EscuelaDeportesComponent (catálogo común, estados 7-10)', () => {
     http.expectOne(`${BASE}/escuelas/2/deportes`).flush(deportesDeEscuela());
     expect(avisos.exito).toHaveBeenCalledWith('Kickboxing activado en Taekwondo Sierra Sur.');
     expect(dialogo()).toBeNull();
+    // Es la escuela de la sesión: su catálogo se vuelve a pedir.
+    expect(recargarCatalogo).toHaveBeenCalledTimes(1);
   });
 
   it('estado 9: quitar con alumnos y grupos (409) abre el bloqueo con los recuentos', async () => {
@@ -165,13 +175,15 @@ describe('EscuelaDeportesComponent (catálogo común, estados 7-10)', () => {
     expect(dialogo()).toBeNull();
   });
 
-  it('quitar sin alumnos ni grupos: avisa y recarga', async () => {
+  it('quitar sin alumnos ni grupos: avisa y recarga (otra escuela: el catálogo de la sesión no se toca)', async () => {
+    escuelaDeLaSesion.set({ organizacion: { id: 1 } });
     await abrir();
     pulsar('[data-deporte="PILATES"] [data-quitar]');
     http.expectOne(`${BASE}/escuelas/2/deportes/3`).flush(null);
     harness.detectChanges();
     http.expectOne(`${BASE}/escuelas/2/deportes`).flush(deportesDeEscuela());
     expect(avisos.exito).toHaveBeenCalledWith('Pilates quitado de Taekwondo Sierra Sur.');
+    expect(recargarCatalogo).not.toHaveBeenCalled();
   });
 
   it('estado 10: revisar enseña cada cambio, si se aplicará y por qué no; aplica los aplicables', async () => {
@@ -200,6 +212,7 @@ describe('EscuelaDeportesComponent (catálogo común, estados 7-10)', () => {
     harness.detectChanges();
     http.expectOne(`${BASE}/escuelas/2/deportes`).flush(deportesDeEscuela());
     expect(avisos.exito).toHaveBeenCalledWith('Taekwondo: 2 cambios aplicados; 1 no se ha aplicado.');
+    expect(recargarCatalogo).toHaveBeenCalledTimes(1);
   });
 
   it('error al cargar: bloque de error', async () => {

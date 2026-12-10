@@ -2,9 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
+import { Catalogo } from '../../../features/catalogo/catalogo.models';
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { AvisosService } from '../../avisos/avisos.service';
 import { ConfirmacionService } from '../../dialogo/confirmacion.service';
 import { TarifaEscuela, TarifasDeDeporte, importeDe, importeEnTexto, resumenTarifas, edicionDeTarifas } from './tarifas-escuela';
@@ -81,8 +84,11 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
   let http: HttpTestingController;
   let avisos: jasmine.SpyObj<AvisosService>;
   let confirmar: jasmine.Spy;
+  let catalogo: jasmine.SpyObj<CatalogoService>;
 
   beforeEach(() => {
+    catalogo = jasmine.createSpyObj('Catalogo', ['recargar']);
+    catalogo.recargar.and.returnValue(of({} as Catalogo));
     avisos = jasmine.createSpyObj('Avisos', ['exito', 'error', 'info']);
     confirmar = jasmine.createSpy('confirmar').and.resolveTo({ confirmado: false, valor: null });
     TestBed.configureTestingModule({
@@ -93,6 +99,7 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
         provideRouter([]),
         { provide: AvisosService, useValue: avisos },
         { provide: ConfirmacionService, useValue: { confirmar } },
+        { provide: CatalogoService, useValue: catalogo },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -214,6 +221,8 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
     req.flush(devuelto);
     fixture.detectChanges();
     expect(avisos.exito).toHaveBeenCalledWith('Tarifas guardadas.');
+    // Los precios nuevos llegan al catálogo de la sesión (la ficha y el alta rellenan la cuantía con él).
+    expect(catalogo.recargar).toHaveBeenCalledTimes(1);
     expect(barra()).toBeNull();
     expect(campo(1).value).toBe('30,50');
   });
@@ -238,7 +247,27 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
     expect(avisos.error).toHaveBeenCalledWith('Pon un precio para activar «Adulto».');
     expect(campo(1).value).toBe('35');
     expect(barra()).not.toBeNull();
+    expect(catalogo.recargar).not.toHaveBeenCalled();
   });
+
+  it('un 400 con {id} marca el campo de esa tarifa en su fila y abre su bloque', fakeAsync(() => {
+    const lista = escuelaEnMarcha();
+    lista.push({ deporteCodigo: 'GIMNASIA', deporteNombre: 'Gimnasia acrobática', tarifas: [tarifa(10, 'Gimnasia acrobática', { codigo: 'GIMNASIA', importe: 20 })] });
+    abrir(lista);
+    expect(el().querySelectorAll('.conf-dep__cab')[1].getAttribute('aria-expanded')).toBe('false');
+    escribir(campo(1), '35');
+    pulsar(el().querySelector<HTMLButtonElement>('[data-guardar]')!);
+    http
+      .expectOne(URL)
+      .flush({ mensaje: 'Pon un precio para activar «Gimnasia acrobática».', id: 10, codigo: 'GIMNASIA' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    tick();
+    expect(el().querySelectorAll('.conf-dep__cab')[1].getAttribute('aria-expanded')).toBe('true');
+    expect(campo(10).classList).toContain('es-error');
+    expect(texto(fila('GIMNASIA').querySelector('.tar-error'))).toBe('Pon un precio para activar «Gimnasia acrobática».');
+    expect(document.activeElement).toBe(campo(10));
+    expect(campo(1).value).toBe('35');
+  }));
 
   it('Descartar vuelve a lo guardado; salir con cambios pide confirmación', async () => {
     abrir(escuelaEnMarcha());

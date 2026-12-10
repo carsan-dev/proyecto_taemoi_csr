@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { EndpointsService } from '../../../servicios/endpoints/endpoints.service';
 import { AcentoEscuelaDirective } from '../../acento-escuela.directive';
 import { AvisosService } from '../../avisos/avisos.service';
@@ -70,6 +71,7 @@ export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
   private readonly lecturas = inject(LecturasPanelService);
   private readonly endpoints = inject(EndpointsService);
   private readonly deportesApi = inject(ConfiguracionDeportesService);
+  private readonly catalogo = inject(CatalogoService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly avisos = inject(AvisosService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -339,6 +341,8 @@ export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
           this.guardandoDeportes = false;
           this.ponerGuardados(lista ?? []);
           this.avisos.exito('Deportes guardados.');
+          // Los nombres visibles viven en el catálogo de la sesión: se vuelve a pedir para que el resto del panel los vea.
+          this.catalogo.recargar().subscribe({ error: () => undefined });
           this.cdr.detectChanges();
         },
         // Lo escrito se queda: solo se avisa.

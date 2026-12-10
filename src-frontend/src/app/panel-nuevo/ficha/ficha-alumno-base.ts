@@ -4486,7 +4486,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private handleUpdateError(fieldName: string, error: any): void {
     this.dialogos.fire({
       title: 'Error',
-      text: error.error || `No se pudo actualizar ${fieldName}`,
+      text: error?.error?.mensaje || error?.error || `No se pudo actualizar ${fieldName}`,
       icon: 'error',
     });
   }

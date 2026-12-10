@@ -1,6 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { mensajeDeErrorApi } from '../../../servicios/plataforma/deportes-plataforma.service';
 import { AcentoEscuelaDirective } from '../../acento-escuela.directive';
 import { AvisosService } from '../../avisos/avisos.service';
@@ -48,6 +50,7 @@ import {
 })
 export class TarifasEscuelaComponent implements OnInit {
   private readonly servicio = inject(TarifasEscuelaService);
+  private readonly catalogo = inject(CatalogoService);
   private readonly avisos = inject(AvisosService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -213,13 +216,31 @@ export class TarifasEscuelaComponent implements OnInit {
           this.guardando = false;
           this.ponerGuardadas(lista ?? []);
           this.avisos.exito('Tarifas guardadas.');
+          // El catálogo de la sesión guarda los precios: la ficha, el alta y la preinscripción rellenan la cuantía con
+          // él, así que se vuelve a pedir para que no se asigne el precio viejo.
+          this.catalogo.recargar().subscribe({ error: () => undefined });
         },
-        // Lo escrito se queda: solo se avisa.
+        // Lo escrito se queda: se avisa y, si el API dice qué tarifa falla, se marca en su fila.
         error: (e) => {
           this.guardando = false;
-          this.avisos.error(mensajeDeErrorApi(e) ?? 'No se pudieron guardar las tarifas.');
+          const mensaje = mensajeDeErrorApi(e) ?? 'No se pudieron guardar las tarifas.';
+          this.avisos.error(mensaje);
+          this.marcarErrorDelApi(e, mensaje);
         },
       });
+  }
+
+  /** 400 `{mensaje, id, codigo}`: marca el campo de esa tarifa, abre su bloque y lo enfoca. */
+  private marcarErrorDelApi(e: unknown, mensaje: string): void {
+    const id = e instanceof HttpErrorResponse ? e.error?.id : undefined;
+    if (typeof id !== 'number' || !this.deportes) return;
+    const deporte = this.deportes.find((d) => d.tarifas.some((t) => t.id === id));
+    const t = deporte?.tarifas.find((x) => x.id === id);
+    if (!deporte || !t) return;
+    const campo = camposPrecio(t).find((c) => !this.valor(t, c).trim()) ?? camposPrecio(t)[0];
+    this.errores = { [id]: { id, campo, mensaje } };
+    this.abiertos = { ...this.abiertos, [deporte.deporteCodigo]: true };
+    this.enfocar(this.idCampo(t, campo));
   }
 
   async puedeSalir(): Promise<boolean> {

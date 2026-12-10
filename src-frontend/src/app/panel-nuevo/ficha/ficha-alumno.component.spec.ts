@@ -838,6 +838,22 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       expect(m.swal.some((o: any) => JSON.stringify(o).includes('El rol no vale.'))).toBeTrue();
     });
 
+    itSinReloj('si el API responde {mensaje}, el aviso muestra el mensaje y no el objeto', async () => {
+      const m = await montar(FichaAlumnoComponent);
+      m.escrituras.length = 0;
+      m.swal.length = 0;
+      m.retener = (req) => req.request.url.endsWith('/rol-familiar');
+      m.comp.onRolFamiliarModelChange('TAEKWONDO', 'PADRE');
+      m.comp.onTipoTarifaModelChange('TAEKWONDO', 'PADRES_HIJOS');
+      m.comp.applyTarifaChanges('TAEKWONDO');
+      await m.asentar();
+      m.retenidas[0].flush({ mensaje: 'Ese rol no existe.' }, { status: 400, statusText: 'Bad Request' });
+      m.retener = null;
+      await m.asentar();
+      const aviso = m.swal.find((o: any) => o?.title === 'Error') as { text?: unknown } | undefined;
+      expect(aviso?.text).toBe('Ese rol no existe.');
+    });
+
     itSinReloj('con el rol guardado sigue con la tarifa', async () => {
       const m = await montar(FichaAlumnoComponent);
       m.escrituras.length = 0;

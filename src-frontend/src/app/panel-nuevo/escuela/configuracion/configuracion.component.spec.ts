@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { PermisosSesionService } from '../../../servicios/authentication/permisos-sesion.service';
 import { AvisosService } from '../../avisos/avisos.service';
 import { pintarCapas, ponerTokensDePrueba } from '../../capas/tokens-prueba';
@@ -59,6 +60,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
   let fixture: ComponentFixture<ConfiguracionPanelComponent>;
   let http: HttpTestingController;
   let quitarTokens: () => void;
+  let recargarCatalogo: jasmine.Spy;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const texto = (n: Element | null | undefined): string => (n?.textContent ?? '').replace(/[\s  ]+/g, ' ').trim();
@@ -135,6 +137,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 23, 12, 0));
     quitarTokens = ponerTokensDePrueba();
+    recargarCatalogo = jasmine.createSpy('recargar').and.returnValue(of({}));
     await TestBed.configureTestingModule({
       imports: [ConfiguracionPanelComponent],
       providers: [
@@ -143,6 +146,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
         provideRouter([]),
         { provide: PermisosSesionService, useValue: { tiene: () => false, obtener: () => of({}) } },
         { provide: EstilosPanelService, useValue: { cargar: () => Promise.resolve() } },
+        { provide: CatalogoService, useValue: { recargar: recargarCatalogo } },
       ],
     }).compileComponents();
   });
@@ -455,6 +459,8 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     await esperar();
     expect(barra()).toBeNull();
     expect(avisos()).toEqual([{ tipo: 'exito', texto: 'Deportes guardados.' }]);
+    // Los nombres visibles llegan al catálogo de la sesión.
+    expect(recargarCatalogo).toHaveBeenCalledTimes(1);
   });
 
   it('validación: meses fuera de 0 a 120 o nombre vacío no se envían', async () => {

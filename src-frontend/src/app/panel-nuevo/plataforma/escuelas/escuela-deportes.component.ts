@@ -14,6 +14,7 @@ import {
   GradoMolde,
   mensajeDeErrorApi,
 } from '../../../servicios/plataforma/deportes-plataforma.service';
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { AcentoEscuelaDirective } from '../../acento-escuela.directive';
 import { AvisosService } from '../../avisos/avisos.service';
 import { BloqueErrorComponent } from '../../carga/bloque-error.component';
@@ -64,6 +65,7 @@ export class EscuelaDeportesComponent implements OnInit {
   private readonly servicio = inject(DeportesPlataformaService);
   private readonly ruta = inject(ActivatedRoute);
   private readonly avisos = inject(AvisosService);
+  private readonly catalogo = inject(CatalogoService);
   private readonly destroyRef = inject(DestroyRef);
 
   organizacionId = 0;
@@ -104,6 +106,13 @@ export class EscuelaDeportesComponent implements OnInit {
       });
   }
 
+  /** Si la escuela tocada es la de la sesión, su catálogo (deportes, grados, tarifas) ha cambiado: se vuelve a pedir. */
+  private recargarCatalogoSiEsLaDeLaSesion(): void {
+    if (this.catalogo.catalogo()?.organizacion.id === this.organizacionId) {
+      this.catalogo.recargar().subscribe({ error: () => undefined });
+    }
+  }
+
   // ------------------------------------------------------------------ activar (estado 8)
 
   abrirActivar(d: DeporteDisponible): void {
@@ -127,6 +136,7 @@ export class EscuelaDeportesComponent implements OnInit {
           this.activando.set(null);
           this.avisos.exito(`${d.nombre} activado en ${this.nombreEscuela}.`);
           this.cargar();
+          this.recargarCatalogoSiEsLaDeLaSesion();
         },
         error: (e) => {
           this.ocupadoActivar.set(false);
@@ -150,6 +160,7 @@ export class EscuelaDeportesComponent implements OnInit {
           this.enVuelo.set(null);
           this.avisos.exito(`${d.nombre} quitado de ${this.nombreEscuela}.`);
           this.cargar();
+          this.recargarCatalogoSiEsLaDeLaSesion();
         },
         error: (e) => {
           this.enVuelo.set(null);
@@ -222,6 +233,7 @@ export class EscuelaDeportesComponent implements OnInit {
           this.revision.set(null);
           this.avisos.exito(textoAplicado(r.deporte.nombre, res.aplicados?.length ?? 0, res.noAplicados?.length ?? 0));
           this.cargar();
+          this.recargarCatalogoSiEsLaDeLaSesion();
         },
         error: (e) => {
           this.ocupadoAplicar.set(false);
