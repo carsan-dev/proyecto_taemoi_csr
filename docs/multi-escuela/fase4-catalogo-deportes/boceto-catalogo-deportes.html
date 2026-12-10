@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Catálogo común de deportes · boceto</title>
-<meta name="claude:search" content="Boceto del catálogo común de deportes de la plataforma Taemoi: lista de deportes con sus grados y la ficha de Taekwondo con edad adulta, competición, licencia federativa y grados con cinturones, orden, a quién aplica y meses mínimos. Incluye los deportes de una escuela con activar, quitar bloqueado y revisar y aplicar cambios del catálogo. Escritorio y móvil.">
+<meta name="claude:search" content="Boceto del catálogo común de deportes de la plataforma Taemoi: lista de deportes con sus grados y la ficha de Taekwondo con edad adulta, competición, licencia federativa y grados con cinturones, orden, a quién aplica y meses mínimos. Incluye los deportes de una escuela con activar, quitar bloqueado y revisar y aplicar cambios del catálogo, la Configuración de deportes de la escuela y la pantalla Escuela › Tarifas con precio al mes y activar por tarifa. Escritorio y móvil.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -454,6 +454,50 @@ body[data-vista="movil"] .app { min-height: 760px; }
   .meses-celda .conf-control { padding: 0 10px; }
   .meses-cab .conf-boton-texto { margin-left: -10px; white-space: normal; text-align: left; }
 }
+
+/* ---------- 12-15. Escuela › Tarifas ---------- */
+.vh, .tar-etq--principal, .tar-act-etq { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tar-panel { max-width: 880px; gap: 16px; }
+.tar-cols, .tar-fila { display: grid; grid-template-columns: minmax(0, 1fr) 200px 240px 88px; column-gap: 20px; }
+.tar-cols { padding: 8px 0; border-bottom: 1px solid var(--pn-linea); font: 600 0.8125rem/1.2 var(--pn-texto); color: var(--pn-tinta-2); }
+.tar-cols span:last-child { text-align: right; }
+.tar-lista { list-style: none; margin: 0; padding: 0; }
+.tar-fila { position: relative; row-gap: 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--pn-linea); }
+.tar-fila:last-child { border-bottom: 0; padding-bottom: 0; }
+.tar-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 44px; min-width: 0; font-weight: 600; }
+.tar-alumnos { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; font-size: 0.875rem; color: var(--pn-tinta-2); white-space: nowrap; }
+.tar-precio { display: grid; gap: 8px; min-width: 0; }
+.tar-campo { display: grid; gap: 4px; min-width: 0; }
+.tar-etq { font: 600 0.8125rem/1.2 var(--pn-texto); color: var(--pn-tinta); }
+.tar-etq--sub { font-weight: 500; color: var(--pn-tinta-2); }
+.tar-importe { position: relative; display: block; }
+.tar-control { min-height: 44px; padding-right: 30px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tar-control::placeholder { color: var(--pn-tinta-2); font-weight: 400; opacity: 1; }
+.tar-euro { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--pn-tinta-2); pointer-events: none; }
+.tar-control.es-error { border-color: var(--pn-peligro); box-shadow: inset 0 0 0 1px var(--pn-peligro); }
+.tar-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; font: 600 0.8125rem/1.3 var(--pn-texto); color: var(--pn-peligro); }
+.tar-error .bi { line-height: 1.3; }
+.tar-interruptor .conf-interruptor-texto > span { font-size: 0.8125rem; }
+.tar-interruptor[aria-disabled="true"] { cursor: not-allowed; }
+.tar-interruptor[aria-disabled="true"] .conf-pista { background: var(--pn-linea-fuerte); }
+.tar-aviso { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 10px; max-width: 72ch; margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--pn-acento-suave); color: var(--pn-tinta); font-size: 0.875rem; line-height: 1.4; }
+.tar-aviso .bi { color: var(--pn-acento); line-height: 1.4; }
+.aviso--breve { width: auto; align-items: center; padding: 10px 10px 12px 16px; }
+.aviso--breve .btn-icono { margin-top: 0; }
+
+@container app (max-width: 767px) {
+  .tar-cols { display: none; }
+  .tar-fila { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n a" "p p" "s s" "v v"; column-gap: 12px; padding: 14px 0; }
+  .tar-fila:first-child { padding-top: 4px; }
+  .tar-nombre { grid-area: n; min-height: 0; font-size: 1rem; }
+  .tar-alumnos { grid-area: a; min-height: 0; }
+  .tar-precio { grid-area: p; }
+  .tar-activa { grid-area: s; }
+  .tar-aviso { grid-area: v; }
+  .tar-etq--principal, .tar-act-etq { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .tar-fila--doble .tar-precio { gap: 6px; }
+  .aviso--breve { left: 16px; right: 16px; }
+}
 </style>
 </head>
 <body data-vista="escritorio">
@@ -462,7 +506,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <h1>Plataforma · Catálogo común de deportes (boceto)</h1>
   <p class="fecha">10/12/2026 · para aprobar · datos de ejemplo, solo cifras</p>
   <h2>Decisiones que refleja</h2>
-  <ul class="decisiones"><li><b>d574</b><span>Al activar un deporte, la escuela recibe una copia de sus grados enlazada al molde.</span></li><li><b>d575</b><span>Un cambio del molde no llega solo: botón de sincronizar por escuela y deporte.</span></li><li><b>d576</b><span>Los grados los pone la plataforma; los meses, cada escuela, de partida los de la federación.</span></li><li><b>d577</b><span>Solo la plataforma activa, quita y sincroniza.</span></li><li><b>d578</b><span>No se puede quitar un deporte con alumnos o grupos activos.</span></li><li><b>d579</b><span>Kickboxing de partida con los grados de Moiskimdo.</span></li><li><b>d580</b><span>Gimnasia acrobática con los cinturones de taekwondo.</span></li><li><b>d581</b><span>Al activar no se copian tarifas ni productos.</span></li><li><b>d583</b><span>Boceto aprobado: un grado quitado del molde con alumnos no se aplica.</span></li><li><b>d585</b><span>Tampoco se aplica si el grado tiene productos de examen.</span></li><li><b>d586</b><span>Cada grado lleva a quién aplica: menores, adultos o ambos.</span></li><li><b>d587</b><span>Edad adulta, competición y licencia se editan en la ficha.</span></li><li><b>d590</b><span>«A quién aplica» admite también «Nadie (no se usa)»: el grado no entra en la progresión.</span></li></ul>
+  <ul class="decisiones"><li><b>d574</b><span>Al activar un deporte, la escuela recibe una copia de sus grados enlazada al molde.</span></li><li><b>d575</b><span>Un cambio del molde no llega solo: botón de sincronizar por escuela y deporte.</span></li><li><b>d576</b><span>Los grados los pone la plataforma; los meses, cada escuela, de partida los de la federación.</span></li><li><b>d577</b><span>Solo la plataforma activa, quita y sincroniza.</span></li><li><b>d578</b><span>No se puede quitar un deporte con alumnos o grupos activos.</span></li><li><b>d579</b><span>Kickboxing de partida con los grados de Moiskimdo.</span></li><li><b>d580</b><span>Gimnasia acrobática con los cinturones de taekwondo.</span></li><li><b>d581</b><span>Al activar no se copian tarifas ni productos.</span></li><li><b>d583</b><span>Boceto aprobado: un grado quitado del molde con alumnos no se aplica.</span></li><li><b>d585</b><span>Tampoco se aplica si el grado tiene productos de examen.</span></li><li><b>d586</b><span>Cada grado lleva a quién aplica: menores, adultos o ambos.</span></li><li><b>d587</b><span>Edad adulta, competición y licencia se editan en la ficha.</span></li><li><b>d590</b><span>«A quién aplica» admite también «Nadie (no se usa)»: el grado no entra en la progresión.</span></li><li><b>d591</b><span>Meses «—» rechazados.</span></li><li><b>d593</b><span>Las tarifas por defecto de una escuela llegan sin precio y desactivadas.</span></li><li><b>d595</b><span>Pantalla Escuela › Tarifas: el propietario pone el precio de cada tarifa y la activa.</span></li></ul>
 </header>
 
 <div class="controles">
@@ -471,7 +515,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
     <button type="button" role="tab" data-vista-tab="escritorio" aria-selected="true">Escritorio · 1280</button>
     <button type="button" role="tab" data-vista-tab="movil" aria-selected="false">Móvil · 375</button>
   </div>
-  <div class="pestanas" role="tablist" aria-label="Pantalla o estado"><button type="button" role="tab" data-estado="menu" aria-controls="menu" aria-selected="false">1. Menú</button><button type="button" role="tab" data-estado="deportes" aria-controls="deportes" aria-selected="false">2. Deportes</button><button type="button" role="tab" data-estado="ficha" aria-controls="ficha" aria-selected="false">3. Ficha</button><button type="button" role="tab" data-estado="editando" aria-controls="editando" aria-selected="false">4. Ficha editando</button><button type="button" role="tab" data-estado="guardado" aria-controls="guardado" aria-selected="false">5. Guardado</button><button type="button" role="tab" data-estado="escuelas" aria-controls="escuelas" aria-selected="false">6. Escuelas</button><button type="button" role="tab" data-estado="escuela" aria-controls="escuela" aria-selected="false">7. Sierra Sur</button><button type="button" role="tab" data-estado="activar" aria-controls="activar" aria-selected="false">8. Activar</button><button type="button" role="tab" data-estado="quitar" aria-controls="quitar" aria-selected="false">9. Quitar bloqueado</button><button type="button" role="tab" data-estado="revisar" aria-controls="revisar" aria-selected="false">10. Revisar y aplicar</button><button type="button" role="tab" data-estado="configuracion" aria-controls="configuracion" aria-selected="false">11. Escuela › Configuración</button></div>
+  <div class="pestanas" role="tablist" aria-label="Pantalla o estado"><button type="button" role="tab" data-estado="menu" aria-controls="menu" aria-selected="false">1. Menú</button><button type="button" role="tab" data-estado="deportes" aria-controls="deportes" aria-selected="false">2. Deportes</button><button type="button" role="tab" data-estado="ficha" aria-controls="ficha" aria-selected="false">3. Ficha</button><button type="button" role="tab" data-estado="editando" aria-controls="editando" aria-selected="false">4. Ficha editando</button><button type="button" role="tab" data-estado="guardado" aria-controls="guardado" aria-selected="false">5. Guardado</button><button type="button" role="tab" data-estado="escuelas" aria-controls="escuelas" aria-selected="false">6. Escuelas</button><button type="button" role="tab" data-estado="escuela" aria-controls="escuela" aria-selected="false">7. Sierra Sur</button><button type="button" role="tab" data-estado="activar" aria-controls="activar" aria-selected="false">8. Activar</button><button type="button" role="tab" data-estado="quitar" aria-controls="quitar" aria-selected="false">9. Quitar bloqueado</button><button type="button" role="tab" data-estado="revisar" aria-controls="revisar" aria-selected="false">10. Revisar y aplicar</button><button type="button" role="tab" data-estado="configuracion" aria-controls="configuracion" aria-selected="false">11. Escuela › Configuración</button><button type="button" role="tab" data-estado="tarifas" aria-controls="tarifas" aria-selected="false">12. Tarifas: escuela nueva</button><button type="button" role="tab" data-estado="tarifas-editando" aria-controls="tarifas-editando" aria-selected="false">13. Tarifas: editando</button><button type="button" role="tab" data-estado="tarifas-en-marcha" aria-controls="tarifas-en-marcha" aria-selected="false">14. Tarifas: escuela en marcha</button><button type="button" role="tab" data-estado="tarifas-guardado" aria-controls="tarifas-guardado" aria-selected="false">15. Tarifas: guardado</button></div>
 </div>
 
 <section class="estado-boceto" id="menu" role="tabpanel" aria-label="Menú" hidden><p class="rotulo">1. Encaje en el menú: dos entradas nuevas en el grupo Plataforma de «Escuela».</p>
@@ -2347,6 +2391,982 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <nav class="nav-movil" aria-label="Panel"><a href="#" class="nav-m"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a><a href="#" class="nav-m"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span></a><a href="#" class="nav-m"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span></a><a href="#" class="nav-m es-actual" aria-current="page"><i class="bi bi-three-dots" aria-hidden="true"></i><span>Más</span></a></nav>
   
 </div>
+</div></section><section class="estado-boceto" id="tarifas" role="tabpanel" aria-label="Tarifas: escuela nueva" hidden><p class="rotulo">12. Escuela › Tarifas de Taekwondo Sierra Sur recién dada de alta: todas sin precio y desactivadas. Taekwondo abierto y Gimnasia acrobática plegada.</p>
+<div class="marco tema-defecto">
+<div class="app">
+  
+<header class="cab">
+  <a href="#" class="cab-escuela"><span class="cab-logo" aria-hidden="true">T</span><span>Taekwondo Sierra Sur</span></a>
+  <nav class="cab-nav" aria-label="Panel"><ul><li><a href="#" class="cab-entrada"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span>Grupos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-inbox" aria-hidden="true"></i><span>Solicitudes</span></a></li><li><a href="#" class="cab-entrada es-actual" aria-current="page"><i class="bi bi-building" aria-hidden="true"></i><span>Escuela</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li></ul></nav>
+  <a href="#" class="cab-cuenta" aria-label="Mi cuenta"><span class="avatar" aria-hidden="true"><i class="bi bi-person" aria-hidden="true"></i></span><span class="cab-cuenta-txt">Mi cuenta</span></a>
+  
+</header>
+  <div class="contenido">
+<header class="conf-cabecera">
+  <h1 class="conf-titulo">Tarifas</h1>
+  <p class="conf-subtitulo">Pon el precio de cada tarifa y actívala para poder usarla al dar de alta o cambiar la tarifa de un alumno.</p>
+</header>
+<div class="conf-panel tar-panel">
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-tr-tkd" data-abierto="true">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-tr-tkd">
+    <button type="button" class="conf-dep-cab" aria-expanded="true" aria-controls="tarifas-tr-tkd-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Taekwondo</span>
+        <span class="conf-dep-resumen">0 de 7 activas</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-tr-tkd-cuerpo" role="region" aria-labelledby="tarifas-tr-tkd"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Adulto" aria-describedby="tkd-adulto-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-adulto-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adultogrupo-pr">Precio al mes (€)<span class="vh"> de Adulto grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-adultogrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Adulto grupo" aria-describedby="tkd-adultogrupo-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-adultogrupo-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Familiar</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-familiar-pr">Precio al mes (€)<span class="vh"> de Familiar</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-familiar-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Familiar" aria-describedby="tkd-familiar-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-familiar-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil" aria-describedby="tkd-infantil-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-infantil-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantilgrupo-pr">Precio al mes (€)<span class="vh"> de Infantil grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-infantilgrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil grupo" aria-describedby="tkd-infantilgrupo-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-infantilgrupo-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Hermanos</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-hermanos-pr">Precio al mes (€)<span class="vh"> de Hermanos</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-hermanos-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Hermanos" aria-describedby="tkd-hermanos-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-hermanos-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila tar-fila--doble">
+  <span class="tar-nombre"><span>Padres e hijos</span></span>
+  <div class="tar-precio"><span class="tar-etq tar-etq--principal" aria-hidden="true">Precio al mes (€)</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-p">Padre o madre<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-padresehijos-p" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-h">Hijo o hija<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-tkd-padresehijos-h" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Padres e hijos" aria-describedby="tkd-padresehijos-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-tkd-padresehijos-ay">Pon los dos precios para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-tr-gim" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-tr-gim">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-tr-gim-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Gimnasia acrobática</span>
+        <span class="conf-dep-resumen">0 de 1 activa</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-tr-gim-cuerpo" role="region" aria-labelledby="tarifas-tr-gim"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Gimnasia acrobática</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="gim-gimnasiaacrobtica-pr">Precio al mes (€)<span class="vh"> de Gimnasia acrobática</span></label>
+  <span class="tar-importe"><input id="tarifas-gim-gimnasiaacrobtica-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Gimnasia acrobática" aria-describedby="gim-gimnasiaacrobtica-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-gim-gimnasiaacrobtica-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section></div></div>
+  
+  <nav class="nav-movil" aria-label="Panel"><a href="#" class="nav-m"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a><a href="#" class="nav-m"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span></a><a href="#" class="nav-m"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span></a><a href="#" class="nav-m es-actual" aria-current="page"><i class="bi bi-three-dots" aria-hidden="true"></i><span>Más</span></a></nav>
+  
+</div>
+</div></section><section class="estado-boceto" id="tarifas-editando" role="tabpanel" aria-label="Tarifas: editando" hidden><p class="rotulo">13. Precios en Infantil y Adulto, Infantil activada y 3 cambios sin guardar. Al intentar activar Hermanos sin precio, su campo pide el precio.</p>
+<div class="marco tema-defecto">
+<div class="app">
+  
+<header class="cab">
+  <a href="#" class="cab-escuela"><span class="cab-logo" aria-hidden="true">T</span><span>Taekwondo Sierra Sur</span></a>
+  <nav class="cab-nav" aria-label="Panel"><ul><li><a href="#" class="cab-entrada"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span>Grupos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-inbox" aria-hidden="true"></i><span>Solicitudes</span></a></li><li><a href="#" class="cab-entrada es-actual" aria-current="page"><i class="bi bi-building" aria-hidden="true"></i><span>Escuela</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li></ul></nav>
+  <a href="#" class="cab-cuenta" aria-label="Mi cuenta"><span class="avatar" aria-hidden="true"><i class="bi bi-person" aria-hidden="true"></i></span><span class="cab-cuenta-txt">Mi cuenta</span></a>
+  
+</header>
+  <div class="contenido">
+<header class="conf-cabecera">
+  <h1 class="conf-titulo">Tarifas</h1>
+  <p class="conf-subtitulo">Pon el precio de cada tarifa y actívala para poder usarla al dar de alta o cambiar la tarifa de un alumno.</p>
+</header>
+<div class="conf-panel tar-panel">
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-editando-tr-tkd" data-abierto="true">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-editando-tr-tkd">
+    <button type="button" class="conf-dep-cab" aria-expanded="true" aria-controls="tarifas-editando-tr-tkd-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Taekwondo</span>
+        <span class="conf-dep-resumen">1 de 7 activas</span>
+      </span>
+      <span class="conf-modificado-punto">Modificado</span>
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-editando-tr-tkd-cuerpo" role="region" aria-labelledby="tarifas-editando-tr-tkd"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span><span class="conf-modificado-punto">Modificado</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="30,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adultogrupo-pr">Precio al mes (€)<span class="vh"> de Adulto grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-adultogrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Adulto grupo" aria-describedby="tkd-adultogrupo-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-editando-tkd-adultogrupo-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Familiar</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-familiar-pr">Precio al mes (€)<span class="vh"> de Familiar</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-familiar-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Familiar" aria-describedby="tkd-familiar-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-editando-tkd-familiar-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span><span class="conf-modificado-punto">Modificado</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="25,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Infantil">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantilgrupo-pr">Precio al mes (€)<span class="vh"> de Infantil grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-infantilgrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil grupo" aria-describedby="tkd-infantilgrupo-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-editando-tkd-infantilgrupo-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Hermanos</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-hermanos-pr">Precio al mes (€)<span class="vh"> de Hermanos</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-hermanos-pr" class="conf-control tar-control es-error" type="text" inputmode="decimal" value="" placeholder="Sin precio" aria-invalid="tarifas-editando-true" aria-describedby="tkd-hermanos-err"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span><p class="tar-error" id="tarifas-editando-tkd-hermanos-err"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span>Pon un precio para activarla</span></p></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Hermanos">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila tar-fila--doble">
+  <span class="tar-nombre"><span>Padres e hijos</span></span>
+  <div class="tar-precio"><span class="tar-etq tar-etq--principal" aria-hidden="true">Precio al mes (€)</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-p">Padre o madre<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-padresehijos-p" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-h">Hijo o hija<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-tkd-padresehijos-h" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Padres e hijos" aria-describedby="tkd-padresehijos-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-editando-tkd-padresehijos-ay">Pon los dos precios para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-editando-tr-gim" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-editando-tr-gim">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-editando-tr-gim-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Gimnasia acrobática</span>
+        <span class="conf-dep-resumen">0 de 1 activa</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-editando-tr-gim-cuerpo" role="region" aria-labelledby="tarifas-editando-tr-gim"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Gimnasia acrobática</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="gim-gimnasiaacrobtica-pr">Precio al mes (€)<span class="vh"> de Gimnasia acrobática</span></label>
+  <span class="tar-importe"><input id="tarifas-editando-gim-gimnasiaacrobtica-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Gimnasia acrobática" aria-describedby="gim-gimnasiaacrobtica-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-editando-gim-gimnasiaacrobtica-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section></div></div>
+  
+<div class="barra barra--conf" role="region" aria-label="Cambios sin guardar">
+  <p class="barra-resumen" role="status"><strong>3 cambios sin guardar</strong></p>
+  <button type="button" class="btn btn--texto">Descartar</button>
+  <button type="button" class="btn btn--principal" data-ir="tarifas-guardado">Guardar</button>
+</div>
+  <nav class="nav-movil" aria-label="Panel"><a href="#" class="nav-m"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a><a href="#" class="nav-m"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span></a><a href="#" class="nav-m"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span></a><a href="#" class="nav-m es-actual" aria-current="page"><i class="bi bi-three-dots" aria-hidden="true"></i><span>Más</span></a></nav>
+  
+</div>
+</div></section><section class="estado-boceto" id="tarifas-en-marcha" role="tabpanel" aria-label="Tarifas: escuela en marcha" hidden><p class="rotulo">14. Moiskimdo: cambia el precio de Infantil y desactiva Adulto. Cada fila avisa de qué pasa con los alumnos que ya la tienen.</p>
+<div class="marco">
+<div class="app">
+  
+<header class="cab">
+  <a href="#" class="cab-escuela"><span class="cab-logo" aria-hidden="true">M</span><span>Moiskimdo</span></a>
+  <nav class="cab-nav" aria-label="Panel"><ul><li><a href="#" class="cab-entrada"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span>Grupos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-inbox" aria-hidden="true"></i><span>Solicitudes</span></a></li><li><a href="#" class="cab-entrada es-actual" aria-current="page"><i class="bi bi-building" aria-hidden="true"></i><span>Escuela</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li></ul></nav>
+  <a href="#" class="cab-cuenta" aria-label="Mi cuenta"><span class="avatar" aria-hidden="true"><i class="bi bi-person" aria-hidden="true"></i></span><span class="cab-cuenta-txt">Mi cuenta</span></a>
+  
+</header>
+  <div class="contenido">
+<header class="conf-cabecera">
+  <h1 class="conf-titulo">Tarifas</h1>
+  <p class="conf-subtitulo">Pon el precio de cada tarifa y actívala para poder usarla al dar de alta o cambiar la tarifa de un alumno.</p>
+</header>
+<div class="conf-panel tar-panel">
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-en-marcha-tr-tkd" data-abierto="true">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-en-marcha-tr-tkd">
+    <button type="button" class="conf-dep-cab" aria-expanded="true" aria-controls="tarifas-en-marcha-tr-tkd-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Taekwondo</span>
+        <span class="conf-dep-resumen">5 de 7 activas</span>
+      </span>
+      <span class="conf-modificado-punto">Modificado</span>
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-en-marcha-tr-tkd-cuerpo" role="region" aria-labelledby="tarifas-en-marcha-tr-tkd"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span><span class="conf-modificado-punto">Modificado</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="32,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">23 alumnos</span>
+  <p class="tar-aviso" role="status"><i class="bi bi-info-circle-fill" aria-hidden="true"></i><span>Los 23 alumnos que la tienen la conservan; no se podrá elegir para nadie más.</span></p>
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adultogrupo-pr">Precio al mes (€)<span class="vh"> de Adulto grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-adultogrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="28,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto grupo">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">9 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Familiar</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-familiar-pr">Precio al mes (€)<span class="vh"> de Familiar</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-familiar-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="0,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Familiar">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">6 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span><span class="conf-modificado-punto">Modificado</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="32,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Infantil">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">64 alumnos</span>
+  <p class="tar-aviso" role="status"><i class="bi bi-info-circle-fill" aria-hidden="true"></i><span>Los 64 alumnos que ya la tienen siguen pagando su cuota actual. El precio nuevo se aplica en las altas y cambios de tarifa a partir de ahora.</span></p>
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantilgrupo-pr">Precio al mes (€)<span class="vh"> de Infantil grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-infantilgrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil grupo" aria-describedby="tkd-infantilgrupo-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-en-marcha-tkd-infantilgrupo-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Hermanos</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-hermanos-pr">Precio al mes (€)<span class="vh"> de Hermanos</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-hermanos-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="26,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Hermanos">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">14 alumnos</span>
+  
+</li>
+<li class="tar-fila tar-fila--doble">
+  <span class="tar-nombre"><span>Padres e hijos</span></span>
+  <div class="tar-precio"><span class="tar-etq tar-etq--principal" aria-hidden="true">Precio al mes (€)</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-p">Padre o madre<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-padresehijos-p" class="conf-control tar-control" type="text" inputmode="decimal" value="28,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-h">Hijo o hija<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-tkd-padresehijos-h" class="conf-control tar-control" type="text" inputmode="decimal" value="26,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Padres e hijos">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">4 alumnos</span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-en-marcha-tr-kb" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-en-marcha-tr-kb">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-en-marcha-tr-kb-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Kickboxing</span>
+        <span class="conf-dep-resumen">2 de 3 activas</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-en-marcha-tr-kb-cuerpo" role="region" aria-labelledby="tarifas-en-marcha-tr-kb"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="kb-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-kb-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="30,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">11 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="kb-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-kb-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="28,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Infantil">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">5 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Hermanos</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="kb-hermanos-pr">Precio al mes (€)<span class="vh"> de Hermanos</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-kb-hermanos-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Hermanos" aria-describedby="kb-hermanos-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-en-marcha-kb-hermanos-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-en-marcha-tr-pil" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-en-marcha-tr-pil">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-en-marcha-tr-pil-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Pilates</span>
+        <span class="conf-dep-resumen">1 de 1 activa</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-en-marcha-tr-pil-cuerpo" role="region" aria-labelledby="tarifas-en-marcha-tr-pil"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="pil-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-pil-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="35,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">18 alumnos</span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-en-marcha-tr-dpf" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-en-marcha-tr-dpf">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-en-marcha-tr-dpf-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Defensa personal femenina</span>
+        <span class="conf-dep-resumen">1 de 2 activas</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-en-marcha-tr-dpf-cuerpo" role="region" aria-labelledby="tarifas-en-marcha-tr-dpf"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="dpf-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-dpf-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="25,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">12 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="dpf-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-en-marcha-dpf-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil" aria-describedby="dpf-infantil-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-en-marcha-dpf-infantil-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section></div></div>
+  
+<div class="barra barra--conf" role="region" aria-label="Cambios sin guardar">
+  <p class="barra-resumen" role="status"><strong>2 cambios sin guardar</strong></p>
+  <button type="button" class="btn btn--texto">Descartar</button>
+  <button type="button" class="btn btn--principal" data-ir="tarifas-guardado">Guardar</button>
+</div>
+  <nav class="nav-movil" aria-label="Panel"><a href="#" class="nav-m"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a><a href="#" class="nav-m"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span></a><a href="#" class="nav-m"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span></a><a href="#" class="nav-m es-actual" aria-current="page"><i class="bi bi-three-dots" aria-hidden="true"></i><span>Más</span></a></nav>
+  
+</div>
+</div></section><section class="estado-boceto" id="tarifas-guardado" role="tabpanel" aria-label="Tarifas: guardado" hidden><p class="rotulo">15. Tras guardar: confirmación breve y sin barra de cambios.</p>
+<div class="marco">
+<div class="app">
+  
+<header class="cab">
+  <a href="#" class="cab-escuela"><span class="cab-logo" aria-hidden="true">M</span><span>Moiskimdo</span></a>
+  <nav class="cab-nav" aria-label="Panel"><ul><li><a href="#" class="cab-entrada"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span>Grupos</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li><li><a href="#" class="cab-entrada"><i class="bi bi-inbox" aria-hidden="true"></i><span>Solicitudes</span></a></li><li><a href="#" class="cab-entrada es-actual" aria-current="page"><i class="bi bi-building" aria-hidden="true"></i><span>Escuela</span><i class="bi bi-chevron-down flecha" aria-hidden="true"></i></a></li></ul></nav>
+  <a href="#" class="cab-cuenta" aria-label="Mi cuenta"><span class="avatar" aria-hidden="true"><i class="bi bi-person" aria-hidden="true"></i></span><span class="cab-cuenta-txt">Mi cuenta</span></a>
+  
+</header>
+  <div class="contenido">
+<header class="conf-cabecera">
+  <h1 class="conf-titulo">Tarifas</h1>
+  <p class="conf-subtitulo">Pon el precio de cada tarifa y actívala para poder usarla al dar de alta o cambiar la tarifa de un alumno.</p>
+</header>
+<div class="conf-panel tar-panel">
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-guardado-tr-tkd" data-abierto="true">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-guardado-tr-tkd">
+    <button type="button" class="conf-dep-cab" aria-expanded="true" aria-controls="tarifas-guardado-tr-tkd-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Taekwondo</span>
+        <span class="conf-dep-resumen">5 de 7 activas</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-guardado-tr-tkd-cuerpo" role="region" aria-labelledby="tarifas-guardado-tr-tkd"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="32,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">23 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-adultogrupo-pr">Precio al mes (€)<span class="vh"> de Adulto grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-adultogrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="28,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto grupo">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">9 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Familiar</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-familiar-pr">Precio al mes (€)<span class="vh"> de Familiar</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-familiar-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="0,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Familiar">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">6 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="32,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Infantil">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">64 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil grupo</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-infantilgrupo-pr">Precio al mes (€)<span class="vh"> de Infantil grupo</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-infantilgrupo-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil grupo" aria-describedby="tkd-infantilgrupo-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-guardado-tkd-infantilgrupo-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Hermanos</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="tkd-hermanos-pr">Precio al mes (€)<span class="vh"> de Hermanos</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-hermanos-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="26,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Hermanos">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">14 alumnos</span>
+  
+</li>
+<li class="tar-fila tar-fila--doble">
+  <span class="tar-nombre"><span>Padres e hijos</span></span>
+  <div class="tar-precio"><span class="tar-etq tar-etq--principal" aria-hidden="true">Precio al mes (€)</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-p">Padre o madre<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-padresehijos-p" class="conf-control tar-control" type="text" inputmode="decimal" value="28,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span>
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--sub" for="tkd-padresehijos-h">Hijo o hija<span class="vh">, precio al mes en euros de Padres e hijos</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-tkd-padresehijos-h" class="conf-control tar-control" type="text" inputmode="decimal" value="26,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Padres e hijos">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">4 alumnos</span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-guardado-tr-kb" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-guardado-tr-kb">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-guardado-tr-kb-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Kickboxing</span>
+        <span class="conf-dep-resumen">2 de 3 activas</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-guardado-tr-kb-cuerpo" role="region" aria-labelledby="tarifas-guardado-tr-kb"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="kb-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-kb-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="30,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">11 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="kb-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-kb-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="28,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Infantil">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">5 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Hermanos</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="kb-hermanos-pr">Precio al mes (€)<span class="vh"> de Hermanos</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-kb-hermanos-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Hermanos" aria-describedby="kb-hermanos-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-guardado-kb-hermanos-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-guardado-tr-pil" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-guardado-tr-pil">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-guardado-tr-pil-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Pilates</span>
+        <span class="conf-dep-resumen">1 de 1 activa</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-guardado-tr-pil-cuerpo" role="region" aria-labelledby="tarifas-guardado-tr-pil"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="pil-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-pil-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="35,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">18 alumnos</span>
+  
+</li></ul>
+  </div></div></div>
+</section>
+<section class="conf-seccion conf-dep" aria-labelledby="tarifas-guardado-tr-dpf" data-abierto="false">
+  <h2 class="conf-seccion-titulo conf-dep-titulo" id="tarifas-guardado-tr-dpf">
+    <button type="button" class="conf-dep-cab" aria-expanded="false" aria-controls="tarifas-guardado-tr-dpf-cuerpo">
+      <span class="conf-dep-textos">
+        <span class="conf-dep-nombre">Defensa personal femenina</span>
+        <span class="conf-dep-resumen">1 de 2 activas</span>
+      </span>
+      
+      <svg class="conf-dep-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </h2>
+  <div class="conf-dep-cuerpo" id="tarifas-guardado-tr-dpf-cuerpo" role="region" aria-labelledby="tarifas-guardado-tr-dpf"><div class="conf-dep-interior"><div class="conf-dep-contenido">
+    <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+    <ul class="tar-lista">
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Adulto</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="dpf-adulto-pr">Precio al mes (€)<span class="vh"> de Adulto</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-dpf-adulto-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="25,00" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="true" aria-label="Activa: Adulto">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num">12 alumnos</span>
+  
+</li>
+<li class="tar-fila">
+  <span class="tar-nombre"><span>Infantil</span></span>
+  <div class="tar-precio">
+<span class="tar-campo">
+  <label class="tar-etq tar-etq--principal" for="dpf-infantil-pr">Precio al mes (€)<span class="vh"> de Infantil</span></label>
+  <span class="tar-importe"><input id="tarifas-guardado-dpf-infantil-pr" class="conf-control tar-control" type="text" inputmode="decimal" value="" placeholder="Sin precio"><span class="tar-euro" aria-hidden="true">€</span></span>
+</span></div>
+  <div class="tar-activa">
+    <button type="button" class="conf-interruptor tar-interruptor" role="switch" aria-checked="false" aria-disabled="true" aria-label="Activa: Infantil" aria-describedby="dpf-infantil-ay">
+      <span class="conf-pista" aria-hidden="true"></span>
+      <span class="conf-interruptor-texto"><b class="tar-act-etq">Activa</b><span id="tarifas-guardado-dpf-infantil-ay">Pon un precio para activarla</span></span>
+    </button>
+  </div>
+  <span class="tar-alumnos num"></span>
+  
+</li></ul>
+  </div></div></div>
+</section></div></div>
+  
+  <nav class="nav-movil" aria-label="Panel"><a href="#" class="nav-m"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a><a href="#" class="nav-m"><i class="bi bi-people" aria-hidden="true"></i><span>Alumnos</span></a><a href="#" class="nav-m"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Tesorería</span></a><a href="#" class="nav-m es-actual" aria-current="page"><i class="bi bi-three-dots" aria-hidden="true"></i><span>Más</span></a></nav>
+  
+<div class="aviso aviso--breve" role="status">
+  <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
+  <p class="aviso-t">Tarifas guardadas.</p>
+  <button type="button" class="btn-icono" aria-label="Cerrar aviso"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  <span class="aviso-tiempo" aria-hidden="true"></span>
+</div>
+</div>
 </div></section>
 
 <section class="notas" aria-labelledby="notas-t">
@@ -2358,6 +3378,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
     <li>Un solo botón principal por pantalla. «Hay cambios» va en el acento, no en ocre: el ocre es solo para dinero que se debe o vence.</li>
     <li>Propuestas que no venían en el encargo: las entradas «Deportes» y «Escuelas» en el grupo Plataforma, y el editor de color (abajo y arriba) que se abre al tocar el cinturón.</li>
     <li>El formulario de «Nuevo deporte» es la misma ficha vacía.</li>
+    <li>Estados 12 a 15 (Escuela › Tarifas, solo el propietario de la escuela): una tarjeta plegable por deporte, como en Configuración. Sin precio no se puede activar (en Padres e hijos, sin los dos). El precio 0,00 € es válido. Cambiar el precio no toca la cuota de quien ya tiene la tarifa: la cuota se guarda en cada alumno. Los avisos van en la fila, sin diálogos.</li>
     <li>Estado 11 (propietario de la escuela, ronda 2): parte de la Configuración real. La sección «Rayas hacia el examen» pasa a «Deportes»: un bloque por deporte con nombre visible, el interruptor de rayas de hoy y los meses entre grados. Los grados se ven sin poder cambiarlos; los meses que no son los de la federación llevan «Federación: N». Un deporte sin grados solo muestra el nombre visible. La escuela no tiene color guardado en el ejemplo: tema por defecto.</li>
   </ul>
 </section>

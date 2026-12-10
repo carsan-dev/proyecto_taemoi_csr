@@ -371,7 +371,9 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
     tarifas (d581).
   - Tarifas (d593): el servidor rechaza con 400 asignar a un alumno una tarifa desactivada o sin precio (importe NULL
     para su rol) en todos los puntos de asignación (alta y ficha, cambio de tarifa, preinscripción, importador), solo si
-    la tarifa cambia; el código que lee `tarifa.importe` tolera NULL y el frontend muestra «Sin precio».
+    la tarifa cambia; el código que lee `tarifa.importe` tolera NULL. El frontend no cambia en la PR-B: las tarifas sin precio nacen
+    desactivadas y no salen en las listas; poner precio y activar se hace en la pantalla Escuela › Tarifas de la PR-C
+    (boceto aprobado, decisión 596, estados 12-15 del boceto).
   - Molde: la ficha lee y guarda `aplica_a` de cada grado (d586; los cuatro valores, d590) y `edad_adulto`, `permite_competicion` y
     `requiere_licencia` del deporte (d587, validados: edad entre 1 y 99); se copian a la disciplina al activar.
   - Revisar y aplicar: un grado quitado con productos de examen o recompensa en la escuela no se aplica y lo dice (d585).
@@ -417,6 +419,14 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   Ambos y «Nadie (no se usa)» (d590) y, en «Datos», edad adulta,
   competición y licencia federativa (d587); en «Revisar y aplicar», el aviso del grado con productos de examen (d585).
   Carga diferida (lazy); skill `impeccable`; maqueta delante en cada revisión.
+- **Pendientes que llegan de la revisión de la PR-B**:
+  - (a) Pantalla Escuela › Tarifas con su API (precio, dos precios en Padres e hijos, activar solo con precio, avisos de
+    alumnos que conservan su cuota) y entrada «Tarifas» en el menú Escuela (boceto aprobado, decisión 596, estados
+    12-15).
+  - (b) `PADRES_HIJOS` en la ficha: mandar el rol antes que la tarifa o parar la cadena al primer error
+    (`ficha-alumno-base.ts:4035-4074`, `AlumnoDeporteServiceImpl.java:507`).
+  - (c) `web-plantilla/comun/tarifas.ts:36` (`?? 0`) y `catalogo.models.ts:62` deben tratar importe null como «sin
+    precio»; y el texto «importe de referencia» de `plataforma-nueva-escuela.component.html:149` y `:185`.
 - **Ficheros**: `F/app.routes.ts` (rutas hermanas de `/plataformaNuevaEscuela`), componentes nuevos de plataforma,
   `F/servicios/plataforma/`, `F/panel-nuevo/escuela/configuracion/*`, `menu-panel.ts`.
 - **Tests**: specs de cada componente (estados vacío, error, 409 de quitar, cambios no aplicables), del servicio y de la
