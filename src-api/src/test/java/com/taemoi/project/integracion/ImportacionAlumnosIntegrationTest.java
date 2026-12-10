@@ -844,10 +844,12 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("""
 				INSERT INTO tarifa (organizacion_id, disciplina_id, codigo, nombre, importe, importe_adulto, importe_menor,
 				  activa) VALUES (?, ?, 'IT_FAMILIA', 'Familia IT', 40.00, 30.00, 20.00, TRUE)""", e.org(), e.disciplina());
-		// HERMANOS viene de la plantilla del alta: se deja activa y con un importe conocido.
+		// HERMANOS ya no viene de la plantilla del alta (es de una disciplina: d581); se crea activa, sin disciplina y con
+		// un importe conocido.
+		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo = 'HERMANOS'", e.org()));
 		assertEquals(1, jdbc.update("""
-				UPDATE tarifa SET importe = 28.00, importe_adulto = NULL, importe_menor = NULL, activa = TRUE,
-				  disciplina_id = NULL WHERE organizacion_id = ? AND codigo = 'HERMANOS'""", e.org()));
+				INSERT INTO tarifa (organizacion_id, disciplina_id, codigo, nombre, importe, activa)
+				VALUES (?, NULL, 'HERMANOS', 'Hermanos', 28.00, TRUE)""", e.org()));
 		int familia = numero(), hermanos = numero();
 		JsonNode ensayo = enviar("ensayo", e.org(), new HojaDePrueba()
 				.fila(alumno(numero(), nombre(1), MENOR, "Mollina", "tarifa", "IT_APAGADA"))
