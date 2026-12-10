@@ -1,0 +1,160 @@
+<div class="pn pl" pnAcento>
+  <div class="pl__pagina">
+    <div class="pl__contenido">
+      <div class="pl-cab">
+        <div>
+          <p class="pl-miga"><a routerLink="/plataformaEscuelas">Plataforma › Escuelas@if (datos(); as d) { › {{ d.nombre }}}</a></p>
+          <h1 class="pl-titulo">Deportes</h1>
+          @if (datos(); as d) {
+          <p class="pl-entradilla">Los deportes del catálogo que imparte {{ d.nombre }}. Solo la plataforma los activa, los quita y los sincroniza.</p>
+          }
+        </div>
+      </div>
+
+      @if (error()) {
+      <pn-bloque-error titulo="No se han podido leer los deportes de la escuela." (reintentar)="cargar()" />
+      } @else if (datos(); as d) {
+      <section class="ed-seccion" aria-labelledby="ed-imparte">
+        <h2 class="ed-seccion__titulo" id="ed-imparte">Imparte <span class="pl-contador">{{ d.imparte.length }}</span></h2>
+        @if (d.imparte.length) {
+        <div class="ed-tarjetas">
+          @for (t of d.imparte; track t.deporteId) {
+          <article class="ed-tarjeta" [attr.aria-labelledby]="'ed-t-' + t.deporteId" [attr.data-deporte]="t.codigo">
+            <div class="ed-tarjeta__cab">
+              <h3 [id]="'ed-t-' + t.deporteId">{{ t.nombre }}</h3>
+              <button type="button" pnOcupado class="pl-btn pl-btn--texto pl-btn--peligro" data-quitar [ocupado]="enVuelo() === t.deporteId && !revision()"
+                textoOcupado="Quitando…" [deshabilitado]="enVuelo() !== null && enVuelo() !== t.deporteId" (click)="quitar(t)">
+                <i class="bi bi-dash-circle" aria-hidden="true"></i>Quitar
+              </button>
+            </div>
+            <ul class="ed-cifras">
+              <li><b class="pl-num">{{ t.alumnosActivos }}</b> {{ t.alumnosActivos === 1 ? 'alumno activo' : 'alumnos activos' }}</li>
+              <li><b class="pl-num">{{ t.grupos }}</b> {{ t.grupos === 1 ? 'grupo' : 'grupos' }}</li>
+              @if (t.tieneGrados) {
+              <li><b class="pl-num">{{ t.grados }}</b> {{ t.grados === 1 ? 'grado' : 'grados' }}</li>
+              }
+            </ul>
+            @if (t.estado === 'HAY_CAMBIOS') {
+            <div class="ed-sinc">
+              <p><span class="pl-estado pl-estado--cambios"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Hay cambios</span> {{ resumen(t.cambios) }}</p>
+              <button type="button" pnOcupado class="pl-btn pl-btn--secundario" data-revisar [ocupado]="enVuelo() === t.deporteId"
+                textoOcupado="Leyendo…" [deshabilitado]="enVuelo() !== null && enVuelo() !== t.deporteId" (click)="revisar(t)">Revisar y aplicar</button>
+            </div>
+            } @else if (t.estado === 'AL_DIA') {
+            <div class="ed-sinc">
+              <p><span class="pl-estado pl-estado--bien"><i class="bi bi-check-circle" aria-hidden="true"></i>Al día</span> Sus grados coinciden con el catálogo.</p>
+            </div>
+            }
+          </article>
+          }
+        </div>
+        } @else {
+        <p class="pl-sec">No imparte ningún deporte del catálogo.</p>
+        }
+      </section>
+
+      @if (d.noImparte.length) {
+      <section class="ed-seccion" aria-labelledby="ed-no-imparte">
+        <h2 class="ed-seccion__titulo" id="ed-no-imparte">No imparte <span class="pl-contador">{{ d.noImparte.length }}</span></h2>
+        <div class="ed-tarjetas">
+          @for (n of d.noImparte; track n.deporteId) {
+          <article class="ed-tarjeta ed-tarjeta--inactiva" [attr.data-deporte]="n.codigo">
+            <div class="ed-tarjeta__cab">
+              <div>
+                <h3>{{ n.nombre }}</h3>
+                <p class="pl-sec">{{ n.tieneGrados ? plural(n.grados, 'grado', 'grados') : 'Sin grados' }}</p>
+              </div>
+              <button type="button" class="pl-btn pl-btn--secundario" data-activar [disabled]="enVuelo() !== null" (click)="abrirActivar(n)">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>Activar
+              </button>
+            </div>
+          </article>
+          }
+        </div>
+      </section>
+      }
+      } @else {
+      <div class="pl-esqueleto" aria-busy="true" aria-label="Cargando los deportes"><span></span><span></span></div>
+      }
+    </div>
+  </div>
+
+  @if (activando(); as a) {
+  <pn-dialogo-plataforma nombre="activar-deporte" [titulo]="'¿Activar ' + a.nombre + ' en ' + nombreEscuela + '?'" [ocupado]="ocupadoActivar()"
+    (cerrar)="cerrarActivar()">
+    <div cuerpo>
+      @if (a.tieneGrados) {
+      <p class="ed-dialogo-texto">Se copian sus <strong>{{ plural(a.grados, 'grado', 'grados') }}</strong>, enlazados al catálogo.</p>
+      }
+      <div class="ed-nota"><i class="bi bi-info-circle" aria-hidden="true"></i>
+        <p>No se copian tarifas ni productos de examen. La escuela tiene que crear los suyos; hasta entonces no puede cobrar esos exámenes.</p>
+      </div>
+    </div>
+    <ng-container ngProjectAs="[pie]">
+      <button type="button" class="pl-btn pl-btn--secundario pl-pie-dialogo" [disabled]="ocupadoActivar()" (click)="cerrarActivar()">Cancelar</button>
+      <button type="button" pnOcupado class="pl-btn pl-btn--principal pl-pie-dialogo" data-foco-inicial data-confirmar-activar
+        [ocupado]="ocupadoActivar()" textoOcupado="Activando…" (click)="confirmarActivar()">Activar</button>
+    </ng-container>
+  </pn-dialogo-plataforma>
+  }
+
+  @if (bloqueo(); as b) {
+  <pn-dialogo-plataforma nombre="quitar-bloqueado" [peligro]="true" [titulo]="'No se puede quitar ' + b.deporte" (cerrar)="cerrarBloqueo()">
+    <div cuerpo>
+      <p class="ed-dialogo-texto" data-situacion>@for (t of b.situacion; track $index) {@if (t.fuerte) {<strong>{{ t.texto }}</strong>} @else {{{ t.texto }}}}</p>
+      <p class="ed-dialogo-texto">{{ b.salida }}</p>
+    </div>
+    <ng-container ngProjectAs="[pie]">
+      <button type="button" class="pl-btn pl-btn--principal pl-pie-dialogo" data-foco-inicial (click)="cerrarBloqueo()">Entendido</button>
+    </ng-container>
+  </pn-dialogo-plataforma>
+  }
+
+  @if (revision(); as r) {
+  <pn-dialogo-plataforma nombre="revisar-cambios" [ancho]="true" [titulo]="'Cambios en ' + r.deporte.nombre" [ocupado]="ocupadoAplicar()"
+    (cerrar)="cerrarRevision()">
+    <div cuerpo>
+      <p class="ed-dialogo-texto">{{ textoRevisar(r) }}</p>
+      @if (r.cambios.cambios.length) {
+      <ul class="ed-cambios">
+        @for (c of r.cambios.cambios; track $index) {
+        @let tp = tipo(c);
+        @let ci = cintos(r, c);
+        <li class="ed-cambio" [class.ed-cambio--bloqueado]="!c.seAplica" [attr.data-cambio]="c.tipo">
+          <span class="ed-cambio__tipo" [class.ed-cambio__tipo--bien]="tp.tono === 'bien'" [class.ed-cambio__tipo--peligro]="tp.tono === 'peligro'">
+            <i class="bi {{ tp.icono }}" aria-hidden="true"></i>{{ tp.texto }}
+          </span>
+          <span class="ed-cambio__que">
+            @if (ci.antes) {
+            <pn-cinturon [color1]="ci.antes.color1" [color2]="ci.antes.color2" [codigoGrado]="c.codigo" />
+            <i class="bi bi-arrow-right ed-cambio__flecha" aria-hidden="true"></i>
+            }
+            @if (ci.despues) {
+            <pn-cinturon [color1]="ci.despues.color1" [color2]="ci.despues.color2" [codigoGrado]="c.codigo" />
+            }
+            <strong>{{ c.nombre }}</strong>
+          </span>
+          <span class="ed-cambio__det">@for (t of detalle(c); track $index) {@if (t.fuerte) {<strong>{{ t.texto }}</strong>} @else {{{ t.texto }}}}</span>
+          @if (!c.seAplica) {
+          <span class="ed-cambio__motivo" data-motivo>{{ motivo(c) }}</span>
+          }
+          @if (c.seAplica) {
+          <span class="ed-cambio__res ed-cambio__res--si"><i class="bi bi-check2" aria-hidden="true"></i>Se aplicará</span>
+          } @else {
+          <span class="ed-cambio__res ed-cambio__res--no"><i class="bi bi-slash-circle" aria-hidden="true"></i>No se aplicará</span>
+          }
+        </li>
+        }
+      </ul>
+      } @else {
+      <p class="pl-sec">Sus grados ya coinciden con el catálogo.</p>
+      }
+    </div>
+    <ng-container ngProjectAs="[pie]">
+      <button type="button" class="pl-btn pl-btn--secundario pl-pie-dialogo" [disabled]="ocupadoAplicar()" (click)="cerrarRevision()">Cancelar</button>
+      <button type="button" pnOcupado class="pl-btn pl-btn--principal pl-pie-dialogo" data-foco-inicial data-aplicar [ocupado]="ocupadoAplicar()"
+        textoOcupado="Aplicando…" [deshabilitado]="!aplicables(r)" (click)="aplicar()">{{ textoAplicar(r) }}</button>
+    </ng-container>
+  </pn-dialogo-plataforma>
+  }
+</div>

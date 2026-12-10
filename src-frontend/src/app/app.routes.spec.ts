@@ -122,7 +122,15 @@ describe('app routes', () => {
   });
 
   // F4-3 (decisión 445): Logo y color y Nueva escuela llevan el estilo del panel, así que cargan también panel-nuevo.css.
-  for (const camino of ['plataformaLogos', 'plataformaNuevaEscuela', 'plataformaImportarAlumnos']) {
+  for (const camino of [
+    'plataformaLogos',
+    'plataformaNuevaEscuela',
+    'plataformaImportarAlumnos',
+    'plataformaDeportes',
+    'plataformaDeportes/:id',
+    'plataformaEscuelas',
+    'plataformaEscuelas/:id',
+  ]) {
     it(`${camino}: carga las hojas del panel y conserva el guard de plataforma`, () => {
       const ruta = routes.find((entrada) => entrada.path === camino)!;
       expect(ruta.canMatch).toEqual([estilosPanelGuard]);
@@ -130,6 +138,11 @@ describe('app routes', () => {
       expect(ruta.data?.['panelNuevo']).toBeUndefined();
     });
   }
+
+  it('plataformaDeportes/:id avisa antes de salir con cambios sin guardar', () => {
+    const ruta = routes.find((entrada) => entrada.path === 'plataformaDeportes/:id')!;
+    expect(ruta.canDeactivate).toEqual([salirSinGuardarGuard]);
+  });
 
   describe('8b-Z: una sola entrada por pantalla rediseñada, la nueva, sin interruptor', () => {
     for (const [ruta, componente, canActivate, extra] of REDISENADAS) {

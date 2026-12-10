@@ -1,0 +1,52 @@
+<div class="pn pl" pnAcento>
+  <div class="pl__pagina">
+    <div class="pl__contenido">
+      <div class="pl-cab">
+        <div>
+          <p class="pl-miga">Plataforma</p>
+          <h1 class="pl-titulo">Escuelas</h1>
+          <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+        </div>
+      </div>
+
+      <section class="pl-lista" aria-labelledby="pl-esc-titulo">
+        <header>
+          <h2 class="pl-lista-titulo" id="pl-esc-titulo">Escuelas</h2>
+          @if (escuelas(); as lista) {
+          <span class="pl-contador">{{ contador(lista.length) }}</span>
+          }
+        </header>
+        @if (error()) {
+        <pn-bloque-error titulo="No se han podido leer las escuelas." (reintentar)="cargar()" />
+        } @else if (escuelas(); as lista) {
+        @if (lista.length) {
+        <ul>
+          @for (e of lista; track e.organizacionId) {
+          <li class="esc-fila" [attr.data-escuela]="e.organizacionId">
+            <span class="esc-fila__nombre">
+              <a [routerLink]="['/plataformaEscuelas', e.organizacionId]">{{ e.nombre }}</a>
+              <span class="pl-sec">{{ textoDeportes(e) }}</span>
+            </span>
+            @if (e.deportesConCambios) {
+            <span class="pl-estado pl-estado--cambios"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Hay cambios en {{ e.deportesConCambios }}</span>
+            } @else if (e.deportes.length) {
+            <span class="pl-estado pl-estado--bien"><i class="bi bi-check-circle" aria-hidden="true"></i>Al día</span>
+            } @else {
+            <span></span>
+            }
+            <a class="pl-btn pl-btn--texto" [routerLink]="['/plataformaEscuelas', e.organizacionId]" [attr.aria-label]="'Deportes de ' + e.nombre">
+              Deportes<i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+          </li>
+          }
+        </ul>
+        } @else {
+        <p class="pl-vacio">Aún no hay escuelas.</p>
+        }
+        } @else {
+        <div class="pl-esqueleto" aria-busy="true" aria-label="Cargando las escuelas"><span></span><span></span></div>
+        }
+      </section>
+    </div>
+  </div>
+</div>

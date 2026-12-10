@@ -381,3 +381,33 @@ describe('menu-panel: Alumnos › Clases gratis', () => {
     expect(rutasDeGestion({ ...profesor, soloProfesor: true })).not.toContain('/clases-gratis');
   });
 });
+
+describe('menu-panel: catálogo común de deportes (fase 4)', () => {
+  const base: ContextoMenu = { propietario: true, gestion: true, profesor: false, misGrupos: false, plataforma: false };
+
+  it('«Tarifas» va en Escuela, tras Configuración, solo para el propietario', () => {
+    const escuela = MENU_PANEL.find((s) => s.id === 'escuela')!;
+    const rutas = escuela.entradas.map((e) => e.ruta);
+    expect(rutas.indexOf('/tarifas-escuela')).toBe(rutas.indexOf('/configuracion-sistema') + 1);
+    expect(escuela.entradas.find((e) => e.ruta === '/tarifas-escuela')).toEqual(
+      jasmine.objectContaining({ etiqueta: 'Tarifas', condicion: 'propietario' })
+    );
+    expect(rutasDeGestion(base)).toContain('/tarifas-escuela');
+    expect(rutasDeGestion({ ...base, propietario: false })).not.toContain('/tarifas-escuela');
+    expect(seccionActiva('/tarifas-escuela')).toBe('escuela');
+  });
+
+  it('«Deportes» y «Escuelas» van en Plataforma, tras Importar alumnos, solo para la plataforma', () => {
+    const escuela = MENU_PANEL.find((s) => s.id === 'escuela')!;
+    const rutas = escuela.entradas.map((e) => e.ruta);
+    expect(rutas.indexOf('/plataformaDeportes')).toBe(rutas.indexOf('/plataformaImportarAlumnos') + 1);
+    expect(rutas.indexOf('/plataformaEscuelas')).toBe(rutas.indexOf('/plataformaDeportes') + 1);
+    for (const ruta of ['/plataformaDeportes', '/plataformaEscuelas']) {
+      expect(escuela.entradas.find((e) => e.ruta === ruta)?.condicion).toBe('plataforma');
+      expect(rutasDeGestion(base)).not.toContain(ruta);
+      expect(rutasDeGestion({ ...base, plataforma: true })).toContain(ruta);
+    }
+    expect(seccionActiva('/plataformaDeportes/3')).toBe('escuela');
+    expect(seccionActiva('/plataformaEscuelas/2')).toBe('escuela');
+  });
+});

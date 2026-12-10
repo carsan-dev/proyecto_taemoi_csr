@@ -497,6 +497,221 @@
   @include c.oculto;
 }
 
+// ------------------------------------------------------------------ bloques plegables por deporte (catálogo común)
+// Configuración › Deportes (estado 11) y Escuela › Tarifas (estados 12-15) usan el mismo bloque: cabecera-botón con
+// nombre, resumen, «Modificado» y flecha; el cuerpo se pliega con `grid-template-rows`.
+
+.conf__deportes {
+  display: grid;
+  gap: 20px;
+}
+
+.conf__seccion.conf-dep {
+  padding: 0;
+}
+
+.conf-dep__titulo {
+  margin: 0;
+}
+
+.conf-dep__cab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: var(--pn-radio-m);
+  background: none;
+  color: var(--pn-tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--pn-transicion);
+
+  &:hover {
+    background: var(--pn-marca-primario-suave);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--pn-acento-borde);
+    outline-offset: -3px;
+  }
+
+  &[aria-expanded='true'] .conf-dep__chevron {
+    transform: rotate(180deg);
+  }
+}
+
+.conf-dep__textos {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.conf-dep__nombre {
+  font: var(--pn-titulo-bloque);
+  overflow-wrap: anywhere;
+}
+
+.conf-dep__resumen {
+  font: var(--pn-secundario);
+  color: var(--pn-tinta-2);
+}
+
+.conf-dep__modificado {
+  flex: none;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+.conf-dep__chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--pn-tinta-2);
+  transition: transform 180ms ease-out;
+}
+
+.conf-dep__cuerpo {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 180ms ease-out, visibility 0s linear 180ms;
+
+  &.es-abierto {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition: grid-template-rows 180ms ease-out, visibility 0s;
+  }
+}
+
+.conf-dep__interior {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.conf-dep__contenido {
+  padding: 0 20px 20px;
+}
+
+.conf-dep__campo-nombre {
+  max-width: 420px;
+}
+
+.conf-dep__obligatorio {
+  font-weight: 400;
+  color: var(--pn-tinta-2);
+}
+
+// ------------------------------------------------------------------ meses entre grados
+
+.conf-meses {
+  margin-top: 18px;
+}
+
+.conf-meses__cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.conf-meses__titulo {
+  margin: 0;
+  font: var(--pn-etiqueta);
+  font-size: 0.9375rem;
+}
+
+.conf-meses__nota {
+  margin: 2px 0 0;
+}
+
+.conf-meses__cols,
+.conf-meses__fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px 112px;
+  gap: 12px;
+  align-items: start;
+}
+
+.conf-meses__cols {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pn-linea);
+  font: var(--pn-etiqueta);
+  color: var(--pn-tinta-2);
+
+  span:not(:first-child) {
+    padding-right: 2px;
+    text-align: right;
+  }
+}
+
+.conf-meses__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conf-meses__fila {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--pn-linea);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.conf-meses__grado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 42px;
+
+  > span {
+    min-width: 0;
+  }
+}
+
+.conf-meses__celda {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+
+  .conf__control {
+    text-align: right;
+  }
+}
+
+.conf-meses__vacio {
+  display: grid;
+  place-items: center end;
+  min-height: 42px;
+  padding-right: 12px;
+  color: var(--pn-tinta-2);
+}
+
+.conf-meses__fed {
+  justify-self: end;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--pn-tinta-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.conf-meses__modificado {
+  justify-self: end;
+  margin-left: 0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
 // ------------------------------------------------------------------ esqueletos
 
 .conf__esqueleto-campo {
@@ -544,6 +759,45 @@
     margin-left: 0;
   }
 
+  .conf-dep__cab {
+    padding: 12px 16px;
+  }
+
+  .conf-dep__contenido {
+    padding: 0 16px 16px;
+  }
+
+  .conf-meses__cols,
+  .conf-meses__fila {
+    grid-template-columns: minmax(0, 1fr) 72px 72px;
+    gap: 8px;
+  }
+
+  .conf-meses__grado {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .conf-meses__vacio {
+    min-height: 44px;
+    padding-right: 10px;
+  }
+
+  .conf-meses__celda .conf__control {
+    padding: 0 10px;
+  }
+
+  .conf-meses__cab .conf__boton-texto {
+    margin-left: -10px;
+    white-space: normal;
+    text-align: left;
+  }
+
   .conf__titulo {
     font-size: 1.375rem;
   }
@@ -571,6 +825,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .conf-dep__cab,
+  .conf-dep__chevron,
+  .conf-dep__cuerpo,
+  .conf-dep__cuerpo.es-abierto,
   .conf__entrada,
   .conf__pista,
   .conf__pista::after {

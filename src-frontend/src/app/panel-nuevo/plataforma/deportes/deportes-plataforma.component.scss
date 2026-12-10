@@ -1,0 +1,80 @@
+// Plataforma › Deportes (boceto del catálogo común, estado 2).
+@use '../plataforma';
+
+.dep-cols,
+.dep-fila {
+  grid-template-columns: minmax(0, 1.4fr) 120px minmax(0, 1.6fr) 96px;
+}
+
+.dep-fila {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--pn-linea);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.dep-fila__nombre {
+  font-weight: 600;
+  color: var(--pn-tinta);
+  text-decoration: none;
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--pn-acento-borde);
+    outline-offset: 2px;
+  }
+}
+
+.dep-fila__esc {
+  display: flex;
+  flex-direction: column;
+}
+
+.dep-fila__abrir {
+  justify-self: end;
+}
+
+@media (max-width: 640px) {
+  .dep-fila {
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    padding: 10px 8px 10px 16px;
+  }
+
+  .dep-fila__nombre {
+    grid-column: 1;
+  }
+
+  .dep-fila__grados {
+    grid-column: 1;
+    grid-row: 2;
+    font: var(--pn-secundario);
+    color: var(--pn-tinta-2);
+  }
+
+  .dep-fila__esc {
+    grid-column: 1;
+    grid-row: 3;
+    font: var(--pn-secundario);
+    color: var(--pn-tinta-2);
+  }
+
+  .dep-fila__nombres {
+    display: none;
+  }
+
+  .dep-fila__abrir {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}

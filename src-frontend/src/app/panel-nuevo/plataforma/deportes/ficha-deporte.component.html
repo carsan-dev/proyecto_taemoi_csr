@@ -1,0 +1,186 @@
+<div class="pn pl" pnAcento [class.pl--con-barra]="cambios() > 0">
+  <div class="pl__pagina">
+    <div class="pl__contenido">
+      <div class="pl-cab">
+        <div>
+          <p class="pl-miga"><a routerLink="/plataformaDeportes">Plataforma › Deportes</a></p>
+          <h1 class="pl-titulo">{{ titulo }}</h1>
+          @if (!cargando() && !error() && entradilla) {
+          <p class="pl-entradilla" data-entradilla>{{ entradilla }}</p>
+          }
+        </div>
+      </div>
+
+      @if (cargando()) {
+      <div class="pl-esqueleto" aria-busy="true" aria-label="Cargando la ficha"><span></span><span></span><span></span></div>
+      } @else if (error()) {
+      <pn-bloque-error titulo="No se ha podido leer el deporte." (reintentar)="cargar()" />
+      } @else {
+      <section class="pl-bloque" aria-labelledby="fd-datos-t">
+        <h2 class="pl-bloque-titulo" id="fd-datos-t">Datos</h2>
+        <div class="fd-datos" [attr.aria-busy]="guardando() ? 'true' : null">
+          <label class="fd-campo fd-campo--nombre">
+            <span class="fd-etiqueta">Nombre <span>obligatorio</span></span>
+            <input id="fd-nombre" class="fd-control" type="text" autocomplete="off" maxlength="100" [value]="edicion().nombre"
+              [disabled]="guardando()" [attr.aria-invalid]="campoConError() === 'nombre' ? 'true' : null" (input)="escribirNombre($event)" />
+          </label>
+          <div class="fd-campo" role="radiogroup" aria-labelledby="fd-tg-t" id="fd-tiene-grados">
+            <span class="fd-etiqueta" id="fd-tg-t">Tiene grados</span>
+            <ng-container *ngTemplateOutlet="segmento; context: { campo: 'tieneGrados', valor: edicion().tieneGrados }" />
+          </div>
+          <label class="fd-campo">
+            <span class="fd-etiqueta">Edad adulta</span>
+            <span class="fd-sufijo">
+              <input id="fd-edad" class="fd-control fd-control--num" type="text" inputmode="numeric" maxlength="2" [value]="edicion().edadAdulto"
+                aria-label="Edad adulta en años" [disabled]="guardando()" [attr.aria-invalid]="campoConError() === 'edad' ? 'true' : null"
+                (input)="escribirEdad($event)" />
+              <span>años</span>
+            </span>
+          </label>
+          <div class="fd-campo" role="radiogroup" aria-labelledby="fd-co-t" id="fd-competicion">
+            <span class="fd-etiqueta" id="fd-co-t">Competición</span>
+            <ng-container *ngTemplateOutlet="segmento; context: { campo: 'permiteCompeticion', valor: edicion().permiteCompeticion }" />
+          </div>
+          <div class="fd-campo" role="radiogroup" aria-labelledby="fd-li-t" id="fd-licencia">
+            <span class="fd-etiqueta" id="fd-li-t">Licencia federativa</span>
+            <ng-container *ngTemplateOutlet="segmento; context: { campo: 'requiereLicencia', valor: edicion().requiereLicencia }" />
+          </div>
+        </div>
+      </section>
+
+      @if (edicion().tieneGrados) {
+      <section class="pl-lista fd-grados" aria-labelledby="fd-grados-t">
+        <header>
+          <h2 class="pl-lista-titulo" id="fd-grados-t">Grados</h2>
+          <span class="pl-contador">{{ plural(vigentes().length, 'grado', 'grados') }}</span>
+        </header>
+        <p class="fd-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad. «A quién aplica» dice si el grado es de menores, de adultos o de ambos. Nadie: el grado existe pero no entra en la progresión.</p>
+        <div class="pl-cols fd-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>A quién aplica</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
+        <ol class="fd-lista">
+          @for (g of edicion().grados; track g.clave) {
+          @if (g.quitado) {
+          <li class="fd-grado fd-grado--quitado" [attr.data-grado]="g.clave">
+            <span class="fd-grado__orden pl-num">–</span>
+            <span class="fd-grado__cinto fd-grado__cinto--quitado"><pn-cinturon [color1]="g.color1" [color2]="g.color2 || null" [codigoGrado]="codigoDesdeNombre(g.nombre)" /></span>
+            <span class="fd-grado__nombre fd-grado__nombre--quitado"><s>{{ g.nombre }}</s><span class="pl-sec">Se quitará al guardar</span></span>
+            <span class="fd-grado__acciones">
+              <button type="button" class="pl-btn pl-btn--texto" [attr.data-deshacer]="g.clave" [disabled]="guardando()" (click)="deshacer(g)">
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Deshacer
+              </button>
+            </span>
+          </li>
+          } @else {
+          @let m = marcas(g);
+          <li class="fd-grado" [class.fd-grado--marcado]="m.nuevo || m.cambiado" [attr.data-grado]="g.clave">
+            <span class="fd-grado__orden pl-num" [attr.aria-label]="'Posición ' + numero(g)">{{ numero(g) }}</span>
+            <button type="button" class="fd-grado__cinto fd-cinto" [id]="'fd-cinto-' + g.clave" [attr.aria-label]="etiquetaCinto(g)"
+              [attr.aria-expanded]="colorAbierto() === g.clave" [attr.aria-controls]="colorAbierto() === g.clave ? 'fd-editor-color' : null"
+              [class.fd-cinto--error]="campoConError() === 'cinto-' + g.clave" [disabled]="guardando()" (click)="alternarColor(g)">
+              <pn-cinturon [color1]="g.color1" [color2]="g.color2 || null" [codigoGrado]="codigoDesdeNombre(g.nombre)" />
+            </button>
+            <span class="fd-grado__nombre">
+              <input class="fd-control" type="text" autocomplete="off" maxlength="100" [id]="'fd-nombre-' + g.clave" [value]="g.nombre"
+                [attr.aria-label]="'Nombre del grado ' + numero(g)" [disabled]="guardando()"
+                [attr.aria-invalid]="campoConError() === 'nombre-' + g.clave ? 'true' : null" (input)="escribirGrado(g, 'nombre', $event)" />
+              @if (m.nuevo) {
+              <span class="fd-pastilla">Nuevo</span>
+              } @else if (m.colorCambiado) {
+              <span class="fd-pastilla">Color cambiado</span>
+              }
+            </span>
+            <label class="fd-grado__aplica">
+              <span class="fd-solo-movil fd-etq-mini">A quién aplica</span>
+              <select class="fd-control fd-control--select" [attr.aria-label]="'A quién aplica ' + nombreFila(g)" [disabled]="guardando()"
+                (change)="elegirAplica(g, $event)">
+                @for (o of opcionesAplica; track o.valor) {
+                <option [value]="o.valor" [selected]="g.aplicaA === o.valor">{{ o.texto }}</option>
+                }
+              </select>
+            </label>
+            <label class="fd-grado__mes fd-grado__mes--menor">
+              <span class="fd-solo-movil fd-etq-mini">Meses menores</span>
+              <input class="fd-control fd-control--num" type="text" inputmode="numeric" maxlength="3" placeholder="—" [id]="'fd-menor-' + g.clave"
+                [value]="g.menor" [disabled]="guardando() || !admiteMenores(g.aplicaA)"
+                [attr.aria-label]="'Meses mínimos de menores en ' + nombreFila(g)"
+                [attr.aria-invalid]="campoConError() === 'menor-' + g.clave ? 'true' : null" (input)="escribirGrado(g, 'menor', $event)" />
+            </label>
+            <label class="fd-grado__mes fd-grado__mes--adulto">
+              <span class="fd-solo-movil fd-etq-mini">Meses adultos</span>
+              <input class="fd-control fd-control--num" type="text" inputmode="numeric" maxlength="3" placeholder="—" [id]="'fd-adulto-' + g.clave"
+                [value]="g.adulto" [disabled]="guardando() || !admiteAdultos(g.aplicaA)"
+                [attr.aria-label]="'Meses mínimos de adultos en ' + nombreFila(g)"
+                [attr.aria-invalid]="campoConError() === 'adulto-' + g.clave ? 'true' : null" (input)="escribirGrado(g, 'adulto', $event)" />
+            </label>
+            <span class="fd-grado__acciones">
+              <button type="button" class="pl-icono" data-mover="subir" [attr.data-grado]="g.clave" [attr.aria-label]="'Subir ' + nombreFila(g)"
+                [disabled]="guardando() || esPrimero(g)" (click)="subir(g)"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="pl-icono" data-mover="bajar" [attr.data-grado]="g.clave" [attr.aria-label]="'Bajar ' + nombreFila(g)"
+                [disabled]="guardando() || esUltimo(g)" (click)="bajar(g)"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+              <button type="button" class="pl-icono pl-icono--peligro" [attr.data-quitar]="g.clave" [attr.aria-label]="'Quitar ' + nombreFila(g)"
+                [disabled]="guardando()" (click)="quitar(g)"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+            </span>
+          </li>
+          }
+          }
+        </ol>
+
+        @if (filaColor(); as f) {
+        <div class="fd-editor-color" id="fd-editor-color" role="group" aria-labelledby="fd-ec-t">
+          <p class="fd-editor-color__titulo" id="fd-ec-t"><i class="bi bi-palette" aria-hidden="true"></i>Color de {{ nombreFila(f) }}</p>
+          <div class="fd-editor-color__campos">
+            <div class="fd-campo">
+              <label class="fd-etiqueta" [for]="'fd-c1-' + f.clave">Abajo <span>obligatorio</span></label>
+              <span class="fd-color">
+                <input type="color" class="fd-color__muestra" [value]="colorNativo(f.color1)" [attr.aria-label]="'Elegir el color de abajo de ' + nombreFila(f)"
+                  [disabled]="guardando()" (input)="escribirColor(f, 'color1', $event)" />
+                <input class="fd-control fd-color__hex" type="text" autocomplete="off" maxlength="7" spellcheck="false" [id]="'fd-c1-' + f.clave"
+                  [value]="f.color1" [disabled]="guardando()" (input)="escribirColor(f, 'color1', $event)" />
+              </span>
+            </div>
+            <div class="fd-campo">
+              <label class="fd-etiqueta" [for]="'fd-c2-' + f.clave">Arriba <span>si es de dos colores</span></label>
+              <span class="fd-color">
+                <input type="color" class="fd-color__muestra" [value]="colorNativo(f.color2 || f.color1)" [attr.aria-label]="'Elegir el color de arriba de ' + nombreFila(f)"
+                  [disabled]="guardando()" (input)="escribirColor(f, 'color2', $event)" />
+                <input class="fd-control fd-color__hex" type="text" autocomplete="off" maxlength="7" spellcheck="false" [id]="'fd-c2-' + f.clave"
+                  [value]="f.color2" [disabled]="guardando()" (input)="escribirColor(f, 'color2', $event)" />
+              </span>
+            </div>
+            <span class="fd-editor-color__vista">
+              <pn-cinturon tamano="hoja" [color1]="f.color1" [color2]="f.color2 || null" [codigoGrado]="codigoDesdeNombre(f.nombre)" />
+            </span>
+          </div>
+        </div>
+        }
+        <button type="button" class="fd-anadir" id="fd-anadir" [disabled]="guardando()" (click)="anadir()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>Añadir grado
+        </button>
+      </section>
+      }
+      }
+    </div>
+  </div>
+
+  <span class="pl-oculto" role="status" aria-live="polite">@if (cambios()) { {{ textoBarra() }} }</span>
+  @if (cambios()) {
+  <div class="pl-barra" role="region" aria-label="Cambios sin guardar">
+    <p class="pl-barra__resumen"><strong>{{ textoBarra() }}</strong> Las escuelas no cambian hasta que sincronices.</p>
+    <button type="button" class="pl-btn pl-btn--secundario" data-descartar [disabled]="guardando()" (click)="descartar()">Descartar</button>
+    <button type="button" pnOcupado class="pl-btn pl-btn--principal" data-guardar [ocupado]="guardando()" textoOcupado="Guardando…"
+      (click)="guardar()">Guardar</button>
+  </div>
+  }
+</div>
+
+<ng-template #segmento let-campo="campo" let-valor="valor">
+  <div class="fd-segmento">
+    <button type="button" role="radio" class="fd-seg" [class.fd-seg--elegido]="valor === true" [attr.aria-checked]="valor === true"
+      [attr.data-seg]="campo + '-si'" [disabled]="guardando()" (click)="elegir(campo, true)">
+      @if (valor === true) {<i class="bi bi-check2" aria-hidden="true"></i>}Sí
+    </button>
+    <button type="button" role="radio" class="fd-seg" [class.fd-seg--elegido]="valor === false" [attr.aria-checked]="valor === false"
+      [attr.data-seg]="campo + '-no'" [disabled]="guardando()" (click)="elegir(campo, false)">
+      @if (valor === false) {<i class="bi bi-check2" aria-hidden="true"></i>}No
+    </button>
+  </div>
+</ng-template>

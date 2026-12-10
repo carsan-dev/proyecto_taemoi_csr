@@ -162,6 +162,7 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       { etiqueta: 'Miembros', ruta: '/miembros', icono: 'bi-person-gear', condicion: 'miembros' },
       { etiqueta: 'Datos de la escuela', ruta: '/datos-escuela', icono: 'bi-building-gear', condicion: 'propietario' },
       { etiqueta: 'Configuración', ruta: '/configuracion-sistema', icono: 'bi-sliders', condicion: 'propietario' },
+      { etiqueta: 'Tarifas', ruta: '/tarifas-escuela', icono: 'bi-tags', condicion: 'propietario' },
       { etiqueta: 'Registro de acciones', ruta: '/auditoriaSistema', icono: 'bi-journal-text', condicion: 'propietario' },
       { etiqueta: 'Ver la web', ruta: '/', icono: 'bi-globe2', grupo: 'Web', verWeb: true },
       { etiqueta: 'Tema', ruta: '/web-tema', icono: 'bi-palette2', condicion: 'webPlantilla' },
@@ -176,6 +177,8 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       { etiqueta: 'Logo y color', ruta: '/plataformaLogos', icono: 'bi-palette', condicion: 'plataforma' },
       { etiqueta: 'Nueva escuela', ruta: '/plataformaNuevaEscuela', icono: 'bi-building-add', condicion: 'plataforma' },
       { etiqueta: 'Importar alumnos', ruta: '/plataformaImportarAlumnos', icono: 'bi-file-earmark-arrow-up', condicion: 'plataforma' },
+      { etiqueta: 'Deportes', ruta: '/plataformaDeportes', icono: 'bi-trophy', condicion: 'plataforma' },
+      { etiqueta: 'Escuelas', ruta: '/plataformaEscuelas', icono: 'bi-buildings', condicion: 'plataforma' },
     ],
     prefijos: [
       '/eventosListar',
@@ -186,6 +189,7 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       '/miembros',
       '/datos-escuela',
       '/configuracion-sistema',
+      '/tarifas-escuela',
       '/auditoriaSistema',
       '/web-tema',
       '/web-contenido',
@@ -193,6 +197,8 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       '/plataformaLogos',
       '/plataformaNuevaEscuela',
       '/plataformaImportarAlumnos',
+      '/plataformaDeportes',
+      '/plataformaEscuelas',
     ],
   },
 ];

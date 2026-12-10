@@ -1,11 +1,11 @@
 /**
  * Ajustes del índice (P2, desde 768 px). «Roles y permisos» salió en la pieza 9-8: los roles se gestionan en Miembros.
- * «Rallas hacia el examen» (decisiones 510-513) solo se ve si el API la da.
+ * «Deportes» (catálogo común, estado 11; antes «Rayas hacia el examen», decisiones 510-513) solo se ve si el API la da.
  */
-export type SeccionConfiguracion = 'turno' | 'rallas' | 'legal';
+export type SeccionConfiguracion = 'turno' | 'deportes' | 'legal';
 export const SECCIONES: ReadonlyArray<{ clave: SeccionConfiguracion; titulo: string }> = [
   { clave: 'turno', titulo: 'Alumnos por turno' },
-  { clave: 'rallas', titulo: 'Rayas hacia el examen' },
+  { clave: 'deportes', titulo: 'Deportes' },
   { clave: 'legal', titulo: 'Avisos legales y cookies' },
 ];
 

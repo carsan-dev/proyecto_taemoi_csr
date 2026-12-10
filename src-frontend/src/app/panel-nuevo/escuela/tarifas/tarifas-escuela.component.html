@@ -1,0 +1,111 @@
+<div class="pn conf" pnAcento>
+  <div class="conf__pagina">
+    <header class="conf__cabecera">
+      <h1 class="conf__titulo">Tarifas</h1>
+      <p class="conf__subtitulo">Pon el precio de cada tarifa y actívala para poder usarla al dar de alta o cambiar la tarifa de un alumno.</p>
+    </header>
+
+    <div class="tar-panel">
+      @if (cargando) {
+      <section class="conf__seccion">
+        <pn-esqueleto etiqueta="Cargando las tarifas">
+          <div class="conf__esqueleto-campo"><span></span><span></span></div>
+        </pn-esqueleto>
+      </section>
+      } @else if (error) {
+      <section class="conf__seccion">
+        <pn-bloque-error titulo="No se han podido leer las tarifas." (reintentar)="cargar()" />
+      </section>
+      } @else {
+      @for (d of deportes ?? []; track d.deporteCodigo) {
+      <section class="conf__seccion conf-dep" [attr.data-deporte]="d.deporteCodigo" [attr.aria-labelledby]="'tar-dep-' + d.deporteCodigo">
+        <h2 class="conf__seccion-titulo conf-dep__titulo" [id]="'tar-dep-' + d.deporteCodigo">
+          <button type="button" class="conf-dep__cab" [attr.aria-expanded]="abierto(d)" [attr.aria-controls]="'tar-dep-cuerpo-' + d.deporteCodigo"
+            (click)="alternarBloque(d)">
+            <span class="conf-dep__textos">
+              <span class="conf-dep__nombre">{{ d.deporteNombre }}</span>
+              <span class="conf-dep__resumen">{{ resumen(d) }}</span>
+            </span>
+            @if (deporteModificado(d)) {
+            <span class="conf__modificado-punto conf-dep__modificado">Modificado</span>
+            }
+            <svg class="conf-dep__chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+        </h2>
+        <div class="conf-dep__cuerpo" [class.es-abierto]="abierto(d)" [id]="'tar-dep-cuerpo-' + d.deporteCodigo" role="region"
+          [attr.aria-labelledby]="'tar-dep-' + d.deporteCodigo">
+          <div class="conf-dep__interior">
+            <div class="conf-dep__contenido">
+              <div class="tar-cols" aria-hidden="true"><span>Tarifa</span><span>Precio al mes (€)</span><span>Activa</span><span>Alumnos</span></div>
+              <ul class="tar-lista">
+                @for (t of d.tarifas; track t.id) {
+                <li class="tar-fila" [class.tar-fila--doble]="t.porRol" [attr.data-tarifa]="t.codigo">
+                  <span class="tar-nombre"><span>{{ t.nombre }}</span>
+                    @if (tarifaModificada(t)) {<span class="conf__modificado-punto tar-modificado">Modificado</span>}</span>
+                  <div class="tar-precio">
+                    @if (t.porRol) {
+                    <span class="tar-etq tar-etq--principal" aria-hidden="true">Precio al mes (€)</span>
+                    }
+                    @for (campo of camposPrecio(t); track campo) {
+                    <span class="tar-campo">
+                      <label class="tar-etq" [class.tar-etq--principal]="!t.porRol" [class.tar-etq--sub]="t.porRol" [for]="idCampo(t, campo)">
+                        @switch (campo) {
+                        @case ('importePadre') {Padre o madre<span class="tar-vh">, precio al mes en euros de {{ t.nombre }}</span>}
+                        @case ('importeHijo') {Hijo o hija<span class="tar-vh">, precio al mes en euros de {{ t.nombre }}</span>}
+                        @default {Precio al mes (€)<span class="tar-vh"> de {{ t.nombre }}</span>}
+                        }
+                      </label>
+                      <span class="tar-importe">
+                        <input class="conf__control tar-control" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="Sin precio"
+                          [id]="idCampo(t, campo)" [value]="valor(t, campo)" [disabled]="guardando" [class.es-error]="errorEn(t, campo)"
+                          [attr.aria-invalid]="errorEn(t, campo) ? 'true' : null"
+                          [attr.aria-describedby]="errorEn(t, campo) ? 'tar-' + t.id + '-error' : null" (input)="escribir(t, campo, $event)" />
+                        <span class="tar-euro" aria-hidden="true">€</span>
+                      </span>
+                    </span>
+                    }
+                    @if (errores[t.id]; as e) {
+                    <p class="tar-error" [id]="'tar-' + t.id + '-error'" role="alert"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span>{{ e.mensaje }}</span></p>
+                    }
+                  </div>
+                  <div class="tar-activa">
+                    <button type="button" class="conf__interruptor tar-interruptor" role="switch" [attr.aria-checked]="activa(t)"
+                      [attr.aria-disabled]="bloqueada(t) ? 'true' : null" [attr.aria-label]="'Activa: ' + t.nombre"
+                      [attr.aria-describedby]="bloqueada(t) && !errores[t.id] ? 'tar-' + t.id + '-ayuda' : null" [attr.data-activa]="t.codigo"
+                      [disabled]="guardando" (click)="alternarActiva(t)">
+                      <span class="conf__pista" aria-hidden="true"></span>
+                      <span class="conf__interruptor-texto"><b class="tar-act-etq">Activa</b>
+                        @if (bloqueada(t) && !errores[t.id]) {<span [id]="'tar-' + t.id + '-ayuda'">{{ textoSinPrecio(t) }}</span>}</span>
+                    </button>
+                  </div>
+                  <span class="tar-alumnos">{{ textoAlumnos(t.alumnos) }}</span>
+                  @if (aviso(t); as a) {
+                  <p class="tar-aviso" role="status"><i class="bi bi-info-circle-fill" aria-hidden="true"></i><span>{{ a }}</span></p>
+                  }
+                </li>
+                }
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      } @empty {
+      <section class="conf__seccion">
+        <p class="conf__seccion-nota">La escuela aún no tiene tarifas.</p>
+      </section>
+      }
+      }
+    </div>
+  </div>
+
+  <span class="conf__oculto" role="status" aria-live="polite">@if (numCambios) { {{ textoCambios }} }</span>
+  @if (numCambios) {
+  <div class="conf__cambios" role="region" aria-label="Cambios sin guardar">
+    <strong>{{ textoCambios }}</strong>
+    <button type="button" class="conf__boton-texto" data-descartar [disabled]="guardando" (click)="descartar()">Descartar</button>
+    <button pnOcupado type="button" class="conf__boton-primario" data-guardar [ocupado]="guardando" textoOcupado="Guardando…"
+      (click)="guardar()">Guardar cambios</button>
+  </div>
+  }
+</div>

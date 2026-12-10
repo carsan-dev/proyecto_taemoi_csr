@@ -146,7 +146,7 @@
 
       <section class="bloque" aria-labelledby="ne-catalogo-titulo">
         <h2 class="bloque-titulo" id="ne-catalogo-titulo">Catálogo</h2>
-        <p class="ayuda intro sec">Se copia la plantilla de cada disciplina marcada: sistema de grados, categorías, tarifas base y productos.</p>
+        <p class="ayuda intro sec">Cada disciplina marcada llega con sus grados del catálogo. También se copian las categorías de competición y las tarifas, sin precio.</p>
 
         @if (cargando) {
           <app-skeleton-card [type]="'table'" [count]="3"></app-skeleton-card>
@@ -182,7 +182,7 @@
 
           <p class="aviso">
             <svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
-            <span>Las tarifas base llegan desactivadas, con un importe de referencia. La escuela las revisa y las activa antes de cobrar.</span>
+            <span>Las tarifas llegan sin precio y desactivadas. La escuela pone el precio y las activa en Escuela › Tarifas antes de cobrar.</span>
           </p>
         }
       </section>

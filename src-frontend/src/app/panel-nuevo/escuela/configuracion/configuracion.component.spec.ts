@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
+import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { PermisosSesionService } from '../../../servicios/authentication/permisos-sesion.service';
 import { AvisosService } from '../../avisos/avisos.service';
 import { pintarCapas, ponerTokensDePrueba } from '../../capas/tokens-prueba';
@@ -15,10 +16,28 @@ import { ConfiguracionPanelComponent } from './configuracion.component';
 const API = environment.apiUrl;
 const LIMITE = `${API}/turnos/limite`;
 const GUARDAR_LIMITE = `${API}/admin/configuracion/limite-turno`;
-const RALLAS = `${API}/admin/configuracion/rallas`;
-const DISCIPLINAS = [
-  { deporte: 'TAEKWONDO', nombre: 'Taekwondo', activas: true },
-  { deporte: 'KICKBOXING', nombre: 'Kickboxing', activas: false },
+const DEPORTES_URL = `${API}/admin/configuracion/deportes`;
+
+function grado(id: number, nombre: string, extra: object = {}): object {
+  return {
+    id, codigo: nombre.replace(/\W+/g, '_'), nombre, orden: id, color1: '#FFFFFF', color2: null, aplicaA: 'TODOS',
+    mesesMinimosMenor: 2, mesesMinimosAdulto: 3, federacionMenor: 2, federacionAdulto: 3, ...extra,
+  };
+}
+
+/** Estado 11: Taekwondo (con rayas, un mes distinto de la federación) y Kick boxing (sin rayas). */
+const DEPORTES = [
+  {
+    codigo: 'TAEKWONDO', deporte: 'Taekwondo', nombreVisible: 'Taekwondo', tieneGrados: true, rallasActivas: true,
+    grados: [
+      grado(1, 'BLANCO'),
+      grado(2, 'BLANCO-AMARILLO', { aplicaA: 'MENORES', mesesMinimosAdulto: null, federacionAdulto: null }),
+      grado(3, 'AMARILLO', { mesesMinimosMenor: 4, federacionMenor: 3 }),
+      grado(4, 'NEGRO 4º DAN', { aplicaA: 'ADULTOS', mesesMinimosMenor: null, federacionMenor: null, mesesMinimosAdulto: 60, federacionAdulto: 60 }),
+    ],
+  },
+  { codigo: 'KICKBOXING', deporte: 'Kickboxing', nombreVisible: 'Kick boxing', tieneGrados: true, rallasActivas: false, grados: [grado(11, 'BLANCO')] },
+  { codigo: 'PILATES', deporte: 'Pilates', nombreVisible: 'Pilates', tieneGrados: false, rallasActivas: false, grados: [] },
 ];
 
 /** `matchMedia` de un navegador de `px` de ancho: las consultas de ancho de las capas y del componente. */
@@ -41,6 +60,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
   let fixture: ComponentFixture<ConfiguracionPanelComponent>;
   let http: HttpTestingController;
   let quitarTokens: () => void;
+  let recargarCatalogo: jasmine.Spy;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const texto = (n: Element | null | undefined): string => (n?.textContent ?? '').replace(/[\s  ]+/g, ' ').trim();
@@ -85,10 +105,10 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     fixture.detectChanges();
   }
 
-  function cargar(ancho = 375, limite = 36, rallas: object = DISCIPLINAS): void {
+  function cargar(ancho = 375, limite = 36, deportes: object = DEPORTES): void {
     crear(ancho);
     peticiones(LIMITE).forEach((r) => r.flush(limite));
-    peticiones(RALLAS).forEach((r) => r.flush(rallas));
+    peticiones(DEPORTES_URL).forEach((r) => r.flush(deportes));
     fixture.detectChanges();
   }
 
@@ -117,6 +137,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 23, 12, 0));
     quitarTokens = ponerTokensDePrueba();
+    recargarCatalogo = jasmine.createSpy('recargar').and.returnValue(of({}));
     await TestBed.configureTestingModule({
       imports: [ConfiguracionPanelComponent],
       providers: [
@@ -125,6 +146,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
         provideRouter([]),
         { provide: PermisosSesionService, useValue: { tiene: () => false, obtener: () => of({}) } },
         { provide: EstilosPanelService, useValue: { cargar: () => Promise.resolve() } },
+        { provide: CatalogoService, useValue: { recargar: recargarCatalogo } },
       ],
     }).compileComponents();
   });
@@ -140,31 +162,31 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
 
   // ------------------------------------------------------------------ lecturas y distribuciones
 
-  it('al entrar pide el límite y las rayas (sin la lectura de cuentas) con ERROR_HANDLED_LOCALLY', () => {
+  it('al entrar pide el límite y los deportes (sin la lectura de cuentas) con ERROR_HANDLED_LOCALLY', () => {
     crear(375);
     const [l] = peticiones(LIMITE);
     expect(l.request.urlWithParams).toBe(LIMITE);
     expect(l.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
     l.flush(36);
-    const [r] = peticiones(RALLAS);
+    const [r] = peticiones(DEPORTES_URL);
     expect(r.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
-    r.flush(DISCIPLINAS);
+    r.flush(DEPORTES);
     http.verify();
     expect(texto(el().querySelector('h1'))).toBe('Configuración');
   });
 
-  it('a 375 (P1): las rayas y «Alumnos por turno» seguidas, sin índice; «Avisos legales y cookies» queda en el menú de la cuenta', () => {
+  it('a 375 (P1): los deportes y «Alumnos por turno» seguidos, sin índice; «Avisos legales y cookies» queda en el menú de la cuenta', () => {
     cargar(375);
     expect(el().querySelector('[role="tablist"]')).toBeNull();
-    const secciones = Array.from(el().querySelectorAll('.conf__seccion')).map((s) => texto(s.querySelector('h2')));
-    expect(secciones).toEqual(['Rayas hacia el examen', 'Alumnos por turno']);
+    const secciones = Array.from(el().querySelectorAll('.conf__seccion:not(.conf-dep)')).map((s) => texto(s.querySelector('h2')));
+    expect(secciones).toEqual(['Deportes', 'Alumnos por turno']);
   });
 
-  it('desde 768 (P2): índice con Alumnos por turno, Rayas hacia el examen y Avisos legales y cookies, y sin rastro de roles', () => {
+  it('desde 768 (P2): índice con Alumnos por turno, Deportes y Avisos legales y cookies, y sin rastro de roles', () => {
     cargar(768);
     const tabs = Array.from(el().querySelectorAll('[role="tab"]'));
     expect(tabs.map((t) => [texto(t), t.getAttribute('aria-selected')])).toEqual([
-      ['Alumnos por turno', 'true'], ['Rayas hacia el examen', 'false'], ['Avisos legales y cookies', 'false'],
+      ['Alumnos por turno', 'true'], ['Deportes', 'false'], ['Avisos legales y cookies', 'false'],
     ]);
     expect(el().querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).toBe('vertical');
     const visibles = () => Array.from(el().querySelectorAll('.conf__seccion')).map((s) => texto(s.querySelector('h2')));
@@ -186,8 +208,8 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     el().querySelector<HTMLButtonElement>('#conf-tab-turno')!.focus();
     lista.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     fixture.detectChanges();
-    expect(document.activeElement?.id).toBe('conf-tab-rallas');
-    expect(el().querySelector('#conf-tab-rallas')!.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement?.id).toBe('conf-tab-deportes');
+    expect(el().querySelector('#conf-tab-deportes')!.getAttribute('aria-selected')).toBe('true');
     lista.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     fixture.detectChanges();
     expect(document.activeElement?.id).toBe('conf-tab-legal');
@@ -210,7 +232,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     fixture = TestBed.createComponent(ConfiguracionPanelComponent);
     fixture.detectChanges();
     peticiones(LIMITE).forEach((r) => r.flush(36));
-    peticiones(RALLAS).forEach((r) => r.flush(DISCIPLINAS));
+    peticiones(DEPORTES_URL).forEach((r) => r.flush(DEPORTES));
     fixture.detectChanges();
     expect(el().querySelector('[role="tablist"]')).not.toBeNull();
     expect(acciones()).toEqual(enMovil);
@@ -297,7 +319,7 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
 
   it('si no se puede leer el límite: bloque de error con «Reintentar» que vuelve a pedirlo', () => {
     crear(375);
-    peticiones(RALLAS)[0].flush(DISCIPLINAS);
+    peticiones(DEPORTES_URL)[0].flush(DEPORTES);
     peticiones(LIMITE)[0].flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
     const seccion = el().querySelector('.conf__seccion[data-seccion="turno"]')!;
@@ -334,95 +356,171 @@ describe('ConfiguracionPanelComponent (8b-3k, Configuración del panel nuevo: P1
     expect(pagina.scrollWidth).toBeLessThanOrEqual(pagina.clientWidth);
   });
 
-  // ------------------------------------------------------------------ rallas hacia el examen (decisiones 510-513)
+  // ------------------------------------------------------------------ deportes (catálogo común, estado 11; rayas: 510-513)
 
-  const seccionRallas = (): HTMLElement => el().querySelector<HTMLElement>('.conf__seccion[data-seccion="rallas"]')!;
-  const interruptor = (deporte: string): HTMLButtonElement => seccionRallas().querySelector<HTMLButtonElement>(`[data-rallas="${deporte}"]`)!;
+  const seccionDeportes = (): HTMLElement => el().querySelector<HTMLElement>('.conf__seccion[data-seccion="deportes"]')!;
+  const bloque = (codigo: string): HTMLElement => el().querySelector<HTMLElement>(`.conf-dep[data-deporte="${codigo}"]`)!;
+  const cabecera = (codigo: string): HTMLButtonElement => bloque(codigo).querySelector<HTMLButtonElement>('.conf-dep__cab')!;
+  const interruptor = (codigo: string): HTMLButtonElement => bloque(codigo).querySelector<HTMLButtonElement>(`[data-rallas="${codigo}"]`)!;
   const barra = (): HTMLElement | null => el().querySelector<HTMLElement>('.conf__cambios');
+  const celda = (edad: string, id: number): HTMLInputElement | null => el().querySelector<HTMLInputElement>(`#conf-${edad}-${id}`);
 
-  it('rayas: un interruptor por disciplina, con las notas del boceto, el ejemplo y sin barra mientras no hay cambios', () => {
+  it('deportes: notas del boceto, ejemplo y un bloque plegable por deporte, el primero abierto; sin barra sin cambios', () => {
     cargar(375);
-    expect(texto(el().querySelector('.conf__subtitulo'))).toBe('Los ajustes de la escuela: cuántos alumnos caben en un turno y las rayas hacia el examen.');
-    const notas = Array.from(seccionRallas().querySelectorAll('.conf__seccion-nota')).map((n) => texto(n));
+    expect(texto(el().querySelector('.conf__subtitulo'))).toBe('Los ajustes de la escuela: cuántos alumnos caben en un turno y sus deportes.');
+    const notas = Array.from(seccionDeportes().querySelectorAll('.conf__seccion-nota')).map((n) => texto(n));
     expect(notas).toEqual([
-      'Rayas negras en el cinturón al pasar lista. Con 5 rayas, el alumno queda listo para examen. Se activan por disciplina.',
+      'Los deportes que imparte la escuela. Para añadir o quitar uno, habla con la plataforma.',
+      'Rayas negras en el cinturón al pasar lista. Con 5 rayas, el alumno queda listo para examen. Se activan por deporte.',
       'Las dan y las quitan el propietario, la gestión, el responsable de la sede y el profesor titular del grupo. El ayudante solo las ve.',
     ]);
-    expect(interruptor('TAEKWONDO').getAttribute('role')).toBe('switch');
-    expect(interruptor('TAEKWONDO').getAttribute('aria-checked')).toBe('true');
-    expect(interruptor('KICKBOXING').getAttribute('aria-checked')).toBe('false');
-    expect(texto(interruptor('TAEKWONDO').querySelector('b'))).toBe('Taekwondo');
-    expect(texto(interruptor('TAEKWONDO').querySelector('b + span'))).toBe('Todos los grados de color. Rojo-negro (PUM) y negro (DAN) no llevan.');
-    expect(texto(interruptor('KICKBOXING').querySelector('b + span'))).toBe('Todos los grados de color.');
-    expect(Array.from(seccionRallas().querySelectorAll('.conf__ejemplo > span')).map((e) => texto(e))).toEqual(['Media', '2 y media', '5: listo para examen']);
+    expect(Array.from(seccionDeportes().querySelectorAll('.conf__ejemplo > span')).map((e) => texto(e))).toEqual(['Media', '2 y media', '5: listo para examen']);
+    expect(cabecera('TAEKWONDO').getAttribute('aria-expanded')).toBe('true');
+    expect(cabecera('KICKBOXING').getAttribute('aria-expanded')).toBe('false');
+    const cab = (codigo: string) => [texto(cabecera(codigo).querySelector('.conf-dep__nombre')), texto(cabecera(codigo).querySelector('.conf-dep__resumen'))];
+    expect(cab('TAEKWONDO')).toEqual(['Taekwondo', 'Rayas: sí · 1 mes distinto de la federación']);
+    expect(cab('KICKBOXING')).toEqual(['Kick boxing', 'Rayas: no']);
+    expect(texto(bloque('KICKBOXING').querySelector('.conf__ayuda'))).toBe('Así lo ven el equipo y las familias. Por defecto, el del catálogo: Kickboxing.');
+    cabecera('KICKBOXING').click();
+    fixture.detectChanges();
+    expect(cabecera('KICKBOXING').getAttribute('aria-expanded')).toBe('true');
     expect(barra()).toBeNull();
   });
 
-  it('rayas: apagar una activa marca «Modificado», da la nota de que no se borran y saca la barra de cambios; Descartar vuelve atrás', () => {
+  it('deportes sin grados: solo el nombre visible', () => {
+    cargar(375);
+    expect(bloque('PILATES').querySelector('#conf-nombre-PILATES')).not.toBeNull();
+    expect(bloque('PILATES').querySelector('[data-rallas]')).toBeNull();
+    expect(bloque('PILATES').querySelector('.conf-meses')).toBeNull();
+  });
+
+  it('meses: «—» donde el grado no aplica (d591) y «Federación: N» donde el valor es otro', () => {
+    cargar(375);
+    expect(celda('menor', 1)).not.toBeNull();
+    expect(celda('adulto', 2)).toBeNull();
+    expect(celda('menor', 4)).toBeNull();
+    const vacios = Array.from(bloque('TAEKWONDO').querySelectorAll('.conf-meses__vacio')).map((v) => v.getAttribute('aria-label'));
+    expect(vacios).toEqual(['Adultos: sin paso siguiente', 'Menores: sin paso siguiente']);
+    expect(texto(celda('menor', 3)!.parentElement!.querySelector('.conf-meses__fed'))).toBe('Federación: 3');
+    expect(celda('menor', 1)!.parentElement!.querySelector('.conf-meses__fed')).toBeNull();
+  });
+
+  it('cambios por campo: nombre y una celda dan «Modificado» y 2 cambios; Descartar vuelve atrás', () => {
+    cargar(375);
+    escribir(celda('adulto', 1)!, '10');
+    expect(texto(celda('adulto', 1)!.parentElement!.querySelector('.conf-meses__modificado'))).toBe('Modificado');
+    expect(texto(celda('adulto', 1)!.parentElement!.querySelector('.conf-meses__fed'))).toBe('Federación: 3');
+    escribir(el().querySelector<HTMLInputElement>('#conf-nombre-KICKBOXING')!, 'Kickboxing');
+    expect(texto(barra()!.querySelector('strong'))).toBe('2 cambios sin guardar');
+    expect(bloque('TAEKWONDO').querySelector('.conf-dep__modificado')).not.toBeNull();
+    expect(bloque('PILATES').querySelector('.conf-dep__modificado')).toBeNull();
+    boton(barra()!, 'Descartar').click();
+    fixture.detectChanges();
+    expect(barra()).toBeNull();
+    expect(celda('adulto', 1)!.value).toBe('3');
+  });
+
+  it('rayas: apagar las activas avisa de que no se borran y cuenta un cambio', () => {
     cargar(375);
     interruptor('TAEKWONDO').click();
     fixture.detectChanges();
     expect(interruptor('TAEKWONDO').getAttribute('aria-checked')).toBe('false');
-    expect(texto(interruptor('TAEKWONDO').querySelector('b'))).toBe('Taekwondo Modificado');
-    expect(texto(seccionRallas().querySelector('.conf__aviso-rallas'))).toBe(
+    expect(texto(interruptor('TAEKWONDO').querySelector('b'))).toBe('Rayas hacia el examen Modificado');
+    expect(texto(bloque('TAEKWONDO').querySelector('.conf__aviso-rallas'))).toBe(
       'Las rayas que ya tienen los alumnos de Taekwondo no se borran: dejan de verse hasta que vuelvas a activarlas.'
     );
     expect(texto(barra()!.querySelector('strong'))).toBe('1 cambio sin guardar');
-    interruptor('KICKBOXING').click();
-    fixture.detectChanges();
-    expect(texto(barra()!.querySelector('strong'))).toBe('2 cambios sin guardar');
-    // Encender una apagada no lleva la nota.
-    expect(seccionRallas().querySelectorAll('.conf__aviso-rallas').length).toBe(1);
-    boton(barra()!, 'Descartar').click();
-    fixture.detectChanges();
-    expect(barra()).toBeNull();
-    expect(interruptor('TAEKWONDO').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('rayas: Guardar envía solo las que cambian y deja lo que devuelve el API', async () => {
+  it('Restablecer los de la federación devuelve cada celda a su valor', () => {
     cargar(375);
-    interruptor('KICKBOXING').click();
+    boton(bloque('TAEKWONDO'), 'Restablecer los de la federación').click();
+    fixture.detectChanges();
+    expect(celda('menor', 3)!.value).toBe('3');
+    expect(texto(barra()!.querySelector('strong'))).toBe('1 cambio sin guardar');
+    expect(boton(bloque('TAEKWONDO'), 'Restablecer los de la federación').disabled).toBeTrue();
+  });
+
+  it('Guardar envía solo los deportes y grados cambiados y deja lo que devuelve el API', async () => {
+    cargar(375);
+    escribir(celda('menor', 3)!, '');
+    interruptor('TAEKWONDO').click();
     fixture.detectChanges();
     boton(barra()!, 'Guardar cambios').click();
     fixture.detectChanges();
-    const [put] = peticiones(RALLAS, 'PUT');
-    expect(put.request.body).toEqual({ KICKBOXING: true });
-    put.flush([{ deporte: 'TAEKWONDO', nombre: 'Taekwondo', activas: true }, { deporte: 'KICKBOXING', nombre: 'Kickboxing', activas: true }]);
+    const [put] = peticiones(DEPORTES_URL, 'PUT');
+    expect(put.request.body).toEqual([
+      { codigo: 'TAEKWONDO', nombreVisible: 'Taekwondo', rallasActivas: false, grados: [{ id: 3, mesesMinimosMenor: null, mesesMinimosAdulto: 3 }] },
+    ]);
+    const devuelto = JSON.parse(JSON.stringify(DEPORTES));
+    devuelto[0].rallasActivas = false;
+    devuelto[0].grados[2].mesesMinimosMenor = null;
+    put.flush(devuelto);
     await esperar();
     expect(barra()).toBeNull();
-    expect(interruptor('KICKBOXING').getAttribute('aria-checked')).toBe('true');
-    expect(avisos()).toEqual([{ tipo: 'exito', texto: 'Rayas guardadas.' }]);
+    expect(avisos()).toEqual([{ tipo: 'exito', texto: 'Deportes guardados.' }]);
+    // Los nombres visibles llegan al catálogo de la sesión.
+    expect(recargarCatalogo).toHaveBeenCalledTimes(1);
   });
 
-  it('rayas: si guardar falla, se avisa y lo elegido se queda', async () => {
+  it('validación: meses fuera de 0 a 120 o nombre vacío no se envían', async () => {
     cargar(375);
-    interruptor('KICKBOXING').click();
-    fixture.detectChanges();
+    escribir(celda('menor', 1)!, '121');
     boton(barra()!, 'Guardar cambios').click();
-    peticiones(RALLAS, 'PUT')[0].flush({ mensaje: 'x' }, { status: 400, statusText: 'Bad Request' });
     await esperar();
-    expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo guardar la configuración.' }]);
+    expect(peticiones(DEPORTES_URL, 'PUT').length).toBe(0);
+    expect(celda('menor', 1)!.getAttribute('aria-invalid')).toBe('true');
+    expect(avisos()).toEqual([{ tipo: 'error', texto: 'Los meses van de 0 a 120.' }]);
+    TestBed.inject(AvisosService).cerrarTodos();
+    escribir(celda('menor', 1)!, '2');
+    escribir(el().querySelector<HTMLInputElement>('#conf-nombre-KICKBOXING')!, ' ');
+    boton(barra()!, 'Guardar cambios').click();
+    await esperar();
+    expect(peticiones(DEPORTES_URL, 'PUT').length).toBe(0);
+    expect(cabecera('KICKBOXING').getAttribute('aria-expanded')).toBe('true');
+    expect(avisos()).toEqual([{ tipo: 'error', texto: 'Indica el nombre visible de cada deporte.' }]);
+  });
+
+  it('si guardar falla, avisa con el mensaje del API y lo escrito se queda', async () => {
+    cargar(375);
+    escribir(celda('menor', 1)!, '5');
+    boton(barra()!, 'Guardar cambios').click();
+    peticiones(DEPORTES_URL, 'PUT')[0].flush({ mensaje: 'Hay un grado que no es de ese deporte.' }, { status: 400, statusText: 'Bad Request' });
+    await esperar();
+    expect(avisos()).toEqual([{ tipo: 'error', texto: 'Hay un grado que no es de ese deporte.' }]);
     expect(texto(barra()!.querySelector('strong'))).toBe('1 cambio sin guardar');
   });
 
-  it('rayas: sin permiso (403) la sección no existe, ni en el índice', () => {
+  it('salir con cambios pide confirmación', async () => {
+    cargar(375);
+    expect(await fixture.componentInstance.puedeSalir()).toBeTrue();
+    escribir(celda('menor', 1)!, '5');
+    const salida = fixture.componentInstance.puedeSalir();
+    await esperar();
+    expect(texto(dialogo()!.querySelector('.pn-dialogo__mensaje'))).toBe('Tienes 1 cambio sin guardar. Si sales, se pierden.');
+    (dialogo()!.querySelector('.pn-dialogo__cancelar') as HTMLButtonElement).click();
+    await esperar();
+    expect(await salida).toBeFalse();
+  });
+
+  it('deportes: sin permiso (403) la sección no existe, ni en el índice', () => {
     crear(768);
     peticiones(LIMITE).forEach((r) => r.flush(36));
-    peticiones(RALLAS).forEach((r) => r.flush({ mensaje: 'x' }, { status: 403, statusText: 'Forbidden' }));
+    peticiones(DEPORTES_URL).forEach((r) => r.flush({ mensaje: 'x' }, { status: 403, statusText: 'Forbidden' }));
     fixture.detectChanges();
-    expect(el().querySelector('#conf-tab-rallas')).toBeNull();
+    expect(el().querySelector('#conf-tab-deportes')).toBeNull();
     expect(texto(el().querySelector('.conf__subtitulo'))).toBe('Los ajustes de la escuela: cuántos alumnos caben en un turno.');
   });
 
-  it('rayas: si no se pueden leer, bloque de error con «Reintentar»', () => {
+  it('deportes: si no se pueden leer, bloque de error con «Reintentar»', () => {
     crear(375);
     peticiones(LIMITE).forEach((r) => r.flush(36));
-    peticiones(RALLAS)[0].flush(null, { status: 500, statusText: 'Error' });
+    peticiones(DEPORTES_URL)[0].flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
-    expect(texto(seccionRallas().querySelector('.pn-bloque-error'))).toContain('No se han podido leer las rayas.');
-    boton(seccionRallas(), 'Reintentar').click();
+    expect(texto(seccionDeportes().querySelector('.pn-bloque-error'))).toContain('No se han podido leer los deportes.');
+    boton(seccionDeportes(), 'Reintentar').click();
     fixture.detectChanges();
-    peticiones(RALLAS)[0].flush(DISCIPLINAS);
+    peticiones(DEPORTES_URL)[0].flush(DEPORTES);
     fixture.detectChanges();
     expect(interruptor('TAEKWONDO')).not.toBeNull();
   });

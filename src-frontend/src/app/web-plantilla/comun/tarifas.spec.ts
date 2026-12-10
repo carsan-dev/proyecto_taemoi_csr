@@ -40,6 +40,13 @@ describe('tarifaPorSede', () => {
     expect(tarifaPorSede(sitio, sitio.tarifas[0], HOY)[0].importe).toBe(25);
   });
 
+  it('sin precio (d592): importe null, no 0', () => {
+    const sitio = sitioConSedes(1);
+    const sinPrecio = { ...sitio.tarifas[0], importe: null };
+    expect(tarifaPorSede(sitio, sinPrecio, HOY)[0].importe).toBeNull();
+    expect(tarifaPorSede({ ...sitio, tarifasSede: [propia(1, 22, null)] }, sinPrecio, HOY)[0].importe).toBe(22);
+  });
+
   it('fechas', () => {
     expect(fechaIso(new Date(2027, 0, 5))).toBe('2027-01-05');
     expect(mesYAnio('2027-01-01')).toBe('enero de 2027');
