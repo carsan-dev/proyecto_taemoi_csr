@@ -53,10 +53,11 @@ merge (decisión 341).
 | d587 | La ficha del deporte permite editar edad adulta, competición y licencia; se siembran con los valores actuales (Gimnasia acrobática: adulto a los 14, sin competición ni licencia). |
 | d588 | El alta de una escuela copia de la plantilla las tarifas y productos que no son de un deporte (desactivados) y las categorías de competición. |
 | d589 | Importador: si un alumno ya está en la escuela (DNI, o nombre y fecha de nacimiento) y llega con otro deporte, se le añade la inscripción y el ensayo lo avisa. |
+| d590 | El selector «A quién aplica» tiene cuatro opciones: Menores, Adultos, Ambos y «Nadie (no se usa)», que es `aplica_a = NINGUNO` (lo lleva el molde de kickboxing en intermedios y PUM). |
 
 Del importador también: Sierra Sur necesita alumnos con dos deportes (p. ej. kickboxing y taekwondo, en dos grupos).
 
-**Boceto.** Su bloque «Decisiones que refleja» usa ya esta numeración (d574-d587). Manda la numeración de esta
+**Boceto.** Su bloque «Decisiones que refleja» usa ya esta numeración (d574-d590). Manda la numeración de esta
 tabla; la maqueta manda en lo visual.
 
 ## 3. Modelo de datos destino
@@ -87,7 +88,7 @@ Como `usuario` y `organizacion`: excepción consciente a la decisión 1 de `mode
 | `deporte_id` | BIGINT NOT NULL | FK `fk_deporte_grado_deporte` → `deporte(id)`. |
 | `codigo` | VARCHAR(40) NOT NULL | `UNIQUE uk_deporte_grado_codigo (deporte_id, codigo)`. Mismo valor que `grado.codigo`. |
 | `nombre`, `orden`, `color_1`, `color_2` | como en `grado` | Solo la plataforma (d576). |
-| `aplica_a` | ENUM('TODOS','MENORES','ADULTOS','NINGUNO') NOT NULL DEFAULT 'TODOS' | Estructural: solo la plataforma. Selector «A quién aplica» en cada fila de la ficha (d586): Menores, Adultos o Ambos (`TODOS`). |
+| `aplica_a` | ENUM('TODOS','MENORES','ADULTOS','NINGUNO') NOT NULL DEFAULT 'TODOS' | Estructural: solo la plataforma. Selector «A quién aplica» en cada fila de la ficha (d586, d590): Menores, Adultos, Ambos (`TODOS`) o «Nadie (no se usa)» (`NINGUNO`). |
 | `requiere_examen` | BOOLEAN NOT NULL DEFAULT TRUE | Estructural. |
 | `equivalente_adulto_id` | BIGINT NULL | FK a `deporte_grado(id)`. Sin uso hoy (`Grado.java:62`); se copia. |
 | `meses_minimos_menor`, `meses_minimos_adulto` | INT NULL | Los de la federación: valor por defecto de la escuela y «Federación: N» del estado 11. |
@@ -351,7 +352,7 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   - Alta: `AltaEscuelaService` y `GET /api/plataforma/plantilla/disciplinas` leen el molde; `CopiaCatalogo` deja de
     copiar lo de cada deporte y activa cada deporte elegido; sigue copiando tarifas y productos sin disciplina
     (desactivados) y las categorías de competición (d588).
-  - Molde: la ficha lee y guarda `aplica_a` de cada grado (d586) y `edad_adulto`, `permite_competicion` y
+  - Molde: la ficha lee y guarda `aplica_a` de cada grado (d586; los cuatro valores, d590) y `edad_adulto`, `permite_competicion` y
     `requiere_licencia` del deporte (d587, validados: edad entre 1 y 99); se copian a la disciplina al activar.
   - Revisar y aplicar: un grado quitado con productos de examen o recompensa en la escuela no se aplica y lo dice (d585).
   - Todo escritor de `disciplina` y `grado` fija los vínculos (incluido `J/config/InicializadorDatos.java`, que siembra
@@ -386,7 +387,8 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   bloqueado y Revisar y aplicar), con entradas en el grupo Plataforma (`F/panel-nuevo/navegacion/menu-panel.ts:170-195`,
   `condicion: 'plataforma'`, `plataformaGuard`); Escuela › Configuración: la sección «Rayas hacia el examen» pasa a
   «Deportes», un bloque plegable por deporte (`F/panel-nuevo/escuela/configuracion/`). «Nueva escuela» lista el molde.
-  En la ficha del deporte, el selector «A quién aplica» en cada fila de grado (d586) y, en «Datos», edad adulta,
+  En la ficha del deporte, el selector «A quién aplica» en cada fila de grado (d586) con Menores, Adultos,
+  Ambos y «Nadie (no se usa)» (d590) y, en «Datos», edad adulta,
   competición y licencia federativa (d587); en «Revisar y aplicar», el aviso del grado con productos de examen (d585).
   Carga diferida (lazy); skill `impeccable`; maqueta delante en cada revisión.
 - **Ficheros**: `F/app.routes.ts` (rutas hermanas de `/plataformaNuevaEscuela`), componentes nuevos de plataforma,
@@ -445,6 +447,3 @@ Todas resueltas el 10/12/2026:
    las categorías de competición).
 5. Importar a un alumno que ya está en la escuela con otro deporte: resuelta con d589 (se añade la inscripción, con
    aviso).
-
-Pendiente, surgida al bocetar d586: el selector ofrece Menores, Adultos y Ambos, pero el molde de kickboxing lleva
-`NINGUNO` en los intermedios y en los PUM (d579, §4.1). Falta decidir cómo se muestra y edita ese valor en la ficha.
