@@ -46,6 +46,7 @@ import com.taemoi.project.services.ConfiguracionDeportesService;
 import com.taemoi.project.services.EmailService;
 import com.taemoi.project.services.FiltroCumpleTiempo;
 import com.taemoi.project.services.JwtService;
+import com.taemoi.project.services.MesesQueAplican;
 
 import jakarta.servlet.http.Cookie;
 
@@ -193,7 +194,10 @@ class ConfiguracionDeportesIntegrationTest extends MySqlIntegrationTest {
 				lista(deporte(e.codigo, "Nombre nuevo", true, meses(blanco, 1, 1), meses(gradoDeOtraEscuela, 1, 1))),
 				lista(deporte(e.codigo, "Nombre nuevo", true, meses(blanco, 1, 1), meses(blanco, 2, 2))),
 				lista(deporte(e.codigo, "Nombre nuevo", true, meses(blanco, 121, 1))),
-				lista(deporte(e.codigo, "Nombre nuevo", true, meses(blanco, 1, -1))));
+				lista(deporte(e.codigo, "Nombre nuevo", true, meses(blanco, 1, -1))),
+				// d591: NEGRO_1_DAN es solo de adultos.
+				lista(deporte(e.codigo, "Nombre nuevo", true, meses(blanco, 1, 1),
+						meses(grados.get(2).get("id").asLong(), 5, 24))));
 		String antes = huellaEscuela(e.a) + huellaEscuela(e.b) + huellaMolde();
 		for (ArrayNode malo : malos) {
 			JsonNode error = leer(e.dueno, put(RUTA).contentType(MediaType.APPLICATION_JSON).content(malo.toString()), 400);
@@ -204,6 +208,41 @@ class ConfiguracionDeportesIntegrationTest extends MySqlIntegrationTest {
 				.andReturn().getResponse().getStatus());
 		assertEquals(antes, huellaEscuela(e.a) + huellaEscuela(e.b) + huellaMolde());
 		assertEquals(0, eventosDeConfiguracion(e.a));
+	}
+
+	@Test
+	void mesesQueNoAplican_d591_400ConMotivo_yLosHeredadosSeConservan() throws Exception {
+		Escenario e = escenario("d591");
+		JsonNode grados = buscar(leer(e.dueno, get(RUTA), 200), e.codigo).get("grados");
+		long amarillo = grados.get(1).get("id").asLong();
+		long negro = grados.get(2).get("id").asLong();
+		String antes = huellaEscuela(e.a);
+
+		JsonNode menores = leer(e.dueno, put(RUTA).contentType(MediaType.APPLICATION_JSON)
+				.content(lista(deporte(e.codigo, "IT", null, meses(negro, 5, 24))).toString()), 400);
+		assertEquals(MesesQueAplican.MENOR_NO_APLICA, menores.get("mensaje").asText());
+		assertEquals(antes, huellaEscuela(e.a));
+
+		// AMARILLO solo de menores en esta escuela, y heredado con meses de adultos (como el kickboxing de Moiskimdo).
+		jdbc.update("UPDATE grado SET aplica_a = 'MENORES' WHERE id = ?", amarillo);
+		String heredado = huellaEscuela(e.a);
+		String nombre = buscar(leer(e.dueno, get(RUTA), 200), e.codigo).get("nombreVisible").asText();
+		// Tal cual (2/4): vale y no cambia nada.
+		leer(e.dueno, put(RUTA).contentType(MediaType.APPLICATION_JSON)
+				.content(lista(deporte(e.codigo, nombre, null, meses(amarillo, 2, 4))).toString()), 200);
+		assertEquals(heredado, huellaEscuela(e.a));
+		// Cambiar los meses de adultos que no aplican: 400.
+		JsonNode adultos = leer(e.dueno, put(RUTA).contentType(MediaType.APPLICATION_JSON)
+				.content(lista(deporte(e.codigo, nombre, null, meses(amarillo, 2, 5))).toString()), 400);
+		assertEquals(MesesQueAplican.ADULTO_NO_APLICA, adultos.get("mensaje").asText());
+		assertEquals(heredado, huellaEscuela(e.a));
+		// Vaciarlos sí, y los de menores se pueden cambiar.
+		leer(e.dueno, put(RUTA).contentType(MediaType.APPLICATION_JSON)
+				.content(lista(deporte(e.codigo, nombre, null, meses(amarillo, 3, null))).toString()), 200);
+		assertEquals(java.util.Arrays.asList(3, null), jdbc.query(
+				"SELECT meses_minimos_menor, meses_minimos_adulto FROM grado WHERE id = ?",
+				(rs, n) -> java.util.Arrays.asList((Integer) rs.getObject(1), (Integer) rs.getObject(2)), amarillo)
+				.get(0));
 	}
 
 	@Test

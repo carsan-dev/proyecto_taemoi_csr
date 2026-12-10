@@ -28,6 +28,7 @@ import com.taemoi.project.plataforma.deportes.DeportesDTOs.GradoMoldeRequest;
 import com.taemoi.project.repositories.DeporteGradoRepository;
 import com.taemoi.project.repositories.DeporteRepository;
 import com.taemoi.project.services.AuditoriaService;
+import com.taemoi.project.services.MesesQueAplican;
 
 /**
  * El molde de la plataforma (estados 2-5 del boceto; plan §3.3 «Molde», d576, d586, d587, d590): lista, ficha, alta y
@@ -171,6 +172,12 @@ public class CatalogoDeportesService {
 			if (g.id() != null && !vigentes.containsKey(g.id())) {
 				throw new IllegalArgumentException(GRADO_AJENO);
 			}
+			// d591: antes de escribir nada.
+			DeporteGrado guardado = g.id() == null ? null : vigentes.get(g.id());
+			MesesQueAplican.exigir(g.aplicaA(), g.mesesMinimosMenor(), g.mesesMinimosAdulto(),
+					guardado == null ? null : guardado.getAplicaA(),
+					guardado == null ? null : guardado.getMesesMinimosMenor(),
+					guardado == null ? null : guardado.getMesesMinimosAdulto());
 		}
 
 		// Los que no vienen: retirados si alguna escuela los tiene copiados; si no, borrados.

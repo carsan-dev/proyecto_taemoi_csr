@@ -169,7 +169,8 @@ public class CatalogoEnEscuela {
 				.map(g -> new ComparacionGrados.Copia(g.getId(),
 						g.getDeporteGrado() == null ? null : g.getDeporteGrado().getId(), g.getCodigo(), g.getNombre(),
 						g.getOrden(), g.getColor1(), g.getColor2(), g.getAplicaA(), g.getRequiereExamen(),
-						alumnos.getOrDefault(g.getId(), 0L), conProductos.contains(g.getId())))
+						alumnos.getOrDefault(g.getId(), 0L), conProductos.contains(g.getId()), g.getMesesMinimosMenor(),
+						g.getMesesMinimosAdulto()))
 				.toList();
 		return ComparacionGrados.comparar(molde, enLaEscuela);
 	}

@@ -70,8 +70,8 @@ public class ConfiguracionDeportesService {
 
 	/**
 	 * Guarda lo indicado. Todo o nada: si algo no vale (lista vacía, deporte que no imparte o repetido, nombre vacío o de
-	 * más de 100, rayas en un deporte sin grados, grado de otro deporte o repetido, meses fuera de 0..120), 400 sin
-	 * cambiar nada. Las disciplinas y grados que no vienen no cambian. Cada cambio real queda en el registro (solo ids y
+	 * más de 100, rayas en un deporte sin grados, grado de otro deporte o repetido, meses fuera de 0..120, meses que no
+	 * aplican al grado: {@link MesesQueAplican}, d591), 400 sin cambiar nada. Las disciplinas y grados que no vienen no cambian. Cada cambio real queda en el registro (solo ids y
 	 * cuentas). Devuelve la configuración completa.
 	 */
 	@Transactional
@@ -125,6 +125,10 @@ public class ConfiguracionDeportesService {
 					if (fuera(m.mesesMinimosMenor()) || fuera(m.mesesMinimosAdulto())) {
 						throw new IllegalArgumentException(MESES_FUERA);
 					}
+					// d591: el aplica_a es el de la escuela (no cambia aquí); los heredados iguales se aceptan.
+					Grado grado = suyos.get(m.id());
+					MesesQueAplican.exigir(grado.getAplicaA(), m.mesesMinimosMenor(), m.mesesMinimosAdulto(),
+							grado.getAplicaA(), grado.getMesesMinimosMenor(), grado.getMesesMinimosAdulto());
 				}
 			}
 		}

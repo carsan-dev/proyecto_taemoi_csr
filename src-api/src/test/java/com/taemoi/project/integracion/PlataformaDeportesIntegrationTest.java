@@ -43,6 +43,7 @@ import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.EmailService;
 import com.taemoi.project.services.JwtService;
+import com.taemoi.project.services.MesesQueAplican;
 
 import jakarta.servlet.http.Cookie;
 
@@ -185,6 +186,11 @@ class PlataformaDeportesIntegrationTest extends MySqlIntegrationTest {
 						.toString(),
 				ficha("X " + marca, true, 14, false, false, grado(null, "Blanco", "#FFFFFF", "TODOS", 3, 6)).toString()
 						.replace("\"TODOS\"", "\"AMBOS\""),
+				// d591: meses de menores en un grado que no es de menores, o de adultos en uno que no es de adultos.
+				ficha("X " + marca, true, 14, false, false, grado(null, "Negro", "#000000", "ADULTOS", 3, 24)).toString(),
+				ficha("X " + marca, true, 14, false, false, grado(null, "Pum", "#C8102E", "MENORES", 3, 6)).toString(),
+				ficha("X " + marca, true, 14, false, false, grado(null, "Pum", "#C8102E", "NINGUNO", 3, null)).toString(),
+				ficha("X " + marca, true, 14, false, false, grado(null, "Pum", "#C8102E", "NINGUNO", null, 6)).toString(),
 				"{\"nombre\": ");
 		for (String cuerpo : malas) {
 			JsonNode error = leer(put("/api/plataforma/deportes/" + id).contentType(MediaType.APPLICATION_JSON)
@@ -194,6 +200,88 @@ class PlataformaDeportesIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(antes, huellaMolde());
 		assertEquals(404, mvc.perform(get("/api/plataforma/deportes/999999").cookie(superadmin)).andReturn()
 				.getResponse().getStatus());
+	}
+
+	@Test
+	void mesesQueNoAplican_d591_400ConMotivo_alCambiarAplicaATambien_yLosHeredadosSeConservan() throws Exception {
+		long id = crearDeporte("Meses d591");
+		JsonNode molde = leer(get("/api/plataforma/deportes/" + id), 200);
+		String nombre = molde.get("nombre").asText();
+		JsonNode grados = molde.get("grados");
+		long blanco = grados.get(0).get("id").asLong();
+		long negro = grados.get(1).get("id").asLong();
+		long pum = grados.get(2).get("id").asLong();
+		String antes = huellaMolde();
+
+		// Mensajes con su motivo fijo.
+		JsonNode menores = leer(put("/api/plataforma/deportes/" + id).contentType(MediaType.APPLICATION_JSON)
+				.content(ficha(nombre, true, 14, false, false, grado(blanco, "Blanco", "#FFFFFF", "TODOS", 3, 6),
+						grado(negro, "Negro 1º Dan", "#000000", "ADULTOS", 5, 24),
+						grado(pum, "Rojo-negro PUM", "#C8102E", "NINGUNO", null, null)).toString()), 400);
+		assertEquals(MesesQueAplican.MENOR_NO_APLICA, menores.get("mensaje").asText());
+		JsonNode adultos = leer(put("/api/plataforma/deportes/" + id).contentType(MediaType.APPLICATION_JSON)
+				.content(ficha(nombre, true, 14, false, false, grado(blanco, "Blanco", "#FFFFFF", "TODOS", 3, 6),
+						grado(negro, "Negro 1º Dan", "#000000", "ADULTOS", null, 24),
+						grado(pum, "Rojo-negro PUM", "#C8102E", "NINGUNO", null, 1)).toString()), 400);
+		assertEquals(MesesQueAplican.ADULTO_NO_APLICA, adultos.get("mensaje").asText());
+		// Cambiar aplica_a dejando los meses que ya no aplican: 400.
+		leer(put("/api/plataforma/deportes/" + id).contentType(MediaType.APPLICATION_JSON)
+				.content(ficha(nombre, true, 14, false, false, grado(blanco, "Blanco", "#FFFFFF", "ADULTOS", 3, 6),
+						grado(negro, "Negro 1º Dan", "#000000", "ADULTOS", null, 24),
+						grado(pum, "Rojo-negro PUM", "#C8102E", "NINGUNO", null, null)).toString()), 400);
+		assertEquals(antes, huellaMolde());
+		// Con los meses de menores vacíos, sí.
+		leer(put("/api/plataforma/deportes/" + id).contentType(MediaType.APPLICATION_JSON)
+				.content(ficha(nombre, true, 14, false, false, grado(blanco, "Blanco", "#FFFFFF", "ADULTOS", null, 6),
+						grado(negro, "Negro 1º Dan", "#000000", "ADULTOS", null, 24),
+						grado(pum, "Rojo-negro PUM", "#C8102E", "NINGUNO", null, null)).toString()), 200);
+
+		// Heredados (kickboxing de Moiskimdo: NINGUNO con meses de menores desde V23): guardar tal cual vale; cambiarlos, no.
+		jdbc.update("UPDATE deporte_grado SET meses_minimos_menor = 2 WHERE id = ?", pum);
+		JsonNode tal = leer(get("/api/plataforma/deportes/" + id), 200);
+		leer(put("/api/plataforma/deportes/" + id).contentType(MediaType.APPLICATION_JSON)
+				.content(comoPeticion(tal).toString()), 200);
+		assertEquals(2, jdbc.queryForObject("SELECT meses_minimos_menor FROM deporte_grado WHERE id = ?",
+				Integer.class, pum));
+		ObjectNode cambiado = comoPeticion(tal);
+		((ObjectNode) cambiado.get("grados").get(2)).put("mesesMinimosMenor", 3);
+		assertEquals(MesesQueAplican.MENOR_NO_APLICA, leer(put("/api/plataforma/deportes/" + id)
+				.contentType(MediaType.APPLICATION_JSON).content(cambiado.toString()), 400).get("mensaje").asText());
+		assertEquals(2, jdbc.queryForObject("SELECT meses_minimos_menor FROM deporte_grado WHERE id = ?",
+				Integer.class, pum));
+	}
+
+	@Test
+	void sincronizar_aplicaAQueDejaMesesQueNoAplican_d591_noSeAplicaHastaVaciarlos() throws Exception {
+		long deporte = crearDeporte("Sinc d591");
+		long escuela = escuela("sinc-d591");
+		leer(post(rutaEscuela(escuela, deporte)), 201);
+		JsonNode molde = leer(get("/api/plataforma/deportes/" + deporte), 200);
+		JsonNode grados = molde.get("grados");
+		// BLANCO pasa a ser solo de adultos en el molde; la escuela tiene 3 meses de menores en su BLANCO.
+		leer(put("/api/plataforma/deportes/" + deporte).contentType(MediaType.APPLICATION_JSON)
+				.content(ficha(molde.get("nombre").asText(), true, 14, false, false,
+						grado(grados.get(0).get("id").asLong(), "Blanco", "#FFFFFF", "ADULTOS", null, 6),
+						grado(grados.get(1).get("id").asLong(), "Negro 1º Dan", "#000000", "ADULTOS", null, 24),
+						grado(grados.get(2).get("id").asLong(), "Rojo-negro PUM", "#C8102E", "NINGUNO", null, null))
+						.toString()), 200);
+		String escuelaAntes = huellaEscuela(escuela);
+
+		JsonNode cambio = leer(get(rutaEscuela(escuela, deporte) + "/cambios"), 200).get("cambios").get(0);
+		assertEquals("CAMBIADO", cambio.get("tipo").asText());
+		assertFalse(cambio.get("seAplica").asBoolean());
+		assertEquals("MESES_NO_APLICABLES", cambio.get("motivo").asText());
+		JsonNode resultado = leer(post(rutaEscuela(escuela, deporte) + "/cambios"), 200);
+		assertEquals(0, resultado.get("aplicados").size());
+		assertEquals(1, resultado.get("noAplicados").size());
+		assertEquals(escuelaAntes, huellaEscuela(escuela), "ni aplica_a ni meses cambian");
+
+		// Sin meses de menores en la escuela, se aplica.
+		jdbc.update("UPDATE grado SET meses_minimos_menor = NULL WHERE organizacion_id = ? AND codigo = 'BLANCO'",
+				escuela);
+		assertEquals(1, leer(post(rutaEscuela(escuela, deporte) + "/cambios"), 200).get("aplicados").size());
+		assertEquals("ADULTOS", jdbc.queryForObject(
+				"SELECT aplica_a FROM grado WHERE organizacion_id = ? AND codigo = 'BLANCO'", String.class, escuela));
 	}
 
 	// ------------------------------------------------------------------ activar y quitar

@@ -117,6 +117,51 @@ class ComparacionGradosTest {
 	}
 
 	@Test
+	void aplicaACambiado_conMesesDeLaEscuelaQueYaNoAplican_noSeAplica_d591() {
+		Molde soloAdultos = new Molde(1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.ADULTOS, true, false);
+		Copia conMenores = new Copia(10L, 1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.TODOS, true, 0, false,
+				3, 6);
+		CambioGrado cambio = ComparacionGrados.comparar(List.of(soloAdultos), List.of(conMenores)).get(0);
+		assertEquals(TipoCambio.CAMBIADO, cambio.tipo());
+		assertFalse(cambio.seAplica());
+		assertEquals(ComparacionGrados.MESES_NO_APLICABLES, cambio.motivo());
+		assertEquals(new ResumenCambios(0, 0, 0, 0, 1, 0, 0, 1), ComparacionGrados.resumir(List.of(cambio)));
+
+		Molde paraNadie = new Molde(1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.NINGUNO, true, false);
+		Copia conAdultos = new Copia(10L, 1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.TODOS, true, 0, false,
+				null, 6);
+		assertEquals(ComparacionGrados.MESES_NO_APLICABLES,
+				ComparacionGrados.comparar(List.of(paraNadie), List.of(conAdultos)).get(0).motivo());
+		Molde soloMenores = new Molde(1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.MENORES, true, false);
+		assertFalse(ComparacionGrados.comparar(List.of(soloMenores), List.of(conAdultos)).get(0).seAplica());
+	}
+
+	@Test
+	void aplicaACambiado_conMesesQueSiguenAplicando_seAplica() {
+		Molde soloAdultos = new Molde(1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.ADULTOS, true, false);
+		Copia sinMenores = new Copia(10L, 1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.TODOS, true, 0, false,
+				null, 6);
+		CambioGrado cambio = ComparacionGrados.comparar(List.of(soloAdultos), List.of(sinMenores)).get(0);
+		assertTrue(cambio.seAplica());
+		assertNull(cambio.motivo());
+		// A TODOS, cualquier mes vale.
+		Molde todos = new Molde(1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.TODOS, true, false);
+		Copia ninguno = new Copia(10L, 1L, "BLANCO", "BLANCO", 1, "#FFFFFF", null, AplicaGrado.NINGUNO, true, 0, false,
+				2, 3);
+		assertTrue(ComparacionGrados.comparar(List.of(todos), List.of(ninguno)).get(0).seAplica());
+	}
+
+	@Test
+	void sinCambioDeAplicaA_losMesesHeredadosNoBloquean() {
+		// Kickboxing de Moiskimdo: grados NINGUNO con meses de menores desde V23. Un cambio de color se aplica igual.
+		Molde ninguno = new Molde(1L, "BLANCO_AMARILLO", "B-A", 2, "#FFFFFF", null, AplicaGrado.NINGUNO, true, false);
+		Copia heredada = new Copia(10L, 1L, "BLANCO_AMARILLO", "B-A", 2, "#FFFFFE", null, AplicaGrado.NINGUNO, true, 4,
+				false, 2, null);
+		CambioGrado cambio = ComparacionGrados.comparar(List.of(ninguno), List.of(heredada)).get(0);
+		assertTrue(cambio.seAplica());
+	}
+
+	@Test
 	void retiradoSinCopia_niCopiaSinVinculo_noSonCambios() {
 		Molde retirado = new Molde(5L, "X", "X", 4, null, null, AplicaGrado.TODOS, true, true);
 		Copia suelta = new Copia(30L, null, "PROPIO", "Propio", 9, null, null, AplicaGrado.TODOS, true, 3, false);

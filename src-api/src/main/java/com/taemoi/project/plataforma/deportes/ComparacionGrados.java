@@ -13,6 +13,7 @@ import com.taemoi.project.plataforma.deportes.DeportesDTOs.CambioGrado;
 import com.taemoi.project.plataforma.deportes.DeportesDTOs.CampoCambiado;
 import com.taemoi.project.plataforma.deportes.DeportesDTOs.ResumenCambios;
 import com.taemoi.project.plataforma.deportes.DeportesDTOs.TipoCambio;
+import com.taemoi.project.services.MesesQueAplican;
 
 /**
  * «Revisar y aplicar» (d575, d583, d585; plan §3.3): comparación EN VIVO, por {@code deporte_grado_id}, entre los grados
@@ -23,8 +24,9 @@ import com.taemoi.project.plataforma.deportes.DeportesDTOs.TipoCambio;
  * <li><b>Nuevo</b>: grado del molde no retirado sin copia en la escuela. Se aplica, salvo que la escuela ya tenga en el
  * sistema un grado (sin vínculo) con ese código ({@value #CODIGO_OCUPADO}).</li>
  * <li><b>Cambiado</b>: copia de un grado no retirado con nombre, orden, colores, {@code aplica_a} o
- * {@code requiere_examen} distintos (en Java, {@code equals}: bytes, no intercalación). Siempre se aplica y nunca toca
- * meses, bloque del temario ni productos.</li>
+ * {@code requiere_examen} distintos (en Java, {@code equals}: bytes, no intercalación). Nunca toca meses, bloque del
+ * temario ni productos. Se aplica, salvo que el {@code aplica_a} nuevo deje en la escuela meses que ya no aplican
+ * ({@value #MESES_NO_APLICABLES}, d591: la escuela los vacía antes en su configuración).</li>
  * <li><b>Quitado</b>: copia de un grado retirado del molde. Con alumnos en ese grado (activos o no) no se aplica
  * ({@value #CON_ALUMNOS}, d583); sin alumnos pero con productos enlazados en la escuela, tampoco
  * ({@value #CON_PRODUCTOS}, d585).</li>
@@ -36,6 +38,7 @@ public final class ComparacionGrados {
 	public static final String CON_ALUMNOS = "CON_ALUMNOS";
 	public static final String CON_PRODUCTOS = "CON_PRODUCTOS";
 	public static final String CODIGO_OCUPADO = "CODIGO_OCUPADO";
+	public static final String MESES_NO_APLICABLES = "MESES_NO_APLICABLES";
 
 	/** Un grado del molde (retirados incluidos). */
 	public record Molde(Long id, String codigo, String nombre, Integer orden, String color1, String color2,
@@ -45,10 +48,19 @@ public final class ComparacionGrados {
 	/**
 	 * Un grado de la escuela en el sistema de la disciplina. {@code moldeId}: su {@code deporte_grado_id} (null sin
 	 * vínculo). {@code alumnos}: inscripciones con ese grado, activas o no. {@code conProductos}: algún producto lo
-	 * enlaza (el grado lo apunta como examen o recompensa, o el producto apunta al grado).
+	 * enlaza (el grado lo apunta como examen o recompensa, o el producto apunta al grado). {@code mesesMenor} y
+	 * {@code mesesAdulto}: los meses mínimos de la escuela en ese grado.
 	 */
 	public record Copia(Long id, Long moldeId, String codigo, String nombre, Integer orden, String color1, String color2,
-			AplicaGrado aplicaA, Boolean requiereExamen, long alumnos, boolean conProductos) {
+			AplicaGrado aplicaA, Boolean requiereExamen, long alumnos, boolean conProductos, Integer mesesMenor,
+			Integer mesesAdulto) {
+
+		/** Sin meses. */
+		public Copia(Long id, Long moldeId, String codigo, String nombre, Integer orden, String color1, String color2,
+				AplicaGrado aplicaA, Boolean requiereExamen, long alumnos, boolean conProductos) {
+			this(id, moldeId, codigo, nombre, orden, color1, color2, aplicaA, requiereExamen, alumnos, conProductos,
+					null, null);
+		}
 	}
 
 	private ComparacionGrados() {
@@ -87,8 +99,12 @@ public final class ComparacionGrados {
 				comparar(campos, "aplicaA", copia.aplicaA(), m.aplicaA());
 				comparar(campos, "requiereExamen", copia.requiereExamen(), m.requiereExamen());
 				if (!campos.isEmpty()) {
+					// d591: el aplica_a nuevo dejaría en la escuela meses que ya no aplican; los meses no se tocan aquí.
+					boolean mesesNoAplicables = !Objects.equals(copia.aplicaA(), m.aplicaA())
+							&& !MesesQueAplican.aplican(m.aplicaA(), copia.mesesMenor(), copia.mesesAdulto());
 					cambios.add(new CambioGrado(TipoCambio.CAMBIADO, m.id(), copia.id(), m.codigo(), m.nombre(), null,
-							List.copyOf(campos), 0, false, true, null));
+							List.copyOf(campos), 0, false, !mesesNoAplicables,
+							mesesNoAplicables ? MESES_NO_APLICABLES : null));
 				}
 			}
 			anterior = m.nombre();
