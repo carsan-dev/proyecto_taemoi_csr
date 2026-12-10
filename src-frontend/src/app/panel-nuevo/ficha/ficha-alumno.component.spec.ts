@@ -819,6 +819,38 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
     });
   });
 
+  describe('tarifa Padres e hijos (catálogo común, pendiente b)', () => {
+    itSinReloj('manda el rol antes que la tarifa y para al primer error, sin avisar de éxito', async () => {
+      const m = await montar(FichaAlumnoComponent);
+      m.escrituras.length = 0;
+      m.swal.length = 0;
+      m.retener = (req) => req.request.url.endsWith('/rol-familiar');
+      m.comp.onRolFamiliarModelChange('TAEKWONDO', 'PADRE');
+      m.comp.onTipoTarifaModelChange('TAEKWONDO', 'PADRES_HIJOS');
+      m.comp.applyTarifaChanges('TAEKWONDO');
+      await m.asentar();
+      expect(m.retenidas.length).toBe(1);
+      m.retenidas[0].flush('El rol no vale.', { status: 400, statusText: 'Bad Request' });
+      m.retener = null;
+      await m.asentar();
+      expect(m.escrituras.filter((e) => e.url.includes('/tipo-tarifa')).length).toBe(0);
+      expect(m.swal.some((o: any) => JSON.stringify(o).includes('Tarifa actualizada'))).toBeFalse();
+      expect(m.swal.some((o: any) => JSON.stringify(o).includes('El rol no vale.'))).toBeTrue();
+    });
+
+    itSinReloj('con el rol guardado sigue con la tarifa', async () => {
+      const m = await montar(FichaAlumnoComponent);
+      m.escrituras.length = 0;
+      m.comp.onRolFamiliarModelChange('TAEKWONDO', 'PADRE');
+      m.comp.onTipoTarifaModelChange('TAEKWONDO', 'PADRES_HIJOS');
+      m.comp.applyTarifaChanges('TAEKWONDO');
+      await m.asentar();
+      const urls = m.escrituras.map((e) => e.url);
+      expect(urls.indexOf('/alumnos/7/deportes/TAEKWONDO/rol-familiar')).toBe(0);
+      expect(urls.indexOf('/alumnos/7/deportes/TAEKWONDO/tipo-tarifa')).toBeGreaterThan(0);
+    });
+  });
+
   describe('barra', () => {
     itSinReloj('«Alumnos» lleva al listado; «1 de N» con anterior y siguiente; «Incluir inactivos» pide los ids con inactivos', async () => {
       const m = await montar(FichaAlumnoComponent);

@@ -1,6 +1,6 @@
 import { Directive, ElementRef, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
 import { Location } from '@angular/common';
-import { Observable, ReplaySubject, Subscription, concat, forkJoin, of } from 'rxjs';
+import { Observable, ReplaySubject, Subscription, concat, forkJoin, of, throwError } from 'rxjs';
 import { finalize, catchError, map, share, tap } from 'rxjs/operators';
 import {
   FormBuilder,
@@ -4020,7 +4020,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Apply pending tarifa changes for a specific deporte
    * Updates are made SEQUENTIALLY to avoid race conditions where one update
-   * overwrites another's changes on the same entity
+   * overwrites another's changes on the same entity.
+   *
+   * The family role and group go first: the API checks the role when the tarifa is PADRES_HIJOS, so sending the tarifa
+   * before the role would fail. The chain stops at the first error (and does not report success); the pending changes
+   * stay so they can be applied again, and the sport is reloaded to show what did get saved.
    */
   applyTarifaChanges(deporte: string): void {
     const alumnoId = this.alumnoId;
@@ -4029,68 +4033,38 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     const pending = this.pendingTarifaChanges.get(deporte)!;
-    const updates: any[] = [];
-
-    // Build array of sequential updates
-    if (pending.tipoTarifa !== undefined && pending.tipoTarifa !== '') {
-      updates.push(
-        this.alumnoService
-          .actualizarTipoTarifaDeporte(alumnoId, deporte, pending.tipoTarifa)
-          .pipe(
-            tap(() => console.log('tipoTarifa updated successfully')),
-            catchError((error) => {
-              this.handleUpdateError('tipo de tarifa', error);
-              return of(null);
-            })
-          )
-      );
-    }
-
-    if (pending.cuantiaTarifa !== undefined) {
-      updates.push(
-        this.alumnoService
-          .actualizarCuantiaTarifaDeporte(alumnoId, deporte, pending.cuantiaTarifa)
-          .pipe(
-            tap(() => console.log('cuantiaTarifa updated successfully')),
-            catchError((error) => {
-              this.handleUpdateError('cuantía de tarifa', error);
-              return of(null);
-            })
-          )
-      );
-    }
+    const paso = (campo: string, peticion: Observable<unknown>): Observable<unknown> =>
+      peticion.pipe(catchError((error) => throwError(() => ({ campo, error }))));
+    const updates: Observable<unknown>[] = [];
 
     if (pending.rolFamiliar !== undefined) {
-      updates.push(
-        this.alumnoService
-          .actualizarRolFamiliarDeporte(alumnoId, deporte, pending.rolFamiliar)
-          .pipe(
-            catchError((error) => {
-              this.handleUpdateError('rol familiar', error);
-              return of(null);
-            })
-          )
-      );
+      updates.push(paso('rol familiar', this.alumnoService.actualizarRolFamiliarDeporte(alumnoId, deporte, pending.rolFamiliar)));
     }
 
     if (pending.grupoFamiliar !== undefined) {
-      updates.push(
-        this.alumnoService
-          .actualizarGrupoFamiliarDeporte(alumnoId, deporte, pending.grupoFamiliar)
-          .pipe(
-            catchError((error) => {
-              this.handleUpdateError('grupo familiar', error);
-              return of(null);
-            })
-          )
-      );
+      updates.push(paso('grupo familiar', this.alumnoService.actualizarGrupoFamiliarDeporte(alumnoId, deporte, pending.grupoFamiliar)));
     }
 
-    // Execute updates sequentially using concat
+    if (pending.tipoTarifa !== undefined && pending.tipoTarifa !== '') {
+      updates.push(paso('tipo de tarifa', this.alumnoService.actualizarTipoTarifaDeporte(alumnoId, deporte, pending.tipoTarifa)));
+    }
+
+    if (pending.cuantiaTarifa !== undefined) {
+      updates.push(paso('cuantía de tarifa', this.alumnoService.actualizarCuantiaTarifaDeporte(alumnoId, deporte, pending.cuantiaTarifa)));
+    }
+
+    // Execute updates sequentially using concat; the first error stops the rest.
     if (updates.length > 0) {
-      concat(...updates).pipe(
-        finalize(() => this.onAllTarifaUpdatesComplete(deporte))
-      ).subscribe();
+      concat(...updates).subscribe({
+        complete: () => this.onAllTarifaUpdatesComplete(deporte),
+        error: (fallo: { campo: string; error: unknown }) => {
+          this.handleUpdateError(fallo.campo, fallo.error);
+          const id = this.alumnoId;
+          if (id) {
+            this.cargarDeportesDelAlumno(id, true);
+          }
+        },
+      });
     }
   }
 
