@@ -186,12 +186,23 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	List<AlumnoDeporte> findByDeporte(@Param("deporte") String deporte);
 
 	/**
-	 * Fase 4, importador de alumnos: los números de licencia de una disciplina en la escuela activa (filtrada por
-	 * {@code @TenantId}), activas o no. Una fila de la hoja con uno de ellos ya está cargada.
+	 * Fase 4, importador de alumnos (PR-D del catálogo de deportes): las inscripciones de la escuela activa (filtrada por
+	 * {@code @TenantId}), activas o no, con su alumno, el código de su disciplina y su número de licencia (o
+	 * {@code null}). Una persona que ya tiene esa disciplina, o una fila con un número que ya es una licencia de la
+	 * disciplina, ya está cargada.
 	 */
-	@Query("SELECT DISTINCT ad.numeroLicencia FROM AlumnoDeporte ad "
-			+ "WHERE ad.disciplina.codigo = :disciplina AND ad.numeroLicencia IS NOT NULL")
-	List<Integer> numerosLicenciaDeDisciplina(@Param("disciplina") String disciplina);
+	@Query("SELECT ad.alumno.id AS alumnoId, ad.disciplina.codigo AS disciplina, ad.numeroLicencia AS numeroLicencia "
+			+ "FROM AlumnoDeporte ad")
+	List<InscripcionParaImportar> inscripcionesParaImportar();
+
+	/** Proyección de {@link #inscripcionesParaImportar()}. */
+	interface InscripcionParaImportar {
+		Long getAlumnoId();
+
+		String getDisciplina();
+
+		Integer getNumeroLicencia();
+	}
 
 	@Query("SELECT COUNT(ad) > 0 FROM AlumnoDeporte ad " +
 	       "WHERE ad.alumno.id = :alumnoId AND ad.disciplina.codigo = :deporte AND ad.activo = true")

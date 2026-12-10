@@ -29,6 +29,15 @@ public final class HojaDePrueba {
 			"sede", "grupo", "email_familia", "telefono", "telefono2", "direccion", "localidad", "codigo_postal",
 			"tutor_nombre", "tutor_parentesco", "tutor_dni", "tarifa", "autorizacion_imagen", "observaciones", "revisar");
 
+	/** Las mismas con la columna {@code disciplina} (opcional, PR-D del catálogo de deportes), antes de {@code revisar}. */
+	public static final List<String> CON_DISCIPLINA;
+
+	static {
+		List<String> conDisciplina = new ArrayList<>(CABECERAS);
+		conDisciplina.add(conDisciplina.indexOf("revisar"), "disciplina");
+		CON_DISCIPLINA = List.copyOf(conDisciplina);
+	}
+
 	private final List<String> cabeceras;
 	private final List<Map<String, Object>> filas = new ArrayList<>();
 	private String nombreHoja = "Alumnos";

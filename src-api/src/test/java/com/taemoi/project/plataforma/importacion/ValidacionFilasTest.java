@@ -14,6 +14,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.taemoi.project.entities.AplicaGrado;
 import com.taemoi.project.entities.ParentescoTutor;
 
 /** Importador de alumnos (fase 4): reglas por fila contra una escuela inventada, sin base de datos. */
@@ -23,28 +24,67 @@ class ValidacionFilasTest {
 	private static final LocalDate MENOR = LocalDate.of(2014, 5, 6);
 	private static final LocalDate ADULTO = LocalDate.of(1990, 5, 6);
 
-	private static final ContextoEscuela ESCUELA = new ContextoEscuela("TAEKWONDO",
-			List.of(new ContextoEscuela.SedeRef(10L, "Mollina"), new ContextoEscuela.SedeRef(11L, "Estepa")),
-			List.of(new ContextoEscuela.GrupoRef(100L, "Infantil L-X 17:00", 10L),
-					new ContextoEscuela.GrupoRef(101L, "Adultos", 11L),
-					new ContextoEscuela.GrupoRef(102L, "Doble", 11L), new ContextoEscuela.GrupoRef(103L, "doble", 11L)),
-			List.of(new ContextoEscuela.TarifaRef("INFANTIL", "Infantil", "TAEKWONDO", true, false),
-					new ContextoEscuela.TarifaRef("ADULTO", "Adulto general", null, true, false),
-					new ContextoEscuela.TarifaRef("PILATES", "Pilates", "PILATES", true, false),
-					new ContextoEscuela.TarifaRef("APAGADA", "Tarifa apagada", "TAEKWONDO", false, false),
-					new ContextoEscuela.TarifaRef("PADRES_HIJOS", "Padres e hijos", null, true, true),
-					new ContextoEscuela.TarifaRef("HERMANOS", "Hermanos", "TAEKWONDO", true, true),
-					new ContextoEscuela.TarifaRef("SIN_PRECIO", "Tarifa sin precio", "TAEKWONDO", true, false, false),
-					new ContextoEscuela.TarifaRef("APAGADA_SIN_PRECIO", "Apagada sin precio", "TAEKWONDO", false, false,
-							false)),
-			codigo -> !codigo.equals("NEGRO_5_DAN"), Set.of("12345678Z"), Set.of(900),
-			email -> email.contains("@") && !email.startsWith("@"));
+	/** Alumnos que ya están en la escuela: 500 con DNI y taekwondo; 501 sin DNI, con taekwondo; 502 de baja. */
+	private static final List<ContextoEscuela.AlumnoRef> ALUMNOS = List.of(
+			new ContextoEscuela.AlumnoRef(500L, "12345678Z", "Eva", "Existente Uno", LocalDate.of(2000, 1, 1), true,
+					Set.of("TAEKWONDO")),
+			new ContextoEscuela.AlumnoRef(501L, null, "Berta", "Existente Dos", MENOR, true, Set.of("TAEKWONDO")),
+			new ContextoEscuela.AlumnoRef(502L, "22222222J", "Carla", "De Baja", LocalDate.of(1995, 1, 1), false,
+					Set.of("TAEKWONDO")));
+
+	private static final List<ContextoEscuela.DisciplinaRef> DISCIPLINAS = List.of(
+			new ContextoEscuela.DisciplinaRef("TAEKWONDO", "Taekwondo", true, 14),
+			new ContextoEscuela.DisciplinaRef("KICKBOXING", "Kickboxing", true, 15),
+			new ContextoEscuela.DisciplinaRef("PILATES", "Pilates", false, 14),
+			new ContextoEscuela.DisciplinaRef("GIMNASIA_ACROBATICA", "Gimnasia acrobática", true, 14));
+
+	private static final ContextoEscuela ESCUELA = escuela("TAEKWONDO");
+
+	/** La escuela inventada, con {@code porDefecto} como disciplina de las filas sin ella (o ninguna). */
+	private static ContextoEscuela escuela(String porDefecto) {
+		return new ContextoEscuela(porDefecto, DISCIPLINAS,
+				List.of(new ContextoEscuela.SedeRef(10L, "Mollina"), new ContextoEscuela.SedeRef(11L, "Estepa")),
+				List.of(new ContextoEscuela.GrupoRef(100L, "Infantil L-X 17:00", 10L, "TAEKWONDO"),
+						new ContextoEscuela.GrupoRef(101L, "Adultos", 11L, "TAEKWONDO"),
+						new ContextoEscuela.GrupoRef(102L, "Doble", 11L, "TAEKWONDO"),
+						new ContextoEscuela.GrupoRef(103L, "doble", 11L, "TAEKWONDO"),
+						new ContextoEscuela.GrupoRef(104L, "Kick Mollina", 10L, "KICKBOXING"),
+						new ContextoEscuela.GrupoRef(105L, "Mixto", 10L, "TAEKWONDO"),
+						new ContextoEscuela.GrupoRef(106L, "Mixto", 10L, "KICKBOXING")),
+				List.of(new ContextoEscuela.TarifaRef("INFANTIL", "Infantil", "TAEKWONDO", true, false),
+						new ContextoEscuela.TarifaRef("ADULTO", "Adulto general", null, true, false),
+						new ContextoEscuela.TarifaRef("PILATES", "Pilates", "PILATES", true, false),
+						new ContextoEscuela.TarifaRef("APAGADA", "Tarifa apagada", "TAEKWONDO", false, false),
+						new ContextoEscuela.TarifaRef("PADRES_HIJOS", "Padres e hijos", null, true, true),
+						new ContextoEscuela.TarifaRef("HERMANOS", "Hermanos", "TAEKWONDO", true, true),
+						new ContextoEscuela.TarifaRef("SIN_PRECIO", "Tarifa sin precio", "TAEKWONDO", true, false, false),
+						new ContextoEscuela.TarifaRef("APAGADA_SIN_PRECIO", "Apagada sin precio", "TAEKWONDO", false,
+								false, false)),
+				ValidacionFilasTest::grado, ALUMNOS,
+				Map.of(new ContextoEscuela.Licencia("TAEKWONDO", 900), 500L,
+						new ContextoEscuela.Licencia("KICKBOXING", 901), 501L),
+				email -> email.contains("@") && !email.startsWith("@"));
+	}
+
+	/** Taekwondo: todos menos NEGRO_5_DAN; kickboxing: los PUM existen pero no se usan (NINGUNO); pilates: sin grados. */
+	private static AplicaGrado grado(String disciplina, String codigo) {
+		return switch (disciplina) {
+		case "TAEKWONDO" -> codigo.equals("NEGRO_5_DAN") ? null : AplicaGrado.TODOS;
+		case "KICKBOXING" -> ConversionGrados.esPum(codigo) ? AplicaGrado.NINGUNO : AplicaGrado.TODOS;
+		case "GIMNASIA_ACROBATICA" -> AplicaGrado.TODOS;
+		default -> null;
+		};
+	}
 
 	private static FilaValidada una(Map<String, Object> valores) {
 		return validar(List.of(valores)).get(0);
 	}
 
 	private static List<FilaValidada> validar(List<Map<String, Object>> filas) {
+		return validar(ESCUELA, filas);
+	}
+
+	private static List<FilaValidada> validar(ContextoEscuela escuela, List<Map<String, Object>> filas) {
 		List<FilaHoja> hoja = new java.util.ArrayList<>();
 		for (int i = 0; i < filas.size(); i++) {
 			Map<String, Valor> valores = new HashMap<>();
@@ -52,7 +92,7 @@ class ValidacionFilasTest {
 					: valor instanceof Valor v ? v : Valor.deTexto(String.valueOf(valor))));
 			hoja.add(new FilaHoja(i + 2, valores));
 		}
-		return new ValidacionFilas(ESCUELA, HOY).validar(hoja);
+		return new ValidacionFilas(escuela, HOY).validar(hoja);
 	}
 
 	private static Map<String, Object> fila(Object... extra) {
@@ -90,12 +130,16 @@ class ValidacionFilasTest {
 		assertEquals(ParentescoTutor.MADRE, d.tutorParentesco());
 		assertEquals(DatosAlumno.UsoImagen.SI, d.usoImagen());
 		assertTrue(d.menor());
+		assertEquals("TAEKWONDO", d.disciplina());
+		assertEquals("TAEKWONDO", f.disciplina());
+		assertNull(f.alumnoExistente());
 	}
 
+	/** d582: el número de federación es opcional (la columna no): sin él, sin licencia y sin número inventado. */
 	@Test
 	void obligatorios_errores() {
 		FilaValidada f = una(HojaDePrueba.valores("observaciones", "algo"));
-		assertEquals(List.of("numero_federacion: Falta el número de federación.", "nombre: Falta el nombre.",
+		assertEquals(List.of("nombre: Falta el nombre.",
 				"apellidos: Faltan los apellidos.", "fecha_nacimiento: Falta la fecha de nacimiento.",
 				"sede: Falta la sede.", "telefono: Falta el teléfono."), motivos(f.errores()));
 		assertNull(f.datos());
@@ -203,11 +247,81 @@ class ValidacionFilasTest {
 				motivos(una(fila("grado", "4 DAN")).errores()));
 		assertEquals(List.of("grado: El grado «5 DAN» no existe en esta disciplina."),
 				motivos(una(fila("grado", "5 DAN", "fecha_nacimiento", ADULTO)).errores()));
-		// 18 años cumplidos hoy: adulto.
-		assertEquals("NEGRO_2_DAN", una(fila("grado", "2 DAN", "fecha_nacimiento", HOY.minusYears(18), "dni_nie",
-				"12345679S")).datos().grado());
-		assertEquals("ROJO_NEGRO_2_PUM",
-				una(fila("grado", "2 DAN", "fecha_nacimiento", HOY.minusYears(18).plusDays(1))).datos().grado());
+		// d584: la edad adulta de la disciplina (taekwondo, 14) por año natural; los 18 ya no cuentan para el grado.
+		assertEquals("NEGRO_2_DAN", una(fila("grado", "2 DAN", "fecha_nacimiento", LocalDate.of(2012, 12, 31)))
+				.datos().grado());
+		assertEquals("NEGRO_2_DAN", una(fila("grado", "2 DAN", "fecha_nacimiento", HOY.minusYears(18).plusDays(1)))
+				.datos().grado());
+		assertEquals("ROJO_NEGRO_2_PUM", una(fila("grado", "2 DAN", "fecha_nacimiento", LocalDate.of(2013, 1, 1)))
+				.datos().grado());
+	}
+
+	/** d584 y V31_20: un alumno de 14 con 1 DAN es adulto en taekwondo (14) y menor en kickboxing (15), sin PUM. */
+	@Test
+	void danDeUnAlumnoDe14_taekwondoDan_kickboxingSinPum() {
+		LocalDate catorce = LocalDate.of(2012, 3, 3);
+		FilaValidada taekwondo = una(fila("grado", "1 DAN", "fecha_nacimiento", catorce));
+		assertEquals("NEGRO_1_DAN", taekwondo.datos().grado());
+		assertEquals(List.of(), motivos(taekwondo.avisos()));
+		FilaValidada kickboxing = una(fila("grado", "1 DAN", "fecha_nacimiento", catorce, "disciplina", "kickboxing",
+				"grupo", "", "tarifa", ""));
+		assertEquals(List.of("grado: Menor con 1 DAN: en esta disciplina no hay PUM; revisa el grado o la fecha de "
+				+ "nacimiento."), motivos(kickboxing.errores()));
+		assertTrue(motivos(kickboxing.avisos()).stream().noneMatch(m -> m.startsWith("grado:")));
+		assertEquals(List.of("grado: En esta disciplina no hay PUM."), motivos(una(fila("grado", "2 PUM",
+				"disciplina", "KICKBOXING", "grupo", "", "tarifa", "")).errores()));
+		// Con 15 en kickboxing ya es adulto: DAN.
+		assertEquals("NEGRO_1_DAN", una(fila("grado", "1 DAN", "fecha_nacimiento", LocalDate.of(2011, 3, 3),
+				"disciplina", "KICKBOXING", "grupo", "", "tarifa", "")).datos().grado());
+	}
+
+	@Test
+	void disciplinaSinGrados_celdaVaciaONada() {
+		FilaValidada vacia = una(fila("disciplina", "Pilates", "grado", "", "grupo", "", "tarifa", "PILATES"));
+		assertEquals(List.of(), motivos(vacia.errores()));
+		assertNull(vacia.datos().grado());
+		assertTrue(motivos(vacia.avisos()).stream().noneMatch(m -> m.startsWith("grado:")), motivos(vacia.avisos())
+				.toString());
+		assertEquals("PILATES", vacia.datos().tarifa());
+		assertEquals(List.of("grado: Esta disciplina no tiene grados: deja la celda vacía."),
+				motivos(una(fila("disciplina", "PILATES", "grado", "AMARILLO", "grupo", "", "tarifa", "")).errores()));
+	}
+
+	@Test
+	void disciplina_porCodigoONombre_sinMayusculasNiTildes() {
+		assertEquals("KICKBOXING", una(fila("disciplina", " kickboxing ", "grupo", "", "tarifa", "")).disciplina());
+		assertEquals("GIMNASIA_ACROBATICA", una(fila("disciplina", "GIMNASIA ACROBATICA", "grupo", "", "tarifa", ""))
+				.disciplina());
+		assertEquals("GIMNASIA_ACROBATICA", una(fila("disciplina", "gimnasia_acrobática", "grupo", "", "tarifa", ""))
+				.disciplina());
+		FilaValidada ajena = una(fila("disciplina", "Ajedrez"));
+		assertEquals(List.of("disciplina: «Ajedrez» no es una disciplina activa de esta escuela."),
+				motivos(ajena.errores()));
+		assertNull(ajena.disciplina());
+		// Vacía: la de por defecto.
+		assertEquals("TAEKWONDO", una(fila("disciplina", "")).disciplina());
+	}
+
+	@Test
+	void sinDisciplinaPorDefecto_yVariasActivas_errorDeLaFila() {
+		List<FilaValidada> filas = validar(escuela(null), List.of(fila(), fila("numero_federacion", "2",
+				"disciplina", "Taekwondo")));
+		assertEquals(List.of("disciplina: La escuela tiene varias disciplinas: escribe cuál en la columna disciplina."),
+				motivos(filas.get(0).errores()));
+		assertTrue(filas.get(1).lista(), motivos(filas.get(1).errores()).toString());
+	}
+
+	@Test
+	void grupoYTarifa_deLaDisciplinaDeSuFila() {
+		assertEquals(List.of("grupo: El grupo «Kick Mollina» de Mollina es de otra disciplina."),
+				motivos(una(fila("grupo", "Kick Mollina")).errores()));
+		assertEquals(104L, una(fila("disciplina", "KICKBOXING", "grupo", "kick mollina", "tarifa", "ADULTO")).datos()
+				.grupoId());
+		// Mismo nombre en la sede para dos disciplinas: el de la disciplina de la fila.
+		assertEquals(105L, una(fila("grupo", "Mixto")).datos().grupoId());
+		assertEquals(106L, una(fila("disciplina", "KICKBOXING", "grupo", "Mixto", "tarifa", "")).datos().grupoId());
+		assertEquals(List.of("tarifa: La tarifa «INFANTIL» es de otra disciplina."),
+				motivos(una(fila("disciplina", "KICKBOXING", "grupo", "", "tarifa", "INFANTIL")).errores()));
 	}
 
 	@Test
@@ -244,18 +358,26 @@ class ValidacionFilasTest {
 	}
 
 	@Test
-	void repetidasEnElFicheroYDniDeOtroAlumno() {
-		List<FilaValidada> filas = validar(List.of(fila("numero_federacion", "5", "dni_nie", "11111111H"),
-				fila("numero_federacion", "6", "dni_nie", "11111111-h"), fila("numero_federacion", "5"),
-				fila("numero_federacion", "7", "dni_nie", "12345678Z")));
+	void repetidasEnElFichero_numeroPorDisciplina_yPersonaDosVecesEnLaMisma() {
+		List<FilaValidada> filas = validar(List.of(
+				fila("numero_federacion", "5", "dni_nie", "11111111H"),
+				fila("numero_federacion", "6", "nombre", "Otra", "dni_nie", "33333333P"),
+				fila("numero_federacion", "5", "nombre", "Tercera", "dni_nie", "44444444A"),
+				// La misma persona (mismo DNI escrito de otra forma) y la misma disciplina.
+				fila("numero_federacion", "7", "dni_nie", "11111111-h"),
+				// El mismo número en otra disciplina no choca.
+				fila("numero_federacion", "5", "nombre", "Cuarta", "dni_nie", "55555555K", "disciplina", "KICKBOXING",
+						"grupo", "", "tarifa", "")));
 		assertEquals(List.of("numero_federacion: El número de federación está repetido en la fila 4.",
-				"dni_nie: El DNI/NIE está repetido en la fila 3."), motivos(filas.get(0).errores()));
-		assertEquals(List.of("dni_nie: El DNI/NIE está repetido en la fila 2."), motivos(filas.get(1).errores()));
+				"disciplina: Esta persona está dos veces en esta disciplina: fila 5."), motivos(filas.get(0).errores()));
+		assertEquals(List.of(), motivos(filas.get(1).errores()));
 		assertEquals(List.of("numero_federacion: El número de federación está repetido en la fila 2."),
 				motivos(filas.get(2).errores()));
-		assertEquals(List.of("dni_nie: Ya hay otro alumno de la escuela con este DNI/NIE."),
+		assertEquals(List.of("disciplina: Esta persona está dos veces en esta disciplina: fila 2."),
 				motivos(filas.get(3).errores()));
+		assertEquals(List.of(), motivos(filas.get(4).errores()));
 		assertEquals(5, filas.get(0).errores().get(0).numeroFederacion());
+		assertEquals("TAEKWONDO", filas.get(0).errores().get(0).disciplina());
 		assertEquals(4, filas.get(2).errores().get(0).fila());
 	}
 
@@ -266,9 +388,147 @@ class ValidacionFilasTest {
 		assertFalse(f.lista());
 		assertEquals(List.of(), f.errores());
 		assertEquals(List.of(), f.avisos());
+		assertEquals("TAEKWONDO", f.disciplina());
 		// Ya cargada no cuenta como repetida.
 		List<FilaValidada> dos = validar(List.of(fila("numero_federacion", "900"), fila("numero_federacion", "900")));
 		assertTrue(dos.get(0).yaCargada() && dos.get(1).yaCargada());
+		// El mismo número en otra disciplina no está cargado.
+		assertFalse(una(fila("numero_federacion", "900", "disciplina", "KICKBOXING", "grupo", "", "tarifa", ""))
+				.yaCargada());
+	}
+
+	// ------------------------------------------------------------------ personas con varias filas
+
+	/** Una persona con taekwondo y kickboxing: la 2.ª fila, con los datos personales vacíos, los toma de la 1.ª. */
+	@Test
+	void unaPersonaEnDosDisciplinas_laSegundaFilaHeredaLosDatos() {
+		List<FilaValidada> filas = validar(List.of(
+				fila("numero_federacion", "11", "dni_nie", "11111111H"),
+				HojaDePrueba.valores("numero_federacion", "12", "dni_nie", "11111111H", "disciplina", "Kickboxing",
+						"grado", "VERDE", "grupo", "Kick Mollina")));
+		assertEquals(List.of(), motivos(filas.get(1).errores()));
+		assertTrue(filas.get(0).lista() && filas.get(1).lista());
+		assertEquals(filas.get(0).persona(), filas.get(1).persona());
+		DatosAlumno segunda = filas.get(1).datos();
+		assertEquals("Ana", segunda.nombre());
+		assertEquals("Ficticia Uno", segunda.apellidos());
+		assertEquals(MENOR, segunda.fechaNacimiento());
+		assertEquals(10L, segunda.sedeId());
+		assertEquals("600000001", segunda.telefono());
+		assertEquals("KICKBOXING", segunda.disciplina());
+		assertEquals(12, segunda.numeroLicencia());
+		assertEquals("VERDE", segunda.grado());
+		assertEquals(104L, segunda.grupoId());
+		assertNull(segunda.tarifa());
+		// Sin DNI: la persona es nombre + apellidos + fecha de nacimiento (sin mayúsculas, tildes ni espacios de más).
+		List<FilaValidada> porNombre = validar(List.of(fila("numero_federacion", "21", "nombre", "José Luis"),
+				HojaDePrueba.valores("numero_federacion", "22", "nombre", "jose  luis", "apellidos", "FICTICIA UNO",
+						"fecha_nacimiento", MENOR, "disciplina", "KICKBOXING")));
+		assertEquals(List.of(), motivos(porNombre.get(1).errores()));
+		assertEquals(porNombre.get(0).persona(), porNombre.get(1).persona());
+		assertEquals("José Luis", porNombre.get(1).datos().nombre());
+	}
+
+	@Test
+	void unaPersona_datosPersonalesDistintos_errorQueCitaLaPrimeraFila() {
+		List<FilaValidada> filas = validar(List.of(
+				fila("numero_federacion", "11", "dni_nie", "11111111H"),
+				HojaDePrueba.valores("numero_federacion", "12", "dni_nie", "11111111H", "disciplina", "KICKBOXING",
+						"telefono", "611111111", "sede", "Estepa", "nombre", "ANA")));
+		// El nombre con otras mayúsculas coincide; el teléfono y la sede, no.
+		assertEquals(List.of("sede: No coincide con la fila 2 (la misma persona): déjalo vacío o escribe lo mismo.",
+				"telefono: No coincide con la fila 2 (la misma persona): déjalo vacío o escribe lo mismo."),
+				motivos(filas.get(1).errores()));
+		assertTrue(filas.get(0).lista());
+		assertFalse(filas.get(1).lista());
+		// La primera sin DNI y la segunda con él: no coinciden.
+		List<FilaValidada> dni = validar(List.of(fila("numero_federacion", "31"),
+				HojaDePrueba.valores("numero_federacion", "32", "nombre", "Ana", "apellidos", "Ficticia Uno",
+						"fecha_nacimiento", MENOR, "dni_nie", "11111111H", "disciplina", "KICKBOXING")));
+		assertEquals(List.of("dni_nie: No coincide con la fila 2 (la misma persona): déjalo vacío o escribe lo mismo."),
+				motivos(dni.get(1).errores()));
+	}
+
+	@Test
+	void unaPersona_conErroresEnSuPrimeraFila_laSegundaNoEstaLista() {
+		List<FilaValidada> filas = validar(List.of(fila("numero_federacion", "11", "dni_nie", "11111111H",
+				"telefono", "12"), HojaDePrueba.valores("numero_federacion", "12", "dni_nie", "11111111H", "disciplina",
+						"KICKBOXING")));
+		assertEquals(List.of("telefono: El teléfono no es válido: escribe de 9 a 15 cifras."),
+				motivos(filas.get(0).errores()));
+		assertEquals(List.of("null: Corrige antes los datos de esta persona en la fila 2."),
+				motivos(filas.get(1).errores()));
+	}
+
+	@Test
+	void noFederado_sinNumero_sinLicenciaYSinNumeroInventado() {
+		FilaValidada f = una(fila("numero_federacion", ""));
+		assertEquals(List.of(), motivos(f.errores()));
+		assertTrue(f.lista());
+		assertNull(f.numeroFederacion());
+		assertNull(f.datos().numeroLicencia());
+		// Dos no federados distintos, sin número: no son repetidos.
+		List<FilaValidada> dos = validar(List.of(fila("numero_federacion", ""), fila("numero_federacion", "",
+				"nombre", "Otra")));
+		assertTrue(dos.get(0).lista() && dos.get(1).lista());
+		assertFalse(dos.get(0).persona() == dos.get(1).persona());
+	}
+
+	// ------------------------------------------------------------------ personas que ya están en la escuela
+
+	@Test
+	void yaEnLaEscuela_conEsaDisciplina_yaCargada_porDniOPorNombreYFecha() {
+		// 500: DNI 12345678Z con taekwondo; sin número en la hoja.
+		FilaValidada porDni = una(fila("numero_federacion", "", "dni_nie", "12345678z"));
+		assertTrue(porDni.yaCargada());
+		assertEquals(List.of(), porDni.errores());
+		assertEquals(500L, porDni.alumnoExistente());
+		// 501: sin DNI; nombre, apellidos y fecha de nacimiento.
+		FilaValidada porNombre = una(fila("numero_federacion", "", "nombre", "BERTA", "apellidos", "existente dos"));
+		assertTrue(porNombre.yaCargada());
+		assertEquals(501L, porNombre.alumnoExistente());
+		// Con número nuevo: también ya cargada (la persona ya tiene la disciplina).
+		assertTrue(una(fila("numero_federacion", "777", "dni_nie", "12345678Z")).yaCargada());
+	}
+
+	/** d589: ya está en la escuela con otra disciplina: se le añade esta inscripción, con aviso. */
+	@Test
+	void yaEnLaEscuela_conOtraDisciplina_seAnadeLaInscripcionConAviso() {
+		for (Map<String, Object> f : List.of(
+				fila("numero_federacion", "", "dni_nie", "12345678Z", "disciplina", "KICKBOXING", "grupo", "", "tarifa",
+						""),
+				fila("numero_federacion", "55", "nombre", "Berta", "apellidos", "Existente Dos", "disciplina",
+						"KICKBOXING", "grupo", "", "tarifa", ""))) {
+			FilaValidada r = una(f);
+			assertTrue(r.lista(), motivos(r.errores()).toString());
+			assertFalse(r.yaCargada());
+			assertTrue(motivos(r.avisos()).contains("null: Ya está en la escuela: se le añadirá esta disciplina sin "
+					+ "cambiar sus datos personales."), motivos(r.avisos()).toString());
+		}
+		assertEquals(500L, una(fila("numero_federacion", "", "dni_nie", "12345678Z", "disciplina", "KICKBOXING",
+				"grupo", "", "tarifa", "")).alumnoExistente());
+		// Otra persona con el mismo nombre pero otra fecha: no es la misma.
+		FilaValidada otra = una(fila("numero_federacion", "", "nombre", "Berta", "apellidos", "Existente Dos",
+				"fecha_nacimiento", MENOR.minusDays(1)));
+		assertNull(otra.alumnoExistente());
+		assertFalse(otra.yaCargada());
+	}
+
+	@Test
+	void yaEnLaEscuela_deBaja_error() {
+		FilaValidada f = una(fila("numero_federacion", "", "dni_nie", "22222222J", "fecha_nacimiento",
+				LocalDate.of(1995, 1, 1), "disciplina", "KICKBOXING", "grupo", "", "tarifa", ""));
+		assertEquals(List.of("null: Ya está en la escuela, pero de baja: dale de alta en el panel antes de cargar."),
+				motivos(f.errores()));
+	}
+
+	/** Licencia 901 de kickboxing del alumno 501; la hoja la pone a otra persona que ya está (500): error. */
+	@Test
+	void numeroDeOtroAlumnoDeLaEscuela_error() {
+		FilaValidada f = una(fila("numero_federacion", "901", "dni_nie", "12345678Z", "disciplina", "KICKBOXING",
+				"grupo", "", "tarifa", ""));
+		assertEquals(List.of("numero_federacion: Este número de federación es de otro alumno de la escuela en esta "
+				+ "disciplina."), motivos(f.errores()));
 	}
 
 	@Test

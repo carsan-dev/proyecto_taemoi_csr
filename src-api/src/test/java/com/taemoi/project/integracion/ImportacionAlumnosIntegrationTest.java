@@ -308,8 +308,15 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals("CREATE", apunte.get("accion"));
 		assertEquals(e.org(), org(apunte));
 		assertEquals("/api/plataforma/escuelas/" + e.org() + "/importacion/alumnos/carga", apunte.get("endpoint"));
-		assertEquals("PLATAFORMA IMPORTACION_ALUMNOS organizacion=#" + e.org() + " disciplina=TAEKWONDO filas=3 "
-				+ "creados=3 yaCargados=0 avisos=" + informe.get("avisos").size(), apunte.get("resumen"));
+		assertEquals("PLATAFORMA IMPORTACION_ALUMNOS organizacion=#" + e.org() + " disciplinas=TAEKWONDO filas=3 "
+				+ "personas=3 inscripciones=3 creados=3 yaCargados=0 avisos=" + informe.get("avisos").size(),
+				apunte.get("resumen"));
+		// Recuentos de personas e inscripciones (una por fila, una persona por fila).
+		assertEquals(3, informe.get("personas").asInt());
+		assertEquals(3, informe.get("inscripciones").asInt());
+		// La inscripción de la primera fila de cada persona es la principal.
+		assertEquals(3, contar("SELECT COUNT(*) FROM alumno_deporte WHERE organizacion_id = ? AND principal = TRUE",
+				e.org()));
 	}
 
 	// ------------------------------------------------------------------ 4. repetir no duplica; concurrencia
@@ -341,7 +348,8 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(List.of(f1.get("numero_federacion"), f2.get("numero_federacion")), List.of(
 				yaCargadas.get(0).get("numeroFederacion").asInt(), yaCargadas.get(1).get("numeroFederacion").asInt()));
 		for (JsonNode fila : yaCargadas) {
-			assertEquals(List.of("fila", "numeroFederacion"), nombresDeCampos(fila));
+			assertEquals(List.of("fila", "numeroFederacion", "disciplina"), nombresDeCampos(fila));
+			assertEquals("TAEKWONDO", fila.get("disciplina").asText());
 		}
 		assertEquals(3, contar("SELECT COUNT(*) FROM alumno WHERE organizacion_id = ?", e.org()));
 		assertEquals(3, contar("""
@@ -405,10 +413,13 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 				"«IT_SOLO_B» no es una tarifa de esta escuela.",
 				"«Sede Inicial " + b.org() + "» no es una sede de esta escuela."), motivos(errores.get("errores")));
 
-		// El DNI y la licencia de B no cuentan en A: se crea.
+		// El DNI y la licencia de B no cuentan en A, ni su nombre y fecha de nacimiento (sin número ni DNI): se crean.
 		JsonNode carga = enviar("carga", a.org(), new HojaDePrueba()
-				.fila(alumno(licenciaDeB, nombre(4), MENOR, "Mollina", "dni_nie", dniDeB)).xlsx(), 200);
-		assertEquals(1, carga.get("creados").asInt(), carga.toString());
+				.fila(alumno(licenciaDeB, nombre(4), MENOR, "Mollina", "dni_nie", dniDeB))
+				.fila(alumno(numero(), "DIRECTO", LocalDate.of(2012, 1, 1), "Mollina", "numero_federacion", "",
+						"apellidos", "PRUEBA"))
+				.xlsx(), 200);
+		assertEquals(2, carga.get("creados").asInt(), carga.toString());
 		assertEquals(0, carga.get("yaCargados").asInt());
 		Map<String, Object> creado = alumnoPorLicencia(a.org(), licenciaDeB);
 		assertEquals(dniDeB, creado.get("nif"));
@@ -590,16 +601,15 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 			assertEquals("La disciplina «AJEDREZ» no existe en esta escuela.",
 					json.readTree(otraDisciplina.getResponse().getContentAsString()).get("mensaje").asText());
 		}
-		// Varias disciplinas y sin decir cuál: 400.
+		// Varias disciplinas, sin columna disciplina y sin decir cuál: error de cada fila (PR-D; antes, 400).
 		jdbc.update("""
 				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
 				VALUES (?, 'IT_OTRA', 'Otra IT', NULL, 14, 9)""", e.org());
-		MvcResult varias = mvc.perform(peticion("ensayo", e.org(),
-				new HojaDePrueba().fila(alumno(numero(), nombre(1), MENOR, "Mollina")).xlsx()).cookie(superadmin))
-				.andReturn();
-		assertEquals(400, varias.getResponse().getStatus());
-		assertTrue(json.readTree(varias.getResponse().getContentAsString()).get("mensaje").asText()
-				.startsWith("La escuela tiene varias disciplinas: indica cuál con el parámetro disciplina"));
+		JsonNode varias = enviar("ensayo", e.org(),
+				new HojaDePrueba().fila(alumno(numero(), nombre(1), MENOR, "Mollina")).xlsx(), 200);
+		assertEquals(List.of("La escuela tiene varias disciplinas: escribe cuál en la columna disciplina."),
+				motivos(varias.get("errores")));
+		assertEquals("disciplina", varias.get("errores").get(0).get("columna").asText());
 		// Con la disciplina indicada, sí.
 		assertEquals(1, enviar("ensayo", e.org(), new HojaDePrueba().fila(alumno(numero(), nombre(1), MENOR,
 				"Mollina")).xlsx(), 200, "disciplina", "TAEKWONDO").get("listas").asInt());
@@ -936,6 +946,273 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(1, apuntes.stream().filter(a -> "CREATE".equals(a.get("accion"))).count(), apuntes.toString());
 	}
 
+	// ------------------------------------------------------------------ PR-D: varios deportes, no federados, DAN/PUM
+
+	/** Una persona con taekwondo y kickboxing en dos grupos: un alumno, dos inscripciones; principal, la 1.ª fila. */
+	@Test
+	void p20_unaPersonaConTaekwondoYKickboxing_unAlumnoDosInscripcionesYDosGrupos() throws Exception {
+		Escuela e = escuela("p20", "TAEKWONDO", "KICKBOXING");
+		long kickboxing = disciplinaId(e.org(), "KICKBOXING");
+		long grupoKick = grupo(e.org(), "Kick Mollina", e.mollina(), "KICKBOXING");
+		String concepto = mensualidadDelMesCargada(e);
+		clearInvocations(email);
+		long cargos = contar("SELECT COUNT(*) FROM producto_alumno");
+		long cuentas = contar("SELECT COUNT(*) FROM usuario");
+		String huellaOrg1 = huellaDeEscuela(ORG1);
+		int nTkd = numero(), nKick = numero(), nOtro = numero();
+		String dniPersona = dni();
+		HojaDePrueba hoja = new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(nTkd, nombre(1), MENOR, "Mollina", "disciplina", "Taekwondo", "grupo", "Infantil L-X 17:00",
+						"tarifa", "IT_MENSUAL", "dni_nie", dniPersona, "tutor_nombre", "Tutora " + marca,
+						"tutor_parentesco", "MADRE", "autorizacion_imagen", "SI"))
+				// La 2.ª fila de la misma persona: solo lo de su inscripción; los datos personales, de la 1.ª.
+				.fila(HojaDePrueba.valores("numero_federacion", nKick, "dni_nie", dniPersona, "disciplina", "kickboxing",
+						"grado", "VERDE", "grupo", "Kick Mollina", "tarifa", "IT_GENERAL"))
+				.fila(alumno(nOtro, nombre(2), ADULTO, "Estepa", "disciplina", "TAEKWONDO", "dni_nie", dni()));
+
+		String antes = huella();
+		JsonNode ensayo = enviar("ensayo", e.org(), hoja.xlsx(), 200);
+		assertEquals(0, ensayo.get("errores").size(), ensayo.toString());
+		assertEquals(3, ensayo.get("filas").asInt());
+		assertEquals(3, ensayo.get("listas").asInt());
+		assertEquals(2, ensayo.get("personas").asInt());
+		assertEquals(3, ensayo.get("inscripciones").asInt());
+		assertEquals(0, ensayo.get("creados").asInt());
+		assertEquals(antes, huella(), "El ensayo dejó filas escritas o cambiadas");
+		// Detalle por fila con su disciplina y su número (sin nombres ni DNI).
+		for (JsonNode aviso : ensayo.get("avisos")) {
+			int fila = aviso.get("fila").asInt();
+			assertEquals(fila == 3 ? "KICKBOXING" : "TAEKWONDO", aviso.get("disciplina").asText(), aviso.toString());
+			assertEquals(fila == 2 ? nTkd : fila == 3 ? nKick : nOtro, aviso.get("numeroFederacion").asInt());
+		}
+
+		JsonNode carga = enviar("carga", e.org(), hoja.xlsx(), 200);
+		assertEquals(2, carga.get("creados").asInt(), carga.toString());
+		assertEquals(2, carga.get("personas").asInt());
+		assertEquals(3, carga.get("inscripciones").asInt());
+		assertEquals(1, contar("SELECT COUNT(*) FROM alumno WHERE organizacion_id = ? AND nif = ?", e.org(), dniPersona));
+		long id = id(e, nTkd);
+		assertEquals(id, id(e, nKick));
+		List<Map<String, Object>> inscripciones = inscripciones(id);
+		assertEquals(2, inscripciones.size(), inscripciones.toString());
+		Map<String, Object> tkd = inscripciones.get(0), kick = inscripciones.get(1);
+		assertEquals(e.disciplina(), ((Number) tkd.get("disciplina_id")).longValue());
+		assertEquals("AMARILLO", tkd.get("grado"));
+		assertEquals(nTkd, ((Number) tkd.get("numero_licencia")).intValue());
+		assertEquals(Boolean.TRUE, tkd.get("tiene_licencia"));
+		assertEquals(Boolean.TRUE, tkd.get("principal"));
+		assertEquals(e.tarifaMensual(), ((Number) tkd.get("tarifa_id")).longValue());
+		assertEquals(kickboxing, ((Number) kick.get("disciplina_id")).longValue());
+		assertEquals("VERDE", kick.get("grado"));
+		assertEquals(nKick, ((Number) kick.get("numero_licencia")).intValue());
+		assertEquals(Boolean.TRUE, kick.get("tiene_licencia"));
+		assertEquals(Boolean.FALSE, kick.get("principal"));
+		assertEquals(e.tarifaGeneral(), ((Number) kick.get("tarifa_id")).longValue());
+		assertEquals(25.0, ((Number) kick.get("cuantia_tarifa")).doubleValue());
+		assertEquals(List.of(e.grupoInfantil(), grupoKick).stream().sorted().toList(), gruposDe(id));
+		assertEquals(1, tutores(id).size());
+		assertEquals(1, contar("SELECT COUNT(*) FROM consentimiento WHERE alumno_id = ?", id));
+		assertEquals(nombre(1), alumnoPorLicencia(e.org(), nKick).get("nombre"));
+
+		// Ni cargos, ni cuentas, ni correos; nada fuera de la escuela.
+		assertEquals(cargos, contar("SELECT COUNT(*) FROM producto_alumno"));
+		assertEquals(1, contar("SELECT COUNT(*) FROM producto_alumno WHERE concepto = ? AND organizacion_id = ?",
+				concepto, e.org()));
+		assertEquals(cuentas, contar("SELECT COUNT(*) FROM usuario"));
+		verifyNoInteractions(email);
+		assertEquals(huellaOrg1, huellaDeEscuela(ORG1), "Escrito en la organización 1");
+	}
+
+	/** Todo o nada: la 2.ª fila de una persona con otro teléfono es un error que cita la 1.ª, y no se escribe nada. */
+	@Test
+	void p21_filasDeUnaPersonaConDatosPersonalesDistintos_422_nadaEscrito() throws Exception {
+		Escuela e = escuela("p21", "TAEKWONDO", "KICKBOXING");
+		Long contadorAntes = contador(e.org());
+		String antes = huella();
+		long auditoriaAntes = maxAuditoria();
+		String dniPersona = dni();
+		int nKick = numero();
+		HojaDePrueba hoja = new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(numero(), nombre(1), MENOR, "Mollina", "dni_nie", dniPersona))
+				.fila(HojaDePrueba.valores("numero_federacion", nKick, "dni_nie", dniPersona, "disciplina", "KICKBOXING",
+						"telefono", "611222333"))
+				.fila(alumno(numero(), nombre(2), MENOR, "Estepa"));
+		// Las filas sin disciplina, la del parámetro.
+		JsonNode informe = enviar("carga", e.org(), hoja.xlsx(), 422, "disciplina", "TAEKWONDO");
+		assertEquals(1, informe.get("errores").size(), informe.toString());
+		JsonNode error = informe.get("errores").get(0);
+		assertEquals(3, error.get("fila").asInt());
+		assertEquals(nKick, error.get("numeroFederacion").asInt());
+		assertEquals("KICKBOXING", error.get("disciplina").asText());
+		assertEquals("telefono", error.get("columna").asText());
+		assertEquals("No coincide con la fila 2 (la misma persona): déjalo vacío o escribe lo mismo.",
+				error.get("motivo").asText());
+		assertFalse(informe.toString().contains("611222333"), "El informe cita el dato");
+		noQuedaNada(e, antes, contadorAntes, auditoriaAntes);
+	}
+
+	/** d582: sin número, sin licencia ni número inventado; repetir la carga no duplica (por DNI y por nombre + fecha). */
+	@Test
+	void p22_noFederadoSinNumero_sinLicencia_yRepetirNoDuplicaPorDniNiPorNombreYFecha() throws Exception {
+		Escuela e = escuela("p22");
+		String dniConDni = dni();
+		HojaDePrueba hoja = new HojaDePrueba()
+				.fila(alumno(numero(), nombre(1), ADULTO, "Estepa", "numero_federacion", "", "dni_nie", dniConDni))
+				.fila(alumno(numero(), nombre(2), MENOR, "Mollina", "numero_federacion", ""));
+		JsonNode carga = enviar("carga", e.org(), hoja.xlsx(), 200);
+		assertEquals(2, carga.get("creados").asInt(), carga.toString());
+		for (long id : List.of(idPorNombre(e, nombre(1)), idPorNombre(e, nombre(2)))) {
+			Map<String, Object> d = deporte(id);
+			assertEquals(Boolean.FALSE, d.get("tiene_licencia"));
+			assertNull(d.get("numero_licencia"));
+		}
+		for (JsonNode aviso : carga.get("avisos")) {
+			assertTrue(aviso.get("numeroFederacion").isNull(), aviso.toString());
+		}
+
+		JsonNode otraVez = enviar("carga", e.org(), hoja.xlsx(), 200);
+		assertEquals(0, otraVez.get("creados").asInt(), otraVez.toString());
+		assertEquals(2, otraVez.get("yaCargados").asInt());
+		assertEquals(0, otraVez.get("errores").size());
+		for (JsonNode fila : otraVez.get("yaCargadas")) {
+			assertTrue(fila.get("numeroFederacion").isNull());
+			assertEquals("TAEKWONDO", fila.get("disciplina").asText());
+		}
+		assertEquals(2, contar("SELECT COUNT(*) FROM alumno WHERE organizacion_id = ?", e.org()));
+		assertEquals(2, contar("SELECT COUNT(*) FROM alumno_deporte WHERE organizacion_id = ?", e.org()));
+	}
+
+	/** d589: una 2.ª carga con otro deporte añade la inscripción al alumno que ya está, con aviso en el ensayo. */
+	@Test
+	void p23_segundaCargaConOtroDeporte_anadeLaInscripcion_porDniYPorNombreYFecha_sinTocarSusDatos()
+			throws Exception {
+		Escuela e = escuela("p23", "TAEKWONDO", "KICKBOXING");
+		long kickboxing = disciplinaId(e.org(), "KICKBOXING");
+		long grupoKick = grupo(e.org(), "Kick Mollina", e.mollina(), "KICKBOXING");
+		String dniUno = dni();
+		int nUno = numero();
+		enviar("carga", e.org(), new HojaDePrueba()
+				.fila(alumno(nUno, nombre(1), ADULTO, "Estepa", "dni_nie", dniUno, "autorizacion_imagen", "SI"))
+				.fila(alumno(numero(), nombre(2), MENOR, "Mollina", "numero_federacion", "", "tutor_nombre",
+						"Tutora " + marca))
+				.xlsx(), 200, "disciplina", "TAEKWONDO");
+		long uno = id(e, nUno), dos = idPorNombre(e, nombre(2));
+		Map<Long, Map<String, Object>> fichasAntes = Map.of(uno, fichaPersonal(uno), dos, fichaPersonal(dos));
+		long tutoresAntes = contar("SELECT COUNT(*) FROM tutor WHERE organizacion_id = ?", e.org());
+		long consentimientosAntes = contar("SELECT COUNT(*) FROM consentimiento WHERE organizacion_id = ?", e.org());
+		long cargos = contar("SELECT COUNT(*) FROM producto_alumno");
+		clearInvocations(email);
+
+		int nKick = numero();
+		// Otro teléfono y otra dirección en la hoja: no se tocan los datos del alumno que ya está.
+		HojaDePrueba kick = new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(nKick, "Cualquiera", ADULTO, "Mollina", "dni_nie", dniUno, "disciplina", "KICKBOXING",
+						"telefono", "699888777", "direccion", "Otra calle", "grupo", "Kick Mollina"))
+				.fila(alumno(numero(), nombre(2), MENOR, "Mollina", "numero_federacion", "", "disciplina", "Kickboxing",
+						"grado", "NARANJA", "grupo", "Kick Mollina"));
+		String antes = huella();
+		JsonNode ensayo = enviar("ensayo", e.org(), kick.xlsx(), 200);
+		assertEquals(0, ensayo.get("errores").size(), ensayo.toString());
+		assertEquals(2, ensayo.get("listas").asInt());
+		assertEquals(2, ensayo.get("personas").asInt());
+		assertEquals(2, ensayo.get("inscripciones").asInt());
+		List<Integer> filasConAviso = new ArrayList<>();
+		ensayo.get("avisos").forEach(a -> {
+			if (a.get("motivo").asText().equals("Ya está en la escuela: se le añadirá esta disciplina sin cambiar sus "
+					+ "datos personales.")) {
+				filasConAviso.add(a.get("fila").asInt());
+				assertEquals("KICKBOXING", a.get("disciplina").asText());
+			}
+		});
+		assertEquals(List.of(2, 3), filasConAviso);
+		assertEquals(antes, huella());
+
+		JsonNode carga = enviar("carga", e.org(), kick.xlsx(), 200);
+		assertEquals(0, carga.get("creados").asInt(), carga.toString());
+		assertEquals(2, carga.get("inscripciones").asInt());
+		assertEquals(2, contar("SELECT COUNT(*) FROM alumno WHERE organizacion_id = ?", e.org()));
+		for (long id : List.of(uno, dos)) {
+			List<Map<String, Object>> suyas = inscripciones(id);
+			assertEquals(2, suyas.size(), suyas.toString());
+			assertEquals(kickboxing, ((Number) suyas.get(1).get("disciplina_id")).longValue());
+			assertEquals(Boolean.FALSE, suyas.get(1).get("principal"));
+			assertTrue(gruposDe(id).contains(grupoKick));
+			assertEquals(fichasAntes.get(id), fichaPersonal(id), "Cambió un dato personal");
+		}
+		assertEquals(nKick, ((Number) inscripciones(uno).get(1).get("numero_licencia")).intValue());
+		assertEquals("NARANJA", inscripciones(dos).get(1).get("grado"));
+		assertNull(inscripciones(dos).get(1).get("numero_licencia"));
+		assertEquals(Boolean.FALSE, inscripciones(dos).get(1).get("tiene_licencia"));
+		assertEquals(tutoresAntes, contar("SELECT COUNT(*) FROM tutor WHERE organizacion_id = ?", e.org()));
+		assertEquals(consentimientosAntes, contar("SELECT COUNT(*) FROM consentimiento WHERE organizacion_id = ?",
+				e.org()));
+		assertEquals(cargos, contar("SELECT COUNT(*) FROM producto_alumno"));
+		verifyNoInteractions(email);
+
+		// Repetirla no duplica: ya cargadas.
+		JsonNode otraVez = enviar("carga", e.org(), kick.xlsx(), 200);
+		assertEquals(2, otraVez.get("yaCargados").asInt(), otraVez.toString());
+		assertEquals(4, contar("SELECT COUNT(*) FROM alumno_deporte WHERE organizacion_id = ?", e.org()));
+	}
+
+	/** d584: un alumno de 14 con 1 DAN es adulto en taekwondo (14) y menor en kickboxing (15), que no tiene PUM. */
+	@Test
+	void p24_danDeUnAlumnoDe14_taekwondoDan_kickboxingErrorSinPum() throws Exception {
+		Escuela e = escuela("p24", "TAEKWONDO", "KICKBOXING");
+		jdbc.update("UPDATE disciplina SET edad_adulto = 14 WHERE organizacion_id = ? AND codigo = 'TAEKWONDO'", e.org());
+		jdbc.update("UPDATE disciplina SET edad_adulto = 15 WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", e.org());
+		// Precondición (V31_20 y d590): el PUM de kickboxing existe en la escuela pero no se usa.
+		assertEquals("NINGUNO", jdbc.queryForObject("""
+				SELECT g.aplica_a FROM grado g JOIN disciplina d ON d.sistema_grados_id = g.sistema_grados_id
+				WHERE d.organizacion_id = ? AND d.codigo = 'KICKBOXING' AND g.codigo = 'ROJO_NEGRO_1_PUM'""",
+				String.class, e.org()));
+		LocalDate catorce = LocalDate.of(HOY.getYear() - 14, 6, 1);
+		String dniPersona = dni();
+		int nTkd = numero(), nKick = numero();
+		JsonNode ensayo = enviar("ensayo", e.org(), new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(nTkd, nombre(1), catorce, "Mollina", "grado", "1 DAN", "dni_nie", dniPersona, "disciplina",
+						"Taekwondo"))
+				.fila(HojaDePrueba.valores("numero_federacion", nKick, "dni_nie", dniPersona, "disciplina", "KICKBOXING",
+						"grado", "1 DAN"))
+				.xlsx(), 200);
+		assertEquals(List.of("Menor con 1 DAN: en esta disciplina no hay PUM; revisa el grado o la fecha de nacimiento."),
+				motivos(ensayo.get("errores")));
+		assertEquals(3, ensayo.get("errores").get(0).get("fila").asInt());
+		assertEquals("KICKBOXING", ensayo.get("errores").get(0).get("disciplina").asText());
+		assertTrue(motivos(ensayo.get("avisos")).stream().noneMatch(m -> m.startsWith("Menor con")),
+				ensayo.toString());
+
+		enviar("carga", e.org(), new HojaDePrueba()
+				.fila(alumno(nTkd, nombre(1), catorce, "Mollina", "grado", "1 DAN", "dni_nie", dniPersona)).xlsx(), 200,
+				"disciplina", "TAEKWONDO");
+		assertEquals("NEGRO_1_DAN", deporte(id(e, nTkd)).get("grado"));
+	}
+
+	/** Disciplina sin grados: celda vacía, o error; y un grupo de otra disciplina, error. */
+	@Test
+	void p25_disciplinaSinGradosConGradoRelleno_yGrupoDeOtraDisciplina_errores() throws Exception {
+		Escuela e = escuela("p25", "TAEKWONDO", "KICKBOXING", "PILATES");
+		grupo(e.org(), "Kick Mollina", e.mollina(), "KICKBOXING");
+		long pilates = disciplinaId(e.org(), "PILATES");
+		HojaDePrueba conErrores = new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(numero(), nombre(1), ADULTO, "Mollina", "disciplina", "Pilates", "grado", "AMARILLO",
+						"dni_nie", dni()))
+				.fila(alumno(numero(), nombre(2), MENOR, "Mollina", "disciplina", "TAEKWONDO", "grupo", "Kick Mollina"));
+		JsonNode ensayo = enviar("ensayo", e.org(), conErrores.xlsx(), 200);
+		assertEquals(List.of("Esta disciplina no tiene grados: deja la celda vacía.",
+				"El grupo «Kick Mollina» de Mollina es de otra disciplina."), motivos(ensayo.get("errores")));
+		assertEquals(List.of("grado", "grupo"), List.of(ensayo.get("errores").get(0).get("columna").asText(),
+				ensayo.get("errores").get(1).get("columna").asText()));
+
+		int nPilates = numero();
+		enviar("carga", e.org(), new HojaDePrueba(HojaDePrueba.CON_DISCIPLINA)
+				.fila(alumno(nPilates, nombre(1), ADULTO, "Mollina", "disciplina", "PILATES", "grado", "",
+						"dni_nie", dni())).xlsx(), 200);
+		Map<String, Object> d = deporte(id(e, nPilates));
+		assertEquals(pilates, ((Number) d.get("disciplina_id")).longValue());
+		assertNull(d.get("grado"));
+	}
+
 	/** Tres filas válidas de la misma sede y el mismo grupo; la segunda con el número {@code segunda}. */
 	private HojaDePrueba tresFilasConGrupo(Escuela e, int segunda) {
 		HojaDePrueba hoja = new HojaDePrueba();
@@ -978,6 +1255,11 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 	// ------------------------------------------------------------------ escuela de prueba
 
 	private Escuela escuela(String etiqueta) throws Exception {
+		return escuela(etiqueta, "TAEKWONDO");
+	}
+
+	/** Una escuela de prueba con esos deportes del molde (el primero, taekwondo, con sus grupos y tarifas). */
+	private Escuela escuela(String etiqueta, String... deportes) throws Exception {
 		ObjectNode alta = json.createObjectNode();
 		alta.put("nombre", "Escuela IT I1 " + etiqueta + " " + marca);
 		alta.put("emailContacto", "buzon-" + etiqueta + "-" + marca + "@example.test");
@@ -986,7 +1268,10 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		propietario.put("nombre", "Dueña");
 		propietario.put("apellidos", "Ficticia");
 		propietario.put("email", "it-i1-dueno-" + etiqueta + "-" + marca + "@example.test");
-		alta.putArray("disciplinas").add("TAEKWONDO");
+		var disciplinas = alta.putArray("disciplinas");
+		for (String deporte : deportes) {
+			disciplinas.add(deporte);
+		}
 		MvcResult r = mvc.perform(post("/api/plataforma/escuelas").contentType(MediaType.APPLICATION_JSON)
 				.content(alta.toString()).cookie(superadmin)).andReturn();
 		assertEquals(201, r.getResponse().getStatus(), r.getResponse().getContentAsString());
@@ -1024,9 +1309,13 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	private long grupo(long org, String nombre, long sede) {
+		return grupo(org, nombre, sede, "TAEKWONDO");
+	}
+
+	private long grupo(long org, String nombre, long sede, String deporte) {
 		GrupoConAlumnosDTO dto = new GrupoConAlumnosDTO();
 		dto.setNombre(nombre);
-		dto.setDeporte("TAEKWONDO");
+		dto.setDeporte(deporte);
 		dto.setSedeId(sede);
 		return TenantContext.calcularCon(org, () -> grupos.crearGrupo(dto).getId());
 	}
@@ -1196,6 +1485,32 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		return jdbc.queryForMap("""
 				SELECT a.* FROM alumno a JOIN alumno_deporte ad ON ad.alumno_id = a.id
 				WHERE a.organizacion_id = ? AND ad.numero_licencia = ?""", org, licencia);
+	}
+
+	private long idPorNombre(Escuela e, String nombre) {
+		return contar("SELECT id FROM alumno WHERE organizacion_id = ? AND nombre = ?", e.org(), nombre);
+	}
+
+	private long disciplinaId(long org, String codigo) {
+		return contar("SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = ?", org, codigo);
+	}
+
+	/** Las inscripciones del alumno, por id (la del importador, en el orden de la hoja). */
+	private List<Map<String, Object>> inscripciones(long alumnoId) {
+		return jdbc.queryForList("""
+				SELECT ad.disciplina_id, g.codigo AS grado, ad.tiene_licencia, ad.numero_licencia, ad.principal,
+				       ad.tarifa_id, ad.cuantia_tarifa, ad.activo
+				FROM alumno_deporte ad LEFT JOIN grado g ON g.id = ad.grado_id WHERE ad.alumno_id = ? ORDER BY ad.id""",
+				alumnoId);
+	}
+
+	/** Los datos personales de la ficha (los que una inscripción añadida no debe tocar). */
+	private Map<String, Object> fichaPersonal(long alumnoId) {
+		return jdbc.queryForMap("""
+				SELECT nombre, apellidos, nif, fecha_nacimiento, telefono, telefono2, email, direccion, localidad,
+				       codigo_postal, observaciones, sede_principal_id, autorizacion_web, numero_expediente, activo,
+				       fecha_alta
+				FROM alumno WHERE id = ?""", alumnoId);
 	}
 
 	private long id(Escuela e, int licencia) {
