@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -44,8 +43,8 @@ import jakarta.validation.constraints.Email;
  * esta escuela o de otra, además se le reenvía con esta escuela, como el reenvío del panel de miembros) y su catálogo.
  * Con el catálogo común de deportes (d581, d588): la lista de deportes sale del molde de la plataforma
  * ({@code deporte.activo}) y cada deporte elegido se activa desde él (grados enlazados, sin tarifas ni productos); de la
- * escuela plantilla ({@code app.plataforma.plantilla-organizacion-id}, por defecto 1) solo se copia lo que no es de un
- * deporte ({@link PlantillaCatalogo}). Cambia D3: el superadmin, sin membresía, también crea escuelas; queda registrado
+ * escuela plantilla (la organización 1, {@link #ORGANIZACION_PLANTILLA}) solo se copia lo que no es de un deporte
+ * ({@link PlantillaCatalogo}). Cambia D3: el superadmin, sin membresía, también crea escuelas; queda registrado
  * en la escuela NUEVA.
  *
  * <p>TODO O NADA, en UNA transacción. Hibernate fija la escuela de una sesión al ABRIRLA ({@code ResolutorOrganizacion}),
@@ -90,6 +89,12 @@ public class AltaEscuelaService {
 	private static final int MAXIMO_EMAIL_ESCUELA = 180;
 	private static final int MAXIMO_SEDE = 100;
 	private static final int MAXIMO_EMAIL = 255;
+	/**
+	 * La escuela plantilla de lo que no es de un deporte (d588): Moiskimdo, la organización 1. Desde la contracción del
+	 * catálogo común (PR-E, V32_20) ya no es configurable: la propiedad {@code app.plataforma.plantilla-organizacion-id}
+	 * se retiró (nunca se fijó en ningún perfil; su valor por defecto era este).
+	 */
+	static final Long ORGANIZACION_PLANTILLA = 1L;
 	/** MySQL {@code ER_DUP_ENTRY}: el choque con un índice único ({@code uk_organizacion_slug}, email, id). */
 	private static final int ER_DUP_ENTRY = 1062;
 
@@ -105,13 +110,11 @@ public class AltaEscuelaService {
 	private final RegistroAccionesMiembros registroMiembros;
 	private final AuditoriaService auditoria;
 	private final Validator validador;
-	private final Long plantillaId;
 
 	public AltaEscuelaService(TransaccionEnEscuela enEscuela, PlantillaCatalogoLector plantillas, CopiaCatalogo copia,
 			DeporteRepository deportes, OrganizacionRepository organizaciones, SedeRepository sedes, UsuarioRepository usuarios,
 			MembresiaRepository membresias, InvitacionService invitaciones, RegistroAccionesMiembros registroMiembros,
-			AuditoriaService auditoria, Validator validador,
-			@Value("${app.plataforma.plantilla-organizacion-id:1}") Long plantillaId) {
+			AuditoriaService auditoria, Validator validador) {
 		this.enEscuela = enEscuela;
 		this.plantillas = plantillas;
 		this.copia = copia;
@@ -124,7 +127,6 @@ public class AltaEscuelaService {
 		this.registroMiembros = registroMiembros;
 		this.auditoria = auditoria;
 		this.validador = validador;
-		this.plantillaId = plantillaId;
 	}
 
 	/**
@@ -150,7 +152,7 @@ public class AltaEscuelaService {
 	public AltaEscuelaDTO crear(AltaEscuelaRequest solicitud) {
 		Datos datos = validar(solicitud);
 		List<Long> elegidos = deportesElegidos(datos.disciplinas());
-		PlantillaCatalogo plantilla = plantillas.leer(plantillaId);
+		PlantillaCatalogo plantilla = plantillas.leer(ORGANIZACION_PLANTILLA);
 		PlantillaCatalogo.Seleccion seleccion = plantilla.seleccionar(datos.disciplinas());
 		try {
 			return intentar(datos, elegidos, plantilla, seleccion);
@@ -286,7 +288,7 @@ public class AltaEscuelaService {
 	 */
 	private Long reservarId() {
 		try {
-			enEscuela.escribir(plantillaId, () -> {
+			enEscuela.escribir(ORGANIZACION_PLANTILLA, () -> {
 				Organizacion provisional = new Organizacion();
 				provisional.setSlug("reserva-" + UUID.randomUUID().toString().replace("-", ""));
 				provisional.setNombre("Reserva de id");
