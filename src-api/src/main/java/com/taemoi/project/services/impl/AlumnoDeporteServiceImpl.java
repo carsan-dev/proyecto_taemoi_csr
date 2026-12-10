@@ -171,13 +171,13 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 			alumnoDeporte.setFechaGrado(fechaGrado != null ? fechaGrado : new Date());
 		}
 
-		// Set per-sport fields: tarifa_id del catálogo y, en paralelo, tipo_tarifa
-		tarifas.asignarTarifa(alumnoDeporte, codigoTarifa);
-		alumnoDeporte.setCuantiaTarifa(cuantiaTarifa);
 		// Set rolFamiliar and grupoFamiliar if provided
 		if (rolFamiliar != null && !rolFamiliar.isEmpty()) {
 			alumnoDeporte.setRolFamiliar(RolFamiliar.valueOf(rolFamiliar));
 		}
+		// tarifa_id del catálogo; d593: activa y con precio para el rol del alumno (400 si no)
+		tarifas.asignarTarifa(alumnoDeporte, codigoTarifa, alumnoDeporte.getRolFamiliar());
+		alumnoDeporte.setCuantiaTarifa(cuantiaTarifa);
 		alumnoDeporte.setGrupoFamiliar(grupoFamiliar);
 
 		// License must be set before competitor

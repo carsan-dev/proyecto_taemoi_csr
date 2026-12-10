@@ -859,6 +859,52 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 		assertEquals("La tarifa no corresponde al deporte seleccionado.", error.getMessage());
 	}
 
+	/**
+	 * d593: finalizar una preinscripción con una tarifa desactivada o sin precio (importe NULL, V32_18) es un 400 y no
+	 * crea nada. Las dos se preparan en la organización 1 y se deshacen al terminar.
+	 */
+	@Test
+	void finalizarPreinscripcion_conTarifaDesactivadaOSinPrecio_400_sinCrearInscripcion() {
+		String codigoSinPrecio = "IT_SIN_PRECIO_" + sufijo().toUpperCase(java.util.Locale.ROOT);
+		long acondicionamiento = jdbc.queryForObject(
+				"SELECT id FROM disciplina WHERE organizacion_id = 1 AND codigo = 'ACONDICIONAMIENTO'", Long.class);
+		jdbc.update("""
+				INSERT INTO tarifa (organizacion_id, disciplina_id, codigo, nombre, importe, activa, orden)
+				VALUES (1, ?, ?, 'Sin precio IT', NULL, TRUE, 999)""", acondicionamiento, codigoSinPrecio);
+		assertEquals(1, jdbc.update(
+				"UPDATE tarifa SET activa = FALSE WHERE organizacion_id = 1 AND codigo = 'ACONDICIONAMIENTO_2_DIAS'"));
+		try {
+			String apagada = preinscripcionPendiente("ACONDICIONAMIENTO", "Acondicionamiento tarifa apagada");
+			var conApagada = new FinalizarPreinscripcionRequest.DatosAltaDeporte("ACONDICIONAMIENTO_2_DIAS", 40.0,
+					RolFamiliar.NINGUNO, null, null, null);
+			IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+					() -> TenantContext.ejecutarCon(ORG_TAEMOI, () -> preinscripcionService.finalizar(apagada,
+							new FinalizarPreinscripcionRequest(FinalizarPreinscripcionRequest.AccionAlumno.CREAR_NUEVO, null,
+									Set.of(), false, null, conApagada))));
+			assertEquals("La tarifa «Acondicionamiento físico · 2 días» está desactivada en esta escuela: actívala "
+					+ "antes de asignarla.", error.getMessage());
+			assertNull(jdbc.queryForObject("SELECT alumno_id FROM preinscripcion WHERE referencia = ?", Long.class,
+					apagada));
+
+			String sinPrecio = preinscripcionPendiente("ACONDICIONAMIENTO", "Acondicionamiento tarifa sin precio");
+			var conSinPrecio = new FinalizarPreinscripcionRequest.DatosAltaDeporte(codigoSinPrecio, 20.0,
+					RolFamiliar.NINGUNO, null, null, null);
+			error = assertThrows(IllegalArgumentException.class,
+					() -> TenantContext.ejecutarCon(ORG_TAEMOI, () -> preinscripcionService.finalizar(sinPrecio,
+							new FinalizarPreinscripcionRequest(FinalizarPreinscripcionRequest.AccionAlumno.CREAR_NUEVO, null,
+									Set.of(), false, null, conSinPrecio))));
+			assertEquals("La tarifa «Sin precio IT» no tiene precio: ponle precio antes de asignarla.", error.getMessage());
+			assertNull(jdbc.queryForObject("SELECT alumno_id FROM preinscripcion WHERE referencia = ?", Long.class,
+					sinPrecio));
+			assertEquals(0, jdbc.queryForObject("""
+					SELECT COUNT(*) FROM alumno_deporte ad JOIN tarifa t ON t.id = ad.tarifa_id WHERE t.codigo = ?""",
+					Integer.class, codigoSinPrecio));
+		} finally {
+			jdbc.update("UPDATE tarifa SET activa = TRUE WHERE organizacion_id = 1 AND codigo = 'ACONDICIONAMIENTO_2_DIAS'");
+			jdbc.update("DELETE FROM tarifa WHERE organizacion_id = 1 AND codigo = ?", codigoSinPrecio);
+		}
+	}
+
 	// =============================================================================
 	// Disciplinas sin grados
 	// =============================================================================

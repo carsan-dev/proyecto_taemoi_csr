@@ -363,6 +363,12 @@ final class ValidacionFilas {
 					+ "» está desactivada en esta escuela: actívala antes de cargar.");
 			return null;
 		}
+		if (!tarifa.conPrecio()) {
+			// d593: las tarifas por defecto de una escuela nueva nacen sin precio; el alta la rechazaría.
+			r.error(TARIFA, "La tarifa «" + citado(texto)
+					+ "» no tiene precio en esta escuela: ponle precio antes de cargar.");
+			return null;
+		}
 		if (tarifa.familiar()) {
 			// Sin rol ni grupo familiar: el alta toma el importe general (ImportacionAlumnosService#escribir).
 			r.aviso(TARIFA, AVISO_TARIFA_FAMILIAR);
