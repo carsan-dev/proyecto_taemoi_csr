@@ -389,7 +389,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
       await asentar();
       const opciones = confirmacion.confirmar.calls.mostRecent().args[0];
       expect(opciones.titulo).toBe('¿Cargar 260 alumnos en Taekwondo Sierra Sur?');
-      expect(opciones.mensaje).toBe('Se crearán 260 alumnos con su grado, su sede y su grupo. No se puede deshacer desde aquí.');
+      expect(opciones.mensaje).toBe('Se cargarán 260 alumnos con su grado, su sede y su grupo. No se puede deshacer desde aquí.');
       expect(opciones.accion).toBe('Cargar 260 alumnos');
       expect(opciones.cancelar).toBe('Cancelar');
       expect(opciones.alerta).toBeTrue();
@@ -517,7 +517,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
       await asentar();
       const opciones = confirmacion.confirmar.calls.mostRecent().args[0];
       expect(opciones.titulo).toBe('¿Cargar 3 alumnos (5 inscripciones) en Taekwondo Sierra Sur?');
-      expect(opciones.mensaje).toContain('Se crearán 3 alumnos (5 inscripciones)');
+      expect(opciones.mensaje).toContain('Se cargarán 3 alumnos (5 inscripciones)');
       expect(opciones.accion).toBe('Cargar 3 alumnos (5 inscripciones)');
       expect(el().querySelector('h2')!.textContent).toBe('2 alumnos nuevos, 5 inscripciones');
     });
@@ -548,7 +548,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
       await comp.cargar();
       await asentar();
       expect(confirmacion.confirmar.calls.mostRecent().args[0].titulo).toBe('¿Cargar 1 alumno en Taekwondo Sierra Sur?');
-      expect(confirmacion.confirmar.calls.mostRecent().args[0].mensaje).toContain('Se creará 1 alumno');
+      expect(confirmacion.confirmar.calls.mostRecent().args[0].mensaje).toContain('Se cargará 1 alumno');
       expect(texto()).toContain('1 alumno cargado');
       expect(texto()).toContain('1 ya estaba cargado y no se ha tocado.');
     });

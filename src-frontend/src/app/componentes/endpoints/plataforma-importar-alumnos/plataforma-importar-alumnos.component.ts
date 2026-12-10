@@ -423,7 +423,7 @@ export class PlataformaImportarAlumnosComponent implements OnInit {
     try {
       const respuesta = await this.confirmacion.confirmar({
         titulo: `¿Cargar ${alumnos} en ${this.nombreEscuelaEnVuelo}?`,
-        mensaje: `${personas === 1 ? 'Se creará' : 'Se crearán'} ${alumnos} con su grado, su sede y su grupo. No se puede deshacer desde aquí.`,
+        mensaje: `${personas === 1 ? 'Se cargará' : 'Se cargarán'} ${alumnos} con su grado, su sede y su grupo. No se puede deshacer desde aquí.`,
         accion: `Cargar ${alumnos}`,
         cancelar: 'Cancelar',
         alerta: true,
