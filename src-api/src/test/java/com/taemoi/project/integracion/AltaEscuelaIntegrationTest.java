@@ -347,8 +347,11 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 		for (String r : resumenes) {
 			assertFalse(r.contains("@") || r.contains("Ana") || r.contains(marca), r);
 		}
-		assertEquals(0, contar("SELECT COUNT(*) FROM auditoria_evento WHERE endpoint LIKE ? AND estado_http = 201",
-				RUTA + "%"));
+		// Solo la ruta del alta (con o sin barra final): bajo el mismo prefijo hay otras escrituras 201 que el filtro sí
+		// apunta (activar un deporte, POST /escuelas/{id}/deportes/{id}) y otros tests las dejan en la base compartida.
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM auditoria_evento WHERE metodo_http = 'POST' AND estado_http = 201
+				  AND endpoint IN (?, ?)""", RUTA, RUTA + "/"));
 
 		assertEquals(antes, huellaOrg1(), "La plantilla (organización 1) no cambia");
 	}
