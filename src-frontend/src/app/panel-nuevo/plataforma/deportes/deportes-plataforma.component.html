@@ -1,0 +1,53 @@
+<div class="pn pl" pnAcento>
+  <div class="pl__pagina">
+    <div class="pl__contenido">
+      <div class="pl-cab">
+        <div>
+          <p class="pl-miga">Plataforma</p>
+          <h1 class="pl-titulo">Deportes</h1>
+          <p class="pl-entradilla">El catálogo común: cada deporte con sus grados. Las escuelas reciben una copia al activarlo.</p>
+        </div>
+        <a class="pl-btn pl-btn--principal" routerLink="/plataformaDeportes/nuevo" data-nuevo-deporte>
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo deporte
+        </a>
+      </div>
+
+      <section class="pl-lista" aria-labelledby="pl-dep-titulo">
+        <header>
+          <h2 class="pl-lista-titulo" id="pl-dep-titulo">Catálogo</h2>
+          @if (deportes(); as lista) {
+          <span class="pl-contador">{{ contador(lista.length) }}</span>
+          }
+        </header>
+        @if (error()) {
+        <pn-bloque-error titulo="No se ha podido leer el catálogo." (reintentar)="cargar()" />
+        } @else if (deportes(); as lista) {
+        @if (lista.length) {
+        <div class="pl-cols dep-cols" aria-hidden="true"><span>Deporte</span><span>Grados</span><span>Lo imparten</span><span></span></div>
+        <ul>
+          @for (d of lista; track d.id) {
+          <li class="dep-fila" [attr.data-deporte]="d.codigo">
+            <a class="dep-fila__nombre" [routerLink]="['/plataformaDeportes', d.id]">{{ d.nombre }}</a>
+            <span class="dep-fila__grados">{{ textoGrados(d) }}</span>
+            <span class="dep-fila__esc">
+              <span class="pl-num">{{ textoEscuelas(d) }}</span>
+              @if (d.escuelas.length) {
+              <span class="pl-sec dep-fila__nombres">{{ nombresEscuelas(d) }}</span>
+              }
+            </span>
+            <a class="pl-btn pl-btn--texto dep-fila__abrir" [routerLink]="['/plataformaDeportes', d.id]" [attr.aria-label]="'Abrir ' + d.nombre">
+              Abrir<i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+          </li>
+          }
+        </ul>
+        } @else {
+        <p class="pl-vacio">Aún no hay deportes en el catálogo.</p>
+        }
+        } @else {
+        <div class="pl-esqueleto" aria-busy="true" aria-label="Cargando el catálogo"><span></span><span></span><span></span></div>
+        }
+      </section>
+    </div>
+  </div>
+</div>

@@ -176,6 +176,8 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       { etiqueta: 'Logo y color', ruta: '/plataformaLogos', icono: 'bi-palette', condicion: 'plataforma' },
       { etiqueta: 'Nueva escuela', ruta: '/plataformaNuevaEscuela', icono: 'bi-building-add', condicion: 'plataforma' },
       { etiqueta: 'Importar alumnos', ruta: '/plataformaImportarAlumnos', icono: 'bi-file-earmark-arrow-up', condicion: 'plataforma' },
+      { etiqueta: 'Deportes', ruta: '/plataformaDeportes', icono: 'bi-trophy', condicion: 'plataforma' },
+      { etiqueta: 'Escuelas', ruta: '/plataformaEscuelas', icono: 'bi-buildings', condicion: 'plataforma' },
     ],
     prefijos: [
       '/eventosListar',
@@ -193,6 +195,8 @@ export const MENU_PANEL: readonly SeccionMenu[] = [
       '/plataformaLogos',
       '/plataformaNuevaEscuela',
       '/plataformaImportarAlumnos',
+      '/plataformaDeportes',
+      '/plataformaEscuelas',
     ],
   },
 ];

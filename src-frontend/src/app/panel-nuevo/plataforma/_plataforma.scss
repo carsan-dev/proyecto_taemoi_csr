@@ -1,0 +1,299 @@
+// Piezas comunes de Plataforma › Deportes y Plataforma › Escuelas (boceto `fase4-catalogo-deportes/boceto-catalogo-
+// deportes.html`, estados 2-10). Medidas del boceto; solo tokens de panel-nuevo.scss bajo .pn (DESIGN.md). Prefijo
+// `pl-` para no chocar con las clases globales de Bootstrap (`.btn`…).
+@use '../capas/capas' as c;
+
+:host {
+  display: block;
+}
+
+.pl {
+  min-height: calc(100vh - 64px);
+  background: var(--pn-fondo);
+  color: var(--pn-tinta);
+  font: var(--pn-cuerpo);
+}
+
+.pl__pagina {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 24px 32px;
+}
+
+.pl__contenido {
+  max-width: 1040px;
+}
+
+.pl-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-sec {
+  font: var(--pn-secundario);
+  color: var(--pn-tinta-2);
+}
+
+.pl-oculto {
+  @include c.oculto;
+}
+
+// ------------------------------------------------------------------ cabecera de página
+
+.pl-cab {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+}
+
+.pl-miga {
+  margin: 0 0 4px;
+  font: var(--pn-secundario);
+  color: var(--pn-tinta-2);
+
+  a {
+    color: var(--pn-tinta-2);
+    text-underline-offset: 3px;
+  }
+}
+
+.pl-titulo {
+  margin: 0 0 8px;
+  font: var(--pn-titulo-pantalla);
+  letter-spacing: var(--pn-titulo-pantalla-espaciado);
+}
+
+.pl-entradilla {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--pn-tinta-2);
+}
+
+// ------------------------------------------------------------------ botones
+
+.pl-btn {
+  border: 1px solid transparent;
+  background: none;
+  @include c.boton;
+
+  .bi {
+    font-size: 1rem;
+  }
+}
+
+.pl-btn--principal {
+  @include c.boton-primario;
+}
+
+.pl-btn--secundario {
+  @include c.boton-secundario;
+}
+
+.pl-btn--texto {
+  @include c.boton-texto;
+
+  & {
+    min-height: 34px;
+    padding: 0 10px;
+  }
+}
+
+.pl-btn--peligro {
+  color: var(--pn-peligro);
+
+  &:hover:not(:disabled) {
+    background: var(--pn-marca-primario-suave);
+  }
+}
+
+.pl-btn,
+.pl-icono {
+  &:focus-visible {
+    outline: 3px solid var(--pn-acento-borde);
+    outline-offset: 2px;
+  }
+}
+
+.pl-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pn-radio-m);
+  background: none;
+  color: var(--pn-tinta-2);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color var(--pn-transicion), color var(--pn-transicion);
+
+  &:hover:not(:disabled) {
+    background: var(--pn-marca-primario-suave);
+    color: var(--pn-tinta);
+  }
+
+  &:disabled {
+    color: var(--pn-linea-fuerte);
+    cursor: not-allowed;
+  }
+}
+
+.pl-icono--peligro {
+  color: var(--pn-peligro);
+}
+
+// ------------------------------------------------------------------ listas
+
+.pl-lista {
+  margin: 0 0 20px;
+  overflow: hidden;
+  border: 1px solid var(--pn-linea);
+  border-radius: var(--pn-radio-m);
+  background: var(--pn-superficie);
+
+  > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--pn-linea);
+    background: var(--pn-superficie-2);
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.pl-lista-titulo,
+.pl-bloque-titulo {
+  margin: 0;
+  font: var(--pn-titulo-bloque);
+}
+
+.pl-contador {
+  font: var(--pn-etiqueta);
+  color: var(--pn-tinta-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-cols {
+  display: grid;
+  gap: 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--pn-linea);
+  font: var(--pn-etiqueta);
+  color: var(--pn-tinta-2);
+}
+
+.pl-bloque {
+  margin: 0 0 20px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--pn-linea);
+  border-radius: var(--pn-radio-m);
+  background: var(--pn-superficie);
+
+  > .pl-bloque-titulo {
+    margin-bottom: 12px;
+  }
+}
+
+// ------------------------------------------------------------------ estado de los grados frente al catálogo
+
+.pl-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--pn-radio-pastilla);
+  font: var(--pn-etiqueta);
+  white-space: nowrap;
+}
+
+.pl-estado--bien {
+  border: 1px solid currentColor;
+  color: var(--pn-bien);
+}
+
+// «Hay cambios» en el acento, no en ocre (el ocre es para dinero que se debe; notas del boceto).
+.pl-estado--cambios {
+  border: 1px solid var(--pn-acento-borde);
+  background: var(--pn-acento-suave);
+  color: var(--pn-acento);
+}
+
+// ------------------------------------------------------------------ carga, vacío y error
+
+.pl-esqueleto {
+  display: grid;
+  gap: 1px;
+
+  span {
+    display: block;
+    height: 60px;
+    background: var(--pn-serie-pista);
+  }
+}
+
+.pl-vacio {
+  margin: 0;
+  padding: 20px;
+  color: var(--pn-tinta-2);
+}
+
+// ------------------------------------------------------------------ botones del pie de los diálogos (proyectados)
+
+@media (max-width: 767.98px) {
+  .pl__pagina {
+    padding: 16px 16px 24px;
+  }
+
+  .pl-cab {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pl-titulo {
+    font-size: 1.375rem;
+  }
+
+  .pl-btn,
+  .pl-btn--texto {
+    min-height: 44px;
+  }
+
+  .pl-icono {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pl-lista > header {
+    padding: 14px 16px 12px;
+  }
+
+  .pl-cols {
+    display: none;
+  }
+
+  .pl-bloque {
+    padding: 16px;
+  }
+
+  .pl-pie-dialogo {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-btn,
+  .pl-icono {
+    transition: none;
+  }
+}

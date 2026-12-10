@@ -794,6 +794,39 @@ export const routes: Routes = [
     canActivate: [plataformaGuard],
   },
   {
+    // Catálogo común de deportes (fase 4, PR-C): misma sesión de plataforma y mismos guards que «Nueva escuela».
+    path: 'plataformaDeportes',
+    canMatch: [estilosPanelGuard],
+    data: { seo: SEO_ROUTES.noIndex },
+    loadComponent: () => import('./panel-nuevo/plataforma/deportes/deportes-plataforma.component').then(m => m.DeportesPlataformaComponent),
+    canActivate: [plataformaGuard],
+  },
+  {
+    // Ficha de un deporte del catálogo («nuevo»: la ficha vacía); avisa antes de salir con cambios sin guardar.
+    path: 'plataformaDeportes/:id',
+    canMatch: [estilosPanelGuard],
+    data: { seo: SEO_ROUTES.noIndex },
+    loadComponent: () => import('./panel-nuevo/plataforma/deportes/ficha-deporte.component').then(m => m.FichaDeporteComponent),
+    canActivate: [plataformaGuard],
+    canDeactivate: [salirSinGuardarGuard],
+  },
+  {
+    // Deportes que imparte cada escuela y si sus grados están al día con el catálogo (fase 4, PR-C).
+    path: 'plataformaEscuelas',
+    canMatch: [estilosPanelGuard],
+    data: { seo: SEO_ROUTES.noIndex },
+    loadComponent: () => import('./panel-nuevo/plataforma/escuelas/escuelas-plataforma.component').then(m => m.EscuelasPlataformaComponent),
+    canActivate: [plataformaGuard],
+  },
+  {
+    // Deportes de una escuela: activar, quitar y revisar y aplicar los cambios del catálogo.
+    path: 'plataformaEscuelas/:id',
+    canMatch: [estilosPanelGuard],
+    data: { seo: SEO_ROUTES.noIndex },
+    loadComponent: () => import('./panel-nuevo/plataforma/escuelas/escuela-deportes.component').then(m => m.EscuelaDeportesComponent),
+    canActivate: [plataformaGuard],
+  },
+  {
     // Mi caja del panel nuevo (8b-3p): carga diferida y el mismo permiso, sin catálogo.
     path: 'mi-caja',
     canMatch: [estilosPanelGuard],

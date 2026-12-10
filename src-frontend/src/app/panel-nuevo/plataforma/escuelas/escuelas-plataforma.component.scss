@@ -1,0 +1,57 @@
+// Plataforma › Escuelas (boceto del catálogo común, estado 6).
+@use '../plataforma';
+
+.esc-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--pn-linea);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.esc-fila__nombre {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  a {
+    font-weight: 600;
+    color: var(--pn-tinta);
+    text-decoration: none;
+    text-underline-offset: 3px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--pn-acento-borde);
+      outline-offset: 2px;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .esc-fila {
+    grid-template-columns: 1fr auto;
+    gap: 6px 8px;
+    padding: 10px 8px 10px 16px;
+
+    .pl-estado {
+      grid-column: 1;
+      grid-row: 2;
+      justify-self: start;
+    }
+
+    .pl-btn {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+}
