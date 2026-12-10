@@ -172,4 +172,4 @@ SELECT ad.organizacion_id AS org,
   JOIN disciplina d ON d.id = ad.disciplina_id
   LEFT JOIN grado g ON g.id = ad.grado_id
  GROUP BY ad.organizacion_id, ad.disciplina_id, ad.grado_id
- ORDER BY 1, 2, MIN(COALESCE(g.orden, 0));
+ ORDER BY 1, 2, MIN(COALESCE(g.orden, 0)), ad.grado_id;
