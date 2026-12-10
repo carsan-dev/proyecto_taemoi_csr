@@ -41,14 +41,16 @@ public interface TarifasService {
 	List<Tarifa> listarTodas();
 
 	/**
-	 * Importe general de la tarifa (como {@code TarifaConfig.obtenerCuantia}).
+	 * Importe general de la tarifa (como {@code TarifaConfig.obtenerCuantia}). NULL si la tarifa no tiene precio
+	 * (V32_18).
 	 *
 	 * @throws IllegalArgumentException si el código es nulo o no existe.
 	 */
 	BigDecimal obtenerImporte(String codigoTarifa);
 
 	/**
-	 * Importe según el rol familiar (como {@code TarifaConfig.obtenerCuantiaConRol}).
+	 * Importe según el rol familiar (como {@code TarifaConfig.obtenerCuantiaConRol}). NULL si la tarifa no tiene precio
+	 * para ese rol (V32_18).
 	 *
 	 * @throws IllegalArgumentException si el código es nulo o no existe.
 	 */
@@ -78,9 +80,31 @@ public interface TarifasService {
 	 * Escribe la tarifa de una inscripción por su código ({@code tarifa_id}, la tarifa de la organización
 	 * activa). Código nulo: sin tarifa. Desde V28 no hay columna {@code tipo_tarifa}.
 	 *
-	 * @throws IllegalArgumentException (texto de {@link #validarCodigo}) si la organización no tiene la tarifa.
+	 * <p>Como {@link #asignarTarifa(AlumnoDeporte, String, RolFamiliar)} con el rol que ya tiene la inscripción.
+	 *
+	 * @throws IllegalArgumentException (texto de {@link #validarCodigo}) si la organización no tiene la tarifa, o
+	 *         (d593) si la tarifa CAMBIA a una desactivada o sin precio.
 	 */
 	void asignarTarifa(AlumnoDeporte inscripcion, String codigoTarifa);
+
+	/**
+	 * Escribe la tarifa de una inscripción por su código. Si la tarifa cambia (otra tarifa, o la inscripción no tenía),
+	 * exige que se pueda asignar ({@link #exigirAsignable}) con el rol familiar que tendrá la inscripción. Si es la
+	 * MISMA tarifa que ya tiene, no la valida: una inscripción que ya tiene una tarifa la conserva aunque después se
+	 * desactive (las mensualidades cobran {@code alumno_deporte.cuantia_tarifa}, no el importe de la tarifa).
+	 *
+	 * @throws IllegalArgumentException si la organización no tiene la tarifa, o si cambia a una desactivada o sin
+	 *         precio para ese rol.
+	 */
+	void asignarTarifa(AlumnoDeporte inscripcion, String codigoTarifa, RolFamiliar rolFamiliar);
+
+	/**
+	 * d593: una tarifa solo se asigna a un alumno si está activa y tiene precio para su rol familiar
+	 * ({@link #calcularImporte} no nulo: las tarifas por defecto de una escuela nueva nacen sin precio).
+	 *
+	 * @throws IllegalArgumentException con un mensaje para la pantalla si no se puede asignar.
+	 */
+	void exigirAsignable(Tarifa tarifa, RolFamiliar rolFamiliar);
 
 	/**
 	 * Si la tarifa exige rol familiar (la preinscripción lo pide): tiene importes por rol

@@ -20,8 +20,9 @@ merge (decisión 341).
 ## 1. Punto de partida (comprobado el 10/12)
 
 - `origin/develop` = `2f4fdbf0`. Versión Flyway más alta: **V32_15** (`M/V32_15__aceptacion_clase_prueba.sql`).
-  Ninguna de las 282 ramas remotas ni de las ramas locales tiene `V32_16` o superior: **V32_16, V32_17 y V32_18
-  están libres**. Volver a comprobarlo al abrir cada PR con migración.
+  Ninguna de las 282 ramas remotas ni de las ramas locales tiene `V32_16` o superior: **V32_16, V32_17, V32_18 y V32_19
+  están libres** (V32_18 pasó a ser la ampliación de `tarifa.importe` de la PR-B, d593; la contracción, V32_19).
+  Volver a comprobarlo al abrir cada PR con migración.
 - Todo lo del inventario sigue igual: `disciplina`, `sistema_grados` y `grado` son por escuela (`@TenantId`,
   `J/entities/EntidadOrganizacion.java:23`); el alta copia el catálogo de la escuela plantilla
   (`J/plataforma/CopiaCatalogo.java:54-153`, decisión 392), tarifas incluidas (desactivadas) y productos de examen.
@@ -99,9 +100,9 @@ Como `usuario` y `organizacion`: excepción consciente a la decisión 1 de `mode
 
 | Tabla | Columna nueva | Notas |
 |---|---|---|
-| `disciplina` | `deporte_id` BIGINT NULL → NOT NULL en V32_18 | FK `fk_disciplina_deporte`; `UNIQUE uk_disciplina_organizacion_deporte (organizacion_id, deporte_id)` desde V32_16 (los NULL no chocan). `disciplina.nombre` pasa a ser el **nombre visible** de la escuela (d576); `activa` = «la imparte». |
+| `disciplina` | `deporte_id` BIGINT NULL → NOT NULL en V32_19 | FK `fk_disciplina_deporte`; `UNIQUE uk_disciplina_organizacion_deporte (organizacion_id, deporte_id)` desde V32_16 (los NULL no chocan). `disciplina.nombre` pasa a ser el **nombre visible** de la escuela (d576); `activa` = «la imparte». |
 | `disciplina` | `grados_sincronizados_en` DATETIME NULL | Fecha de la última activación o sincronización («desde la última vez (12/11/2026)», estado 10). |
-| `grado` | `deporte_grado_id` BIGINT NULL → NOT NULL en V32_18 | FK `fk_grado_deporte_grado`; `UNIQUE uk_grado_sistema_deporte_grado (sistema_grados_id, deporte_grado_id)` desde V32_16. |
+| `grado` | `deporte_grado_id` BIGINT NULL → NOT NULL en V32_19 | FK `fk_grado_deporte_grado`; `UNIQUE uk_grado_sistema_deporte_grado (sistema_grados_id, deporte_grado_id)` desde V32_16. |
 
 No cambian: `sistema_grados` (uno por disciplina con grados), `grado.codigo` y el resto de columnas, tarifas,
 productos, categorías, grupos, plantillas de preinscripción, `alumno_deporte`, convocatorias. Las entidades `Disciplina`
@@ -212,9 +213,19 @@ son NULL). Vuelta atrás: la imagen anterior, sin tocar la base.
 Repite el paso 6 de V32_16 (sin efecto si ya está al día), por si entre los despliegues de A y B el alta antigua creó
 una escuela sin vínculos (patrón V26). Si encuentra un código fuera del molde, para con el mismo error con nombre.
 
-### 4.3 `V32_18__catalogo_deportes_contraccion.sql` (PR-E, contraer)
+### 4.2 bis `V32_18__tarifa_importe_sin_precio.sql` (PR-B, ampliar, d593)
 
-En un despliegue posterior a V32_17 y con el precheck limpio.
+`tarifa.importe` pasa a admitir NULL (= «sin precio»). No cambia ninguna fila; conserva el tipo `DECIMAL(8,2)`, sin
+valor por defecto nuevo; repetible. El alta crea por cada deporte elegido un juego fijo de tarifas por defecto
+(desactivadas, importes NULL; las familiares solo con taekwondo) y el servidor rechaza con 400 asignar a un alumno una
+tarifa desactivada o sin precio para su rol, solo cuando la tarifa cambia (las inscripciones que ya la tienen no se
+tocan; las mensualidades siguen cobrando `alumno_deporte.cuantia_tarifa`). La imagen anterior arranca igual
+(`ddl-auto=validate` no mira la nulabilidad) mientras no haya tarifas sin precio. Volver a NOT NULL exige antes dar precio
+a las que no lo tienen.
+
+### 4.3 `V32_19__catalogo_deportes_contraccion.sql` (PR-E, contraer)
+
+En un despliegue posterior a V32_18 y con el precheck limpio.
 
 1. Guarda «no en el mismo despliegue que V32_16» (tabla temporal de conexión, como `M/V28:55-71`, con propiedad de
    Flyway para desactivarla en pruebas).
@@ -294,9 +305,9 @@ Cambios:
 Ficheros de solo lectura, solo recuentos y sumas (sin nombres de alumnos, DNI ni id sueltos):
 
 - [`precheck-catalogo-deportes.sql`](precheck-catalogo-deportes.sql): antes de la PR-A, antes de la PR-B y antes de la
-  PR-E. Da la versión, las comprobaciones que harían parar V32_16 y V32_18, y la **foto de invariantes**.
+  PR-E. Da la versión, las comprobaciones que harían parar V32_16 y V32_19, y la **foto de invariantes**.
 - [`postcheck-catalogo-deportes.sql`](postcheck-catalogo-deportes.sql): tras la PR-A, la PR-B y la PR-E, y también
-  antes de la PR-E (sus consultas de vínculos son las condiciones que harían parar V32_18). Da el molde, los vínculos y
+  antes de la PR-E (sus consultas de vínculos son las condiciones que harían parar V32_19). Da el molde, los vínculos y
   **la misma foto de invariantes**, que debe salir idéntica a la del precheck.
 - Ninguno de los dos se ha ejecutado todavía contra una base: el implementador de la PR-A los lanza contra la copia
   local antes y después de migrar, y corrige lo que haga falta en la misma PR.
@@ -339,9 +350,9 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   un PDF con cinturón, una convocatoria, Configuración de rayas, y dar de alta una escuela de prueba con el código
   antiguo (queda sin vínculo hasta V32_17).
 
-### PR-B · API (molde, deportes de cada escuela, Configuración, alta) + V32_17
+### PR-B · API (molde, deportes de cada escuela, Configuración, alta) + V32_17 y V32_18
 
-- **Alcance**: §3.3 y §4.2.
+- **Alcance**: §3.3, §4.2 y §4.2 bis.
   - Entidades (llegan de la PR-A): `Deporte` y `DeporteGrado` (sin `@TenantId`) con sus repositorios;
     `Disciplina.deporte`, `Disciplina.gradosSincronizadosEn` y `Grado.deporteGrado` con `@JsonIgnore`.
   - Plataforma (`ROLE_ADMIN_PLATAFORMA`): `GET/POST /api/plataforma/deportes`, `GET/PUT /api/plataforma/deportes/{id}`
@@ -353,7 +364,16 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
     federación). `/api/admin/configuracion/rallas` se queda hasta que la pantalla deje de usarlo.
   - Alta: `AltaEscuelaService` y `GET /api/plataforma/plantilla/disciplinas` leen el molde; `CopiaCatalogo` deja de
     copiar lo de cada deporte y activa cada deporte elegido; sigue copiando tarifas y productos sin disciplina
-    (desactivados) y las categorías de competición (d588).
+    (desactivados) y las categorías de competición (d588). Además crea por cada deporte elegido su juego fijo de tarifas
+    por defecto, desactivadas y sin precio (d593): TAEKWONDO, `ADULTO`, `ADULTO_GRUPO`, `INFANTIL`, `INFANTIL_GRUPO` y las
+    familiares `FAMILIAR`, `HERMANOS`, `PADRES_HIJOS`; ACONDICIONAMIENTO, `ACONDICIONAMIENTO_1_DIA`, `_2_DIAS`,
+    `_1_DIA_OTRO` y `_2_DIAS_OTRO`; cualquier otro deporte, una con su código. Activar un deporte después no crea
+    tarifas (d581).
+  - Tarifas (d593): el servidor rechaza con 400 asignar a un alumno una tarifa desactivada o sin precio (importe NULL
+    para su rol) en todos los puntos de asignación (alta y ficha, cambio de tarifa, preinscripción, importador), solo si
+    la tarifa cambia; el código que lee `tarifa.importe` tolera NULL. El frontend no cambia en la PR-B: las tarifas sin precio nacen
+    desactivadas y no salen en las listas; poner precio y activar se hace en la pantalla Escuela › Tarifas de la PR-C
+    (boceto aprobado, decisión 596, estados 12-15 del boceto).
   - Molde: la ficha lee y guarda `aplica_a` de cada grado (d586; los cuatro valores, d590) y `edad_adulto`, `permite_competicion` y
     `requiere_licencia` del deporte (d587, validados: edad entre 1 y 99); se copian a la disciplina al activar.
   - Revisar y aplicar: un grado quitado con productos de examen o recompensa en la escuela no se aplica y lo dice (d585).
@@ -365,6 +385,7 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   plataforma y de deportes por escuela; `AltaEscuelaService`,
   `CopiaCatalogo`, `PlantillaCatalogo*`); `J/controllers/PlataformaController.java` (o uno nuevo de deportes);
   `J/controllers/` configuración de deportes; DTO; `M/V32_17__catalogo_deportes_resincronizar.sql`;
+  `M/V32_18__tarifa_importe_sin_precio.sql`; `J/services/impl/TarifasServiceImpl.java`;
   `src-api/src/test/resources/seguridad/matriz-permisos.txt`.
 - **Tests**: integración de activar (copia enlazada, sin tarifas ni productos, d581), reactivar, quitar bloqueado y
   permitido (d578), sincronizar con grado nuevo, color cambiado, `aplica_a` cambiado y grado quitado con y sin alumnos (d583) y
@@ -373,16 +394,19 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   d587) y su copia al activar; Configuración: meses
   y nombre, todo o nada, «Restablecer»; meses cambiados → «Cumple tiempo» y apto con los meses nuevos; nada escrito en
   otra escuela; alta (`AltaEscuela*IntegrationTest`, `PlantillaCatalogoTest`, `OtraEscuela*IntegrationTest` actualizados
-  a d581 y d588: tarifas y productos sin disciplina desactivados y categorías de competición copiados); paridad (`CatalogoParidadIntegrationTest`, `TarifasProductosParidadIntegrationTest`) sin cambios; migración
-  V32_17. **Matriz de permisos**: una línea por método y ruta nuevos (plataforma: solo SOLO_PLATAFORMA; configuración
+  a d581, d588 y d593: tarifas y productos sin disciplina desactivados, categorías de competición copiados y juego de
+  tarifas por defecto sin precio); tarifas desactivadas o sin precio rechazadas al asignarlas, no al conservarlas (d593); paridad (`CatalogoParidadIntegrationTest`, `TarifasProductosParidadIntegrationTest`) sin cambios; migración
+  V32_17 y V32_18 (`MySqlSmokeIntegrationTest` en 32.18). **Matriz de permisos**: una línea por método y ruta nuevos
+  (plataforma: solo SOLO_PLATAFORMA; configuración
   de deportes: solo PROPIETARIO), `MatrizPermisosTest` en verde. Dorados sin cambios. Maven completo.
 - **Riesgo**: alto (escribe el catálogo de escuelas reales; los meses mueven el apto automático).
 - **Nivel**: careful + revisión Opus: dinero indirecto (cobro de exámenes), aptos de alumnos reales y permisos nuevos.
-- **Despliegue**: con migración V32_17 → `desplegar_migrar` + postcheck, y `comprobar`.
+- **Despliegue**: con migración V32_17 y V32_18 → `desplegar_migrar` + postcheck, y `comprobar`.
 - **Prueba en la app real**: en la copia, con la sesión de plataforma y llamadas a la API (las pantallas llegan en C):
   Moiskimdo sale «Al día» en todo; en una escuela de prueba, activar Gimnasia acrobática, quitar un deporte con alumnos
   (bloqueado) y sin ellos; cambiar un color y retirar un grado en el molde y sincronizar; cambiar meses en la
-  Configuración de la escuela de prueba y ver «Cumple tiempo»; alta de escuela nueva sin tarifas de deporte.
+  Configuración de la escuela de prueba y ver «Cumple tiempo»; alta de escuela nueva con sus tarifas por defecto
+  desactivadas y sin precio (ninguna asignable hasta darle precio y activarla).
 
 ### PR-C · Pantallas del panel nuevo
 
@@ -395,6 +419,14 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   Ambos y «Nadie (no se usa)» (d590) y, en «Datos», edad adulta,
   competición y licencia federativa (d587); en «Revisar y aplicar», el aviso del grado con productos de examen (d585).
   Carga diferida (lazy); skill `impeccable`; maqueta delante en cada revisión.
+- **Pendientes que llegan de la revisión de la PR-B**:
+  - (a) Pantalla Escuela › Tarifas con su API (precio, dos precios en Padres e hijos, activar solo con precio, avisos de
+    alumnos que conservan su cuota) y entrada «Tarifas» en el menú Escuela (boceto aprobado, decisión 596, estados
+    12-15).
+  - (b) `PADRES_HIJOS` en la ficha: mandar el rol antes que la tarifa o parar la cadena al primer error
+    (`ficha-alumno-base.ts:4035-4074`, `AlumnoDeporteServiceImpl.java:507`).
+  - (c) `web-plantilla/comun/tarifas.ts:36` (`?? 0`) y `catalogo.models.ts:62` deben tratar importe null como «sin
+    precio»; y el texto «importe de referencia» de `plataforma-nueva-escuela.component.html:149` y `:185`.
 - **Ficheros**: `F/app.routes.ts` (rutas hermanas de `/plataformaNuevaEscuela`), componentes nuevos de plataforma,
   `F/servicios/plataforma/`, `F/panel-nuevo/escuela/configuracion/*`, `menu-panel.ts`.
 - **Tests**: specs de cada componente (estados vacío, error, 409 de quitar, cambios no aplicables), del servicio y de la
@@ -426,18 +458,18 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
 - **Prueba en la app real**: ensayo en la copia local con la hoja de Sierra Sur (I4; la hoja no entra en el repositorio)
   y con una hoja sintética con dos deportes, no federados y DAN cerca de la edad adulta; descargar la hoja con errores.
 
-### PR-E · Contraer (V32_18)
+### PR-E · Contraer (V32_19)
 
 - **Alcance**: §4.3.
-- **Ficheros**: `M/V32_18__catalogo_deportes_contraccion.sql`; `AltaEscuelaService` y propiedades sin la plantilla;
+- **Ficheros**: `M/V32_19__catalogo_deportes_contraccion.sql`; `AltaEscuelaService` y propiedades sin la plantilla;
   `Disciplina.deporte` y `Grado.deporteGrado` `nullable = false`.
 - **Tests**: migración `@Tag("migracion")`: para con error con nombre si falta un vínculo y si va en el mismo
   despliegue que V32_16; aplica con la base limpia. Maven completo.
 - **Riesgo**: medio (sin vuelta atrás sin la copia).
 - **Nivel**: medium: DDL corto que copia guardas probadas (V28) y que el precheck deja sin sorpresas.
-- **Despliegue**: con migración V32_18 → antes, precheck y postcheck limpios (vínculos a 0); `desplegar_migrar` +
+- **Despliegue**: con migración V32_19 → antes, precheck y postcheck limpios (vínculos a 0); `desplegar_migrar` +
   postcheck, y `comprobar`.
-- **Prueba en la app real**: en la copia, precheck → arranque con V32_18 → postcheck; alta de una escuela de prueba,
+- **Prueba en la app real**: en la copia, precheck → arranque con V32_19 → postcheck; alta de una escuela de prueba,
   activar y quitar un deporte, sincronizar.
 
 ## 9. Preguntas abiertas

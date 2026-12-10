@@ -115,13 +115,44 @@ public class TarifasServiceImpl implements TarifasService {
 
 	@Override
 	public void asignarTarifa(AlumnoDeporte inscripcion, String codigoTarifa) {
+		asignarTarifa(inscripcion, codigoTarifa, inscripcion.getRolFamiliar());
+	}
+
+	@Override
+	public void asignarTarifa(AlumnoDeporte inscripcion, String codigoTarifa, RolFamiliar rolFamiliar) {
 		if (codigoTarifa == null) {
 			inscripcion.setTarifa(null);
 			return;
 		}
 		Tarifa tarifa = buscarPorCodigo(codigoTarifa)
 				.orElseThrow(() -> CatalogoLegadoTaemoi.valorNoValido("TipoTarifa", codigoTarifa));
+		// d593: solo al asignar o cambiar. La misma tarifa que ya tiene se conserva aunque esté desactivada (guardar la
+		// ficha sin cambiar la tarifa no debe fallar a un alumno que ya la tenía).
+		if (!esLaMisma(inscripcion.getTarifa(), tarifa)) {
+			exigirAsignable(tarifa, rolFamiliar);
+		}
 		inscripcion.setTarifa(tarifa);
+	}
+
+	@Override
+	public void exigirAsignable(Tarifa tarifa, RolFamiliar rolFamiliar) {
+		if (tarifa == null) {
+			throw new IllegalArgumentException("El tipo de tarifa no puede ser null");
+		}
+		if (!Boolean.TRUE.equals(tarifa.getActiva())) {
+			throw new IllegalArgumentException("La tarifa «" + tarifa.getNombre()
+					+ "» está desactivada en esta escuela: actívala antes de asignarla.");
+		}
+		if (calcularImporte(tarifa, rolFamiliar) == null) {
+			boolean porRol = rolFamiliar != null && rolFamiliar != RolFamiliar.NINGUNO && requiereRolFamiliar(tarifa);
+			throw new IllegalArgumentException("La tarifa «" + tarifa.getNombre() + "» no tiene precio"
+					+ (porRol ? " para ese rol familiar" : "") + ": ponle precio antes de asignarla.");
+		}
+	}
+
+	/** Misma fila de {@code tarifa} (por id: la de la inscripción puede ser un proxy sin cargar). */
+	private static boolean esLaMisma(Tarifa actual, Tarifa nueva) {
+		return actual != null && actual.getId() != null && actual.getId().equals(nueva.getId());
 	}
 
 	@Override

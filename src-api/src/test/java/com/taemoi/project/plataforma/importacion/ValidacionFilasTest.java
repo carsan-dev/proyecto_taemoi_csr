@@ -33,7 +33,10 @@ class ValidacionFilasTest {
 					new ContextoEscuela.TarifaRef("PILATES", "Pilates", "PILATES", true, false),
 					new ContextoEscuela.TarifaRef("APAGADA", "Tarifa apagada", "TAEKWONDO", false, false),
 					new ContextoEscuela.TarifaRef("PADRES_HIJOS", "Padres e hijos", null, true, true),
-					new ContextoEscuela.TarifaRef("HERMANOS", "Hermanos", "TAEKWONDO", true, true)),
+					new ContextoEscuela.TarifaRef("HERMANOS", "Hermanos", "TAEKWONDO", true, true),
+					new ContextoEscuela.TarifaRef("SIN_PRECIO", "Tarifa sin precio", "TAEKWONDO", true, false, false),
+					new ContextoEscuela.TarifaRef("APAGADA_SIN_PRECIO", "Apagada sin precio", "TAEKWONDO", false, false,
+							false)),
 			codigo -> !codigo.equals("NEGRO_5_DAN"), Set.of("12345678Z"), Set.of(900),
 			email -> email.contains("@") && !email.startsWith("@"));
 
@@ -168,6 +171,21 @@ class ValidacionFilasTest {
 		}
 		assertEquals("HERMANOS", una(fila("tarifa", "hermanos")).datos().tarifa());
 		assertEquals(List.of(), motivos(una(fila("tarifa", "INFANTIL")).avisos()));
+	}
+
+	/** d593: una tarifa sin precio (las por defecto de una escuela nueva) es un error de la fila, no un alta rota. */
+	@Test
+	void tarifas_sinPrecioEsError() {
+		FilaValidada f = una(fila("tarifa", "SIN_PRECIO"));
+		assertEquals(List.of("tarifa: La tarifa «SIN_PRECIO» no tiene precio en esta escuela: ponle precio antes de "
+				+ "cargar."), motivos(f.errores()));
+		assertEquals(List.of("tarifa: La tarifa «tarifa sin precio» no tiene precio en esta escuela: ponle precio antes "
+				+ "de cargar."), motivos(una(fila("tarifa", "tarifa sin precio")).errores()));
+		// Desactivada y sin precio: un solo error, el de desactivada (lo primero que hay que hacer).
+		assertEquals(List.of("tarifa: La tarifa «APAGADA_SIN_PRECIO» está desactivada en esta escuela: actívala antes "
+				+ "de cargar."), motivos(una(fila("tarifa", "APAGADA_SIN_PRECIO")).errores()));
+		// Las que tienen precio siguen valiendo.
+		assertEquals(List.of(), motivos(una(fila("tarifa", "INFANTIL")).errores()));
 	}
 
 	@Test

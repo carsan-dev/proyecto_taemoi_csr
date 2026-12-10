@@ -293,7 +293,8 @@ public class ImportacionAlumnosService {
 			tarifasPorCodigo.put(t.getCodigo(), t);
 			return new ContextoEscuela.TarifaRef(t.getCodigo(), t.getNombre(),
 					t.getDisciplina() == null ? null : t.getDisciplina().getCodigo(), !Boolean.FALSE.equals(t.getActiva()),
-					tarifasService.requiereRolFamiliar(t) || tarifasService.requiereGrupoFamiliar(t));
+					tarifasService.requiereRolFamiliar(t) || tarifasService.requiereGrupoFamiliar(t),
+					tarifasService.calcularImporte(t, null) != null);
 		}).toList();
 		Map<String, Boolean> gradosVistos = new HashMap<>();
 		Set<String> nifs = alumnos.nifsEnOrganizacionActiva().stream().map(NifUtils::normalizeForComparison)

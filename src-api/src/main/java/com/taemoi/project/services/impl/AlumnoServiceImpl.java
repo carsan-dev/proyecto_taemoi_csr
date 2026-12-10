@@ -756,6 +756,8 @@ public class AlumnoServiceImpl implements AlumnoService {
 			deporte.setCuantiaTarifa(dto.getCuantiaTarifa());
 		} else if (dto.getTipoTarifa() != null) {
 			try {
+				// d593: antes de tomar su importe, la tarifa tiene que estar activa y con precio (mismo 400 que al asignarla)
+				tarifasService.exigirAsignable(tarifasService.obtenerPorCodigo(dto.getTipoTarifa()), rolFamiliar);
 				deporte.setCuantiaTarifa(asignarCuantiaTarifa(dto.getTipoTarifa(), rolFamiliar));
 			} catch (IllegalArgumentException e) {
 				// La organización no tiene esa tarifa (en Taemoi están todas las de TipoTarifa)
@@ -2347,7 +2349,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 		if (tipoTarifa == null) {
 			throw new IllegalArgumentException("El tipo de tarifa no puede ser null");
 		}
-		return tarifasService.obtenerImporte(tipoTarifa).doubleValue();
+		return importeConPrecio(tarifasService.obtenerImporte(tipoTarifa), tipoTarifa);
 	}
 
 	/**
@@ -2364,7 +2366,16 @@ public class AlumnoServiceImpl implements AlumnoService {
 		if (tipoTarifa == null) {
 			throw new IllegalArgumentException("El tipo de tarifa no puede ser null");
 		}
-		return tarifasService.obtenerImporte(tipoTarifa, rolFamiliar).doubleValue();
+		return importeConPrecio(tarifasService.obtenerImporte(tipoTarifa, rolFamiliar), tipoTarifa);
+	}
+
+	/** d593: una tarifa sin precio (importe NULL, V32_18) no da cuantía; 400 en vez de un NullPointerException. */
+	private static double importeConPrecio(java.math.BigDecimal importe, String tipoTarifa) {
+		if (importe == null) {
+			throw new IllegalArgumentException(
+					"La tarifa " + tipoTarifa + " no tiene precio: ponle precio antes de asignarla.");
+		}
+		return importe.doubleValue();
 	}
 
 	/**

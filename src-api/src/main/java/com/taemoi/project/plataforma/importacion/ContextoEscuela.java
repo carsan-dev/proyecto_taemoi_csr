@@ -35,8 +35,15 @@ record ContextoEscuela(String disciplina, List<SedeRef> sedes, List<GrupoRef> gr
 	 * @param activa     si la escuela la tiene activada
 	 * @param familiar   si es familiar: pide rol familiar ({@code TarifasService#requiereRolFamiliar}, importes por rol)
 	 *                   o grupo familiar ({@code TarifasService#requiereGrupoFamiliar}); el importador no los rellena
+	 * @param conPrecio  si tiene importe general (el que toma el importador, sin rol); d593: sin precio no se carga
 	 */
-	record TarifaRef(String codigo, String nombre, String disciplina, boolean activa, boolean familiar) {
+	record TarifaRef(String codigo, String nombre, String disciplina, boolean activa, boolean familiar,
+			boolean conPrecio) {
+
+		/** Tarifa con precio (la forma de antes de V32_18). */
+		TarifaRef(String codigo, String nombre, String disciplina, boolean activa, boolean familiar) {
+			this(codigo, nombre, disciplina, activa, familiar, true);
+		}
 	}
 
 	/**

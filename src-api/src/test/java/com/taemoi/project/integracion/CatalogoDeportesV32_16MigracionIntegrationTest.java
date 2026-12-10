@@ -282,7 +282,7 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 		}
 	}
 
-	/** Vínculos nullable (NOT NULL llega en V32_18), con sus únicos y sus cuatro claves ajenas. */
+	/** Vínculos nullable (NOT NULL llega en V32_19), con sus únicos y sus cuatro claves ajenas. */
 	@Test
 	@Order(9)
 	void esquema_vinculosNullable_unicosYClavesAjenas() {
@@ -322,7 +322,8 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 	void postcheck_molde_vinculos_eInvariantesIdenticasAlPrecheck() throws Exception {
 		List<List<Map<String, Object>>> post = SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource,
 				"postcheck-catalogo-deportes.sql");
-		assertEquals(6, post.size(), "seis consultas");
+		// La consulta 7 (tarifas sin precio) es de V32_18, pero solo lee: en V32_16 dice que importe aún no admite NULL.
+		assertEquals(7, post.size(), "siete consultas");
 
 		Map<String, Object> q1 = post.get(0).get(0);
 		assertEquals(1L, numero(q1, "v32_16"));
@@ -350,6 +351,13 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 		assertEquals(precheck.get(4), post.get(4), "consulta 5: foto de invariantes");
 		assertFalse(precheck.get(5).isEmpty());
 		assertEquals(precheck.get(5), post.get(5), "consulta 6: alumnos por grado");
+
+		// Consulta 7 antes de V32_18: importe sigue NOT NULL, así que ninguna fila de tarifas sin importe.
+		List<Map<String, Object>> q7 = post.get(6);
+		assertEquals(1, q7.size(), "consulta 7: " + q7);
+		assertEquals("importe_admite_null", q7.get(0).get("dato"));
+		assertEquals(0L, numero(q7.get(0), "org"));
+		assertEquals("NO", q7.get(0).get("valor"));
 	}
 
 	/** Relanzarla sobre la base ya migrada no cambia nada. */

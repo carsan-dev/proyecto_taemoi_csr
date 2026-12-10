@@ -60,6 +60,9 @@ public class InicializadorDatos implements CommandLineRunner {
 	private GradoRepository gradoRepository;
 
 	@Autowired
+	private com.taemoi.project.repositories.DeporteGradoRepository deporteGradoRepository;
+
+	@Autowired
 	private GrupoRepository grupoRepository;
 
 	@Autowired
@@ -271,6 +274,9 @@ public class InicializadorDatos implements CommandLineRunner {
 				Grado nuevoGrado = new Grado();
 				nuevoGrado.setCodigo(codigo);
 				nuevoGrado.setNombre(CatalogoLegadoTaemoi.nombreGradoLegado(codigo));
+				// Vínculo con el molde (V32_16): los códigos legados son los de taekwondo.
+				deporteGradoRepository.porCodigo(CatalogoLegadoTaemoi.TAEKWONDO, codigo)
+						.ifPresent(nuevoGrado::setDeporteGrado);
 				gradoRepository.save(nuevoGrado);
 			}
 		}

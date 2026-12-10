@@ -3,10 +3,11 @@
 -- Solo funciona con V32_16 aplicada (usa deporte, deporte_grado y las columnas de vinculo).
 -- Literales en ASCII: los nombres con tilde se comparan por HEX de sus bytes UTF-8, asi que no hace falta
 -- --default-character-set=utf8mb4 (no estorba).
--- Cuando: tras la PR-A (V32_16), tras la PR-B (V32_17), antes y despues de la PR-E (V32_18).
+-- Cuando: tras la PR-A (V32_16), tras la PR-B (V32_17 y V32_18), antes y despues de la PR-E (V32_19).
 --
 -- Consulta 1. Versiones:
---   v32_16, v32_17, v32_18   1 si esa version esta aplicada con exito (0 si aun no toca)
+--   v32_16 .. v32_19         1 si esa version esta aplicada con exito (0 si aun no toca); v32_18 es la de
+--                            tarifa.importe sin precio (PR-B), v32_19 la contraccion (PR-E)
 --   ultima_version           la del despliegue que se comprueba
 -- Consulta 2. El molde, por orden. Justo tras la PR-A debe salir EXACTAMENTE:
 --   orden codigo                     nombre_ok grados retirados tiene_grados competicion licencia edad activo
@@ -28,6 +29,10 @@
 --   disciplinas_sin_deporte, disciplinas_codigo_distinto, grados_en_uso_sin_vinculo, grados_vinculo_otro_deporte,
 --   grados_vinculo_codigo_distinto, deporte_repetido_en_escuela
 --   Informativa: con_grados_sin_fecha (disciplinas con grados sin grados_sincronizados_en; 0 tras V32_16 y V32_17).
+-- Consulta 7 (solo tras V32_18). Tarifas sin precio:
+--   importe_admite_null      YES tras V32_18 (information_schema; NO antes)
+--   por organizacion: tarifas_sin_importe  tarifas con importe IS NULL; esperado 0 en produccion hoy (solo las
+--                     escuelas nuevas dadas de alta con la PR-B las tienen)
 -- Consulta 5 y 6. Las mismas del precheck: cada fila IDENTICA a la del precheck lanzado antes del despliegue.
 
 -- ----------------------------------------------------------------------------------------------------------------
@@ -37,6 +42,7 @@ SELECT
   (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.16' AND success = 1) AS v32_16,
   (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.17' AND success = 1) AS v32_17,
   (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.18' AND success = 1) AS v32_18,
+  (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.19' AND success = 1) AS v32_19,
   (SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1)
     AS ultima_version;
 
@@ -235,3 +241,16 @@ SELECT ad.organizacion_id AS org,
   LEFT JOIN grado g ON g.id = ad.grado_id
  GROUP BY ad.organizacion_id, ad.disciplina_id, ad.grado_id
  ORDER BY 1, 2, MIN(COALESCE(g.orden, 0)), ad.grado_id;
+
+-- ----------------------------------------------------------------------------------------------------------------
+-- Consulta 7. Nulabilidad de tarifa.importe y tarifas sin precio (solo lectura; solo tras V32_18)
+-- ----------------------------------------------------------------------------------------------------------------
+SELECT 'importe_admite_null' AS dato, 0 AS org, c.is_nullable AS valor
+  FROM information_schema.columns c
+ WHERE c.table_schema = DATABASE() AND c.table_name = 'tarifa' AND c.column_name = 'importe'
+UNION ALL
+SELECT 'tarifas_sin_importe', t.organizacion_id, CAST(COUNT(*) AS CHAR)
+  FROM tarifa t
+ WHERE t.importe IS NULL
+ GROUP BY t.organizacion_id
+ORDER BY 1, 2;

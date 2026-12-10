@@ -83,6 +83,12 @@ public class Grado extends EntidadOrganizacion {
 	@Column(name = "bloque_temario", length = 60)
 	private String bloqueTemario;
 
+	/** Grado del molde de la plataforma del que es copia (V32_16; NULL solo hasta V32_19). */
+	@JsonIgnore
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "deporte_grado_id")
+	private DeporteGrado deporteGrado;
+
 	/** Producto de derecho a examen para llegar a este grado (V24). */
 	@JsonIgnore
 	@ManyToOne(fetch = FetchType.LAZY)
@@ -219,5 +225,14 @@ public class Grado extends EntidadOrganizacion {
 
 	public void setProductoRecompensa(Producto productoRecompensa) {
 		this.productoRecompensa = productoRecompensa;
+	}
+
+	@JsonIgnore
+	public DeporteGrado getDeporteGrado() {
+		return deporteGrado;
+	}
+
+	public void setDeporteGrado(DeporteGrado deporteGrado) {
+		this.deporteGrado = deporteGrado;
 	}
 }
