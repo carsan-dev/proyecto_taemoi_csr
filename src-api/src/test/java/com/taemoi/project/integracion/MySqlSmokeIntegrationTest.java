@@ -33,7 +33,7 @@ class MySqlSmokeIntegrationTest extends MySqlIntegrationTest {
 		MigrationInfo actual = flyway.info().current();
 
 		assertNotNull(actual);
-		assertEquals("32.16", actual.getVersion().getVersion());
+		assertEquals("32.17", actual.getVersion().getVersion());
 		assertEquals(0, flyway.info().pending().length);
 	}
 

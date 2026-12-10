@@ -60,6 +60,20 @@ public class Disciplina extends EntidadOrganizacion {
 	@Column(name = "rallas_activas", nullable = false)
 	private Boolean rallasActivas = Boolean.FALSE;
 
+	/**
+	 * Deporte del molde de la plataforma del que es copia (V32_16; NULL solo hasta V32_18). {@code codigo} es el del
+	 * deporte; {@code nombre} es el nombre visible de la escuela (d576). No sale en el JSON.
+	 */
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "deporte_id")
+	private Deporte deporte;
+
+	/** Última activación o sincronización de los grados con el molde (V32_16). No sale en el JSON. */
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	@Column(name = "grados_sincronizados_en")
+	private java.time.LocalDateTime gradosSincronizadosEn;
+
 	/** Producto de licencia de la disciplina (V24). NULL en Taemoi: sus licencias tienen variantes. */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "producto_licencia_id")
@@ -165,5 +179,23 @@ public class Disciplina extends EntidadOrganizacion {
 
 	public void setProductoCompetidor(Producto productoCompetidor) {
 		this.productoCompetidor = productoCompetidor;
+	}
+
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	public Deporte getDeporte() {
+		return deporte;
+	}
+
+	public void setDeporte(Deporte deporte) {
+		this.deporte = deporte;
+	}
+
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	public java.time.LocalDateTime getGradosSincronizadosEn() {
+		return gradosSincronizadosEn;
+	}
+
+	public void setGradosSincronizadosEn(java.time.LocalDateTime gradosSincronizadosEn) {
+		this.gradosSincronizadosEn = gradosSincronizadosEn;
 	}
 }
