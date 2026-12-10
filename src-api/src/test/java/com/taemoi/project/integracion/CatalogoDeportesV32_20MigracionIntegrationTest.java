@@ -55,7 +55,7 @@ class CatalogoDeportesV32_20MigracionIntegrationTest extends MySqlIntegrationTes
 		// Precheck: version, guarda, nulabilidad y los cuatro recuentos a 0.
 		List<List<Map<String, Object>>> pre = SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(fuente,
 				"precheck-catalogo-contraccion.sql");
-		assertEquals(3, pre.size(), "tres consultas");
+		assertEquals(7, pre.size(), "tres consultas y cuatro desgloses");
 		Map<String, Object> version = pre.get(0).get(0);
 		assertEquals("32.19", version.get("ultima_version"));
 		assertEquals(0L, numero(version, "flyway_32_20"));
@@ -63,6 +63,9 @@ class CatalogoDeportesV32_20MigracionIntegrationTest extends MySqlIntegrationTes
 		assertEquals("YES", version.get("deporte_id_admite_null"));
 		assertEquals("YES", version.get("deporte_grado_id_admite_null"));
 		assertVinculosACero(pre.get(1).get(0));
+		for (int i = 3; i < 7; i++) {
+			assertTrue(pre.get(i).isEmpty(), "el desglose " + (i - 2) + " sale vacío en una base limpia");
+		}
 
 		// Despliegue posterior, como en producción (guarda activa): aplica.
 		flyway(fuente, "32.20", false).migrate();
