@@ -159,9 +159,19 @@ public class TarifasServiceImpl implements TarifasService {
 		if (inscripcion.getRolFamiliar() == rolFamiliar) {
 			return;
 		}
+		RolFamiliar anterior = inscripcion.getRolFamiliar();
 		inscripcion.setRolFamiliar(rolFamiliar);
-		inscripcion.setCuantiaPersonalizada(
-				esCuantiaPersonalizada(inscripcion.getTarifa(), rolFamiliar, inscripcion.getCuantiaTarifa()));
+		Tarifa tarifa = inscripcion.getTarifa();
+		// d597: solo se vuelve a decidir si el precio de la tarifa para el rol nuevo es otro. Si es el mismo, la marca se
+		// queda: recalcularla con un precio que subió después marcaría una cuantía antigua y dejaría de cobrar la sede.
+		if (tarifa == null || mismoImporte(calcularImporte(tarifa, anterior), calcularImporte(tarifa, rolFamiliar))) {
+			return;
+		}
+		inscripcion.setCuantiaPersonalizada(esCuantiaPersonalizada(tarifa, rolFamiliar, inscripcion.getCuantiaTarifa()));
+	}
+
+	private static boolean mismoImporte(BigDecimal a, BigDecimal b) {
+		return a == null ? b == null : b != null && a.compareTo(b) == 0;
 	}
 
 	@Override

@@ -23,7 +23,7 @@ import com.taemoi.project.services.impl.TarifasServiceImpl;
 /**
  * d597: cómo escribe {@link TarifasServiceImpl} la marca {@code cuantia_personalizada} de una inscripción. Asignar o
  * cambiar la tarifa pone su precio y FALSE; la misma tarifa no toca nada; la cuantía a mano se marca si no es el precio
- * con el rol; el rol nuevo vuelve a decidirla; sin cambios, la marca se queda. Sin base de datos.
+ * con el rol; el rol nuevo vuelve a decidirla solo si cambia el precio; sin cambios, la marca se queda. Sin base de datos.
  */
 class CuantiaPersonalizadaTarifasServiceTest {
 
@@ -133,6 +133,37 @@ class CuantiaPersonalizadaTarifasServiceTest {
 		AlumnoDeporte desfasada = inscripcion(padresHijos, 25.0, RolFamiliar.HIJO, false);
 		tarifas.cambiarRolFamiliar(desfasada, RolFamiliar.HIJO);
 		assertEquals(Boolean.FALSE, desfasada.getCuantiaPersonalizada());
+	}
+
+	@Test
+	void cambiarRolFamiliar_tarifaSinPrecioPorRol_noTocaLaMarca_aunqueHayaSubidoSuPrecio() {
+		// La tarifa subió de 45 a 55: el alumno conserva 45 sin marca (cobra el precio de la sede). Cambiar solo el rol
+		// no cambia el precio de la tarifa, así que la marca no se recalcula (si no, pasaría a cobrar sus 45).
+		Tarifa subida = tarifa(5L, "SUBIDA", "55.00", null, null, true);
+		AlumnoDeporte ad = inscripcion(subida, 45.0, RolFamiliar.NINGUNO, false);
+		tarifas.cambiarRolFamiliar(ad, RolFamiliar.HIJO);
+		assertEquals(RolFamiliar.HIJO, ad.getRolFamiliar());
+		assertEquals(Boolean.FALSE, ad.getCuantiaPersonalizada());
+
+		AlumnoDeporte marcada = inscripcion(cuota, 45.0, RolFamiliar.NINGUNO, true);
+		tarifas.cambiarRolFamiliar(marcada, RolFamiliar.PADRE);
+		assertEquals(Boolean.TRUE, marcada.getCuantiaPersonalizada(), "una marca puesta tampoco se quita");
+	}
+
+	@Test
+	void cambiarRolFamiliar_padresHijos_elPrecioDelRolCambia_recalculaLaMarca() {
+		AlumnoDeporte ad = inscripcion(padresHijos, 26.0, RolFamiliar.HIJO, false);
+		tarifas.cambiarRolFamiliar(ad, RolFamiliar.MADRE);
+		assertEquals(Boolean.TRUE, ad.getCuantiaPersonalizada(), "26 no es el precio de adulto (28)");
+
+		AlumnoDeporte adulto = inscripcion(padresHijos, 26.0, RolFamiliar.PADRE, true);
+		tarifas.cambiarRolFamiliar(adulto, RolFamiliar.HIJA);
+		assertEquals(Boolean.FALSE, adulto.getCuantiaPersonalizada(), "26 es el precio de menor");
+
+		// Mismo precio entre roles de menor: no se recalcula.
+		AlumnoDeporte menor = inscripcion(padresHijos, 26.0, RolFamiliar.HIJO, true);
+		tarifas.cambiarRolFamiliar(menor, RolFamiliar.HIJA);
+		assertEquals(Boolean.TRUE, menor.getCuantiaPersonalizada());
 	}
 
 	private static AlumnoDeporte inscripcion(Tarifa tarifa, Double cuantia, RolFamiliar rol, boolean personalizada) {

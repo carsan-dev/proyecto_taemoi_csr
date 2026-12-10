@@ -109,8 +109,9 @@ public interface TarifasService {
 	void fijarCuantia(AlumnoDeporte inscripcion, Double cuantia);
 
 	/**
-	 * d597: cambia el rol familiar de una inscripción. Si el rol cambia, vuelve a decidir la marca con el precio de su
-	 * tarifa con el rol nuevo ({@link #esCuantiaPersonalizada}); la cuantía no cambia. Mismo rol: no toca nada.
+	 * d597: cambia el rol familiar de una inscripción. Solo si el precio de su tarifa con el rol nuevo es distinto del
+	 * del rol anterior vuelve a decidir la marca ({@link #esCuantiaPersonalizada}); si es el mismo, la marca se queda.
+	 * La cuantía no cambia. Mismo rol: no toca nada.
 	 */
 	void cambiarRolFamiliar(AlumnoDeporte inscripcion, RolFamiliar rolFamiliar);
 

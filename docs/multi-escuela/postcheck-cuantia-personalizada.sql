@@ -12,8 +12,9 @@
 --                           deje de coincidir con la regla, que es justo lo que busca d597.
 -- Consulta 2. Por escuela: personalizadas y no_personalizadas deben ser IGUALES a las del precheck; distintas, 0.
 -- Consulta 3. Inscripciones activas cuya tarifa tiene precio propio en la sede principal del alumno (tarifa_sede),
---   por escuela y marca. Las no personalizadas cobraran el precio de la sede; las personalizadas, su cuantia. Sin
---   filas en tarifa_sede (Moiskimdo) la consulta sale vacia.
+--   por escuela y marca. Las no personalizadas cobraran el precio de la sede; las personalizadas, su cuantia. Solo
+--   cuentan los precios de sede ya vigentes (vigente_desde <= hoy); los futuros aun no cobran. Sin filas en
+--   tarifa_sede (Moiskimdo) la consulta sale vacia.
 
 -- ----------------------------------------------------------------------------------------------------------------
 -- Consulta 1
@@ -89,6 +90,7 @@ SELECT ad.organizacion_id AS organizacion,
  WHERE ad.activo = TRUE
    AND ad.tarifa_id IS NOT NULL
    AND EXISTS (SELECT 1 FROM tarifa_sede ts
-                WHERE ts.tarifa_id = ad.tarifa_id AND ts.sede_id = a.sede_principal_id)
+                WHERE ts.tarifa_id = ad.tarifa_id AND ts.sede_id = a.sede_principal_id
+                  AND ts.vigente_desde <= CURDATE())
  GROUP BY ad.organizacion_id
  ORDER BY ad.organizacion_id;
