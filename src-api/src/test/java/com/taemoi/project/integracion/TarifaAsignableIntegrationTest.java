@@ -66,6 +66,7 @@ class TarifaAsignableIntegrationTest extends MySqlIntegrationTest {
 	@Autowired AlumnoDeporteService alumnoDeporteService;
 	@Autowired ProductoAlumnoService productoAlumnoService;
 	@Autowired TarifasService tarifasService;
+	@Autowired com.taemoi.project.services.CatalogoService catalogoService;
 	@Autowired JdbcTemplate jdbc;
 	@Autowired org.springframework.transaction.support.TransactionTemplate tx;
 
@@ -180,6 +181,20 @@ class TarifaAsignableIntegrationTest extends MySqlIntegrationTest {
 		} finally {
 			jdbc.update("UPDATE tarifa SET activa = TRUE WHERE organizacion_id = 1 AND codigo = 'ADULTO'");
 		}
+	}
+
+	/** d593: el catálogo de la escuela (/api/catalogo) lista una tarifa sin precio con importe null, sin fallar. */
+	@Test
+	void catalogo_tarifaSinPrecio_importeNull() {
+		long org = escuela("it-d593-catalogo");
+		TenantContext.ejecutarCon(org, () -> tarifa("SIN_PRECIO", "Sin precio", null, null, null, false,
+				disciplinas.findByCodigo("TAEKWONDO").orElseThrow()));
+		var dto = TenantContext.calcularCon(org, () -> catalogoService.obtener(true));
+		var tarifa = dto.tarifas().stream().filter(t -> "SIN_PRECIO".equals(t.codigo())).findFirst().orElseThrow();
+		assertNull(tarifa.importe());
+		assertNull(tarifa.importeAdulto());
+		assertNull(tarifa.importeMenor());
+		assertEquals(false, tarifa.activa());
 	}
 
 	// ---------------------------------------------------------------------------------
