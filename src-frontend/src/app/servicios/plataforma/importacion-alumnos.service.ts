@@ -16,12 +16,19 @@ export interface Incidencia {
 export interface FilaYaCargada {
   fila: number;
   numeroFederacion: number | null;
+  disciplina?: string | null;
 }
 
 /** Resultado de ensayar o cargar una hoja de alumnos. */
 export interface InformeImportacion {
   filas: number;
+  /** Filas listas: una por inscripción (un alumno en un deporte). */
   listas: number;
+  /** Personas distintas con alguna fila lista. */
+  personas: number;
+  /** Inscripciones listas, una por fila lista. */
+  inscripciones: number;
+  /** Solo alumnos nuevos: no cuenta las inscripciones añadidas a alumnos que ya estaban. */
   creados: number;
   yaCargados: number;
   errores: Incidencia[];

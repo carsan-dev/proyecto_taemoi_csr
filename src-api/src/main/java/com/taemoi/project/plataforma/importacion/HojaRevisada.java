@@ -23,7 +23,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
  * Decisión d558.6: el MISMO libro subido, con la columna {@code revisar} de la hoja «Alumnos» reescrita (motivos de
- * error y aviso de cada fila separados por «; », «Ya estaba cargada: no se toca.» en las ya cargadas, vacía si no hay
+ * error y aviso de cada fila separados por «; », «Ya estaba cargada: no se toca.» en las ya cargadas sin errores, vacía si no hay
  * nada) y las celdas con error en rojo claro ({@code FFC7CE}).
  * Las celdas que una pasada anterior dejó en ese rojo y ya no tienen error vuelven a su estilo sin relleno. Se genera en
  * memoria: no se guarda nada.
@@ -51,9 +51,13 @@ public record HojaRevisada(String nombre, byte[] contenido) {
 		for (Incidencia aviso : informe.avisos()) {
 			motivos.computeIfAbsent(aviso.fila(), f -> new java.util.ArrayList<>()).add(aviso.motivo());
 		}
-		// Las ya cargadas no tienen errores ni avisos: solo la nota, sin celdas en rojo.
+		// Las ya cargadas no tienen avisos y, casi siempre, tampoco errores: entonces llevan la nota, sin celdas en rojo.
+		// Una ya cargada con errores (los de los datos de su persona, si es su primera fila y otras se cargan) lleva solo
+		// sus errores: la nota «no se toca» diría que no hay nada que corregir.
 		for (InformeImportacion.FilaYaCargada yaCargada : informe.yaCargadas()) {
-			motivos.computeIfAbsent(yaCargada.fila(), f -> new java.util.ArrayList<>()).add(YA_CARGADA);
+			if (informe.errores().stream().noneMatch(e -> e.fila() == yaCargada.fila())) {
+				motivos.computeIfAbsent(yaCargada.fila(), f -> new java.util.ArrayList<>()).add(YA_CARGADA);
+			}
 		}
 		try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(hoja.contenido()));
 				ByteArrayOutputStream salida = new ByteArrayOutputStream()) {

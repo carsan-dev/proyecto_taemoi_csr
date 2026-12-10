@@ -1,7 +1,9 @@
 package com.taemoi.project.plataforma.importacion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -84,5 +86,60 @@ class ConversionGradosTest {
 		ConversionGrados.Resultado r = ConversionGrados.convertir(texto, false);
 		assertNull(r.codigo());
 		assertEquals("«" + texto + "» no es un grado válido.", r.error());
+	}
+
+	// ------------------------------------------------------------------ d584: menor en la disciplina, no por los 18
+
+	/** Año natural, como la app: adulto si año de nacimiento + edad adulta de la disciplina <= año de la carga. */
+	@ParameterizedTest
+	@CsvSource({
+			"2012-01-01, 14, 2026, false",
+			"2012-12-31, 14, 2026, false",
+			"2013-01-01, 14, 2026, true",
+			"2012-06-15, 15, 2026, true",
+			"2011-06-15, 15, 2026, false",
+			"2009-06-15, 18, 2026, true",
+			"2008-12-31, 18, 2026, false" })
+	void menorEnLaDisciplina_porAnioNatural(String nacimiento, int edadAdulto, int anio, boolean menor) {
+		assertEquals(menor, ConversionGrados.menorEnLaDisciplina(java.time.LocalDate.parse(nacimiento), edadAdulto,
+				anio));
+	}
+
+	@Test
+	void menorEnLaDisciplina_sinFecha_esMenor() {
+		assertTrue(ConversionGrados.menorEnLaDisciplina(null, 14, 2026));
+	}
+
+	/** Un alumno de 14 años con 1 DAN: adulto en taekwondo (edad adulta 14), menor en kickboxing (15). */
+	@Test
+	void danDeUnAlumnoDe14_dependeDeLaEdadAdultaDeLaDisciplina() {
+		java.time.LocalDate catorce = java.time.LocalDate.of(2012, 9, 1);
+		ConversionGrados.Resultado taekwondo = ConversionGrados.convertir("1 DAN",
+				ConversionGrados.menorEnLaDisciplina(catorce, 14, 2026));
+		assertEquals("NEGRO_1_DAN", taekwondo.codigo());
+		assertNull(taekwondo.aviso());
+		ConversionGrados.Resultado kickboxing = ConversionGrados.convertir("1 DAN",
+				ConversionGrados.menorEnLaDisciplina(catorce, 15, 2026));
+		assertEquals("ROJO_NEGRO_1_PUM", kickboxing.codigo());
+		assertEquals("Menor con 1 DAN: entrará como 1 PUM.", kickboxing.aviso());
+	}
+
+	/** Los 18 años ya no cuentan para el grado: con 17 años, adulto en una disciplina con edad adulta 14. */
+	@Test
+	void diecisieteAnios_enUnaDisciplinaConEdadAdulta14_esDan() {
+		assertEquals("NEGRO_2_DAN", ConversionGrados.convertir("2 DAN",
+				ConversionGrados.menorEnLaDisciplina(java.time.LocalDate.of(2009, 12, 31), 14, 2026)).codigo());
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "ROJO_NEGRO_1_PUM, true", "ROJO_NEGRO_2_PUM, true", "ROJO_NEGRO_3_PUM, true", "NEGRO_1_DAN, false",
+			"ROJO, false", "BLANCO, false" })
+	void esPum(String codigo, boolean pum) {
+		assertEquals(pum, ConversionGrados.esPum(codigo));
+	}
+
+	@Test
+	void esPum_nulo_no() {
+		assertFalse(ConversionGrados.esPum(null));
 	}
 }

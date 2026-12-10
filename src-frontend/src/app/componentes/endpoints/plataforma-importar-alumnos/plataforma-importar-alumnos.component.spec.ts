@@ -14,16 +14,21 @@ const escuela = (id: number, nombre: string): EscuelaLogo => ({ id, nombre, tien
 
 const inc = (fila: number, numeroFederacion: number | null, columna: string | null, motivo: string): Incidencia => ({ fila, numeroFederacion, columna, motivo });
 
-const informe = (parcial: Partial<InformeImportacion> = {}): InformeImportacion => ({
-  filas: 260,
-  listas: 260,
-  creados: 0,
-  yaCargados: 0,
-  errores: [],
-  avisos: [],
-  yaCargadas: [],
-  ...parcial,
-});
+const informe = (parcial: Partial<InformeImportacion> = {}): InformeImportacion => {
+  const listas = parcial.listas ?? 260;
+  return {
+    filas: 260,
+    listas,
+    personas: listas,
+    inscripciones: listas,
+    creados: 0,
+    yaCargados: 0,
+    errores: [],
+    avisos: [],
+    yaCargadas: [],
+    ...parcial,
+  };
+};
 
 const fichero = (nombre = 'hoja-sierra.xlsx', bytes = 35 * 1024): File => new File([new Uint8Array(bytes)], nombre);
 
@@ -113,7 +118,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
       expect(texto()).toContain('Carga los alumnos de una escuela desde su hoja de Excel. Primero se ensaya; no se guarda nada hasta que pulses «Cargar».');
       expect(texto()).toContain('Escuela obligatorio');
       expect(texto()).toContain('Elige una escuela');
-      expect(texto()).toContain('Un Excel con una fila por alumno.');
+      expect(texto()).toContain('Un Excel con una fila por alumno y deporte.');
       expect(boton('Elegir Excel')).toBeDefined();
       expect(texto()).toContain('Un fichero .xlsx, hasta 5 MB.');
       expect(resumen()).toBe('Elige la escuela y la hoja.');
@@ -384,7 +389,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
       await asentar();
       const opciones = confirmacion.confirmar.calls.mostRecent().args[0];
       expect(opciones.titulo).toBe('¿Cargar 260 alumnos en Taekwondo Sierra Sur?');
-      expect(opciones.mensaje).toBe('Se crearán 260 alumnos con su grado, su sede y su grupo. No se puede deshacer desde aquí.');
+      expect(opciones.mensaje).toBe('Se cargarán 260 alumnos con su grado, su sede y su grupo. No se puede deshacer desde aquí.');
       expect(opciones.accion).toBe('Cargar 260 alumnos');
       expect(opciones.cancelar).toBe('Cancelar');
       expect(opciones.alerta).toBeTrue();
@@ -482,7 +487,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
 
     it('7: ninguno estaba ya cargado', async () => {
       await llegarALimpio();
-      servicio.cargar.and.returnValue(of(informe({ creados: 260, yaCargados: 0 })));
+      servicio.cargar.and.returnValue(of(informe({ creados: 260, inscripciones: 260, yaCargados: 0 })));
       await comp.cargar();
       await asentar();
       expect(el().querySelector('h2')!.textContent).toBe('260 alumnos cargados');
@@ -495,28 +500,62 @@ describe('PlataformaImportarAlumnosComponent', () => {
 
     it('8: M ya estaban cargados y no se han tocado (con singulares)', async () => {
       await llegarALimpio();
-      servicio.cargar.and.returnValue(of(informe({ creados: 12, yaCargados: 248 })));
+      servicio.cargar.and.returnValue(of(informe({ creados: 12, inscripciones: 12, yaCargados: 248 })));
       await comp.cargar();
       await asentar();
       expect(texto()).toContain('12 alumnos cargados');
       expect(texto()).toContain('En Taekwondo Sierra Sur. 248 ya estaban cargados y no se han tocado.');
     });
 
+    it('con más inscripciones que alumnos: «Cargar N alumnos (M inscripciones)» y la confirmación lo repite', async () => {
+      preparar();
+      await ensayar(informe({ listas: 5, personas: 3, inscripciones: 5 }));
+      expect(resumen()).toBe('3 alumnos listos (5 inscripciones) para Taekwondo Sierra Sur.');
+      expect(boton('Cargar 3 alumnos (5 inscripciones)')).toBeDefined();
+      servicio.cargar.and.returnValue(of(informe({ listas: 5, creados: 2, inscripciones: 5 })));
+      await comp.cargar();
+      await asentar();
+      const opciones = confirmacion.confirmar.calls.mostRecent().args[0];
+      expect(opciones.titulo).toBe('¿Cargar 3 alumnos (5 inscripciones) en Taekwondo Sierra Sur?');
+      expect(opciones.mensaje).toContain('Se cargarán 3 alumnos (5 inscripciones)');
+      expect(opciones.accion).toBe('Cargar 3 alumnos (5 inscripciones)');
+      expect(el().querySelector('h2')!.textContent).toBe('2 alumnos nuevos, 5 inscripciones');
+    });
+
+    it('singulares con N distinto de M: 1 alumno (2 inscripciones) y 1 alumno nuevo, 2 inscripciones', async () => {
+      preparar();
+      await ensayar(informe({ listas: 2, personas: 1, inscripciones: 2 }));
+      expect(boton('Cargar 1 alumno (2 inscripciones)')).toBeDefined();
+      servicio.cargar.and.returnValue(of(informe({ listas: 2, creados: 1, inscripciones: 2 })));
+      await comp.cargar();
+      await asentar();
+      expect(el().querySelector('h2')!.textContent).toBe('1 alumno nuevo, 2 inscripciones');
+    });
+
+    it('inscripciones añadidas a alumnos que ya estaban: 0 alumnos nuevos, 1 inscripción', async () => {
+      preparar();
+      await ensayar(informe({ listas: 1, personas: 1, inscripciones: 1 }));
+      servicio.cargar.and.returnValue(of(informe({ listas: 1, creados: 0, inscripciones: 1 })));
+      await comp.cargar();
+      await asentar();
+      expect(el().querySelector('h2')!.textContent).toBe('0 alumnos nuevos, 1 inscripción');
+    });
+
     it('singular: 1 alumno cargado y 1 ya estaba cargado', async () => {
       await llegarALimpio(1);
       expect(boton('Cargar 1 alumno')).toBeDefined();
-      servicio.cargar.and.returnValue(of(informe({ creados: 1, yaCargados: 1 })));
+      servicio.cargar.and.returnValue(of(informe({ creados: 1, inscripciones: 1, yaCargados: 1 })));
       await comp.cargar();
       await asentar();
       expect(confirmacion.confirmar.calls.mostRecent().args[0].titulo).toBe('¿Cargar 1 alumno en Taekwondo Sierra Sur?');
-      expect(confirmacion.confirmar.calls.mostRecent().args[0].mensaje).toContain('Se creará 1 alumno');
+      expect(confirmacion.confirmar.calls.mostRecent().args[0].mensaje).toContain('Se cargará 1 alumno');
       expect(texto()).toContain('1 alumno cargado');
       expect(texto()).toContain('1 ya estaba cargado y no se ha tocado.');
     });
 
     it('«Importar otra hoja» vuelve al inicio, sin escuela ni fichero', async () => {
       await llegarALimpio();
-      servicio.cargar.and.returnValue(of(informe({ creados: 260 })));
+      servicio.cargar.and.returnValue(of(informe({ creados: 260, inscripciones: 260 })));
       await comp.cargar();
       await asentar();
       boton('Importar otra hoja')!.click();
@@ -712,7 +751,7 @@ describe('PlataformaImportarAlumnosComponent', () => {
     it('hecha: el título del resultado', async () => {
       preparar();
       await ensayar(informe({ listas: 1 }));
-      servicio.cargar.and.returnValue(of(informe({ creados: 1 })));
+      servicio.cargar.and.returnValue(of(informe({ creados: 1, inscripciones: 1 })));
       await comp.cargar();
       await asentar();
       expect(activo()).toBe(el().querySelector('[data-foco="hecha"]'));

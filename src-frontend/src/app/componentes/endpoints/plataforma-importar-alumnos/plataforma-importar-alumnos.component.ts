@@ -25,6 +25,12 @@ export type ListaIncidencias = 'errores' | 'avisos';
 
 const plural = (n: number, uno: string, varios: string): string => `${n} ${n === 1 ? uno : varios}`;
 
+/** «N alumnos» y, si hay más inscripciones que alumnos, «N alumnos (M inscripciones)». */
+export const textoAlumnos = (personas: number, inscripciones: number): string =>
+  personas === inscripciones
+    ? plural(personas, 'alumno', 'alumnos')
+    : `${plural(personas, 'alumno', 'alumnos')} (${plural(inscripciones, 'inscripción', 'inscripciones')})`;
+
 /** Filas distintas con alguna incidencia: una fila con dos problemas cuenta una vez. */
 export function filasDistintas(incidencias: readonly Incidencia[]): number {
   return new Set(incidencias.map((i) => i.fila)).size;
@@ -172,20 +178,45 @@ export class PlataformaImportarAlumnosComponent implements OnInit {
       return 'Ensayando la hoja…';
     }
     if (this.fase === 'cargando') {
-      return `Cargando ${plural(this.informe?.listas ?? 0, 'alumno', 'alumnos')}…`;
+      return `Cargando ${this.textoAlumnosListos}…`;
     }
     if (this.fase === 'informe' && this.informe) {
       return this.informe.errores.length === 0
         ? this.informe.listas === 0
           ? 'No hay alumnos nuevos que cargar.'
-          : `${plural(this.informe.listas, 'alumno listo', 'alumnos listos')} para ${this.nombreEscuelaEnVuelo}.`
+          : `${this.textoListos} para ${this.nombreEscuelaEnVuelo}.`
         : '';
     }
     return !this.escuelaId || !this.archivo ? 'Elige la escuela y la hoja.' : '';
   }
 
   get tituloResultado(): string {
-    return plural(this.resultado?.creados ?? 0, 'alumno cargado', 'alumnos cargados');
+    const creados = this.resultado?.creados ?? 0;
+    const inscripciones = this.resultado?.inscripciones ?? this.resultado?.listas ?? creados;
+    return creados === inscripciones
+      ? plural(creados, 'alumno cargado', 'alumnos cargados')
+      : `${plural(creados, 'alumno nuevo', 'alumnos nuevos')}, ${plural(inscripciones, 'inscripción', 'inscripciones')}`;
+  }
+
+  /** Alumnos (personas distintas) listos para cargar; informes sin `personas` caen a las filas listas. */
+  private get personasListas(): number {
+    return this.informe?.personas ?? this.informe?.listas ?? 0;
+  }
+
+  private get inscripcionesListas(): number {
+    return this.informe?.inscripciones ?? this.informe?.listas ?? 0;
+  }
+
+  /** «N alumnos» o «N alumnos (M inscripciones)». */
+  get textoAlumnosListos(): string {
+    return textoAlumnos(this.personasListas, this.inscripcionesListas);
+  }
+
+  private get textoListos(): string {
+    const personas = this.personasListas;
+    const inscripciones = this.inscripcionesListas;
+    const base = plural(personas, 'alumno listo', 'alumnos listos');
+    return personas === inscripciones ? base : `${base} (${plural(inscripciones, 'inscripción', 'inscripciones')})`;
   }
 
   get detalleResultado(): string {
@@ -217,7 +248,7 @@ export class PlataformaImportarAlumnosComponent implements OnInit {
   }
 
   get textoCargar(): string {
-    return `Cargar ${plural(this.informe?.listas ?? 0, 'alumno', 'alumnos')}`;
+    return `Cargar ${this.textoAlumnosListos}`;
   }
 
   get textoFilasConErrores(): string {
@@ -385,14 +416,14 @@ export class PlataformaImportarAlumnosComponent implements OnInit {
     if (this.ocupado || this.confirmando || !this.puedeCargar) {
       return;
     }
-    const listas = this.informe!.listas;
-    const alumnos = plural(listas, 'alumno', 'alumnos');
+    const personas = this.personasListas;
+    const alumnos = this.textoAlumnosListos;
     this.confirmando = true;
     let confirmado = false;
     try {
       const respuesta = await this.confirmacion.confirmar({
         titulo: `¿Cargar ${alumnos} en ${this.nombreEscuelaEnVuelo}?`,
-        mensaje: `${listas === 1 ? 'Se creará' : 'Se crearán'} ${alumnos} con su grado, su sede y su grupo. No se puede deshacer desde aquí.`,
+        mensaje: `${personas === 1 ? 'Se cargará' : 'Se cargarán'} ${alumnos} con su grado, su sede y su grupo. No se puede deshacer desde aquí.`,
         accion: `Cargar ${alumnos}`,
         cancelar: 'Cancelar',
         alerta: true,
@@ -434,6 +465,8 @@ export class PlataformaImportarAlumnosComponent implements OnInit {
       this.informe = {
         filas: cuerpo.filas ?? 0,
         listas: cuerpo.listas ?? 0,
+        personas: cuerpo.personas ?? cuerpo.listas ?? 0,
+        inscripciones: cuerpo.inscripciones ?? cuerpo.listas ?? 0,
         creados: 0,
         yaCargados: cuerpo.yaCargados ?? 0,
         errores: cuerpo.errores,

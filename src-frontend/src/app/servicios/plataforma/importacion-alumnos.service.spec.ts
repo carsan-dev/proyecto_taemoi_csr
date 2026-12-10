@@ -10,7 +10,7 @@ describe('ImportacionAlumnosService', () => {
   let http: HttpTestingController;
   const base = `${environment.apiUrl}/plataforma/escuelas/7/importacion/alumnos`;
   const hoja = new File([new Uint8Array([1, 2, 3])], 'hoja-maestra.xlsx');
-  const INFORME: InformeImportacion = { filas: 2, listas: 2, creados: 0, yaCargados: 0, errores: [], avisos: [], yaCargadas: [] };
+  const INFORME: InformeImportacion = { filas: 2, listas: 2, personas: 2, inscripciones: 2, creados: 0, yaCargados: 0, errores: [], avisos: [], yaCargadas: [] };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

@@ -3,13 +3,16 @@ package com.taemoi.project.plataforma.importacion;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.Objects;
+import java.util.LinkedHashMap;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -24,8 +27,10 @@ import com.taemoi.project.dtos.request.AlumnoDeporteCreacionDTO;
 import com.taemoi.project.dtos.request.ConsentimientoRequest;
 import com.taemoi.project.dtos.request.TutorRequest;
 import com.taemoi.project.entities.Alumno;
+import com.taemoi.project.entities.AplicaGrado;
 import com.taemoi.project.entities.AuditoriaAccion;
 import com.taemoi.project.entities.Disciplina;
+import com.taemoi.project.entities.Grado;
 import com.taemoi.project.entities.OrigenDato;
 import com.taemoi.project.entities.RelacionFirmante;
 import com.taemoi.project.entities.Tarifa;
@@ -42,6 +47,7 @@ import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.OrganizacionRepository;
 import com.taemoi.project.repositories.SedeRepository;
 import com.taemoi.project.repositories.TarifaRepository;
+import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.AlumnoService;
 import com.taemoi.project.services.AuditoriaService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
@@ -108,6 +114,7 @@ public class ImportacionAlumnosService {
 	private final AlumnoRepository alumnos;
 	private final AlumnoDeporteRepository inscripciones;
 	private final AlumnoService altas;
+	private final AlumnoDeporteService alumnoDeportes;
 	private final TutorService tutores;
 	private final ConsentimientoService consentimientos;
 	private final GrupoService grupoService;
@@ -118,7 +125,7 @@ public class ImportacionAlumnosService {
 			OrganizacionRepository organizaciones, ContadorService contadores, CatalogoDisciplinasService disciplinas,
 			ProgresionGradosService grados, SedeRepository sedes, GrupoRepository grupos, TarifaRepository tarifas,
 			TarifasService tarifasService, AlumnoRepository alumnos, AlumnoDeporteRepository inscripciones,
-			AlumnoService altas, TutorService tutores, ConsentimientoService consentimientos, GrupoService grupoService,
+			AlumnoService altas, AlumnoDeporteService alumnoDeportes, TutorService tutores, ConsentimientoService consentimientos, GrupoService grupoService,
 			AuditoriaService auditoria, Validator validador) {
 		this.lector = lector;
 		this.enEscuela = enEscuela;
@@ -133,6 +140,7 @@ public class ImportacionAlumnosService {
 		this.alumnos = alumnos;
 		this.inscripciones = inscripciones;
 		this.altas = altas;
+		this.alumnoDeportes = alumnoDeportes;
 		this.tutores = tutores;
 		this.consentimientos = consentimientos;
 		this.grupoService = grupoService;
@@ -176,8 +184,9 @@ public class ImportacionAlumnosService {
 				}
 				auditoria.registrarAccesoSensible(AuditoriaAccion.CREATE, MODULO_AUDITORIA,
 						ruta(organizacionId, "carga"), organizacionId,
-						"PLATAFORMA IMPORTACION_ALUMNOS organizacion=#" + organizacionId + " disciplina="
-								+ procesado.disciplina() + " filas=" + hecho.filas() + " creados=" + hecho.creados()
+						"PLATAFORMA IMPORTACION_ALUMNOS organizacion=#" + organizacionId + " disciplinas="
+								+ procesado.disciplinas() + " filas=" + hecho.filas() + " personas=" + hecho.personas()
+								+ " inscripciones=" + hecho.inscripciones() + " creados=" + hecho.creados()
 								+ " yaCargados=" + hecho.yaCargados() + " avisos=" + hecho.avisos().size());
 				return hecho;
 			});
@@ -216,79 +225,85 @@ public class ImportacionAlumnosService {
 		throw new IllegalStateException("El ensayo no se ha deshecho.");
 	}
 
-	private record Procesado(InformeImportacion informe, String disciplina) {
+	private record Procesado(InformeImportacion informe, String disciplinas) {
 	}
 
 	/**
-	 * Dentro de la transacción de la escuela: bloquea, lee la escuela, valida y, sin errores, escribe cada fila lista.
-	 * En el ensayo ({@code carga = false}) se escribe igual (así salen también los fallos de escritura) y el informe
-	 * lleva {@code creados = 0}.
+	 * Dentro de la transacción de la escuela: bloquea, lee la escuela, valida y, sin errores, escribe cada persona con sus
+	 * filas listas. En el ensayo ({@code carga = false}) se escribe igual (así salen también los fallos de escritura) y el
+	 * informe lleva {@code creados = 0}.
 	 */
 	private Procesado procesar(HojaAlumnos hoja, String disciplinaPedida, boolean carga) {
 		// PRIMERA sentencia: el bloqueo (ver la cabecera). Nada se lee antes.
 		contadores.bloquearNumeroExpediente();
-		String disciplina = disciplina(disciplinaPedida);
 		Map<String, Tarifa> tarifasPorCodigo = new HashMap<>();
-		ContextoEscuela escuela = contexto(disciplina, tarifasPorCodigo);
+		ContextoEscuela escuela = contexto(disciplinaPedida, tarifasPorCodigo);
 		LocalDate hoy = LocalDate.now(ZONA);
 		List<FilaValidada> validadas = new ValidacionFilas(escuela, hoy).validar(hoja.filas());
 
 		List<Incidencia> errores = validadas.stream().flatMap(f -> f.errores().stream()).toList();
 		List<Incidencia> avisos = validadas.stream().flatMap(f -> f.avisos().stream()).toList();
-		int listas = (int) validadas.stream().filter(FilaValidada::lista).count();
+		List<FilaValidada> listas = validadas.stream().filter(FilaValidada::lista).toList();
+		// Las filas listas de cada persona, en el orden de su primera fila.
+		Map<Integer, List<FilaValidada>> porPersona = new LinkedHashMap<>();
+		listas.forEach(f -> porPersona.computeIfAbsent(f.persona(), p -> new ArrayList<>()).add(f));
 		List<InformeImportacion.FilaYaCargada> yaCargadas = validadas.stream().filter(FilaValidada::yaCargada)
-				.map(f -> new InformeImportacion.FilaYaCargada(f.fila(), f.numeroFederacion())).toList();
-		InformeImportacion informe = new InformeImportacion(validadas.size(), listas, 0, yaCargadas.size(), errores,
-				avisos, yaCargadas);
+				.map(f -> new InformeImportacion.FilaYaCargada(f.fila(), f.numeroFederacion(), f.disciplina())).toList();
+		InformeImportacion informe = new InformeImportacion(validadas.size(), listas.size(), 0, yaCargadas.size(),
+				errores, avisos, yaCargadas, porPersona.size(), listas.size());
+		String disciplinas = listas.stream().map(FilaValidada::disciplina).distinct().collect(Collectors.joining(","));
 		if (!errores.isEmpty()) {
-			return new Procesado(informe, disciplina);
+			return new Procesado(informe, disciplinas);
 		}
 		int creados = 0;
-		for (FilaValidada fila : validadas) {
-			if (fila.lista()) {
-				escribir(fila, disciplina, tarifasPorCodigo, hoy, informe);
+		for (List<FilaValidada> filas : porPersona.values()) {
+			if (escribir(filas, tarifasPorCodigo, hoy, informe)) {
 				creados++;
 			}
 		}
-		return new Procesado(carga ? informe.conCreados(creados) : informe, disciplina);
+		return new Procesado(carga ? informe.conCreados(creados) : informe, disciplinas);
 	}
 
 	/**
-	 * La disciplina pedida o, sin pedirla, la única activa de la escuela.
+	 * La disciplina de las filas sin ella: la pedida (código o nombre visible de una activa, sin distinguir mayúsculas
+	 * ni tildes) o, sin pedirla, la única activa; con varias activas y sin pedirla, ninguna (cada fila sin disciplina es
+	 * un error de esa fila).
 	 *
-	 * @throws IllegalArgumentException (400) no existe, no tiene grados, o la escuela tiene varias y no se ha dicho cuál
+	 * @throws IllegalArgumentException (400) la pedida no es una disciplina activa, o la escuela no tiene ninguna
 	 */
-	private String disciplina(String pedida) {
-		String codigo;
+	private static String disciplinaPorDefecto(String pedida, List<Disciplina> activas) {
 		if (pedida != null && !pedida.isBlank()) {
 			String limpia = pedida.strip();
-			codigo = disciplinas.buscarPorCodigo(limpia).map(Disciplina::getCodigo).orElseThrow(
-					() -> new IllegalArgumentException("La disciplina «" + ConversionGrados.citado(limpia)
-							+ "» no existe en esta escuela."));
-		} else {
-			List<Disciplina> activas = disciplinas.listarActivas();
-			if (activas.isEmpty()) {
-				throw new IllegalArgumentException("La escuela no tiene ninguna disciplina activa.");
+			String buscada = ContextoEscuela.claveSinTildes(limpia);
+			List<Disciplina> porCodigo = activas.stream()
+					.filter(d -> buscada.equals(ContextoEscuela.claveSinTildes(d.getCodigo()))).toList();
+			List<Disciplina> candidatas = porCodigo.isEmpty() ? activas.stream()
+					.filter(d -> buscada.equals(ContextoEscuela.claveSinTildes(d.getNombre()))).toList() : porCodigo;
+			if (candidatas.size() != 1) {
+				throw new IllegalArgumentException("La disciplina «" + ConversionGrados.citado(limpia)
+						+ "» no existe en esta escuela.");
 			}
-			if (activas.size() > 1) {
-				throw new IllegalArgumentException("La escuela tiene varias disciplinas: indica cuál con el parámetro "
-						+ "disciplina (" + activas.stream().map(Disciplina::getCodigo).collect(Collectors.joining(", "))
-						+ ").");
-			}
-			codigo = activas.get(0).getCodigo();
+			return candidatas.get(0).getCodigo();
 		}
-		if (!grados.tieneProgresion(codigo)) {
-			throw new IllegalArgumentException("La disciplina «" + codigo + "» no tiene sistema de grados.");
+		if (activas.isEmpty()) {
+			throw new IllegalArgumentException("La escuela no tiene ninguna disciplina activa.");
 		}
-		return codigo;
+		return activas.size() == 1 ? activas.get(0).getCodigo() : null;
 	}
 
 	/** La escuela destino tal como la ve su transacción ({@code @TenantId}): nada de otra escuela. */
-	private ContextoEscuela contexto(String disciplina, Map<String, Tarifa> tarifasPorCodigo) {
-		List<ContextoEscuela.SedeRef> activas = sedes.findByActivaTrueOrderByIdAsc().stream()
+	private ContextoEscuela contexto(String disciplinaPedida, Map<String, Tarifa> tarifasPorCodigo) {
+		List<Disciplina> activas = disciplinas.listarActivas();
+		String porDefecto = disciplinaPorDefecto(disciplinaPedida, activas);
+		List<ContextoEscuela.DisciplinaRef> disciplinasRef = activas.stream()
+				.map(d -> new ContextoEscuela.DisciplinaRef(d.getCodigo(), d.getNombre(), d.tieneGrados(),
+						d.getEdadAdulto() == null ? CatalogoDisciplinasService.EDAD_ADULTO_SIN_DISCIPLINA
+								: d.getEdadAdulto()))
+				.toList();
+		List<ContextoEscuela.SedeRef> sedesActivas = sedes.findByActivaTrueOrderByIdAsc().stream()
 				.map(s -> new ContextoEscuela.SedeRef(s.getId(), s.getNombre())).toList();
 		List<ContextoEscuela.GrupoRef> deLaEscuela = grupos.findAll().stream()
-				.map(g -> new ContextoEscuela.GrupoRef(g.getId(), g.getNombre(), g.getSedeId())).toList();
+				.map(g -> new ContextoEscuela.GrupoRef(g.getId(), g.getNombre(), g.getSedeId(), g.getDeporte())).toList();
 		List<ContextoEscuela.TarifaRef> tarifasRef = tarifas.findAllByOrderByOrdenAscIdAsc().stream().map(t -> {
 			tarifasPorCodigo.put(t.getCodigo(), t);
 			return new ContextoEscuela.TarifaRef(t.getCodigo(), t.getNombre(),
@@ -296,20 +311,76 @@ public class ImportacionAlumnosService {
 					tarifasService.requiereRolFamiliar(t) || tarifasService.requiereGrupoFamiliar(t),
 					tarifasService.calcularImporte(t, null) != null);
 		}).toList();
-		Map<String, Boolean> gradosVistos = new HashMap<>();
-		Set<String> nifs = alumnos.nifsEnOrganizacionActiva().stream().map(NifUtils::normalizeForComparison)
-				.filter(Objects::nonNull).collect(Collectors.toCollection(HashSet::new));
-		Set<Integer> licencias = new HashSet<>(inscripciones.numerosLicenciaDeDisciplina(disciplina));
-		return new ContextoEscuela(disciplina, activas, deLaEscuela, tarifasRef,
-				codigo -> gradosVistos.computeIfAbsent(codigo, c -> grados.buscarGrado(disciplina, c).isPresent()),
-				nifs, licencias, this::esEmail);
+		Map<String, Optional<AplicaGrado>> gradosVistos = new HashMap<>();
+		BiFunction<String, String, AplicaGrado> grado = (disciplina, codigo) -> gradosVistos
+				.computeIfAbsent(disciplina + "#" + codigo,
+						c -> grados.buscarGrado(disciplina, codigo).map(Grado::getAplicaA))
+				.orElse(null);
+
+		Map<Long, Set<String>> disciplinasPorAlumno = new HashMap<>();
+		Map<ContextoEscuela.Licencia, Long> licencias = new HashMap<>();
+		for (AlumnoDeporteRepository.InscripcionParaImportar i : inscripciones.inscripcionesParaImportar()) {
+			disciplinasPorAlumno.computeIfAbsent(i.getAlumnoId(), a -> new HashSet<>()).add(i.getDisciplina());
+			if (i.getNumeroLicencia() != null) {
+				// Con el mismo número en dos alumnos (no debería), cuenta el de id menor: siempre el mismo.
+				licencias.merge(new ContextoEscuela.Licencia(i.getDisciplina(), i.getNumeroLicencia()),
+						i.getAlumnoId(), Math::min);
+			}
+		}
+		List<ContextoEscuela.AlumnoRef> personas = alumnos.personasParaImportar().stream()
+				.map(a -> new ContextoEscuela.AlumnoRef(a.getId(), NifUtils.normalizeForComparison(a.getNif()),
+						a.getNombre(), a.getApellidos(), aLocalDate(a.getFechaNacimiento()),
+						!Boolean.FALSE.equals(a.getActivo()),
+						Set.copyOf(disciplinasPorAlumno.getOrDefault(a.getId(), Set.of()))))
+				.toList();
+		return new ContextoEscuela(porDefecto, disciplinasRef, sedesActivas, deLaEscuela, tarifasRef, grado, personas,
+				licencias, this::esEmail);
 	}
 
-	/** Una fila lista, con el camino del alta de siempre (sin consentimiento automático ni mensualidad). */
-	private void escribir(FilaValidada fila, String disciplina, Map<String, Tarifa> tarifasPorCodigo, LocalDate hoy,
+	private static LocalDate aLocalDate(java.util.Date fecha) {
+		if (fecha == null) {
+			return null;
+		}
+		if (fecha instanceof java.sql.Date sql) {
+			return sql.toLocalDate();
+		}
+		return fecha.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+	}
+
+	/**
+	 * Las filas listas de una persona, con el camino del alta de siempre (sin consentimiento automático ni mensualidad):
+	 * <ul>
+	 * <li>Persona nueva: un alumno con todas sus inscripciones ({@code deportesInicial}) y todos sus grupos; la
+	 * principal, la de su primera fila.</li>
+	 * <li>Alumno que ya está en la escuela (d589): se le añade cada inscripción (con su grado y su grupo) sin tocar sus
+	 * datos personales, su principal, sus tutores ni sus consentimientos.</li>
+	 * </ul>
+	 *
+	 * @return si se ha creado un alumno nuevo
+	 */
+	private boolean escribir(List<FilaValidada> filas, Map<String, Tarifa> tarifasPorCodigo, LocalDate hoy,
 			InformeImportacion informe) {
-		DatosAlumno d = fila.datos();
+		FilaValidada primera = filas.get(0);
+		FilaValidada enCurso = primera;
 		try {
+			if (primera.alumnoExistente() != null) {
+				for (FilaValidada fila : filas) {
+					enCurso = fila;
+					AlumnoDeporteCreacionDTO deporte = inscripcion(fila.datos(), tarifasPorCodigo, hoy);
+					alumnoDeportes.agregarDeporteAAlumnoCompleto(fila.alumnoExistente(), deporte.getDeporte(),
+							deporte.getGrado(), deporte.getFechaAlta(), deporte.getFechaAlta(), deporte.getFechaAlta(),
+							deporte.getCodigoTarifa(), deporte.getCuantiaTarifa(), null, null, null, false, null, null,
+							null, null, deporte.getTieneLicencia(), deporte.getNumeroLicencia(),
+							deporte.getFechaLicencia());
+					// Si ya es del grupo (puesto desde el panel), se deja como está: añadirlo otra vez es un error.
+					Long grupo = fila.datos().grupoId();
+					if (grupo != null && !grupos.existsByIdAndAlumnosId(grupo, fila.alumnoExistente())) {
+						grupoService.agregarAlumnoAGrupo(grupo, fila.alumnoExistente());
+					}
+				}
+				return false;
+			}
+			DatosAlumno d = primera.datos();
 			AlumnoDTO alumno = new AlumnoDTO();
 			alumno.setNombre(d.nombre());
 			alumno.setApellidos(d.apellidos());
@@ -326,24 +397,15 @@ public class ImportacionAlumnosService {
 			alumno.setFechaAlta(java.sql.Date.valueOf(hoy));
 			// Sin registrar = sin autorización; SI/NO lo fija después su consentimiento.
 			alumno.setAutorizacionWeb(d.usoImagen() == DatosAlumno.UsoImagen.SI);
-
-			AlumnoDeporteCreacionDTO deporte = new AlumnoDeporteCreacionDTO();
-			deporte.setDeporte(disciplina);
-			deporte.setGrado(d.grado());
-			deporte.setFechaAlta(java.sql.Date.valueOf(hoy));
-			deporte.setTieneLicencia(true);
-			deporte.setNumeroLicencia(d.numeroLicencia());
-			deporte.setFechaLicencia(d.fechaLicencia() == null ? null : java.sql.Date.valueOf(d.fechaLicencia()));
-			if (d.tarifa() != null) {
-				Tarifa tarifa = tarifasPorCodigo.get(d.tarifa());
-				// El importe lo calcula el servidor (en el alta del panel lo calcula el formulario).
-				BigDecimal importe = tarifasService.calcularImporte(tarifa, null);
-				deporte.setCodigoTarifa(tarifa.getCodigo());
-				deporte.setCuantiaTarifa(importe == null ? null : importe.doubleValue());
+			List<AlumnoDeporteCreacionDTO> deportes = new ArrayList<>();
+			for (FilaValidada fila : filas) {
+				deportes.add(inscripcion(fila.datos(), tarifasPorCodigo, hoy));
 			}
-			alumno.setDeportesInicial(List.of(deporte));
+			alumno.setDeportesInicial(deportes);
 
 			Alumno creado = altas.crearAlumnoDesdeDTO(alumno, OpcionesAltaAlumno.IMPORTACION);
+			// La principal, la de su primera fila (el alta con deportesInicial no marca ninguna).
+			alumnoDeportes.establecerDeportePrincipal(creado.getId(), d.disciplina());
 
 			if (d.tutorNombre() != null) {
 				tutores.crear(creado.getId(), new TutorRequest(d.tutorNombre(), null, d.tutorNif(), d.tutorParentesco(),
@@ -355,9 +417,15 @@ public class ImportacionAlumnosService {
 								hoy, true, null, d.menor() ? RelacionFirmante.TUTOR : RelacionFirmante.PROPIO,
 								OrigenDato.FICHA_PAPEL, null));
 			}
-			if (d.grupoId() != null) {
-				grupoService.agregarAlumnoAGrupo(d.grupoId(), creado.getId());
+			Set<Long> enGrupos = new HashSet<>();
+			for (FilaValidada fila : filas) {
+				enCurso = fila;
+				Long grupo = fila.datos().grupoId();
+				if (grupo != null && enGrupos.add(grupo)) {
+					grupoService.agregarAlumnoAGrupo(grupo, creado.getId());
+				}
 			}
+			return true;
 		} catch (AccessDeniedException | ConcurrencyFailureException e) {
 			// 403 y 409 de siempre (bloqueo agotado, interbloqueo): no son un problema de la fila.
 			throw e;
@@ -366,16 +434,36 @@ public class ImportacionAlumnosService {
 				// Un fallo que nadie espera (caída de la base de datos, error de programa): se deshace TODO y sale un
 				// 500. El log da la traza para encontrarlo, pero sin mensajes (pueden citar un NIF o un nombre).
 				log.error("Importación de alumnos: fallo inesperado en la fila {} (número de federación {}); se deshace "
-						+ "todo", fila.fila(), fila.numeroFederacion(), TrazaSinMensajes.de(e));
+						+ "todo", enCurso.fila(), enCurso.numeroFederacion(), TrazaSinMensajes.de(e));
 				throw new ImportacionFallidaException();
 			}
 			// Un error de negocio de los servicios del alta: error de esa fila. Sin el mensaje: el de un alta
 			// duplicada, por ejemplo, cita el NIF.
-			log.warn("Importación de alumnos: no se pudo escribir la fila {} ({})", fila.fila(),
+			log.warn("Importación de alumnos: no se pudo escribir la fila {} ({})", enCurso.fila(),
 					e.getClass().getSimpleName());
-			throw new Deshecha(informe.conError(new Incidencia(fila.fila(), fila.numeroFederacion(), null,
-					FILA_NO_ESCRITA)));
+			throw new Deshecha(informe.conError(new Incidencia(enCurso.fila(), enCurso.numeroFederacion(),
+					enCurso.disciplina(), null, FILA_NO_ESCRITA)));
 		}
+	}
+
+	/** La inscripción de una fila: su disciplina, grado, licencia (d582: sin número, sin licencia) y tarifa. */
+	private AlumnoDeporteCreacionDTO inscripcion(DatosAlumno d, Map<String, Tarifa> tarifasPorCodigo, LocalDate hoy) {
+		AlumnoDeporteCreacionDTO deporte = new AlumnoDeporteCreacionDTO();
+		deporte.setDeporte(d.disciplina());
+		deporte.setGrado(d.grado());
+		deporte.setFechaAlta(java.sql.Date.valueOf(hoy));
+		deporte.setFechaGrado(java.sql.Date.valueOf(hoy));
+		deporte.setTieneLicencia(d.numeroLicencia() != null);
+		deporte.setNumeroLicencia(d.numeroLicencia());
+		deporte.setFechaLicencia(d.fechaLicencia() == null ? null : java.sql.Date.valueOf(d.fechaLicencia()));
+		if (d.tarifa() != null) {
+			Tarifa tarifa = tarifasPorCodigo.get(d.tarifa());
+			// El importe lo calcula el servidor (en el alta del panel lo calcula el formulario).
+			BigDecimal importe = tarifasService.calcularImporte(tarifa, null);
+			deporte.setCodigoTarifa(tarifa.getCodigo());
+			deporte.setCuantiaTarifa(importe == null ? null : importe.doubleValue());
+		}
+		return deporte;
 	}
 
 	/**
@@ -417,16 +505,17 @@ public class ImportacionAlumnosService {
 			auditoria.registrarAccesoSensible(AuditoriaAccion.READ, "POST", MODULO_AUDITORIA,
 					ruta(organizacionId, operacion), organizacionId,
 					accion + " organizacion=#" + organizacionId + " filas=" + informe.filas() + " listas="
-							+ informe.listas() + " yaCargados=" + informe.yaCargados() + " errores="
+							+ informe.listas() + " personas=" + informe.personas() + " yaCargados=" + informe.yaCargados() + " errores="
 							+ informe.errores().size() + " avisos=" + informe.avisos().size());
 			return null;
 		});
 	}
 
 	private static void registrarEnLog(Long organizacionId, String operacion, InformeImportacion informe) {
-		log.info("Importación de alumnos ({}) en la escuela {}: filas={} listas={} creados={} yaCargados={} errores={} "
-				+ "avisos={}", operacion, organizacionId, informe.filas(), informe.listas(), informe.creados(),
-				informe.yaCargados(), informe.errores().size(), informe.avisos().size());
+		log.info("Importación de alumnos ({}) en la escuela {}: filas={} listas={} personas={} inscripciones={} creados={} "
+				+ "yaCargados={} errores={} avisos={}", operacion, organizacionId, informe.filas(), informe.listas(),
+				informe.personas(), informe.inscripciones(), informe.creados(), informe.yaCargados(),
+				informe.errores().size(), informe.avisos().size());
 	}
 
 	static String ruta(Long organizacionId, String operacion) {

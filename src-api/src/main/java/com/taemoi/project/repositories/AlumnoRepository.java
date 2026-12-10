@@ -337,9 +337,29 @@ public interface AlumnoRepository
 	@Query("SELECT a FROM Alumno a WHERE a.nif IS NOT NULL AND a.nif <> '' ORDER BY a.id")
 	List<Alumno> buscarConNifEnOrganizacionActiva();
 
-	/** Fase 4, importador de alumnos: los NIF guardados en la escuela activa, sin cargar las fichas. */
-	@Query("SELECT a.nif FROM Alumno a WHERE a.nif IS NOT NULL AND a.nif <> ''")
-	List<String> nifsEnOrganizacionActiva();
+	/**
+	 * Fase 4, importador de alumnos (PR-D del catálogo de deportes): los alumnos de la escuela activa sin los eliminados
+	 * anonimizando, solo con lo que reconoce a una persona (DNI, o nombre, apellidos y fecha de nacimiento) y si está de
+	 * baja, sin cargar las fichas.
+	 */
+	@Query("SELECT a.id AS id, a.nif AS nif, a.nombre AS nombre, a.apellidos AS apellidos, "
+			+ "a.fechaNacimiento AS fechaNacimiento, a.activo AS activo FROM Alumno a WHERE a.anonimizadoEn IS NULL")
+	List<PersonaParaImportar> personasParaImportar();
+
+	/** Proyección de {@link #personasParaImportar()}. */
+	interface PersonaParaImportar {
+		Long getId();
+
+		String getNif();
+
+		String getNombre();
+
+		String getApellidos();
+
+		java.util.Date getFechaNacimiento();
+
+		Boolean getActivo();
+	}
 
 	/**
 	 * Bloquea (SELECT ... FOR UPDATE) los alumnos indicados de la escuela activa, en orden de id
