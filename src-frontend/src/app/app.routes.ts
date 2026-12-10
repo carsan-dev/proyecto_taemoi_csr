@@ -758,6 +758,7 @@ export const routes: Routes = [
     data: privateRouteData(ROUTE_ROLE_SETS.adminOnly),
     loadComponent: () => import('./panel-nuevo/escuela/configuracion/configuracion.component').then(m => m.ConfiguracionPanelComponent),
     canActivate: [roleGuard, adminOnlyGuard],
+    canDeactivate: [salirSinGuardarGuard],
     resolve: CATALOGO_RESOLVE,
   },
   {

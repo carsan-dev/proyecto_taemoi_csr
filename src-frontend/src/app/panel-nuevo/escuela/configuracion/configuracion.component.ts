@@ -5,7 +5,6 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
 import { EndpointsService } from '../../../servicios/endpoints/endpoints.service';
-import { DisciplinaRallas, RallasService } from '../../../servicios/endpoints/rallas.service';
 import { AcentoEscuelaDirective } from '../../acento-escuela.directive';
 import { AvisosService } from '../../avisos/avisos.service';
 import { CONSULTA_HOJA, anchoDeHoja } from '../../capas/capa-modal';
@@ -17,6 +16,28 @@ import { LecturasPanelService } from '../../carga/lecturas-panel.service';
 import { ConfirmacionService } from '../../dialogo/confirmacion.service';
 import { plural } from '../../formato/formato-es';
 import { ENLACES_LEGALES } from '../../navegacion/menu-panel';
+import { textoSalirSinGuardar } from '../../productos-alumno/productos-alumno-vista';
+import { mensajeDeErrorApi } from '../../../servicios/plataforma/deportes-plataforma.service';
+import {
+  ConfiguracionDeportesService,
+  DeporteConfiguracion,
+  EdicionDeportes,
+  GradoConfiguracion,
+  cambiosDeporte,
+  cambiosTotales,
+  celdaEditable,
+  celdaModificada,
+  copiarEdicion,
+  edicionDesde,
+  federacionDistinta,
+  hayFederacionDistinta,
+  nombreModificado,
+  peticionDeportes,
+  restablecerFederacion,
+  resumenDeporte,
+  textoCambiosConfiguracion,
+  validarDeportes,
+} from './configuracion-deportes';
 import { SECCIONES, SeccionConfiguracion, validarLimite } from './configuracion-vista';
 
 /**
@@ -48,7 +69,7 @@ import { SECCIONES, SeccionConfiguracion, validarLimite } from './configuracion-
 export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
   private readonly lecturas = inject(LecturasPanelService);
   private readonly endpoints = inject(EndpointsService);
-  private readonly rallas = inject(RallasService);
+  private readonly deportesApi = inject(ConfiguracionDeportesService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly avisos = inject(AvisosService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -74,16 +95,26 @@ export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
   cargandoLimite = true;
   errorLimite = false;
 
-  // Rallas hacia el examen (decisiones 510-513): un interruptor por disciplina; se guarda con la barra de cambios.
-  /** Lo guardado, por disciplina; null hasta que llega. */
-  disciplinasRallas: DisciplinaRallas[] | null = null;
-  /** Lo elegido ahora, por código de disciplina. */
-  rallasElegidas: Record<string, boolean> = {};
-  cargandoRallas = true;
-  errorRallas = false;
-  /** El API no la da (403) o no hay disciplinas con grados: la sección no se ve. */
-  rallasOcultas = false;
-  guardandoRallas = false;
+  // Deportes (catálogo común, estado 11; rayas, decisiones 510-513): un bloque plegable por deporte, el primero abierto.
+  /** Lo guardado; null hasta que llega. */
+  deportes: DeporteConfiguracion[] | null = null;
+  /** Lo escrito ahora, por código de disciplina. */
+  edicion: EdicionDeportes = {};
+  /** Bloques abiertos, por código. */
+  abiertos: Record<string, boolean> = {};
+  cargandoDeportes = true;
+  errorDeportes = false;
+  /** El API no la da (403) o la escuela no imparte ningún deporte: la sección no se ve. */
+  deportesOcultos = false;
+  guardandoDeportes = false;
+  /** Control marcado con el error de la última validación. */
+  campoConError: string | null = null;
+
+  /** Las dos columnas de meses: clave, texto de la etiqueta accesible y rótulo del «—». */
+  readonly edades = [
+    { clave: 'menor', texto: 'menores', rotulo: 'Menores' },
+    { clave: 'adulto', texto: 'adultos', rotulo: 'Adultos' },
+  ] as const;
 
   /** Ejemplo de la sección (decorativo): media, 2 y media y las 5 rallas, con colores del catálogo de Moiskimdo. */
   readonly ejemploRallas = [
@@ -98,16 +129,16 @@ export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
       this.consulta.addEventListener?.('change', this.alCambiarAncho);
     }
     this.cargarLimite();
-    this.cargarRallas();
+    this.cargarDeportes();
   }
 
-  /** Las secciones del índice; sin la de rallas si no se ve. */
+  /** Las secciones del índice; sin la de deportes si no se ve. */
   get secciones(): ReadonlyArray<{ clave: SeccionConfiguracion; titulo: string }> {
-    return this.verRallas ? SECCIONES : SECCIONES.filter((s) => s.clave !== 'rallas');
+    return this.verDeportes ? SECCIONES : SECCIONES.filter((s) => s.clave !== 'deportes');
   }
 
-  get verRallas(): boolean {
-    return !this.rallasOcultas;
+  get verDeportes(): boolean {
+    return !this.deportesOcultos;
   }
 
   ngOnDestroy(): void {
@@ -152,108 +183,186 @@ export class ConfiguracionPanelComponent implements OnInit, OnDestroy {
     this.host.nativeElement.querySelector<HTMLElement>(`#conf-tab-${this.seccion}`)?.focus();
   }
 
-  // ------------------------------------------------------------------ rallas hacia el examen
+  // ------------------------------------------------------------------ deportes
 
-  cargarRallas(): void {
-    this.cargandoRallas = true;
-    this.errorRallas = false;
-    this.rallas
+  cargarDeportes(): void {
+    this.cargandoDeportes = true;
+    this.errorDeportes = false;
+    this.deportesApi
       .configuracion()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (lista) => {
-          this.ponerRallasGuardadas(lista);
-          this.rallasOcultas = lista.length === 0;
-          this.cargandoRallas = false;
+          this.ponerGuardados(lista ?? []);
+          this.abiertos = lista?.length ? { [lista[0].codigo]: true } : {};
+          this.deportesOcultos = !lista?.length;
+          if (this.deportesOcultos && this.seccion === 'deportes') this.seccion = 'turno';
+          this.cargandoDeportes = false;
           this.cdr.detectChanges();
         },
         error: (e) => {
-          this.cargandoRallas = false;
+          this.cargandoDeportes = false;
           // Sin permiso, la sección no existe para quien entra; cualquier otro fallo, con «Reintentar».
           if (e?.status === 403) {
-            this.rallasOcultas = true;
-            if (this.seccion === 'rallas') this.seccion = 'turno';
+            this.deportesOcultos = true;
+            if (this.seccion === 'deportes') this.seccion = 'turno';
           } else {
-            this.errorRallas = true;
+            this.errorDeportes = true;
           }
           this.cdr.detectChanges();
         },
       });
   }
 
-  private ponerRallasGuardadas(lista: DisciplinaRallas[]): void {
-    this.disciplinasRallas = lista;
-    this.rallasElegidas = Object.fromEntries(lista.map((d) => [d.deporte, d.activas]));
+  private ponerGuardados(lista: DeporteConfiguracion[]): void {
+    this.deportes = lista;
+    this.edicion = edicionDesde(lista);
+    this.campoConError = null;
   }
 
-  /** Las disciplinas cuyo interruptor no es el guardado (solo esas se envían). */
-  get cambiosRallas(): Record<string, boolean> {
-    const cambios: Record<string, boolean> = {};
-    for (const d of this.disciplinasRallas ?? []) {
-      const elegida = !!this.rallasElegidas[d.deporte];
-      if (elegida !== d.activas) cambios[d.deporte] = elegida;
-    }
-    return cambios;
+  private editar(cambio: (e: EdicionDeportes) => void): void {
+    const copia = copiarEdicion(this.edicion);
+    cambio(copia);
+    this.edicion = copia;
+    this.campoConError = null;
   }
 
-  get numCambiosRallas(): number {
-    return Object.keys(this.cambiosRallas).length;
+  get numCambiosDeportes(): number {
+    return this.deportes ? cambiosTotales(this.deportes, this.edicion) : 0;
   }
 
-  get textoCambiosRallas(): string {
-    const n = this.numCambiosRallas;
-    return n === 1 ? '1 cambio sin guardar' : `${n} cambios sin guardar`;
+  get textoCambiosDeportes(): string {
+    return textoCambiosConfiguracion(this.numCambiosDeportes);
   }
 
-  activa(d: DisciplinaRallas): boolean {
-    return !!this.rallasElegidas[d.deporte];
+  abierto(d: DeporteConfiguracion): boolean {
+    return !!this.abiertos[d.codigo];
   }
 
-  modificada(d: DisciplinaRallas): boolean {
-    return this.activa(d) !== d.activas;
+  alternarBloque(d: DeporteConfiguracion): void {
+    this.abiertos = { ...this.abiertos, [d.codigo]: !this.abierto(d) };
   }
 
-  /** Apagada ahora y encendida en lo guardado: la nota de que no se borran. */
-  seApaga(d: DisciplinaRallas): boolean {
-    return d.activas && !this.activa(d);
+  resumen(d: DeporteConfiguracion): string {
+    return resumenDeporte(d, this.edicion[d.codigo]);
+  }
+
+  deporteModificado(d: DeporteConfiguracion): boolean {
+    return cambiosDeporte(d, this.edicion[d.codigo]) > 0;
+  }
+
+  nombreModificado(d: DeporteConfiguracion): boolean {
+    return nombreModificado(d, this.edicion[d.codigo]);
+  }
+
+  escribirNombre(d: DeporteConfiguracion, evento: Event): void {
+    const valor = (evento.target as HTMLInputElement).value;
+    this.editar((e) => (e[d.codigo].nombre = valor));
+  }
+
+  activa(d: DeporteConfiguracion): boolean {
+    return !!this.edicion[d.codigo]?.rallas;
+  }
+
+  rallasModificadas(d: DeporteConfiguracion): boolean {
+    return this.activa(d) !== d.rallasActivas;
+  }
+
+  /** Apagadas ahora y encendidas en lo guardado: la nota de que no se borran. */
+  seApaga(d: DeporteConfiguracion): boolean {
+    return d.rallasActivas && !this.activa(d);
   }
 
   /** Rojo-negro (PUM) y negro (DAN) solo existen en el sistema de grados de taekwondo. */
-  descripcionRallas(d: DisciplinaRallas): string {
-    return d.deporte === 'TAEKWONDO' ? 'Todos los grados de color. Rojo-negro (PUM) y negro (DAN) no llevan.' : 'Todos los grados de color.';
+  descripcionRallas(d: DeporteConfiguracion): string {
+    return d.codigo === 'TAEKWONDO' ? 'Todos los grados de color. Rojo-negro (PUM) y negro (DAN) no llevan.' : 'Todos los grados de color.';
   }
 
-  alternarRallas(d: DisciplinaRallas): void {
-    if (this.guardandoRallas) return;
-    this.rallasElegidas = { ...this.rallasElegidas, [d.deporte]: !this.activa(d) };
+  alternarRallas(d: DeporteConfiguracion): void {
+    if (this.guardandoDeportes) return;
+    this.editar((e) => (e[d.codigo].rallas = !e[d.codigo].rallas));
   }
 
-  descartarRallas(): void {
-    if (this.guardandoRallas || !this.disciplinasRallas) return;
-    this.ponerRallasGuardadas(this.disciplinasRallas);
+  editable(g: GradoConfiguracion, edad: 'menor' | 'adulto'): boolean {
+    return celdaEditable(g, edad);
   }
 
-  guardarRallas(): void {
-    const cambios = this.cambiosRallas;
-    if (this.guardandoRallas || !Object.keys(cambios).length) return;
-    this.guardandoRallas = true;
-    this.rallas
-      .guardarConfiguracion(cambios)
+  meses(d: DeporteConfiguracion, g: GradoConfiguracion, edad: 'menor' | 'adulto'): string {
+    return this.edicion[d.codigo]?.[edad][g.id] ?? '';
+  }
+
+  federacion(d: DeporteConfiguracion, g: GradoConfiguracion, edad: 'menor' | 'adulto'): number | null {
+    return federacionDistinta(g, edad, this.edicion[d.codigo]);
+  }
+
+  celdaModificada(d: DeporteConfiguracion, g: GradoConfiguracion, edad: 'menor' | 'adulto'): boolean {
+    return celdaEditable(g, edad) && celdaModificada(g, edad, this.edicion[d.codigo]);
+  }
+
+  escribirMeses(d: DeporteConfiguracion, g: GradoConfiguracion, edad: 'menor' | 'adulto', evento: Event): void {
+    const valor = (evento.target as HTMLInputElement).value;
+    this.editar((e) => (e[d.codigo][edad][g.id] = valor));
+  }
+
+  puedeRestablecer(d: DeporteConfiguracion): boolean {
+    return hayFederacionDistinta(d, this.edicion[d.codigo]);
+  }
+
+  restablecer(d: DeporteConfiguracion): void {
+    if (this.guardandoDeportes) return;
+    this.editar((e) => restablecerFederacion(d, e[d.codigo]));
+  }
+
+  descartarDeportes(): void {
+    if (this.guardandoDeportes || !this.deportes) return;
+    this.ponerGuardados(this.deportes);
+  }
+
+  guardarDeportes(): void {
+    if (this.guardandoDeportes || !this.deportes || !this.numCambiosDeportes) return;
+    const error = validarDeportes(this.deportes, this.edicion);
+    if (error) {
+      this.campoConError = error.campo;
+      const codigo = this.deportes.find((d) => error.campo === `nombre-${d.codigo}` || d.grados.some((g) => error.campo.endsWith(`-${g.id}`)))?.codigo;
+      if (codigo) this.abiertos = { ...this.abiertos, [codigo]: true };
+      this.avisos.error(error.mensaje);
+      this.cdr.detectChanges();
+      this.host.nativeElement.querySelector<HTMLElement>(`#conf-${error.campo}`)?.focus();
+      return;
+    }
+    this.guardandoDeportes = true;
+    this.deportesApi
+      .guardar(peticionDeportes(this.deportes, this.edicion))
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (lista) => {
-          this.guardandoRallas = false;
-          this.ponerRallasGuardadas(lista);
-          this.avisos.exito('Rayas guardadas.');
+          this.guardandoDeportes = false;
+          this.ponerGuardados(lista ?? []);
+          this.avisos.exito('Deportes guardados.');
           this.cdr.detectChanges();
         },
-        // Lo elegido se queda: solo se avisa.
-        error: () => {
-          this.guardandoRallas = false;
-          this.avisos.error('No se pudo guardar la configuración.');
+        // Lo escrito se queda: solo se avisa.
+        error: (e) => {
+          this.guardandoDeportes = false;
+          this.avisos.error(mensajeDeErrorApi(e) ?? 'No se pudo guardar la configuración.');
           this.cdr.detectChanges();
         },
       });
+  }
+
+  async puedeSalir(): Promise<boolean> {
+    if (!this.numCambiosDeportes && !this.guardandoDeportes) {
+      return true;
+    }
+    const r = await this.confirmacion.confirmar({
+      titulo: '¿Salir sin guardar?',
+      mensaje: textoSalirSinGuardar(this.numCambiosDeportes),
+      accion: 'Salir sin guardar',
+      cancelar: 'Seguir editando',
+      destructivo: true,
+      nombre: 'salir-sin-guardar',
+    });
+    return r.confirmado;
   }
 
   // ------------------------------------------------------------------ alumnos por turno
