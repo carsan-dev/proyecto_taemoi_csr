@@ -27,10 +27,13 @@ import com.taemoi.project.entities.TarifaSede;
  * <li>Sin filas (Moiskimdo), sin tarifa en la inscripción, sin cuantía, sin sede principal o sin excepción vigente en
  * el mes: devuelve {@code alumnoDeporte.getCuantiaTarifa()}, la MISMA referencia (D6-29).</li>
  * <li>Con excepción vigente (la fila con el mayor {@code vigente_desde} menor o igual que el día 1 del mes, D6-34) y la
- * cuantía «base» (igual, redondeada a 2 decimales, que {@link TarifasService#calcularImporte} de la tarifa con el rol
- * de la inscripción, D6-27): el importe de la excepción con la misma regla de rol.</li>
- * <li>Cuantía personalizada (distinta de la base): se cobra tal cual. Si es MAYOR que la de la sede se anota en
+ * cuantía NO personalizada ({@code alumno_deporte.cuantia_personalizada = FALSE}, d597, que sustituye la comparación
+ * con el catálogo de D6-27): el importe de la excepción con la regla de rol de {@link TarifasService#calcularImporte}.
+ * Cambiar el precio de la tarifa no cambia la marca: el alumno sigue cobrando el precio de su sede.</li>
+ * <li>Cuantía personalizada (la marca en TRUE): se cobra tal cual. Si es MAYOR que la de la sede se anota en
  * {@link #personalizadasSuperiores()} para revisarla (D6-28).</li>
+ * <li>Tarifa sin importe para el rol de la inscripción (d593) o excepción sin importe para ese rol: la cuantía tal
+ * cual, como antes de d597 (V32_19 marca esas cuantías como personalizadas).</li>
  * </ul>
  * La sede es la sede principal del alumno del cargo en el momento de generar, la misma que fija
  * {@code ProductoAlumno @PrePersist} (D6-29). No es seguro entre hilos: uno por generación.
@@ -92,10 +95,10 @@ public final class ResolutorCuantiaMensualidad {
 		if (base == null || deLaSede == null) {
 			return cuantia;
 		}
-		BigDecimal actual = BigDecimal.valueOf(cuantia).setScale(2, RoundingMode.HALF_UP);
-		if (actual.compareTo(base.setScale(2, RoundingMode.HALF_UP)) == 0) {
+		if (!Boolean.TRUE.equals(alumnoDeporte.getCuantiaPersonalizada())) {
 			return deLaSede.doubleValue();
 		}
+		BigDecimal actual = BigDecimal.valueOf(cuantia).setScale(2, RoundingMode.HALF_UP);
 		if (actual.compareTo(deLaSede.setScale(2, RoundingMode.HALF_UP)) > 0) {
 			superiores.add(new CuantiaPersonalizadaSuperiorDTO(alumnoDelCargo.getId(), nombre(alumnoDelCargo),
 					alumnoDeporte.getDeporte(), cuantia, deLaSede.doubleValue()));

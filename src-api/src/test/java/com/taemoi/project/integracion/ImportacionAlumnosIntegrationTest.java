@@ -269,6 +269,8 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(java.sql.Date.valueOf(LocalDate.of(2026, 1, 5)), d1.get("fecha_licencia"));
 		assertEquals(e.tarifaMensual(), ((Number) d1.get("tarifa_id")).longValue());
 		assertEquals(31.5, ((Number) d1.get("cuantia_tarifa")).doubleValue());
+		// d597: el importe de la tarifa, no personalizada.
+		assertEquals(Boolean.FALSE, d1.get("cuantia_personalizada"));
 		assertEquals(Boolean.TRUE, d1.get("activo"));
 		assertEquals(List.of(Map.of("nombre", "Tutora " + marca, "nif", dniTutor, "parentesco", "MADRE",
 				"responsable_legal", true)), tutores(id1));
@@ -280,6 +282,7 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals("NEGRO_1_DAN", d2.get("grado"));
 		assertEquals(e.tarifaGeneral(), ((Number) d2.get("tarifa_id")).longValue());
 		assertEquals(25.0, ((Number) d2.get("cuantia_tarifa")).doubleValue());
+		assertEquals(Boolean.FALSE, d2.get("cuantia_personalizada"));
 		assertEquals(java.sql.Date.valueOf(LocalDate.of(2025, 9, 1)), d2.get("fecha_licencia"));
 		// Adulto: el tutor no es responsable legal; parentesco vacío = OTRO.
 		assertEquals(List.of(Map.of("nombre", "Otro " + marca, "nif", "", "parentesco", "OTRO",
@@ -292,6 +295,7 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		assertEquals("BLANCO", d3.get("grado"));
 		assertNull(d3.get("tarifa_id"));
 		assertNull(d3.get("cuantia_tarifa"));
+		assertEquals(Boolean.FALSE, d3.get("cuantia_personalizada"));
 		assertNull(d3.get("fecha_licencia"));
 		assertEquals(List.of(), tutores(id3));
 		assertEquals(List.of(), gruposDe(id3));
@@ -1201,7 +1205,7 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 	private Map<String, Object> deporte(long alumnoId) {
 		return jdbc.queryForMap("""
 				SELECT ad.disciplina_id, g.codigo AS grado, ad.tiene_licencia, ad.numero_licencia, ad.fecha_licencia,
-				       ad.tarifa_id, ad.cuantia_tarifa, ad.activo
+				       ad.tarifa_id, ad.cuantia_tarifa, ad.cuantia_personalizada, ad.activo
 				FROM alumno_deporte ad LEFT JOIN grado g ON g.id = ad.grado_id WHERE ad.alumno_id = ?""", alumnoId);
 	}
 

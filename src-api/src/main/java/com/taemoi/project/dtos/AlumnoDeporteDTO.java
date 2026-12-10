@@ -51,6 +51,8 @@ public class AlumnoDeporteDTO {
 	// Tarifa (per-sport)
 	private String tipoTarifa; // TipoTarifa as String
 	private Double cuantiaTarifa;
+	/** d597: la cuantía no es el precio de la tarifa con el rol (no sigue el precio de la sede). */
+	private Boolean cuantiaPersonalizada;
 	private String rolFamiliar; // RolFamiliar as String
 	private String grupoFamiliar;
 
@@ -116,6 +118,7 @@ public class AlumnoDeporteDTO {
 		// Tarifa (per-sport)
 		dto.setTipoTarifa(alumnoDeporte.getCodigoTarifa());
 		dto.setCuantiaTarifa(alumnoDeporte.getCuantiaTarifa());
+		dto.setCuantiaPersonalizada(alumnoDeporte.getCuantiaPersonalizada());
 		dto.setRolFamiliar(alumnoDeporte.getRolFamiliar() != null ? alumnoDeporte.getRolFamiliar().name() : null);
 		dto.setGrupoFamiliar(alumnoDeporte.getGrupoFamiliar());
 
@@ -305,6 +308,14 @@ public class AlumnoDeporteDTO {
 
 	public void setTipoTarifa(String tipoTarifa) {
 		this.tipoTarifa = tipoTarifa;
+	}
+
+	public Boolean getCuantiaPersonalizada() {
+		return cuantiaPersonalizada;
+	}
+
+	public void setCuantiaPersonalizada(Boolean cuantiaPersonalizada) {
+		this.cuantiaPersonalizada = cuantiaPersonalizada;
 	}
 
 	public Double getCuantiaTarifa() {

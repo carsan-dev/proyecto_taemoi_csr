@@ -61,7 +61,7 @@ public class Disciplina extends EntidadOrganizacion {
 	private Boolean rallasActivas = Boolean.FALSE;
 
 	/**
-	 * Deporte del molde de la plataforma del que es copia (V32_16; NULL solo hasta V32_19). {@code codigo} es el del
+	 * Deporte del molde de la plataforma del que es copia (V32_16; NULL solo hasta V32_20). {@code codigo} es el del
 	 * deporte; {@code nombre} es el nombre visible de la escuela (d576). No sale en el JSON.
 	 */
 	@com.fasterxml.jackson.annotation.JsonIgnore

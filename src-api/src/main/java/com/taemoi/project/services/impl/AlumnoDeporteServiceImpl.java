@@ -177,7 +177,8 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		}
 		// tarifa_id del catálogo; d593: activa y con precio para el rol del alumno (400 si no)
 		tarifas.asignarTarifa(alumnoDeporte, codigoTarifa, alumnoDeporte.getRolFamiliar());
-		alumnoDeporte.setCuantiaTarifa(cuantiaTarifa);
+		// d597: la cuantía enviada; personalizada si no es el precio de la tarifa con el rol
+		tarifas.fijarCuantia(alumnoDeporte, cuantiaTarifa);
 		alumnoDeporte.setGrupoFamiliar(grupoFamiliar);
 
 		// License must be set before competitor
@@ -516,7 +517,8 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 
 		// Decisión 297 (ronda 3): una cuantía nueva, con 2 decimales como mucho y no negativa (400 sin guardar nada).
 		ImporteCargo.exigirPrecioValidoSiCambia(cuantiaTarifa, alumnoDeporte.getCuantiaTarifa());
-		alumnoDeporte.setCuantiaTarifa(cuantiaTarifa);
+		// d597: cuantía a mano; personalizada si no es el precio de su tarifa con su rol (la misma, sin cambios)
+		tarifas.fijarCuantia(alumnoDeporte, cuantiaTarifa);
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
 
@@ -538,7 +540,8 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	        throw new IllegalArgumentException("rolFamiliar inválido: " + rolFamiliar, e);
 	    }
 
-	    alumnoDeporte.setRolFamiliar(rolEnum);
+	    // d597: con otro rol, la marca se decide con el precio de la tarifa para el rol nuevo
+	    tarifas.cambiarRolFamiliar(alumnoDeporte, rolEnum);
 	    return alumnoDeporteRepository.save(alumnoDeporte);
 	}
 

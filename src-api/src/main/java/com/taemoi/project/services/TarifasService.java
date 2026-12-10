@@ -89,14 +89,38 @@ public interface TarifasService {
 
 	/**
 	 * Escribe la tarifa de una inscripción por su código. Si la tarifa cambia (otra tarifa, o la inscripción no tenía),
-	 * exige que se pueda asignar ({@link #exigirAsignable}) con el rol familiar que tendrá la inscripción. Si es la
-	 * MISMA tarifa que ya tiene, no la valida: una inscripción que ya tiene una tarifa la conserva aunque después se
-	 * desactive (las mensualidades cobran {@code alumno_deporte.cuantia_tarifa}, no el importe de la tarifa).
+	 * exige que se pueda asignar ({@link #exigirAsignable}) con el rol familiar que tendrá la inscripción y (d597) pone
+	 * la cuantía de la tarifa con ese rol ({@link #calcularImporte}) y la marca como NO personalizada. Si es la MISMA
+	 * tarifa que ya tiene, no la valida ni toca la cuantía ni la marca: una inscripción que ya tiene una tarifa la
+	 * conserva aunque después se desactive (las mensualidades cobran {@code alumno_deporte.cuantia_tarifa}, no el
+	 * importe de la tarifa). Sin código (sin tarifa): la cuantía no cambia y la marca queda en FALSE.
 	 *
 	 * @throws IllegalArgumentException si la organización no tiene la tarifa, o si cambia a una desactivada o sin
 	 *         precio para ese rol.
 	 */
 	void asignarTarifa(AlumnoDeporte inscripcion, String codigoTarifa, RolFamiliar rolFamiliar);
+
+	/**
+	 * d597: cuantía escrita a mano (la ficha, el alta, la preinscripción). Si cambia respecto de la que tiene la
+	 * inscripción, la escribe y la marca como personalizada si no es el precio de su tarifa con su rol
+	 * ({@link #esCuantiaPersonalizada}). Si es la MISMA cuantía, no toca la marca: guardar sin cambiarla no convierte en
+	 * personalizada una cuantía que se ha quedado atrás tras cambiar el precio de la tarifa.
+	 */
+	void fijarCuantia(AlumnoDeporte inscripcion, Double cuantia);
+
+	/**
+	 * d597: cambia el rol familiar de una inscripción. Si el rol cambia, vuelve a decidir la marca con el precio de su
+	 * tarifa con el rol nuevo ({@link #esCuantiaPersonalizada}); la cuantía no cambia. Mismo rol: no toca nada.
+	 */
+	void cambiarRolFamiliar(AlumnoDeporte inscripcion, RolFamiliar rolFamiliar);
+
+	/**
+	 * d597 (sustituye la comparación de D6-27 en el resolutor de la mensualidad; la misma regla rellena V32_19): una
+	 * cuantía es personalizada si hay tarifa y cuantía y la cuantía, redondeada a 2 decimales (HALF_UP sobre su valor
+	 * decimal, {@code BigDecimal.valueOf}), no es el importe de la tarifa con el rol ({@link #calcularImporte}), o si la
+	 * tarifa no tiene importe para ese rol (esa cuantía no puede venir de la tarifa). Sin tarifa o sin cuantía: no.
+	 */
+	boolean esCuantiaPersonalizada(Tarifa tarifa, RolFamiliar rolFamiliar, Double cuantia);
 
 	/**
 	 * d593: una tarifa solo se asigna a un alumno si está activa y tiene precio para su rol familiar
