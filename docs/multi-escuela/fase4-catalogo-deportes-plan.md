@@ -21,7 +21,8 @@ merge (decisión 341).
 
 - `origin/develop` = `2f4fdbf0`. Versión Flyway más alta: **V32_15** (`M/V32_15__aceptacion_clase_prueba.sql`).
   Ninguna de las 282 ramas remotas ni de las ramas locales tiene `V32_16` o superior: **V32_16, V32_17, V32_18 y V32_19
-  están libres** (V32_18 pasó a ser la ampliación de `tarifa.importe` de la PR-B, d593; la contracción, V32_19).
+  están libres** (V32_18 pasó a ser la ampliación de `tarifa.importe` de la PR-B, d593; V32_19, la marca de cuantía
+  personalizada, d597; la contracción, V32_20).
   Volver a comprobarlo al abrir cada PR con migración.
 - Todo lo del inventario sigue igual: `disciplina`, `sistema_grados` y `grado` son por escuela (`@TenantId`,
   `J/entities/EntidadOrganizacion.java:23`); el alta copia el catálogo de la escuela plantilla
@@ -55,6 +56,7 @@ merge (decisión 341).
 | d588 | El alta de una escuela copia de la plantilla las tarifas y productos que no son de un deporte (desactivados) y las categorías de competición. |
 | d589 | Importador: si un alumno ya está en la escuela (DNI, o nombre y fecha de nacimiento) y llega con otro deporte, se le añade la inscripción y el ensayo lo avisa. |
 | d590 | El selector «A quién aplica» tiene cuatro opciones: Menores, Adultos, Ambos y «Nadie (no se usa)», que es `aplica_a = NINGUNO` (lo lleva el molde de kickboxing en intermedios y PUM). |
+| d597 | (Sustituye D6-27 de [`entrega6-plan.md`](entrega6-plan.md).) Una marca por inscripción, `alumno_deporte.cuantia_personalizada`, decide si la mensualidad con tarifa por sede cobra el precio de la sede (FALSE) o la cuantía tal cual (TRUE, D6-28); ya no se compara la cuantía con el importe del catálogo, que cambia cuando la escuela cambia el precio. V32_19 la rellena con la regla anterior. Asignar o cambiar la tarifa pone su precio y FALSE; escribir la cuantía a mano, TRUE si no es el precio de su tarifa con su rol; cambiar el rol vuelve a decidirla; guardar sin cambios no la toca. |
 
 Del importador también: Sierra Sur necesita alumnos con dos deportes (p. ej. kickboxing y taekwondo, en dos grupos).
 
@@ -100,9 +102,9 @@ Como `usuario` y `organizacion`: excepción consciente a la decisión 1 de `mode
 
 | Tabla | Columna nueva | Notas |
 |---|---|---|
-| `disciplina` | `deporte_id` BIGINT NULL → NOT NULL en V32_19 | FK `fk_disciplina_deporte`; `UNIQUE uk_disciplina_organizacion_deporte (organizacion_id, deporte_id)` desde V32_16 (los NULL no chocan). `disciplina.nombre` pasa a ser el **nombre visible** de la escuela (d576); `activa` = «la imparte». |
+| `disciplina` | `deporte_id` BIGINT NULL → NOT NULL en V32_20 | FK `fk_disciplina_deporte`; `UNIQUE uk_disciplina_organizacion_deporte (organizacion_id, deporte_id)` desde V32_16 (los NULL no chocan). `disciplina.nombre` pasa a ser el **nombre visible** de la escuela (d576); `activa` = «la imparte». |
 | `disciplina` | `grados_sincronizados_en` DATETIME NULL | Fecha de la última activación o sincronización («desde la última vez (12/11/2026)», estado 10). |
-| `grado` | `deporte_grado_id` BIGINT NULL → NOT NULL en V32_19 | FK `fk_grado_deporte_grado`; `UNIQUE uk_grado_sistema_deporte_grado (sistema_grados_id, deporte_grado_id)` desde V32_16. |
+| `grado` | `deporte_grado_id` BIGINT NULL → NOT NULL en V32_20 | FK `fk_grado_deporte_grado`; `UNIQUE uk_grado_sistema_deporte_grado (sistema_grados_id, deporte_grado_id)` desde V32_16. |
 
 No cambian: `sistema_grados` (uno por disciplina con grados), `grado.codigo` y el resto de columnas, tarifas,
 productos, categorías, grupos, plantillas de preinscripción, `alumno_deporte`, convocatorias. Las entidades `Disciplina`
@@ -223,7 +225,16 @@ tocan; las mensualidades siguen cobrando `alumno_deporte.cuantia_tarifa`). La im
 (`ddl-auto=validate` no mira la nulabilidad) mientras no haya tarifas sin precio. Volver a NOT NULL exige antes dar precio
 a las que no lo tienen.
 
-### 4.3 `V32_19__catalogo_deportes_contraccion.sql` (PR-E, contraer)
+### 4.2 ter `V32_19__cuantia_personalizada.sql` (ampliar, d597)
+
+Fuera del catálogo de deportes, pero toma el número siguiente: `alumno_deporte.cuantia_personalizada` BOOLEAN NOT NULL
+DEFAULT FALSE al final de la tabla, rellenada con la regla de D6-27 (TRUE si hay tarifa y cuantía y la cuantía,
+redondeada a 2 decimales, no es `calcularImporte(tarifa, rol)`, o la tarifa no tiene importe para ese rol). No cambia
+ninguna otra columna ni fila; la imagen anterior arranca igual. Precheck y postcheck:
+`precheck-cuantia-personalizada.sql` y `postcheck-cuantia-personalizada.sql`. Moiskimdo no tiene `tarifa_sede`: sus
+mensualidades no cambian.
+
+### 4.3 `V32_20__catalogo_deportes_contraccion.sql` (PR-E, contraer)
 
 En un despliegue posterior a V32_18 y con el precheck limpio.
 
@@ -305,9 +316,9 @@ Cambios:
 Ficheros de solo lectura, solo recuentos y sumas (sin nombres de alumnos, DNI ni id sueltos):
 
 - [`precheck-catalogo-deportes.sql`](precheck-catalogo-deportes.sql): antes de la PR-A, antes de la PR-B y antes de la
-  PR-E. Da la versión, las comprobaciones que harían parar V32_16 y V32_19, y la **foto de invariantes**.
+  PR-E. Da la versión, las comprobaciones que harían parar V32_16 y V32_20, y la **foto de invariantes**.
 - [`postcheck-catalogo-deportes.sql`](postcheck-catalogo-deportes.sql): tras la PR-A, la PR-B y la PR-E, y también
-  antes de la PR-E (sus consultas de vínculos son las condiciones que harían parar V32_19). Da el molde, los vínculos y
+  antes de la PR-E (sus consultas de vínculos son las condiciones que harían parar V32_20). Da el molde, los vínculos y
   **la misma foto de invariantes**, que debe salir idéntica a la del precheck.
 - Ninguno de los dos se ha ejecutado todavía contra una base: el implementador de la PR-A los lanza contra la copia
   local antes y después de migrar, y corrige lo que haga falta en la misma PR.
@@ -458,18 +469,18 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
 - **Prueba en la app real**: ensayo en la copia local con la hoja de Sierra Sur (I4; la hoja no entra en el repositorio)
   y con una hoja sintética con dos deportes, no federados y DAN cerca de la edad adulta; descargar la hoja con errores.
 
-### PR-E · Contraer (V32_19)
+### PR-E · Contraer (V32_20)
 
 - **Alcance**: §4.3.
-- **Ficheros**: `M/V32_19__catalogo_deportes_contraccion.sql`; `AltaEscuelaService` y propiedades sin la plantilla;
+- **Ficheros**: `M/V32_20__catalogo_deportes_contraccion.sql`; `AltaEscuelaService` y propiedades sin la plantilla;
   `Disciplina.deporte` y `Grado.deporteGrado` `nullable = false`.
 - **Tests**: migración `@Tag("migracion")`: para con error con nombre si falta un vínculo y si va en el mismo
   despliegue que V32_16; aplica con la base limpia. Maven completo.
 - **Riesgo**: medio (sin vuelta atrás sin la copia).
 - **Nivel**: medium: DDL corto que copia guardas probadas (V28) y que el precheck deja sin sorpresas.
-- **Despliegue**: con migración V32_19 → antes, precheck y postcheck limpios (vínculos a 0); `desplegar_migrar` +
+- **Despliegue**: con migración V32_20 → antes, precheck y postcheck limpios (vínculos a 0); `desplegar_migrar` +
   postcheck, y `comprobar`.
-- **Prueba en la app real**: en la copia, precheck → arranque con V32_19 → postcheck; alta de una escuela de prueba,
+- **Prueba en la app real**: en la copia, precheck → arranque con V32_20 → postcheck; alta de una escuela de prueba,
   activar y quitar un deporte, sincronizar.
 
 ## 9. Preguntas abiertas

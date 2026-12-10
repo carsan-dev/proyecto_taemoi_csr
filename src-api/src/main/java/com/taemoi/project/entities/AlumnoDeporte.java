@@ -124,6 +124,17 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 
 	private Double cuantiaTarifa;
 
+	/**
+	 * «Cuantía personalizada» (d597, V32_19): la cuantía no es el precio de la tarifa con el rol (un descuento o una
+	 * cuantía escrita a mano). Decide la mensualidad con tarifa por sede ({@code ResolutorCuantiaMensualidad}): FALSE
+	 * cobra el precio de la sede; TRUE, la cuantía tal cual (D6-28). La escriben {@code TarifasService.asignarTarifa}
+	 * (cambiar la tarifa: FALSE), {@code fijarCuantia} y {@code cambiarRolFamiliar}; cambiar el precio de la tarifa no la
+	 * toca. Fuera del JSON de la entidad: el DTO de la inscripción la expone.
+	 */
+	@JsonIgnore
+	@Column(name = "cuantia_personalizada", nullable = false)
+	private Boolean cuantiaPersonalizada = false;
+
 	@Enumerated(EnumType.STRING)
 	private RolFamiliar rolFamiliar;
 
@@ -383,6 +394,14 @@ public class AlumnoDeporte extends EntidadOrganizacion {
 
 	public void setCuantiaTarifa(Double cuantiaTarifa) {
 		this.cuantiaTarifa = cuantiaTarifa;
+	}
+
+	public Boolean getCuantiaPersonalizada() {
+		return cuantiaPersonalizada;
+	}
+
+	public void setCuantiaPersonalizada(Boolean cuantiaPersonalizada) {
+		this.cuantiaPersonalizada = cuantiaPersonalizada;
 	}
 
 	public RolFamiliar getRolFamiliar() {

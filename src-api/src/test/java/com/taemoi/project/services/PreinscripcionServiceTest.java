@@ -202,6 +202,71 @@ class PreinscripcionServiceTest {
 				&& ad.getGrado() == blanco));
 	}
 
+	// d597: la marca de cuantía personalizada al finalizar (la cuantía y el rol los manda la pantalla).
+
+	@Test
+	void d597_altaNueva_conElPrecioDeLaTarifa_noPersonalizada() {
+		prepararAltaNueva();
+		service.finalizar("PRE-1", request(null, Set.of(), datosTaekwondo()));
+		verify(alumnoDeportes).save(argThat(ad -> Double.valueOf(28.0).equals(ad.getCuantiaTarifa())
+				&& Boolean.FALSE.equals(ad.getCuantiaPersonalizada())));
+	}
+
+	@Test
+	void d597_altaNueva_conDescuento_personalizada() {
+		prepararAltaNueva();
+		service.finalizar("PRE-1", request(null, Set.of(), new DatosAltaDeporte(TipoTarifa.INFANTIL.name(), 25.0, null,
+				null, TipoGrado.BLANCO.name(), LocalDate.of(2026, 8, 19))));
+		verify(alumnoDeportes).save(argThat(ad -> Double.valueOf(25.0).equals(ad.getCuantiaTarifa())
+				&& Boolean.TRUE.equals(ad.getCuantiaPersonalizada())));
+	}
+
+	@Test
+	void d597_inscripcionExistente_otraCuantia_personalizada_yLaMismaConservaLaMarca() {
+		Alumno existente = alumnoExistente(true);
+		AlumnoDeporte deporte = deporte(existente, true);
+		deporte.setTarifa(infantilDelServicio());
+		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
+		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
+
+		// La misma tarifa; INFANTIL cuesta 28: 32 es personalizada.
+		service.finalizar("PRE-1", request(3L, Set.of(), null));
+		assertEquals(32.0, deporte.getCuantiaTarifa());
+		assertEquals(Boolean.TRUE, deporte.getCuantiaPersonalizada());
+	}
+
+	@Test
+	void d597_inscripcionExistente_mismaTarifaYCuantia_noTocaLaMarca() {
+		Alumno existente = alumnoExistente(true);
+		AlumnoDeporte deporte = deporte(existente, true);
+		deporte.setTarifa(infantilDelServicio());
+		deporte.setCuantiaPersonalizada(true);
+		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
+		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
+
+		service.finalizar("PRE-1", request(3L, Set.of(),
+				new DatosAltaDeporte(TipoTarifa.INFANTIL.name(), 28.0, null, null, null, null)));
+		assertEquals(28.0, deporte.getCuantiaTarifa());
+		assertEquals(Boolean.TRUE, deporte.getCuantiaPersonalizada(), "guardar sin cambios no la toca");
+	}
+
+	/** La misma fila de tarifa (por id) que la INFANTIL del catálogo del servicio: «la misma tarifa». */
+	private com.taemoi.project.entities.Tarifa infantilDelServicio() {
+		return ((com.taemoi.project.services.TarifasService) org.springframework.test.util.ReflectionTestUtils
+				.getField(service, "tarifas")).buscarPorCodigo(TipoTarifa.INFANTIL.name()).orElseThrow();
+	}
+
+	private void prepararAltaNueva() {
+		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.empty());
+		when(contadores.siguienteNumeroExpediente()).thenReturn(41);
+		when(alumnoDeportes.findByAlumnoIdAndDeporte(99L, Deporte.TAEKWONDO.name())).thenReturn(Optional.empty());
+		when(alumnoDeportes.countByAlumnoIdAndActivoTrue(99L)).thenReturn(0L);
+		when(grados.tieneProgresion("TAEKWONDO")).thenReturn(true);
+		when(grados.buscarGrado("TAEKWONDO", "BLANCO")).thenReturn(Optional.of(new Grado()));
+	}
+
 	@Test
 	void noDuplicaGrupoCuandoDosTurnosDevuelvenInstanciasEquivalentes() {
 		Grupo mismoGrupo = new Grupo();

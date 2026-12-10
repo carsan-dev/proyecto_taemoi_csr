@@ -1,7 +1,9 @@
 package com.taemoi.project.services.impl;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -122,16 +124,67 @@ public class TarifasServiceImpl implements TarifasService {
 	public void asignarTarifa(AlumnoDeporte inscripcion, String codigoTarifa, RolFamiliar rolFamiliar) {
 		if (codigoTarifa == null) {
 			inscripcion.setTarifa(null);
+			// d597: sin tarifa no hay precio con el que comparar (la mensualidad cobra la cuantía tal cual).
+			inscripcion.setCuantiaPersonalizada(false);
 			return;
 		}
 		Tarifa tarifa = buscarPorCodigo(codigoTarifa)
 				.orElseThrow(() -> CatalogoLegadoTaemoi.valorNoValido("TipoTarifa", codigoTarifa));
 		// d593: solo al asignar o cambiar. La misma tarifa que ya tiene se conserva aunque esté desactivada (guardar la
 		// ficha sin cambiar la tarifa no debe fallar a un alumno que ya la tenía).
-		if (!esLaMisma(inscripcion.getTarifa(), tarifa)) {
-			exigirAsignable(tarifa, rolFamiliar);
+		if (esLaMisma(inscripcion.getTarifa(), tarifa)) {
+			// d597: ni la cuantía ni la marca cambian (puede llevar un descuento).
+			inscripcion.setTarifa(tarifa);
+			return;
 		}
+		exigirAsignable(tarifa, rolFamiliar);
 		inscripcion.setTarifa(tarifa);
+		// d597: la tarifa nueva trae su precio (no nulo: lo exige exigirAsignable) y la cuantía no es personalizada.
+		inscripcion.setCuantiaTarifa(calcularImporte(tarifa, rolFamiliar).doubleValue());
+		inscripcion.setCuantiaPersonalizada(false);
+	}
+
+	@Override
+	public void fijarCuantia(AlumnoDeporte inscripcion, Double cuantia) {
+		if (Objects.equals(inscripcion.getCuantiaTarifa(), cuantia)) {
+			return;
+		}
+		inscripcion.setCuantiaTarifa(cuantia);
+		inscripcion.setCuantiaPersonalizada(
+				esCuantiaPersonalizada(inscripcion.getTarifa(), inscripcion.getRolFamiliar(), cuantia));
+	}
+
+	@Override
+	public void cambiarRolFamiliar(AlumnoDeporte inscripcion, RolFamiliar rolFamiliar) {
+		if (inscripcion.getRolFamiliar() == rolFamiliar) {
+			return;
+		}
+		RolFamiliar anterior = inscripcion.getRolFamiliar();
+		inscripcion.setRolFamiliar(rolFamiliar);
+		Tarifa tarifa = inscripcion.getTarifa();
+		// d597: solo se vuelve a decidir si el precio de la tarifa para el rol nuevo es otro. Si es el mismo, la marca se
+		// queda: recalcularla con un precio que subió después marcaría una cuantía antigua y dejaría de cobrar la sede.
+		if (tarifa == null || mismoImporte(calcularImporte(tarifa, anterior), calcularImporte(tarifa, rolFamiliar))) {
+			return;
+		}
+		inscripcion.setCuantiaPersonalizada(esCuantiaPersonalizada(tarifa, rolFamiliar, inscripcion.getCuantiaTarifa()));
+	}
+
+	private static boolean mismoImporte(BigDecimal a, BigDecimal b) {
+		return a == null ? b == null : b != null && a.compareTo(b) == 0;
+	}
+
+	@Override
+	public boolean esCuantiaPersonalizada(Tarifa tarifa, RolFamiliar rolFamiliar, Double cuantia) {
+		if (tarifa == null || cuantia == null) {
+			return false;
+		}
+		BigDecimal base = calcularImporte(tarifa, rolFamiliar);
+		if (base == null) {
+			return true;
+		}
+		return BigDecimal.valueOf(cuantia).setScale(2, RoundingMode.HALF_UP)
+				.compareTo(base.setScale(2, RoundingMode.HALF_UP)) != 0;
 	}
 
 	@Override

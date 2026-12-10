@@ -282,7 +282,7 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 		}
 	}
 
-	/** Vínculos nullable (NOT NULL llega en V32_19), con sus únicos y sus cuatro claves ajenas. */
+	/** Vínculos nullable (NOT NULL llega en V32_20), con sus únicos y sus cuatro claves ajenas. */
 	@Test
 	@Order(9)
 	void esquema_vinculosNullable_unicosYClavesAjenas() {

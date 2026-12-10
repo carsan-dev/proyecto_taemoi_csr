@@ -381,6 +381,15 @@ class TarifaSedeGeneracionIntegrationTest extends MySqlIntegrationTest {
 				  organizacion_id, fecha_alta, fecha_alta_inicial, disciplina_id, tarifa_id, cuantia_tarifa, rol_familiar)
 				VALUES (TRUE, 0, ?, 0, 1, 0, ?, '2023-09-01', '2023-09-01', ?, ?, ?, ?)""", alumno, e.org, e.disciplina,
 				tarifa, cuantia, rol);
+		// d597: la marca de cuantía personalizada, con la regla del relleno de V32_19 (beto 25 y eva 32, sí).
+		jdbc.update("""
+				UPDATE alumno_deporte ad JOIN tarifa t ON t.id = ad.tarifa_id
+				SET ad.cuantia_personalizada = TRUE
+				WHERE ad.alumno_id = ? AND ad.cuantia_tarifa IS NOT NULL
+				  AND ROUND(CAST(ad.cuantia_tarifa AS DECIMAL(65, 30)), 2) <> ROUND(CASE
+				        WHEN ad.rol_familiar IN ('PADRE', 'MADRE') AND t.importe_adulto IS NOT NULL THEN t.importe_adulto
+				        WHEN ad.rol_familiar IN ('HIJO', 'HIJA') AND t.importe_menor IS NOT NULL THEN t.importe_menor
+				        ELSE t.importe END, 2)""", alumno);
 		return alumno;
 	}
 

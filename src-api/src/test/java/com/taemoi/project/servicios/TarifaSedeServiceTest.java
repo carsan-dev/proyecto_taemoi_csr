@@ -152,6 +152,58 @@ class TarifaSedeServiceTest {
 				inscripcion(9L, SEDE_B, padresHijos, 0.0, RolFamiliar.NINGUNO), ENE_2027));
 	}
 
+	// ------------------------------------------------------------------ la marca decide (d597, sustituye D6-27)
+
+	/**
+	 * La regresión de d597: la escuela sube el precio de la tarifa (35 → 40) y los alumnos con la cuota antigua (35)
+	 * que no la tienen personalizada siguen cobrando el precio de la sede; los personalizados, su cuantía.
+	 */
+	@Test
+	void subirElImporteDeLaTarifa_noQuitaElPrecioDeLaSedeAUnAlumnoNoPersonalizado() {
+		ResolutorCuantiaMensualidad resolutor = resolutor(fila(adulto, SEDE_B, "2027-01-01", "30.00", null, null));
+		AlumnoDeporte ana = inscripcion(1L, SEDE_B, adulto, 35.0, null);
+		AlumnoDeporte beto = inscripcion(2L, SEDE_B, adulto, 25.0, null);
+		assertEquals(30.0, resolutor.cuantiaMensualidad(ana, ENE_2027));
+
+		adulto.setImporte(new BigDecimal("40.00"));
+		ResolutorCuantiaMensualidad trasLaSubida = resolutor(fila(adulto, SEDE_B, "2027-01-01", "30.00", null, null));
+		assertEquals(30.0, trasLaSubida.cuantiaMensualidad(ana, ENE_2027), "Ana: 35 ya no es la base, pero no es personalizada");
+		assertEquals(25.0, trasLaSubida.cuantiaMensualidad(beto, ENE_2027), "Beto: su descuento, tal cual");
+		assertTrue(trasLaSubida.personalizadasSuperiores().isEmpty());
+	}
+
+	@Test
+	void personalizada_seCobraTalCual_aunqueCoincidaConLaBase() {
+		ResolutorCuantiaMensualidad resolutor = resolutor(fila(adulto, SEDE_B, "2027-01-01", "30.00", null, null));
+		Double treintaYCinco = Double.valueOf(35.0);
+		AlumnoDeporte marcada = inscripcion(1L, SEDE_B, adulto, treintaYCinco, null, true);
+		assertSame(treintaYCinco, resolutor.cuantiaMensualidad(marcada, ENE_2027));
+		assertEquals(List.of(new CuantiaPersonalizadaSuperiorDTO(1L, "Alumno1 Prueba", "TAEKWONDO", 35.0, 30.0)),
+				resolutor.personalizadasSuperiores(), "D6-28: mayor que la de la sede, se lista");
+	}
+
+	@Test
+	void noPersonalizada_cobraLaDeLaSede_conSuRol_aunqueLaCuantiaNoSeaLaBase() {
+		ResolutorCuantiaMensualidad resolutor = resolutor(
+				fila(padresHijos, SEDE_B, "2027-01-01", "0.00", "25.00", "22.00"));
+		AlumnoDeporte desfasada = inscripcion(1L, SEDE_B, padresHijos, 27.0, RolFamiliar.HIJA, false);
+		assertEquals(22.0, resolutor.cuantiaMensualidad(desfasada, ENE_2027));
+		assertTrue(resolutor.personalizadasSuperiores().isEmpty());
+		// Sin excepción vigente: su cuantía, la misma referencia.
+		assertSame(desfasada.getCuantiaTarifa(), resolutor.cuantiaMensualidad(desfasada, DIC_2026));
+	}
+
+	@Test
+	void sinFilas_laMarcaNoCambiaNada_mismaReferencia() {
+		ResolutorCuantiaMensualidad identidad = ResolutorCuantiaMensualidad.identidad();
+		for (boolean marca : new boolean[] { true, false }) {
+			Double cuantia = Double.valueOf(33.0);
+			assertSame(cuantia, identidad.cuantiaMensualidad(inscripcion(1L, SEDE_B, adulto, cuantia, null, marca),
+					ENE_2027));
+		}
+		assertTrue(identidad.personalizadasSuperiores().isEmpty());
+	}
+
 	// ------------------------------------------------------------------ sin sede, sin tarifa (D6-29)
 
 	@Test
@@ -318,7 +370,13 @@ class TarifaSedeServiceTest {
 		return a;
 	}
 
-	private static AlumnoDeporte inscripcion(long alumnoId, Long sede, Tarifa tarifa, Double cuantia, RolFamiliar rol) {
+	/** Inscripción con la marca que le daría el relleno de V32_19 (la comparación de D6-27, d597). */
+	private AlumnoDeporte inscripcion(long alumnoId, Long sede, Tarifa tarifa, Double cuantia, RolFamiliar rol) {
+		return inscripcion(alumnoId, sede, tarifa, cuantia, rol, tarifas.esCuantiaPersonalizada(tarifa, rol, cuantia));
+	}
+
+	private static AlumnoDeporte inscripcion(long alumnoId, Long sede, Tarifa tarifa, Double cuantia, RolFamiliar rol,
+			boolean personalizada) {
 		Disciplina tkd = new Disciplina();
 		tkd.setCodigo("TAEKWONDO");
 		AlumnoDeporte ad = new AlumnoDeporte();
@@ -327,6 +385,7 @@ class TarifaSedeServiceTest {
 		ad.setTarifa(tarifa);
 		ad.setCuantiaTarifa(cuantia);
 		ad.setRolFamiliar(rol);
+		ad.setCuantiaPersonalizada(personalizada);
 		return ad;
 	}
 }
