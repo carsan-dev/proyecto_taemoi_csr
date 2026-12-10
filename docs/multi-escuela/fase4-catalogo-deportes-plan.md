@@ -322,10 +322,10 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
 
 ### PR-A · Ampliar (V32_16)
 
-- **Alcance**: §4.1; entidades `Deporte` y `DeporteGrado` (sin `@TenantId`) con sus repositorios; `Disciplina.deporte`,
-  `Disciplina.gradosSincronizadosEn` y `Grado.deporteGrado` con `@JsonIgnore`. Ningún servicio los usa todavía.
-- **Ficheros**: `M/V32_16__catalogo_deportes_plataforma.sql`; `J/entities/Deporte.java`, `DeporteGrado.java`,
-  `Disciplina.java`, `Grado.java`; `J/repositories/DeporteRepository.java`, `DeporteGradoRepository.java`.
+- **Alcance**: §4.1, solo la migración. Las entidades `Deporte` y `DeporteGrado`, los campos nuevos de `Disciplina` y
+  `Grado` y sus repositorios pasan a la PR-B: `ddl-auto=validate` no los exige (solo mira lo mapeado) y así la PR-A no
+  cambia código Java de main.
+- **Ficheros**: `M/V32_16__catalogo_deportes_plataforma.sql`.
 - **Tests**: `T/integracion/CatalogoDeportesV32_16MigracionIntegrationTest` (`@Tag("migracion")`): migra a 32.15,
   crea una segunda escuela con la forma del alta, migra a 32.16 y comprueba 6 deportes, 19/19/19 grados, molde igual
   a Moiskimdo, todos los vínculos, ningún id cambiado e invariantes iguales; repetible; para con error con nombre ante
@@ -342,6 +342,8 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
 ### PR-B · API (molde, deportes de cada escuela, Configuración, alta) + V32_17
 
 - **Alcance**: §3.3 y §4.2.
+  - Entidades (llegan de la PR-A): `Deporte` y `DeporteGrado` (sin `@TenantId`) con sus repositorios;
+    `Disciplina.deporte`, `Disciplina.gradosSincronizadosEn` y `Grado.deporteGrado` con `@JsonIgnore`.
   - Plataforma (`ROLE_ADMIN_PLATAFORMA`): `GET/POST /api/plataforma/deportes`, `GET/PUT /api/plataforma/deportes/{id}`
     (ficha con sus grados, todo o nada); resumen por escuela (deportes que imparte y si hay cambios: estado 6);
     `GET /api/plataforma/escuelas/{organizacionId}/deportes` (imparte / no imparte, alumnos activos, grupos, grados,
@@ -358,7 +360,9 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   - Todo escritor de `disciplina` y `grado` fija los vínculos (incluido `J/config/InicializadorDatos.java`, que siembra
     grados en una base vacía).
   - Auditoría de plataforma en activar, quitar, sincronizar y guardar el molde, sin datos personales.
-- **Ficheros**: `J/plataforma/` (servicio de catálogo de plataforma y de deportes por escuela; `AltaEscuelaService`,
+- **Ficheros**: `J/entities/Deporte.java`, `DeporteGrado.java`, `Disciplina.java`, `Grado.java`;
+  `J/repositories/DeporteRepository.java`, `DeporteGradoRepository.java`; `J/plataforma/` (servicio de catálogo de
+  plataforma y de deportes por escuela; `AltaEscuelaService`,
   `CopiaCatalogo`, `PlantillaCatalogo*`); `J/controllers/PlataformaController.java` (o uno nuevo de deportes);
   `J/controllers/` configuración de deportes; DTO; `M/V32_17__catalogo_deportes_resincronizar.sql`;
   `src-api/src/test/resources/seguridad/matriz-permisos.txt`.
