@@ -3,7 +3,7 @@
 -- Solo funciona con V32_16 aplicada (usa deporte, deporte_grado y las columnas de vinculo).
 -- Literales en ASCII: los nombres con tilde se comparan por HEX de sus bytes UTF-8, asi que no hace falta
 -- --default-character-set=utf8mb4 (no estorba).
--- Cuando: tras la PR-A (V32_16), tras la PR-B (V32_17 y V32_18), antes y despues de la PR-E (V32_19).
+-- Cuando: tras la PR-A (V32_16), tras la PR-B (V32_17 y V32_18), antes y despues de la PR-E (V32_20).
 --
 -- Consulta 1. Versiones:
 --   v32_16 .. v32_19         1 si esa version esta aplicada con exito (0 si aun no toca); v32_18 es la de

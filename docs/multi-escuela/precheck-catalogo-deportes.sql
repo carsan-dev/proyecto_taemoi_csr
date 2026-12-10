@@ -16,7 +16,7 @@
 --   codigos_fuera_del_molde     disciplinas con un codigo que no es de los seis del molde (V32_16 para)
 --   sistemas_compartidos        sistemas de grados usados por mas de una disciplina (V32_16 para)
 --   grados_codigo_fuera         grados de un sistema en uso con un codigo que no esta en el sistema de taekwondo de la
---                               organizacion 1 (quedarian sin vinculo y V32_19 pararia)
+--                               organizacion 1 (quedarian sin vinculo y V32_20 pararia)
 --   Informativas (no paran nada): sistemas_sin_disciplina, grados_sin_sistema.
 -- Consulta 5. FOTO DE INVARIANTES. Guardar la salida: el postcheck repite la misma consulta y cada fila debe salir
 --   IDENTICA (columnas n y s1..s5). Una diferencia es un fallo: parar y avisar.
