@@ -732,6 +732,17 @@ export const routes: Routes = [
     resolve: CATALOGO_RESOLVE,
   },
   {
+    // Escuela → Tarifas (catálogo común, estados 12-15): precio y activación de cada tarifa; solo el propietario.
+    // «/tarifas» es la página pública de la web.
+    path: 'tarifas-escuela',
+    canMatch: [estilosPanelGuard],
+    data: privateRouteData(ROUTE_ROLE_SETS.adminOnly),
+    loadComponent: () => import('./panel-nuevo/escuela/tarifas/tarifas-escuela.component').then(m => m.TarifasEscuelaComponent),
+    canActivate: [roleGuard, adminOnlyGuard],
+    canDeactivate: [salirSinGuardarGuard],
+    resolve: CATALOGO_RESOLVE,
+  },
+  {
     // Escuela → Web → Tema (W7): elegir, previsualizar y publicar el tema de la web; solo el propietario y nunca Moiskimdo.
     path: 'web-tema',
     canMatch: [estilosPanelGuard],

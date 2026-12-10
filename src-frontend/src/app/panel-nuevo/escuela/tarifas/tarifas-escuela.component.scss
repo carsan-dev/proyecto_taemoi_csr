@@ -1,0 +1,236 @@
+// Escuela › Tarifas (boceto del catálogo común, estados 12-15). La página, los bloques plegables, el interruptor y la
+// barra de cambios vienen de los estilos de Configuración; aquí, solo la rejilla de cada tarifa.
+@use '../../capas/capas' as c;
+
+.tar-panel {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+}
+
+.tar-vh,
+.tar-etq--principal,
+.tar-act-etq {
+  @include c.oculto;
+}
+
+.tar-cols,
+.tar-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px 240px 88px;
+  column-gap: 20px;
+}
+
+.tar-cols {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pn-linea);
+  font: var(--pn-etiqueta);
+  color: var(--pn-tinta-2);
+
+  span:last-child {
+    text-align: right;
+  }
+}
+
+.tar-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tar-fila {
+  position: relative;
+  align-items: start;
+  row-gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pn-linea);
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+.tar-nombre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 0;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.tar-modificado {
+  margin-left: 0;
+}
+
+.tar-alumnos {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  font: var(--pn-secundario);
+  color: var(--pn-tinta-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tar-precio {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tar-campo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tar-etq {
+  font: var(--pn-etiqueta);
+  color: var(--pn-tinta);
+}
+
+.tar-etq--sub {
+  font-weight: 500;
+  color: var(--pn-tinta-2);
+}
+
+.tar-importe {
+  position: relative;
+  display: block;
+}
+
+.conf__control.tar-control {
+  min-height: 44px;
+  padding-right: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+
+  &::placeholder {
+    font-weight: 400;
+  }
+
+  &.es-error {
+    border-color: var(--pn-peligro);
+    box-shadow: inset 0 0 0 1px var(--pn-peligro);
+  }
+}
+
+.tar-euro {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--pn-tinta-2);
+  pointer-events: none;
+}
+
+.tar-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font: var(--pn-etiqueta);
+  color: var(--pn-peligro);
+
+  .bi {
+    line-height: 1.3;
+  }
+}
+
+.tar-interruptor {
+  .conf__interruptor-texto > span {
+    font-size: 0.8125rem;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+
+    .conf__pista {
+      background: var(--pn-linea-fuerte);
+    }
+  }
+}
+
+.tar-aviso {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 72ch;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--pn-radio-s);
+  background: var(--pn-acento-suave);
+  color: var(--pn-tinta);
+  font: var(--pn-secundario);
+
+  .bi {
+    color: var(--pn-acento);
+    line-height: 1.4;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .tar-cols {
+    display: none;
+  }
+
+  .tar-fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'n a'
+      'p p'
+      's s'
+      'v v';
+    column-gap: 12px;
+    padding: 14px 0;
+
+    &:first-child {
+      padding-top: 4px;
+    }
+  }
+
+  .tar-nombre {
+    grid-area: n;
+    min-height: 0;
+    font-size: 1rem;
+  }
+
+  .tar-alumnos {
+    grid-area: a;
+    min-height: 0;
+  }
+
+  .tar-precio {
+    grid-area: p;
+  }
+
+  .tar-activa {
+    grid-area: s;
+  }
+
+  .tar-aviso {
+    grid-area: v;
+  }
+
+  .tar-etq--principal,
+  .tar-act-etq {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    margin: 0;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .tar-fila--doble .tar-precio {
+    gap: 6px;
+  }
+}

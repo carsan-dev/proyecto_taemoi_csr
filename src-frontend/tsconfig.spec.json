@@ -93,6 +93,7 @@
     "src/app/panel-nuevo/caja-sede/caja-sede.component.spec.ts",
     "src/app/panel-nuevo/escuela/datos/datos-escuela-vista.spec.ts",
     "src/app/panel-nuevo/escuela/datos/datos-escuela.component.spec.ts",
+    "src/app/panel-nuevo/escuela/tarifas/tarifas-escuela.component.spec.ts",
     "src/app/panel-nuevo/web/tema/web-tema-vista.spec.ts",
     "src/app/panel-nuevo/web/tema/web-tema.component.spec.ts",
     "src/app/panel-nuevo/web/tema/web-tema.service.spec.ts",
