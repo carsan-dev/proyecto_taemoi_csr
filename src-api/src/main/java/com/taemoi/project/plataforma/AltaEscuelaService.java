@@ -2,10 +2,13 @@ package com.taemoi.project.plataforma;
 
 import java.sql.SQLException;
 import java.text.Normalizer;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -15,12 +18,14 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import com.taemoi.project.entities.AuditoriaAccion;
+import com.taemoi.project.entities.Deporte;
 import com.taemoi.project.entities.Membresia;
 import com.taemoi.project.entities.Organizacion;
 import com.taemoi.project.entities.RolMembresia;
 import com.taemoi.project.entities.Sede;
 import com.taemoi.project.entities.Usuario;
 import com.taemoi.project.organizacion.TransaccionEnEscuela;
+import com.taemoi.project.repositories.DeporteRepository;
 import com.taemoi.project.repositories.MembresiaRepository;
 import com.taemoi.project.repositories.OrganizacionRepository;
 import com.taemoi.project.repositories.SedeRepository;
@@ -36,9 +41,12 @@ import jakarta.validation.constraints.Email;
 /**
  * Fase 4, pieza F4-2 (decisiones 390, 392 y 444): el superadmin da de alta una escuela: la escuela, su primera sede, su
  * propietario (invitación; si el email ya tiene cuenta, el rol, y si esa cuenta sigue con la invitación sin aceptar, de
- * esta escuela o de otra, además se le reenvía con esta escuela, como el reenvío del panel de miembros) y el catálogo de las disciplinas elegidas copiado
- * de la escuela plantilla ({@code app.plataforma.plantilla-organizacion-id}, por defecto 1). Cambia D3: el superadmin,
- * sin membresía, también crea escuelas; queda registrado en la escuela NUEVA.
+ * esta escuela o de otra, además se le reenvía con esta escuela, como el reenvío del panel de miembros) y su catálogo.
+ * Con el catálogo común de deportes (d581, d588): la lista de deportes sale del molde de la plataforma
+ * ({@code deporte.activo}) y cada deporte elegido se activa desde él (grados enlazados, sin tarifas ni productos); de la
+ * escuela plantilla ({@code app.plataforma.plantilla-organizacion-id}, por defecto 1) solo se copia lo que no es de un
+ * deporte ({@link PlantillaCatalogo}). Cambia D3: el superadmin, sin membresía, también crea escuelas; queda registrado
+ * en la escuela NUEVA.
  *
  * <p>TODO O NADA, en UNA transacción. Hibernate fija la escuela de una sesión al ABRIRLA ({@code ResolutorOrganizacion}),
  * y las filas de la escuela nueva ({@code @TenantId}) deben escribirse con su id: por eso el id se RESERVA antes
@@ -73,6 +81,9 @@ public class AltaEscuelaService {
 	static final String EMAIL_PROPIETARIO_NO_VALIDO = "El email del propietario no es válido.";
 	/** El mismo texto que {@code InvitacionService} para un alta sin cuenta sin nombre y apellidos. */
 	static final String NOMBRE_Y_APELLIDOS = "Indica el nombre y los apellidos.";
+	static final String SIN_DISCIPLINAS = "Elige al menos una disciplina.";
+	static final String DISCIPLINAS_REPETIDAS = "Hay disciplinas repetidas.";
+	static final String DISCIPLINA_AJENA = "La disciplina no está en la plantilla.";
 
 	/** Columnas {@code organizacion.nombre}, {@code organizacion.email_contacto}, {@code sede.nombre} y {@code usuario.email}. */
 	private static final int MAXIMO_NOMBRE = 150;
@@ -85,6 +96,7 @@ public class AltaEscuelaService {
 	private final TransaccionEnEscuela enEscuela;
 	private final PlantillaCatalogoLector plantillas;
 	private final CopiaCatalogo copia;
+	private final DeporteRepository deportes;
 	private final OrganizacionRepository organizaciones;
 	private final SedeRepository sedes;
 	private final UsuarioRepository usuarios;
@@ -96,13 +108,14 @@ public class AltaEscuelaService {
 	private final Long plantillaId;
 
 	public AltaEscuelaService(TransaccionEnEscuela enEscuela, PlantillaCatalogoLector plantillas, CopiaCatalogo copia,
-			OrganizacionRepository organizaciones, SedeRepository sedes, UsuarioRepository usuarios,
+			DeporteRepository deportes, OrganizacionRepository organizaciones, SedeRepository sedes, UsuarioRepository usuarios,
 			MembresiaRepository membresias, InvitacionService invitaciones, RegistroAccionesMiembros registroMiembros,
 			AuditoriaService auditoria, Validator validador,
 			@Value("${app.plataforma.plantilla-organizacion-id:1}") Long plantillaId) {
 		this.enEscuela = enEscuela;
 		this.plantillas = plantillas;
 		this.copia = copia;
+		this.deportes = deportes;
 		this.organizaciones = organizaciones;
 		this.sedes = sedes;
 		this.usuarios = usuarios;
@@ -114,29 +127,36 @@ public class AltaEscuelaService {
 		this.plantillaId = plantillaId;
 	}
 
-	/** Las disciplinas que ofrece la plantilla, en el orden de su catálogo, con lo que se copiaría de cada una. */
+	/**
+	 * Los deportes que se ofrecen: los activos del molde, en el orden del catálogo. Por deporte ya no se copian tarifas
+	 * ni productos (d581): {@code tarifas} y {@code productos} son 0; lo común se copia aparte.
+	 */
 	public List<DisciplinaPlantillaDTO> disciplinasDeLaPlantilla() {
-		return plantillas.leer(plantillaId).resumen();
+		return deportes.findByActivoTrueOrderByOrdenAscIdAsc().stream()
+				.map(d -> new DisciplinaPlantillaDTO(d.getCodigo(), d.getNombre(), Boolean.TRUE.equals(d.getTieneGrados()),
+						0, 0))
+				.toList();
 	}
 
 	/**
 	 * Da de alta la escuela.
 	 *
-	 * @throws IllegalArgumentException (400) datos que no valen o disciplina que no está en la plantilla
+	 * @throws IllegalArgumentException (400) datos que no valen o deporte que no está en el catálogo (activo)
 	 * @throws IllegalStateException    (409) ya hay una escuela con ese nombre (sin distinguir mayúsculas, tildes ni
 	 *                                  espacios de los extremos), o la repetición tras un choque con otra alta a la vez
 	 *                                  vuelve a chocar en un índice único
 	 */
 	public AltaEscuelaDTO crear(AltaEscuelaRequest solicitud) {
 		Datos datos = validar(solicitud);
+		List<Long> elegidos = deportesElegidos(datos.disciplinas());
 		PlantillaCatalogo plantilla = plantillas.leer(plantillaId);
 		PlantillaCatalogo.Seleccion seleccion = plantilla.seleccionar(datos.disciplinas());
 		try {
-			return intentar(datos, plantilla, seleccion);
+			return intentar(datos, elegidos, plantilla, seleccion);
 		} catch (DataIntegrityViolationException carrera) {
 			// Choque con otra alta que confirmó mientras tanto (ya deshecho entero, sin correo): se repite UNA vez.
 			try {
-				return intentar(datos, plantilla, seleccion);
+				return intentar(datos, elegidos, plantilla, seleccion);
 			} catch (DataIntegrityViolationException otraVez) {
 				// La repetición choca otra vez (tres o más altas a la vez con el mismo slug o el mismo propietario
 				// nuevo): 409 en vez de 500, ya deshecha y sin correo. Otro fallo de integridad se propaga como antes.
@@ -146,6 +166,29 @@ public class AltaEscuelaService {
 				throw otraVez;
 			}
 		}
+	}
+
+	/**
+	 * Los ids de los deportes elegidos, en el orden del catálogo: códigos exactos de deportes activos del molde.
+	 *
+	 * @throws IllegalArgumentException (400) ninguno, repetidos, o alguno que no se ofrece
+	 */
+	private List<Long> deportesElegidos(Collection<String> codigos) {
+		if (codigos == null || codigos.isEmpty()) {
+			throw new IllegalArgumentException(SIN_DISCIPLINAS);
+		}
+		Set<String> pedidos = new HashSet<>();
+		for (String codigo : codigos) {
+			if (codigo == null || !pedidos.add(codigo)) {
+				throw new IllegalArgumentException(codigo == null ? DISCIPLINA_AJENA : DISCIPLINAS_REPETIDAS);
+			}
+		}
+		List<Deporte> elegidos = deportes.findByActivoTrueOrderByOrdenAscIdAsc().stream()
+				.filter(d -> pedidos.contains(d.getCodigo())).toList();
+		if (elegidos.size() != pedidos.size()) {
+			throw new IllegalArgumentException(DISCIPLINA_AJENA);
+		}
+		return elegidos.stream().map(Deporte::getId).toList();
 	}
 
 	/** Si el fallo de integridad es una clave única repetida (y no, por ejemplo, una clave ajena o un dato que no cabe). */
@@ -172,13 +215,14 @@ public class AltaEscuelaService {
 	 * verdad existe), recalcula el slug ({@code -2}…) y encuentra la cuenta del propietario (camino de la cuenta existente,
 	 * sin correo). Si la repetición vuelve a chocar en un índice único, 409 (ver {@link #crear}).
 	 */
-	private AltaEscuelaDTO intentar(Datos datos, PlantillaCatalogo plantilla, PlantillaCatalogo.Seleccion seleccion) {
+	private AltaEscuelaDTO intentar(Datos datos, List<Long> elegidos, PlantillaCatalogo plantilla,
+			PlantillaCatalogo.Seleccion seleccion) {
 		Long id = reservarId();
-		return enEscuela.escribir(id, () -> crearEn(id, datos, plantilla, seleccion));
+		return enEscuela.escribir(id, () -> crearEn(id, datos, elegidos, plantilla, seleccion));
 	}
 
 	/** Dentro de la transacción del alta, con la escuela {@code id} fijada. */
-	private AltaEscuelaDTO crearEn(Long id, Datos datos, PlantillaCatalogo plantilla,
+	private AltaEscuelaDTO crearEn(Long id, Datos datos, List<Long> elegidos, PlantillaCatalogo plantilla,
 			PlantillaCatalogo.Seleccion seleccion) {
 		String clave = clave(datos.nombre());
 		if (organizaciones.findAll().stream().anyMatch(o -> clave.equals(clave(o.getNombre())))) {
@@ -221,14 +265,16 @@ public class AltaEscuelaService {
 			registroMiembros.registrar(RegistroAccionesMiembros.Accion.INVITACION_REENVIADA, RUTA, valores);
 		}
 
-		copia.copiar(plantilla, seleccion);
+		// Los deportes elegidos, leídos en esta transacción y en el orden del catálogo.
+		List<Deporte> deportesElegidos = elegidos.stream().map(d -> deportes.findById(d).orElseThrow(
+				() -> new IllegalArgumentException(DISCIPLINA_AJENA))).toList();
+		copia.copiar(deportesElegidos, plantilla, seleccion);
 
 		// Solo ids, sí/no y códigos de disciplina: nunca el nombre ni los emails.
 		auditoria.registrarAccesoSensible(AuditoriaAccion.CREATE, MODULO_AUDITORIA, RUTA, id,
 				"PLATAFORMA ESCUELA_CREADA organizacion=#" + id + " sede=#" + sede.getId() + " propietario=#"
 						+ cuenta.getId() + " invitado=" + (invitado != null ? "SI" : "NO") + " disciplinas="
-						+ seleccion.disciplinas().stream().map(PlantillaCatalogo.Disciplina::codigo)
-								.collect(Collectors.joining(",")));
+						+ deportesElegidos.stream().map(Deporte::getCodigo).collect(Collectors.joining(",")));
 		return new AltaEscuelaDTO(id, datos.nombre(),
 				invitado != null || reenviada ? datos.emailPropietario() : null);
 	}

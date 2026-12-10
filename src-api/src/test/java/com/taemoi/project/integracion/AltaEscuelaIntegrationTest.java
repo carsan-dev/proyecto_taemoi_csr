@@ -162,36 +162,26 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 	// ------------------------------------------------------------------ plantilla
 
 	@Test
-	void plantilla_disciplinasConSusCuentas_enElOrdenDelCatalogo() throws Exception {
+	void plantilla_losDeportesActivosDelMolde_enElOrdenDelCatalogo_sinTarifasNiProductosPorDeporte() throws Exception {
 		JsonNode lista = leer(get(RUTA_PLANTILLA), cookieSuperadmin, 200);
-		List<Map<String, Object>> esperadas = jdbc.queryForList("""
-				SELECT d.id, d.codigo, d.nombre, d.sistema_grados_id FROM disciplina d
-				WHERE d.organizacion_id = 1 AND d.activa = TRUE ORDER BY d.orden, d.id""");
+		List<Map<String, Object>> esperadas = jdbc.queryForList(
+				"SELECT codigo, nombre, tiene_grados FROM deporte WHERE activo = TRUE ORDER BY orden, id");
 		assertEquals(esperadas.size(), lista.size(), lista.toString());
 		for (int i = 0; i < esperadas.size(); i++) {
 			Map<String, Object> d = esperadas.get(i);
 			JsonNode dto = lista.get(i);
-			long id = ((Number) d.get("id")).longValue();
 			assertEquals(d.get("codigo"), dto.get("codigo").asText());
 			assertEquals(d.get("nombre"), dto.get("nombre").asText());
-			assertEquals(d.get("sistema_grados_id") != null, dto.get("conGrados").asBoolean());
-			assertEquals(contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = 1 AND disciplina_id = ?", id),
-					dto.get("tarifas").asLong(), dto.toString());
-			// Los suyos más los compartidos (sin disciplina, con grado) cuyo código de grado está en su sistema.
-			long propios = contar("SELECT COUNT(*) FROM producto WHERE organizacion_id = 1 AND disciplina_id = ?", id);
-			long compartidos = contar("""
-					SELECT COUNT(*) FROM producto p JOIN grado g ON g.id = p.grado_id
-					WHERE p.organizacion_id = 1 AND p.disciplina_id IS NULL
-					  AND EXISTS (SELECT 1 FROM grado g2 JOIN disciplina d ON d.sistema_grados_id = g2.sistema_grados_id
-					              WHERE d.id = ? AND g2.codigo = g.codigo)""", id);
-			assertEquals(propios + compartidos, dto.get("productos").asLong(), dto.toString());
+			assertEquals(d.get("tiene_grados"), dto.get("conGrados").asBoolean());
+			// d581: por deporte no se copian tarifas ni productos.
+			assertEquals(0, dto.get("tarifas").asLong(), dto.toString());
+			assertEquals(0, dto.get("productos").asLong(), dto.toString());
 		}
 		java.util.Set<String> campos = new java.util.TreeSet<>();
 		lista.get(0).fieldNames().forEachRemaining(campos::add);
 		assertEquals(new java.util.TreeSet<>(List.of("codigo", "conGrados", "nombre", "productos", "tarifas")), campos);
-		JsonNode taekwondo = lista.get(0);
-		assertEquals("TAEKWONDO", taekwondo.get("codigo").asText());
-		assertTrue(taekwondo.get("productos").asLong() >= 2, "Al menos los dos compartidos de la prueba");
+		assertEquals("TAEKWONDO", lista.get(0).get("codigo").asText());
+		assertTrue(lista.findValuesAsText("codigo").contains("GIMNASIA_ACROBATICA"), "un deporte que la plantilla no tiene");
 	}
 
 	// ------------------------------------------------------------------ alta
@@ -237,104 +227,75 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 		verify(email).sendEmailConImagen(eq(emailPropietario), contains(nombre),
 				anyString(), any(), any(), any(), any());
 
-		// Catálogo: solo taekwondo (y lo común); sistema con plantilla_origen y grados con nombre, colores y orden.
-		assertEquals(List.of("TAEKWONDO"),
-				jdbc.queryForList("SELECT codigo FROM disciplina WHERE organizacion_id = ?", String.class, org));
+		// Catálogo: solo taekwondo, activado desde el molde y enlazado a él; sistema con plantilla_origen.
+		long deporteTkd = jdbc.queryForObject("SELECT id FROM deporte WHERE codigo = 'TAEKWONDO'", Long.class);
+		Map<String, Object> disciplina = jdbc.queryForMap("""
+				SELECT codigo, nombre, deporte_id, grados_sincronizados_en, rallas_activas, producto_licencia_id,
+				       producto_competidor_id
+				FROM disciplina WHERE organizacion_id = ?""", org);
+		assertEquals("TAEKWONDO", disciplina.get("codigo"));
+		assertEquals(jdbc.queryForObject("SELECT nombre FROM deporte WHERE id = ?", String.class, deporteTkd),
+				disciplina.get("nombre"));
+		assertEquals(deporteTkd, ((Number) disciplina.get("deporte_id")).longValue());
+		assertNotNull(disciplina.get("grados_sincronizados_en"));
+		assertEquals(Boolean.FALSE, disciplina.get("rallas_activas"));
+		assertNull(disciplina.get("producto_licencia_id"), "d581: sin licencia");
+		assertNull(disciplina.get("producto_competidor_id"), "d581: sin competidor");
 		assertEquals(List.of("TAEKWONDO"), jdbc.queryForList(
 				"SELECT plantilla_origen FROM sistema_grados WHERE organizacion_id = ?", String.class, org));
+		// Grados: copia del molde vigente, cada uno enlazado al suyo, sin productos de examen ni recompensa.
 		assertEquals(huella("""
-				SELECT g.codigo, g.nombre, g.orden, g.color_1, g.color_2, g.aplica_a, g.requiere_examen,
-				       g.meses_minimos_menor, g.meses_minimos_adulto, g.bloque_temario
-				FROM grado g JOIN disciplina d ON d.sistema_grados_id = g.sistema_grados_id
-				WHERE d.organizacion_id = ? AND d.codigo = 'TAEKWONDO' ORDER BY g.codigo""", ORG1),
+				SELECT id AS enlace, codigo, nombre, orden, color_1, color_2, aplica_a, requiere_examen,
+				       meses_minimos_menor, meses_minimos_adulto, bloque_temario
+				FROM deporte_grado WHERE deporte_id = ? AND retirado = FALSE ORDER BY codigo""", deporteTkd),
 				huella("""
-						SELECT g.codigo, g.nombre, g.orden, g.color_1, g.color_2, g.aplica_a, g.requiere_examen,
-						       g.meses_minimos_menor, g.meses_minimos_adulto, g.bloque_temario
-						FROM grado g WHERE g.organizacion_id = ? ORDER BY g.codigo""", org));
+						SELECT deporte_grado_id AS enlace, codigo, nombre, orden, color_1, color_2, aplica_a,
+						       requiere_examen, meses_minimos_menor, meses_minimos_adulto, bloque_temario
+						FROM grado g WHERE g.organizacion_id = ? ORDER BY codigo""", org));
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM grado WHERE organizacion_id = ?
+				  AND (producto_examen_id IS NOT NULL OR producto_recompensa_id IS NOT NULL)""", org));
+		// El equivalente adulto, si lo hay, es un grado de la propia escuela (el del molde, no el de la plantilla).
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM grado g JOIN grado e ON e.id = g.equivalente_adulto_id
+				WHERE g.organizacion_id = ? AND e.organizacion_id <> g.organizacion_id""", org));
 		assertEquals(0, contar("""
 				SELECT COUNT(*) FROM grado g JOIN sistema_grados s ON s.id = g.sistema_grados_id
 				WHERE g.organizacion_id = ? AND s.organizacion_id <> g.organizacion_id""", org));
+		// d588: las categorías de competición, enlazadas a la disciplina nueva.
 		assertEquals(huella("""
-				SELECT c.codigo, c.nombre, c.edad_min, c.edad_max, c.orden FROM categoria c
+				SELECT c.codigo, c.nombre, c.edad_min, c.edad_max, c.orden, d.codigo AS disciplina FROM categoria c
 				LEFT JOIN disciplina d ON d.id = c.disciplina_id
 				WHERE c.organizacion_id = ? AND (d.codigo = 'TAEKWONDO' OR c.disciplina_id IS NULL) ORDER BY c.nombre""",
 				ORG1), huella("""
-						SELECT c.codigo, c.nombre, c.edad_min, c.edad_max, c.orden FROM categoria c
+						SELECT c.codigo, c.nombre, c.edad_min, c.edad_max, c.orden, d.codigo AS disciplina FROM categoria c
+						LEFT JOIN disciplina d ON d.id = c.disciplina_id
 						WHERE c.organizacion_id = ? ORDER BY c.nombre""", org));
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM categoria c JOIN disciplina d ON d.id = c.disciplina_id
+				WHERE c.organizacion_id = ? AND d.organizacion_id <> c.organizacion_id""", org));
 
-		// Tarifas desactivadas, con los importes de la plantilla como referencia.
+		// d588: tarifas sin disciplina, desactivadas, con los importes de la plantilla como referencia; ninguna de un
+		// deporte (d581).
 		assertEquals(huella("""
 				SELECT t.codigo, t.nombre, t.importe, t.importe_adulto, t.importe_menor, t.orden FROM tarifa t
-				LEFT JOIN disciplina d ON d.id = t.disciplina_id
-				WHERE t.organizacion_id = ? AND (d.codigo = 'TAEKWONDO' OR t.disciplina_id IS NULL) ORDER BY t.codigo""",
-				ORG1), huella("""
+				WHERE t.organizacion_id = ? AND t.disciplina_id IS NULL ORDER BY t.codigo""", ORG1), huella("""
 						SELECT t.codigo, t.nombre, t.importe, t.importe_adulto, t.importe_menor, t.orden FROM tarifa t
 						WHERE t.organizacion_id = ? ORDER BY t.codigo""", org));
-		assertTrue(contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ?", org) > 0);
 		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND activa = TRUE", org));
-		assertEquals(0, contar("""
-				SELECT COUNT(*) FROM tarifa t JOIN disciplina d ON d.id = t.disciplina_id
-				WHERE t.organizacion_id = ? AND d.organizacion_id <> t.organizacion_id""", org));
+		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND disciplina_id IS NOT NULL",
+				org));
 
-		// Productos: los de taekwondo, los comunes y los compartidos, con precio, tipo y código; ninguno de kickboxing.
+		// d588: productos sin disciplina ni grado, con precio, tipo y código; ni los de taekwondo ni los de examen.
 		assertEquals(huella("""
-				SELECT p.concepto, p.precio, p.codigo, p.tipo, d.codigo AS disciplina, g.codigo AS grado,
-				       p.vendible_profesor
-				FROM producto p LEFT JOIN disciplina d ON d.id = p.disciplina_id LEFT JOIN grado g ON g.id = p.grado_id
-				WHERE p.organizacion_id = ?
-				  AND (d.codigo = 'TAEKWONDO' OR (p.disciplina_id IS NULL AND (p.grado_id IS NULL OR g.codigo IN (
-				       SELECT g2.codigo FROM grado g2 JOIN disciplina d2 ON d2.sistema_grados_id = g2.sistema_grados_id
-				       WHERE d2.organizacion_id = 1 AND d2.codigo = 'TAEKWONDO'))))
-				ORDER BY p.concepto""", ORG1), huella("""
-						SELECT p.concepto, p.precio, p.codigo, p.tipo, d.codigo AS disciplina, g.codigo AS grado,
-						       p.vendible_profesor
-						FROM producto p LEFT JOIN disciplina d ON d.id = p.disciplina_id
-						LEFT JOIN grado g ON g.id = p.grado_id
+				SELECT p.concepto, p.precio, p.codigo, p.tipo, p.vendible_profesor FROM producto p
+				WHERE p.organizacion_id = ? AND p.disciplina_id IS NULL AND p.grado_id IS NULL ORDER BY p.concepto""",
+				ORG1), huella("""
+						SELECT p.concepto, p.precio, p.codigo, p.tipo, p.vendible_profesor FROM producto p
 						WHERE p.organizacion_id = ? ORDER BY p.concepto""", org));
 		assertEquals(0, contar("""
-				SELECT COUNT(*) FROM producto p LEFT JOIN disciplina d ON d.id = p.disciplina_id
-				LEFT JOIN grado g ON g.id = p.grado_id
-				WHERE p.organizacion_id = ? AND (d.organizacion_id <> p.organizacion_id
-				                                 OR g.organizacion_id <> p.organizacion_id)""", org));
-		assertEquals(0, contar("SELECT COUNT(*) FROM producto WHERE organizacion_id = ? AND concepto LIKE '%KICKBOXING%'",
-				org));
-		// Enlaces remapeados a las filas nuevas: examen y recompensa del grado; competidor de la disciplina.
-		Map<String, Object> amarillo = jdbc.queryForMap("""
-				SELECT pe.concepto AS examen, pe.organizacion_id AS org_examen, pr.concepto AS recompensa,
-				       pe.grado_id = g.id AS mismo_grado
-				FROM grado g JOIN producto pe ON pe.id = g.producto_examen_id
-				JOIN producto pr ON pr.id = g.producto_recompensa_id
-				WHERE g.organizacion_id = ? AND g.codigo = 'AMARILLO'""", org);
-		assertEquals("IT F42 EXAMEN AMARILLO " + marca, amarillo.get("examen"));
-		assertEquals(org, ((Number) amarillo.get("org_examen")).longValue());
-		assertEquals("IT F42 RECOMPENSA AMARILLO " + marca, amarillo.get("recompensa"));
-		assertEquals(1L, ((Number) amarillo.get("mismo_grado")).longValue());
-		Long competidorPlantilla = jdbc.queryForObject(
-				"SELECT producto_competidor_id FROM disciplina WHERE organizacion_id = 1 AND codigo = 'TAEKWONDO'",
-				Long.class);
-		if (competidorPlantilla != null) {
-			assertEquals(jdbc.queryForObject("SELECT codigo FROM producto WHERE id = ?", String.class, competidorPlantilla),
-					jdbc.queryForObject("""
-							SELECT p.codigo FROM disciplina d JOIN producto p ON p.id = d.producto_competidor_id
-							WHERE d.organizacion_id = ? AND p.organizacion_id = d.organizacion_id""", String.class, org));
-		}
-
-		// Licencia de la disciplina y equivalente adulto del grado: a las filas NUEVAS (enlaces puestos en preparar()).
-		Map<String, Object> licencia = jdbc.queryForMap("""
-				SELECT p.concepto, p.organizacion_id, p.disciplina_id = d.id AS suya
-				FROM disciplina d JOIN producto p ON p.id = d.producto_licencia_id
-				WHERE d.organizacion_id = ? AND d.codigo = 'TAEKWONDO'""", org);
-		assertEquals("IT F42 LICENCIA " + marca, licencia.get("concepto"));
-		assertEquals(org, ((Number) licencia.get("organizacion_id")).longValue());
-		assertEquals(1L, ((Number) licencia.get("suya")).longValue());
-		Map<String, Object> equivalente = jdbc.queryForMap("""
-				SELECT e.codigo, e.organizacion_id, e.sistema_grados_id = g.sistema_grados_id AS mismo_sistema
-				FROM grado g JOIN grado e ON e.id = g.equivalente_adulto_id
-				WHERE g.organizacion_id = ? AND g.codigo = 'AMARILLO'""", org);
-		assertEquals(jdbc.queryForObject("SELECT codigo FROM grado WHERE id = ?", String.class, gradoTkdEquivalente),
-				equivalente.get("codigo"));
-		assertEquals(org, ((Number) equivalente.get("organizacion_id")).longValue());
-		assertEquals(1L, ((Number) equivalente.get("mismo_sistema")).longValue());
+				SELECT COUNT(*) FROM producto WHERE organizacion_id = ?
+				  AND (disciplina_id IS NOT NULL OR grado_id IS NOT NULL OR concepto LIKE 'IT F42%')""", org));
 
 		// Nada de lo que no se copia.
 		for (String tabla : List.of("plantilla_preinscripcion", "tarifa_sede", "grupo", "turno", "alumno",
@@ -374,16 +335,14 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(List.of("TAEKWONDO", "KICKBOXING", "PILATES"), jdbc.queryForList(
 				"SELECT codigo FROM disciplina WHERE organizacion_id = ? ORDER BY orden, id", String.class, primera));
 		assertEquals(2, contar("SELECT COUNT(*) FROM sistema_grados WHERE organizacion_id = ?", primera));
-		// Compartido: una sola copia, con el grado de taekwondo (como en la plantilla), y los dos sistemas lo enlazan.
-		assertEquals(1, contar("SELECT COUNT(*) FROM producto WHERE organizacion_id = ? AND concepto = ?", primera,
-				"IT F42 EXAMEN AMARILLO " + marca));
-		assertEquals(2, contar("""
-				SELECT COUNT(*) FROM grado g JOIN producto p ON p.id = g.producto_examen_id
-				WHERE g.organizacion_id = ? AND p.concepto = ?""", primera, "IT F42 EXAMEN AMARILLO " + marca));
-		assertEquals("TAEKWONDO", jdbc.queryForObject("""
-				SELECT d.codigo FROM producto p JOIN grado g ON g.id = p.grado_id
-				JOIN disciplina d ON d.sistema_grados_id = g.sistema_grados_id
-				WHERE p.organizacion_id = ? AND p.concepto = ?""", String.class, primera, "IT F42 EXAMEN AMARILLO " + marca));
+		// d581: ningún producto de examen (ni el compartido de la plantilla); cada disciplina enlazada a su deporte.
+		assertEquals(0, contar("SELECT COUNT(*) FROM producto WHERE organizacion_id = ? AND grado_id IS NOT NULL",
+				primera));
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM disciplina d LEFT JOIN deporte p ON p.id = d.deporte_id
+				WHERE d.organizacion_id = ? AND (p.id IS NULL OR p.codigo <> d.codigo)""", primera));
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM grado WHERE organizacion_id = ? AND deporte_grado_id IS NULL""", primera));
 
 		// Solo pilates: sin grados ni productos de examen; sí lo común.
 		assertEquals(0, contar("SELECT COUNT(*) FROM sistema_grados WHERE organizacion_id = ?", segunda));
@@ -395,17 +354,37 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
-	void alta_soloKickboxing_elCompartidoApuntaAlGradoDeKickboxing() throws Exception {
+	void alta_soloKickboxing_susGradosDelMolde_sinElCompartidoNiTarifasDeDeporte() throws Exception {
 		long org = leer(alta(cuerpo("Escuela IT Kick " + marca, "k-" + marca + "@example.test", "Sede", "Eva", "Ficticia",
 				"it-f42-kick-" + marca + "@example.test", "KICKBOXING")), cookieSuperadmin, 201).get("id").asLong();
-		Map<String, Object> fila = jdbc.queryForMap("""
-				SELECT g.codigo, d.codigo AS disciplina, g.organizacion_id FROM producto p JOIN grado g ON g.id = p.grado_id
-				JOIN disciplina d ON d.sistema_grados_id = g.sistema_grados_id
-				WHERE p.organizacion_id = ? AND p.concepto = ?""", org, "IT F42 EXAMEN AMARILLO " + marca);
-		assertEquals("AMARILLO", fila.get("codigo"));
-		assertEquals("KICKBOXING", fila.get("disciplina"));
-		assertEquals(org, ((Number) fila.get("organizacion_id")).longValue());
+		assertEquals(0, contar("SELECT COUNT(*) FROM producto WHERE organizacion_id = ? AND concepto = ?", org,
+				"IT F42 EXAMEN AMARILLO " + marca));
+		assertEquals(contar("""
+				SELECT COUNT(*) FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id
+				WHERE p.codigo = 'KICKBOXING' AND dg.retirado = FALSE"""),
+				contar("SELECT COUNT(*) FROM grado WHERE organizacion_id = ? AND deporte_grado_id IS NOT NULL", org));
 		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo = 'ADULTO'", org));
+	}
+
+	@Test
+	void alta_gimnasiaAcrobatica_unDeporteQueLaPlantillaNoTiene() throws Exception {
+		long org = leer(alta(cuerpo("Escuela IT Gimnasia " + marca, "g-" + marca + "@example.test", "Sede", "Eva",
+				"Ficticia", "it-f42-gimnasia-" + marca + "@example.test", "GIMNASIA_ACROBATICA")), cookieSuperadmin, 201)
+				.get("id").asLong();
+		Map<String, Object> d = jdbc.queryForMap("""
+				SELECT p.codigo AS deporte, d.edad_adulto = p.edad_adulto AS edad,
+				       d.permite_competicion = p.permite_competicion AS competicion,
+				       d.requiere_licencia = p.requiere_licencia AS licencia, p.id AS deporte_id
+				FROM disciplina d JOIN deporte p ON p.id = d.deporte_id WHERE d.organizacion_id = ?""", org);
+		assertEquals("GIMNASIA_ACROBATICA", d.get("deporte"));
+		assertEquals(1L, ((Number) d.get("edad")).longValue());
+		assertEquals(1L, ((Number) d.get("competicion")).longValue());
+		assertEquals(1L, ((Number) d.get("licencia")).longValue());
+		long vigentes = contar("SELECT COUNT(*) FROM deporte_grado WHERE deporte_id = ? AND retirado = FALSE",
+				((Number) d.get("deporte_id")).longValue());
+		assertTrue(vigentes > 0);
+		assertEquals(vigentes,
+				contar("SELECT COUNT(*) FROM grado WHERE organizacion_id = ? AND deporte_grado_id IS NOT NULL", org));
 	}
 
 	@Test
