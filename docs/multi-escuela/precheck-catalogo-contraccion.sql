@@ -68,3 +68,40 @@ SELECT o.id AS organizacion,
        (SELECT COALESCE(SUM(g.id), 0) FROM grado g WHERE g.organizacion_id = o.id) AS suma_id_grados
   FROM organizacion o
  ORDER BY o.id;
+
+-- ----------------------------------------------------------------------------------------------------------------
+-- Desglose de las filas culpables (mismas condiciones que el paso 1 de V32_20; salen vacios si todo esta bien)
+-- ----------------------------------------------------------------------------------------------------------------
+
+-- Condicion 1: disciplinas sin deporte del molde.
+SELECT d.organizacion_id, d.id AS disciplina_id, d.codigo AS disciplina_codigo, d.sistema_grados_id
+  FROM disciplina d
+ WHERE d.deporte_id IS NULL
+ ORDER BY d.organizacion_id, d.id
+ LIMIT 50;
+
+-- Condicion 2: disciplinas cuyo codigo difiere del codigo de su deporte.
+SELECT d.organizacion_id, d.id AS disciplina_id, d.codigo AS disciplina_codigo, d.sistema_grados_id,
+       p.id AS deporte_id, p.codigo AS deporte_codigo
+  FROM disciplina d
+  JOIN deporte p ON p.id = d.deporte_id
+ WHERE CAST(CONVERT(d.codigo USING utf8mb4) AS BINARY) <> CAST(CONVERT(p.codigo USING utf8mb4) AS BINARY)
+ ORDER BY d.organizacion_id, d.id
+ LIMIT 50;
+
+-- Condicion 3: grados sin vinculo con el molde y en uso (algun deporte de la organizacion usa su sistema).
+SELECT g.organizacion_id, g.id AS grado_id, g.codigo AS grado_codigo, g.sistema_grados_id,
+       d.id AS disciplina_id, d.codigo AS disciplina_codigo
+  FROM grado g
+  JOIN disciplina d ON d.sistema_grados_id = g.sistema_grados_id
+ WHERE g.deporte_grado_id IS NULL
+ ORDER BY g.organizacion_id, g.id, d.id
+ LIMIT 50;
+
+-- Condicion 4: grados sin vinculo con el molde y sin uso (ninguna disciplina usa su sistema).
+SELECT g.organizacion_id, g.id AS grado_id, g.codigo AS grado_codigo, g.sistema_grados_id
+  FROM grado g
+ WHERE g.deporte_grado_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM disciplina d WHERE d.sistema_grados_id = g.sistema_grados_id)
+ ORDER BY g.organizacion_id, g.id
+ LIMIT 50;
