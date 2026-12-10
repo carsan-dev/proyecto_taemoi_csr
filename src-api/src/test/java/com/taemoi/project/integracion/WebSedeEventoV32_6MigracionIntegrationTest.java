@@ -37,6 +37,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * tras un fallo a medias, y {@code docs/multi-escuela/postcheck-web-sede-evento.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class WebSedeEventoV32_6MigracionIntegrationTest extends MySqlIntegrationTest {

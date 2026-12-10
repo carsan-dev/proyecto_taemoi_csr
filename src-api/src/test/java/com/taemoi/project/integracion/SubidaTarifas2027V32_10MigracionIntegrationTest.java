@@ -43,6 +43,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * 32.10; después el script se relanza a mano con {@link ScriptUtils} sobre el estado restaurado.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SubidaTarifas2027V32_10MigracionIntegrationTest extends MySqlIntegrationTest {

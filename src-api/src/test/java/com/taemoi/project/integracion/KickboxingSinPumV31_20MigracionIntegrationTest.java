@@ -38,6 +38,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * {@code docs/multi-escuela/postcheck-kb-sin-pum.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class KickboxingSinPumV31_20MigracionIntegrationTest extends MySqlIntegrationTest {

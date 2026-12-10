@@ -38,6 +38,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * Repetirla no falla ni cambia nada; tras un fallo a medias y {@code flyway repair} se completa. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ContraccionPermisosV32MigracionIntegrationTest extends MySqlIntegrationTest {

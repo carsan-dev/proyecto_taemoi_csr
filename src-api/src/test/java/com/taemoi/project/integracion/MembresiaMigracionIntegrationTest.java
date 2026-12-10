@@ -26,6 +26,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * hasta V19, se cargan usuario/usuario_rol, se migra hasta 31.21 (V32 borra usuario_rol) y se comprueba el relleno.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class MembresiaMigracionIntegrationTest extends MySqlIntegrationTest {
 

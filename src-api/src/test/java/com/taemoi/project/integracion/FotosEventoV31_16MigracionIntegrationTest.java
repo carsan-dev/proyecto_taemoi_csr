@@ -34,6 +34,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * Ejecuta {@code docs/multi-escuela/postcheck-v31-16.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class FotosEventoV31_16MigracionIntegrationTest extends MySqlIntegrationTest {

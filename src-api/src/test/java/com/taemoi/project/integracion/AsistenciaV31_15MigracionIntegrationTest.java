@@ -34,6 +34,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * fallo a medias. Ejecuta {@code docs/multi-escuela/postcheck-pasar-lista.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AsistenciaV31_15MigracionIntegrationTest extends MySqlIntegrationTest {

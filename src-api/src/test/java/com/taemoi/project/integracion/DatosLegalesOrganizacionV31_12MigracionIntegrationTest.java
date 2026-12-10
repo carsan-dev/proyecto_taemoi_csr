@@ -28,6 +28,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * escuelas, y no falla si la organización 1 no existe. Ejecuta {@code docs/multi-escuela/postcheck-recibo-279.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DatosLegalesOrganizacionV31_12MigracionIntegrationTest extends MySqlIntegrationTest {
 

@@ -34,6 +34,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * {@code docs/multi-escuela/postcheck-apto-quitado-a-mano.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AptoQuitadoAManoV32_11MigracionIntegrationTest extends MySqlIntegrationTest {

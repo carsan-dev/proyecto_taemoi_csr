@@ -38,6 +38,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * {@code docs/multi-escuela/precheck-v29.sql}. Todos los datos son sintéticos.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PersonasContraccionMigracionIntegrationTest extends MySqlIntegrationTest {
 

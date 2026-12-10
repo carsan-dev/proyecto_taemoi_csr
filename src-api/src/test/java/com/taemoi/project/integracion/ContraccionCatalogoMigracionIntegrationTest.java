@@ -36,6 +36,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * ejecuta {@code docs/multi-escuela/precheck-v28.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ContraccionCatalogoMigracionIntegrationTest extends MySqlIntegrationTest {
 

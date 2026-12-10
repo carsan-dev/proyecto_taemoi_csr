@@ -37,6 +37,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * {@code docs/multi-escuela/postcheck-importes-tapados.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ImportesTapadosV31_18MigracionIntegrationTest extends MySqlIntegrationTest {

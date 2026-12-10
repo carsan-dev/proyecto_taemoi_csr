@@ -31,6 +31,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * en las bases anteriores a Flyway), y migración a la última versión.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AlumnoMonodeporteMigracionIntegrationTest extends MySqlIntegrationTest {
 

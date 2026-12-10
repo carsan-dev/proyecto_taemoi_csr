@@ -33,6 +33,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * (también tras un fallo antes de crear la columna) no cambia nada. Ejecuta {@code docs/multi-escuela/postcheck-v31_7.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ProductoVendibleProfesorV31_7MigracionIntegrationTest extends MySqlIntegrationTest {
