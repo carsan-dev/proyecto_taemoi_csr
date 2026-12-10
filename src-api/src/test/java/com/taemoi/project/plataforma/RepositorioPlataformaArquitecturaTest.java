@@ -86,6 +86,29 @@ class RepositorioPlataformaArquitecturaTest {
 		assertNotNull(ErroresPlataformaRepository.class.getAnnotation(Repository.class));
 	}
 
+	/**
+	 * Catálogo común de deportes (PR-B): las lecturas entre escuelas del molde siguen la misma excepción. Solo SELECT,
+	 * columnas explícitas, sin escribir, sin tablas de personas, y solo desde su paquete.
+	 */
+	@Test
+	void lasConsultasDelCatalogoDeDeportesSonDeSoloLectura() {
+		Path deportes = PAQUETE.resolve("deportes");
+		Path consultas = deportes.resolve("ConsultasDeportesPlataforma.java");
+		assertTrue(Files.isRegularFile(consultas), consultas + " no existe");
+		String fuente = leer(consultas);
+		String sql = literales(fuente).toLowerCase(Locale.ROOT);
+		assertTrue(sql.contains("select"));
+		assertFalse(Pattern.compile("\\b(insert|update|delete|replace|merge|alter|drop|truncate|create|grant|call)\\b")
+				.matcher(sql).find(), "Solo SELECT: " + sql);
+		assertFalse(Pattern.compile("select\\s+(\\w+\\.)?\\*").matcher(sql).find(), "Columnas explícitas, nunca *");
+		assertFalse(Pattern.compile("\\b(alumno|usuario|auditoria_evento|tutor)\\b").matcher(sql).find(),
+				"Solo tablas del catálogo y organizacion: " + sql);
+		assertFalse(Pattern.compile("\\.(update|batchUpdate|execute)\\s*\\(").matcher(fuente).find());
+		Pattern uso = Pattern.compile("\\bConsultasDeportesPlataforma\\b");
+		assertEquals(List.of(), fuentes().filter(f -> !f.startsWith(deportes)).filter(f -> uso.matcher(leer(f)).find())
+				.toList());
+	}
+
 	@Test
 	void elControladorEstaProtegidoPorLaAutoridadDePlataforma() {
 		PreAuthorize regla = PlataformaController.class.getAnnotation(PreAuthorize.class);
