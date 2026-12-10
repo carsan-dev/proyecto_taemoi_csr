@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Catálogo común de deportes · boceto</title>
-<meta name="claude:search" content="Boceto del catálogo común de deportes de la plataforma Taemoi: lista de deportes con sus grados y la ficha de Taekwondo con cinturones, orden y meses mínimos. Incluye los deportes de una escuela con activar, quitar bloqueado y revisar y aplicar cambios del catálogo. Escritorio y móvil.">
+<meta name="claude:search" content="Boceto del catálogo común de deportes de la plataforma Taemoi: lista de deportes con sus grados y la ficha de Taekwondo con edad adulta, competición, licencia federativa y grados con cinturones, orden, a quién aplica y meses mínimos. Incluye los deportes de una escuela con activar, quitar bloqueado y revisar y aplicar cambios del catálogo. Escritorio y móvil.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -101,7 +101,11 @@ body[data-vista="movil"] .app { min-height: 760px; }
 .bloque > h2, .lista h2 { font: 700 1.0625rem/1.25 var(--pn-titulo); margin: 0 0 12px; }
 .etiqueta { display: block; font: 600 0.8125rem/1.2 var(--pn-texto); margin: 0 0 6px; color: var(--pn-tinta); }
 .etiqueta span { font-weight: 400; color: var(--pn-tinta-2); }
-.datos-rejilla { display: grid; grid-template-columns: minmax(0, 360px) auto; gap: 16px 32px; align-items: end; }
+.datos-rejilla { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; }
+.datos-rejilla > label.campo-grupo:first-child { flex: 0 1 360px; }
+.campo-sufijo { display: inline-flex; align-items: center; gap: 8px; color: var(--pn-tinta-2); font-size: 0.875rem; }
+.campo-sufijo .campo { width: 72px; }
+.campo--select { padding: 0 32px 0 12px; appearance: none; cursor: pointer; background: var(--pn-superficie) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235D6573' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3 6l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center; }
 .campo-grupo { display: block; min-width: 0; }
 .campo { display: block; width: 100%; min-height: 42px; padding: 0 12px; background: var(--pn-superficie); border: 1px solid var(--pn-borde-control); border-radius: 8px; font: 400 0.9375rem/1.45 var(--pn-texto); color: var(--pn-tinta); caret-color: var(--pn-acento); }
 .campo::placeholder { color: var(--pn-tinta-2); }
@@ -146,7 +150,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
 .lista-nota { margin: 0; padding: 12px 20px; color: var(--pn-tinta-2); font-size: 0.875rem; line-height: 1.4; border-bottom: 1px solid var(--pn-linea); max-width: 90ch; }
 
 /* Grados */
-.grados-cols, .grado { grid-template-columns: 32px 64px minmax(0, 1fr) 112px 112px 116px; }
+.grados-cols, .grado { grid-template-columns: 32px 64px minmax(0, 1fr) 120px 96px 96px 116px; }
 .grado { display: grid; gap: 16px; align-items: center; min-height: 56px; padding: 7px 20px; border-bottom: 1px solid var(--pn-linea); }
 .grado-orden { color: var(--pn-tinta-2); font-weight: 600; text-align: right; }
 .boton-cinto { display: inline-grid; place-items: center; height: 40px; width: 64px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer; }
@@ -376,7 +380,8 @@ body[data-vista="movil"] .app { min-height: 760px; }
   .lista-nota { padding: 12px 16px; }
   .pie-lista { padding: 0 16px; min-height: 52px; }
   .lista-cols, .grados-cols { display: none; }
-  .datos-rejilla { grid-template-columns: 1fr; }
+  .datos-rejilla { flex-direction: column; align-items: stretch; }
+  .datos-rejilla > label.campo-grupo:first-child { flex: none; }
   .seg { min-height: 44px; }
 
   .fila-dep { grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 8px 10px 16px; }
@@ -387,15 +392,16 @@ body[data-vista="movil"] .app { min-height: 760px; }
   .fila-dep-esc .sec { display: none; }
   .fila-dep-abrir { grid-column: 2; grid-row: 1 / span 3; }
 
-  .grado { grid-template-columns: 24px 64px minmax(0, 1fr); grid-template-areas: "o c n" ". m1 m1" ". a a"; gap: 8px 10px; padding: 12px 12px 10px 12px; }
+  .grado { grid-template-columns: 24px 64px minmax(0, 1fr); grid-template-areas: "o c n" ". q q" ". m1 m1" ". a a"; gap: 8px 10px; padding: 12px 12px 10px 12px; }
+  .grado-aplica { grid-column: 2 / span 2; grid-row: 2; }
   .grado-orden { grid-area: o; text-align: left; }
   .grado-cinto { grid-area: c; }
   .boton-cinto { height: 44px; }
   .grado-nombre { grid-area: n; flex-wrap: wrap; gap: 6px; }
-  .grado-mes:nth-of-type(1) { grid-column: 2 / span 2; grid-row: 2; justify-self: start; width: calc(50% - 4px); }
-  .grado-mes:nth-of-type(2) { grid-column: 2 / span 2; grid-row: 2; justify-self: end; width: calc(50% - 4px); }
+  .grado-mes:nth-of-type(2) { grid-column: 2 / span 2; grid-row: 3; justify-self: start; width: calc(50% - 4px); }
+  .grado-mes:nth-of-type(3) { grid-column: 2 / span 2; grid-row: 3; justify-self: end; width: calc(50% - 4px); }
   .grado-mes .campo { min-height: 44px; }
-  .grado-acciones { grid-column: 2 / span 2; grid-row: 3; }
+  .grado-acciones { grid-column: 2 / span 2; grid-row: 4; }
   .solo-movil { display: block; }
   .grado.es-quitado { grid-template-areas: "o c n" ". a a"; }
   .grado.es-quitado .grado-acciones { grid-row: 2; }
@@ -456,8 +462,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <h1>Plataforma · Catálogo común de deportes (boceto)</h1>
   <p class="fecha">10/12/2026 · para aprobar · datos de ejemplo, solo cifras</p>
   <h2>Decisiones que refleja</h2>
-  <ul class="decisiones"><li><b>d574</b><span>La plataforma tiene un catálogo común de deportes con sus grados: el molde.</span></li><li><b>d575</b><span>Deportes de partida: Taekwondo (19 grados), Kickboxing (los 19 de Moiskimdo), Gimnasia acrobática (los cinturones de taekwondo), y Pilates, Defensa personal femenina y Acondicionamiento físico sin grados.</span></li><li><b>d576</b><span>Los grados, su orden y sus colores los pone solo la plataforma.</span></li><li><b>d577</b><span>Meses mínimos: los de la federación por defecto; cada escuela podrá ajustarlos (no en estas pantallas).</span></li><li><b>d578</b><span>Al activar un deporte, la escuela recibe una copia de los grados enlazada al molde; sin tarifas ni productos de examen.</span></li><li><b>d579</b><span>Un cambio del molde no llega solo: «Revisar y aplicar» por escuela y deporte muestra los cambios y los aplica.</span></li><li><b>d580</b><span>Por ahora solo la plataforma activa, quita y sincroniza; la escuela no tiene pantalla para esto.</span></li><li><b>d581</b><span>No se puede quitar un deporte con alumnos o grupos activos: se bloquea diciendo cuántos hay.</span></li></ul>
-  <div class="abierto"><i class="bi bi-question-circle" aria-hidden="true"></i><p><strong>Por decidir:</strong> qué pasa al sincronizar si un grado desaparece del molde y hay alumnos en ese grado. Propuesta en el estado 10: ese cambio no se aplica y se dice cuántos alumnos lo tienen.</p></div>
+  <ul class="decisiones"><li><b>d574</b><span>Al activar un deporte, la escuela recibe una copia de sus grados enlazada al molde.</span></li><li><b>d575</b><span>Un cambio del molde no llega solo: botón de sincronizar por escuela y deporte.</span></li><li><b>d576</b><span>Los grados los pone la plataforma; los meses, cada escuela, de partida los de la federación.</span></li><li><b>d577</b><span>Solo la plataforma activa, quita y sincroniza.</span></li><li><b>d578</b><span>No se puede quitar un deporte con alumnos o grupos activos.</span></li><li><b>d579</b><span>Kickboxing de partida con los grados de Moiskimdo.</span></li><li><b>d580</b><span>Gimnasia acrobática con los cinturones de taekwondo.</span></li><li><b>d581</b><span>Al activar no se copian tarifas ni productos.</span></li><li><b>d583</b><span>Boceto aprobado: un grado quitado del molde con alumnos no se aplica.</span></li><li><b>d585</b><span>Tampoco se aplica si el grado tiene productos de examen.</span></li><li><b>d586</b><span>Cada grado lleva a quién aplica: menores, adultos o ambos.</span></li><li><b>d587</b><span>Edad adulta, competición y licencia se editan en la ficha.</span></li></ul>
 </header>
 
 <div class="controles">
@@ -639,17 +644,33 @@ body[data-vista="movil"] .app { min-height: 760px; }
         <button type="button" role="radio" aria-checked="false" class="seg">No</button>
       </div>
     </div>
+    <label class="campo-grupo campo-grupo--edad"><span class="etiqueta">Edad adulta</span><span class="campo-sufijo"><input class="campo campo--num" inputmode="numeric" value="14" aria-label="Edad adulta en años"><span>años</span></span></label>
+    <div class="campo-grupo" role="radiogroup" aria-labelledby="ficha-co-t">
+      <span class="etiqueta" id="ficha-co-t">Competición</span>
+      <div class="segmento">
+        <button type="button" role="radio" aria-checked="true" class="seg es-elegido"><i class="bi bi-check2" aria-hidden="true"></i>Sí</button>
+        <button type="button" role="radio" aria-checked="false" class="seg">No</button>
+      </div>
+    </div>
+    <div class="campo-grupo" role="radiogroup" aria-labelledby="ficha-li-t">
+      <span class="etiqueta" id="ficha-li-t">Licencia federativa</span>
+      <div class="segmento">
+        <button type="button" role="radio" aria-checked="true" class="seg es-elegido"><i class="bi bi-check2" aria-hidden="true"></i>Sí</button>
+        <button type="button" role="radio" aria-checked="false" class="seg">No</button>
+      </div>
+    </div>
   </div>
 </section>
 <section class="lista lista--grados" aria-labelledby="ficha-g-t">
   <header><h2 id="ficha-g-t">Grados</h2><span class="contador">19 grados</span></header>
-  <p class="lista-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad.</p>
-  <div class="grados-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
+  <p class="lista-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad. «A quién aplica» dice si el grado es de menores, de adultos o de ambos.</p>
+  <div class="grados-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>A quién aplica</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
   <ol class="grados">
 <li class="grado">
   <span class="grado-orden num" aria-label="Posición 1">1</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de BLANCO: blanco. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFFFFF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="BLANCO" aria-label="Nombre del grado 1"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica BLANCO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="2" placeholder="—" aria-label="Meses mínimos de menores en BLANCO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de adultos en BLANCO"></label>
   <span class="grado-acciones">
@@ -662,6 +683,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 2">2</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de BLANCO-AMARILLO: blanco abajo y amarillo arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FFFF00"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFFFFF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="BLANCO-AMARILLO" aria-label="Nombre del grado 2"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica BLANCO-AMARILLO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="2" placeholder="—" aria-label="Meses mínimos de menores en BLANCO-AMARILLO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en BLANCO-AMARILLO"></label>
   <span class="grado-acciones">
@@ -674,6 +696,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 3">3</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AMARILLO: amarillo. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFFF00"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AMARILLO" aria-label="Nombre del grado 3"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AMARILLO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de menores en AMARILLO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="5" placeholder="—" aria-label="Meses mínimos de adultos en AMARILLO"></label>
   <span class="grado-acciones">
@@ -686,6 +709,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 4">4</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AMARILLO-NARANJA: amarillo abajo y naranja arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FFA500"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFFF00"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AMARILLO-NARANJA" aria-label="Nombre del grado 4"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AMARILLO-NARANJA"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de menores en AMARILLO-NARANJA"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en AMARILLO-NARANJA"></label>
   <span class="grado-acciones">
@@ -698,6 +722,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 5">5</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NARANJA: naranja. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFA500"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NARANJA" aria-label="Nombre del grado 5"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NARANJA"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="4" placeholder="—" aria-label="Meses mínimos de menores en NARANJA"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de adultos en NARANJA"></label>
   <span class="grado-acciones">
@@ -710,6 +735,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 6">6</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NARANJA-VERDE: naranja abajo y verde arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#008000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFA500"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NARANJA-VERDE" aria-label="Nombre del grado 6"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NARANJA-VERDE"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="4" placeholder="—" aria-label="Meses mínimos de menores en NARANJA-VERDE"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NARANJA-VERDE"></label>
   <span class="grado-acciones">
@@ -722,6 +748,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 7">7</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de VERDE: verde. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#008000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="VERDE" aria-label="Nombre del grado 7"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica VERDE"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de menores en VERDE"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="8" placeholder="—" aria-label="Meses mínimos de adultos en VERDE"></label>
   <span class="grado-acciones">
@@ -734,6 +761,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 8">8</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de VERDE-AZUL: verde abajo y azul arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#0000FF"/><rect x="1" y="7.0" width="54" height="6.0" fill="#008000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="VERDE-AZUL" aria-label="Nombre del grado 8"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica VERDE-AZUL"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de menores en VERDE-AZUL"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en VERDE-AZUL"></label>
   <span class="grado-acciones">
@@ -746,6 +774,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 9">9</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AZUL: azul. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#0000FF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AZUL" aria-label="Nombre del grado 9"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AZUL"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="8" placeholder="—" aria-label="Meses mínimos de menores en AZUL"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="10" placeholder="—" aria-label="Meses mínimos de adultos en AZUL"></label>
   <span class="grado-acciones">
@@ -758,6 +787,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 10">10</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AZUL-ROJO: azul abajo y rojo arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FF0000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#0000FF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AZUL-ROJO" aria-label="Nombre del grado 10"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AZUL-ROJO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="10" placeholder="—" aria-label="Meses mínimos de menores en AZUL-ROJO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en AZUL-ROJO"></label>
   <span class="grado-acciones">
@@ -770,6 +800,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 11">11</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO: rojo. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FF0000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO" aria-label="Nombre del grado 11"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="12" placeholder="—" aria-label="Meses mínimos de menores en ROJO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="12" placeholder="—" aria-label="Meses mínimos de adultos en ROJO"></label>
   <span class="grado-acciones">
@@ -782,6 +813,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 12">12</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 1º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 1º PUM" aria-label="Nombre del grado 12"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 1º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="24" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 1º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 1º PUM"></label>
   <span class="grado-acciones">
@@ -794,6 +826,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 13">13</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 2º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 2º PUM" aria-label="Nombre del grado 13"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 2º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="36" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 2º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 2º PUM"></label>
   <span class="grado-acciones">
@@ -806,6 +839,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 14">14</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 3º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 3º PUM" aria-label="Nombre del grado 14"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 3º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 3º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 3º PUM"></label>
   <span class="grado-acciones">
@@ -818,6 +852,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 15">15</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 1º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 1º DAN" aria-label="Nombre del grado 15"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 1º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 1º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="24" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 1º DAN"></label>
   <span class="grado-acciones">
@@ -830,6 +865,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 16">16</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 2º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 2º DAN" aria-label="Nombre del grado 16"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 2º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 2º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="36" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 2º DAN"></label>
   <span class="grado-acciones">
@@ -842,6 +878,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 17">17</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 3º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 3º DAN" aria-label="Nombre del grado 17"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 3º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 3º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="48" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 3º DAN"></label>
   <span class="grado-acciones">
@@ -854,6 +891,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 18">18</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 4º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 4º DAN" aria-label="Nombre del grado 18"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 4º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 4º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="60" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 4º DAN"></label>
   <span class="grado-acciones">
@@ -866,6 +904,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 19">19</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 5º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x="25" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 5º DAN" aria-label="Nombre del grado 19"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 5º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 5º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 5º DAN"></label>
   <span class="grado-acciones">
@@ -910,17 +949,33 @@ body[data-vista="movil"] .app { min-height: 760px; }
         <button type="button" role="radio" aria-checked="false" class="seg">No</button>
       </div>
     </div>
+    <label class="campo-grupo campo-grupo--edad"><span class="etiqueta">Edad adulta</span><span class="campo-sufijo"><input class="campo campo--num" inputmode="numeric" value="14" aria-label="Edad adulta en años"><span>años</span></span></label>
+    <div class="campo-grupo" role="radiogroup" aria-labelledby="editando-co-t">
+      <span class="etiqueta" id="editando-co-t">Competición</span>
+      <div class="segmento">
+        <button type="button" role="radio" aria-checked="true" class="seg es-elegido"><i class="bi bi-check2" aria-hidden="true"></i>Sí</button>
+        <button type="button" role="radio" aria-checked="false" class="seg">No</button>
+      </div>
+    </div>
+    <div class="campo-grupo" role="radiogroup" aria-labelledby="editando-li-t">
+      <span class="etiqueta" id="editando-li-t">Licencia federativa</span>
+      <div class="segmento">
+        <button type="button" role="radio" aria-checked="true" class="seg es-elegido"><i class="bi bi-check2" aria-hidden="true"></i>Sí</button>
+        <button type="button" role="radio" aria-checked="false" class="seg">No</button>
+      </div>
+    </div>
   </div>
 </section>
 <section class="lista lista--grados" aria-labelledby="editando-g-t">
   <header><h2 id="editando-g-t">Grados</h2><span class="contador">19 grados</span></header>
-  <p class="lista-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad.</p>
-  <div class="grados-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
+  <p class="lista-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad. «A quién aplica» dice si el grado es de menores, de adultos o de ambos.</p>
+  <div class="grados-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>A quién aplica</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
   <ol class="grados">
 <li class="grado">
   <span class="grado-orden num" aria-label="Posición 1">1</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de BLANCO: blanco. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFFFFF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="BLANCO" aria-label="Nombre del grado 1"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica BLANCO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="2" placeholder="—" aria-label="Meses mínimos de menores en BLANCO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de adultos en BLANCO"></label>
   <span class="grado-acciones">
@@ -933,6 +988,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 2">2</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de BLANCO-AMARILLO: blanco abajo y amarillo arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FFFF00"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFFFFF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="BLANCO-AMARILLO" aria-label="Nombre del grado 2"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica BLANCO-AMARILLO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="2" placeholder="—" aria-label="Meses mínimos de menores en BLANCO-AMARILLO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en BLANCO-AMARILLO"></label>
   <span class="grado-acciones">
@@ -945,6 +1001,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 3">3</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AMARILLO: amarillo. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFFF00"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AMARILLO" aria-label="Nombre del grado 3"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AMARILLO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de menores en AMARILLO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="5" placeholder="—" aria-label="Meses mínimos de adultos en AMARILLO"></label>
   <span class="grado-acciones">
@@ -963,6 +1020,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 4">4</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NARANJA: naranja. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFA500"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NARANJA" aria-label="Nombre del grado 4"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NARANJA"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="4" placeholder="—" aria-label="Meses mínimos de menores en NARANJA"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de adultos en NARANJA"></label>
   <span class="grado-acciones">
@@ -975,6 +1033,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 5">5</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NARANJA-VERDE: naranja abajo y verde arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#008000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFA500"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NARANJA-VERDE" aria-label="Nombre del grado 5"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NARANJA-VERDE"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="4" placeholder="—" aria-label="Meses mínimos de menores en NARANJA-VERDE"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NARANJA-VERDE"></label>
   <span class="grado-acciones">
@@ -987,6 +1046,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 6">6</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de VERDE: verde. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#008000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="VERDE" aria-label="Nombre del grado 6"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica VERDE"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de menores en VERDE"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="8" placeholder="—" aria-label="Meses mínimos de adultos en VERDE"></label>
   <span class="grado-acciones">
@@ -999,6 +1059,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 7">7</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de VERDE-AZUL: verde abajo y azul arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#0000FF"/><rect x="1" y="7.0" width="54" height="6.0" fill="#008000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="VERDE-AZUL" aria-label="Nombre del grado 7"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica VERDE-AZUL"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de menores en VERDE-AZUL"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en VERDE-AZUL"></label>
   <span class="grado-acciones">
@@ -1011,6 +1072,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 8">8</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AZUL: azul. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#0000FF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AZUL" aria-label="Nombre del grado 8"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AZUL"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="8" placeholder="—" aria-label="Meses mínimos de menores en AZUL"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="10" placeholder="—" aria-label="Meses mínimos de adultos en AZUL"></label>
   <span class="grado-acciones">
@@ -1023,6 +1085,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 9">9</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AZUL-ROJO: azul abajo y rojo oscuro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#C8102E"/><rect x="1" y="7.0" width="54" height="6.0" fill="#0000FF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AZUL-ROJO" aria-label="Nombre del grado 9"><span class="pastilla pastilla--acento">Color cambiado</span></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AZUL-ROJO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="10" placeholder="—" aria-label="Meses mínimos de menores en AZUL-ROJO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en AZUL-ROJO"></label>
   <span class="grado-acciones">
@@ -1035,6 +1098,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 10">10</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO: rojo. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FF0000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO" aria-label="Nombre del grado 10"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="12" placeholder="—" aria-label="Meses mínimos de menores en ROJO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="12" placeholder="—" aria-label="Meses mínimos de adultos en ROJO"></label>
   <span class="grado-acciones">
@@ -1047,6 +1111,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 11">11</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 1º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 1º PUM" aria-label="Nombre del grado 11"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 1º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="24" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 1º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 1º PUM"></label>
   <span class="grado-acciones">
@@ -1059,6 +1124,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 12">12</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 2º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 2º PUM" aria-label="Nombre del grado 12"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 2º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="36" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 2º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 2º PUM"></label>
   <span class="grado-acciones">
@@ -1071,6 +1137,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 13">13</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 3º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 3º PUM" aria-label="Nombre del grado 13"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 3º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 3º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 3º PUM"></label>
   <span class="grado-acciones">
@@ -1083,6 +1150,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 14">14</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 1º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 1º DAN" aria-label="Nombre del grado 14"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 1º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 1º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="24" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 1º DAN"></label>
   <span class="grado-acciones">
@@ -1095,6 +1163,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 15">15</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 2º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 2º DAN" aria-label="Nombre del grado 15"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 2º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 2º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="36" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 2º DAN"></label>
   <span class="grado-acciones">
@@ -1107,6 +1176,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 16">16</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 3º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 3º DAN" aria-label="Nombre del grado 16"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 3º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 3º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="48" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 3º DAN"></label>
   <span class="grado-acciones">
@@ -1119,6 +1189,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 17">17</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 4º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 4º DAN" aria-label="Nombre del grado 17"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 4º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 4º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="60" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 4º DAN"></label>
   <span class="grado-acciones">
@@ -1131,6 +1202,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 18">18</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 5º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x="25" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 5º DAN" aria-label="Nombre del grado 18"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 5º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 5º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 5º DAN"></label>
   <span class="grado-acciones">
@@ -1143,6 +1215,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 19">19</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 6º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x="25" y="1" width="3" height="12" fill="#D9A12A"/><rect x="19" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 6º DAN" aria-label="Nombre del grado 19"><span class="pastilla pastilla--acento">Nuevo</span></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 6º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 6º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 6º DAN"></label>
   <span class="grado-acciones">
@@ -1200,17 +1273,33 @@ body[data-vista="movil"] .app { min-height: 760px; }
         <button type="button" role="radio" aria-checked="false" class="seg">No</button>
       </div>
     </div>
+    <label class="campo-grupo campo-grupo--edad"><span class="etiqueta">Edad adulta</span><span class="campo-sufijo"><input class="campo campo--num" inputmode="numeric" value="14" aria-label="Edad adulta en años"><span>años</span></span></label>
+    <div class="campo-grupo" role="radiogroup" aria-labelledby="guardado-co-t">
+      <span class="etiqueta" id="guardado-co-t">Competición</span>
+      <div class="segmento">
+        <button type="button" role="radio" aria-checked="true" class="seg es-elegido"><i class="bi bi-check2" aria-hidden="true"></i>Sí</button>
+        <button type="button" role="radio" aria-checked="false" class="seg">No</button>
+      </div>
+    </div>
+    <div class="campo-grupo" role="radiogroup" aria-labelledby="guardado-li-t">
+      <span class="etiqueta" id="guardado-li-t">Licencia federativa</span>
+      <div class="segmento">
+        <button type="button" role="radio" aria-checked="true" class="seg es-elegido"><i class="bi bi-check2" aria-hidden="true"></i>Sí</button>
+        <button type="button" role="radio" aria-checked="false" class="seg">No</button>
+      </div>
+    </div>
   </div>
 </section>
 <section class="lista lista--grados" aria-labelledby="guardado-g-t">
   <header><h2 id="guardado-g-t">Grados</h2><span class="contador">19 grados</span></header>
-  <p class="lista-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad.</p>
-  <div class="grados-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
+  <p class="lista-nota">En orden de progresión. Los meses son el mínimo en el grado antes del siguiente examen, los de la federación; cada escuela podrá ajustarlos. Vacío: ese grado no tiene paso siguiente para esa edad. «A quién aplica» dice si el grado es de menores, de adultos o de ambos.</p>
+  <div class="grados-cols" aria-hidden="true"><span>N.º</span><span>Cinturón</span><span>Nombre</span><span>A quién aplica</span><span>Meses menores</span><span>Meses adultos</span><span></span></div>
   <ol class="grados">
 <li class="grado">
   <span class="grado-orden num" aria-label="Posición 1">1</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de BLANCO: blanco. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFFFFF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="BLANCO" aria-label="Nombre del grado 1"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica BLANCO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="2" placeholder="—" aria-label="Meses mínimos de menores en BLANCO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de adultos en BLANCO"></label>
   <span class="grado-acciones">
@@ -1223,6 +1312,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 2">2</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de BLANCO-AMARILLO: blanco abajo y amarillo arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FFFF00"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFFFFF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="BLANCO-AMARILLO" aria-label="Nombre del grado 2"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica BLANCO-AMARILLO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="2" placeholder="—" aria-label="Meses mínimos de menores en BLANCO-AMARILLO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en BLANCO-AMARILLO"></label>
   <span class="grado-acciones">
@@ -1235,6 +1325,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 3">3</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AMARILLO: amarillo. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFFF00"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AMARILLO" aria-label="Nombre del grado 3"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AMARILLO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de menores en AMARILLO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="5" placeholder="—" aria-label="Meses mínimos de adultos en AMARILLO"></label>
   <span class="grado-acciones">
@@ -1247,6 +1338,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 4">4</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AMARILLO-NARANJA: amarillo abajo y naranja arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FFA500"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFFF00"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AMARILLO-NARANJA" aria-label="Nombre del grado 4"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AMARILLO-NARANJA"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="3" placeholder="—" aria-label="Meses mínimos de menores en AMARILLO-NARANJA"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en AMARILLO-NARANJA"></label>
   <span class="grado-acciones">
@@ -1259,6 +1351,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 5">5</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NARANJA: naranja. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FFA500"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NARANJA" aria-label="Nombre del grado 5"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NARANJA"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="4" placeholder="—" aria-label="Meses mínimos de menores en NARANJA"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de adultos en NARANJA"></label>
   <span class="grado-acciones">
@@ -1271,6 +1364,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 6">6</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NARANJA-VERDE: naranja abajo y verde arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#008000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFA500"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NARANJA-VERDE" aria-label="Nombre del grado 6"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NARANJA-VERDE"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="4" placeholder="—" aria-label="Meses mínimos de menores en NARANJA-VERDE"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NARANJA-VERDE"></label>
   <span class="grado-acciones">
@@ -1283,6 +1377,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 7">7</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de VERDE: verde. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#008000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="VERDE" aria-label="Nombre del grado 7"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica VERDE"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de menores en VERDE"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="8" placeholder="—" aria-label="Meses mínimos de adultos en VERDE"></label>
   <span class="grado-acciones">
@@ -1295,6 +1390,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 8">8</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de VERDE-AZUL: verde abajo y azul arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#0000FF"/><rect x="1" y="7.0" width="54" height="6.0" fill="#008000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="VERDE-AZUL" aria-label="Nombre del grado 8"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica VERDE-AZUL"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="6" placeholder="—" aria-label="Meses mínimos de menores en VERDE-AZUL"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en VERDE-AZUL"></label>
   <span class="grado-acciones">
@@ -1307,6 +1403,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 9">9</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AZUL: azul. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#0000FF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AZUL" aria-label="Nombre del grado 9"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AZUL"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="8" placeholder="—" aria-label="Meses mínimos de menores en AZUL"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="10" placeholder="—" aria-label="Meses mínimos de adultos en AZUL"></label>
   <span class="grado-acciones">
@@ -1319,6 +1416,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 10">10</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de AZUL-ROJO: azul abajo y rojo arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FF0000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#0000FF"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="AZUL-ROJO" aria-label="Nombre del grado 10"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica AZUL-ROJO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="10" placeholder="—" aria-label="Meses mínimos de menores en AZUL-ROJO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en AZUL-ROJO"></label>
   <span class="grado-acciones">
@@ -1331,6 +1429,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 11">11</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO: rojo. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#FF0000"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO" aria-label="Nombre del grado 11"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO"><option>Menores</option><option>Adultos</option><option selected>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="12" placeholder="—" aria-label="Meses mínimos de menores en ROJO"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="12" placeholder="—" aria-label="Meses mínimos de adultos en ROJO"></label>
   <span class="grado-acciones">
@@ -1343,6 +1442,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 12">12</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 1º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 1º PUM" aria-label="Nombre del grado 12"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 1º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="24" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 1º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 1º PUM"></label>
   <span class="grado-acciones">
@@ -1355,6 +1455,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 13">13</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 2º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 2º PUM" aria-label="Nombre del grado 13"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 2º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="36" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 2º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 2º PUM"></label>
   <span class="grado-acciones">
@@ -1367,6 +1468,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 14">14</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de ROJO-NEGRO 3º PUM: rojo abajo y negro arriba. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#000000"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FF0000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="ROJO-NEGRO 3º PUM" aria-label="Nombre del grado 14"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica ROJO-NEGRO 3º PUM"><option selected>Menores</option><option>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en ROJO-NEGRO 3º PUM"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en ROJO-NEGRO 3º PUM"></label>
   <span class="grado-acciones">
@@ -1379,6 +1481,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 15">15</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 1º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 1º DAN" aria-label="Nombre del grado 15"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 1º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 1º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="24" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 1º DAN"></label>
   <span class="grado-acciones">
@@ -1391,6 +1494,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 16">16</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 2º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 2º DAN" aria-label="Nombre del grado 16"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 2º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 2º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="36" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 2º DAN"></label>
   <span class="grado-acciones">
@@ -1403,6 +1507,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 17">17</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 3º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 3º DAN" aria-label="Nombre del grado 17"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 3º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 3º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="48" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 3º DAN"></label>
   <span class="grado-acciones">
@@ -1415,6 +1520,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 18">18</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 4º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 4º DAN" aria-label="Nombre del grado 18"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 4º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 4º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="60" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 4º DAN"></label>
   <span class="grado-acciones">
@@ -1427,6 +1533,7 @@ body[data-vista="movil"] .app { min-height: 760px; }
   <span class="grado-orden num" aria-label="Posición 19">19</span>
   <button type="button" class="grado-cinto boton-cinto" aria-label="Color de NEGRO 5º DAN: negro. Cambiar"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="12" fill="#000000"/><rect x="49" y="1" width="3" height="12" fill="#D9A12A"/><rect x="43" y="1" width="3" height="12" fill="#D9A12A"/><rect x="37" y="1" width="3" height="12" fill="#D9A12A"/><rect x="31" y="1" width="3" height="12" fill="#D9A12A"/><rect x="25" y="1" width="3" height="12" fill="#D9A12A"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg></button>
   <span class="grado-nombre"><input class="campo" value="NEGRO 5º DAN" aria-label="Nombre del grado 19"></span>
+  <label class="grado-aplica"><span class="solo-movil etq-mini">A quién aplica</span><select class="campo campo--select" aria-label="A quién aplica NEGRO 5º DAN"><option>Menores</option><option selected>Adultos</option><option>Ambos</option></select></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses menores</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de menores en NEGRO 5º DAN"></label>
   <label class="grado-mes"><span class="solo-movil etq-mini">Meses adultos</span><input class="campo campo--num" inputmode="numeric" value="" placeholder="—" aria-label="Meses mínimos de adultos en NEGRO 5º DAN"></label>
   <span class="grado-acciones">
@@ -1904,8 +2011,8 @@ body[data-vista="movil"] .app { min-height: 760px; }
     <span class="cambio-que"><svg class="cinto" viewBox="0 0 56 14" width="56" height="14" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect x="1" y="1" width="54" height="6.0" fill="#FFA500"/><rect x="1" y="7.0" width="54" height="6.0" fill="#FFFF00"/><rect x=".5" y=".5" width="55" height="13" rx="1.5" fill="none" stroke="#868D97"/></svg><strong>AMARILLO-NARANJA</strong></span>
     <span class="cambio-det"><strong>6 alumnos</strong> tienen este grado.</span>
     <div class="por-decidir">
-      <p class="por-decidir-t"><i class="bi bi-question-circle" aria-hidden="true"></i>Por decidir · propuesta</p>
-      <p>No se aplica mientras haya alumnos en ese grado. Cámbialos de grado y vuelve a sincronizar.</p>
+      <p class="por-decidir-t"><i class="bi bi-question-circle" aria-hidden="true"></i>Decidido · d583 y d585</p>
+      <p>No se aplica mientras haya alumnos en ese grado. Tampoco si tiene productos de examen. Cámbialos de grado y vuelve a sincronizar.</p>
     </div>
     <span class="cambio-res cambio-res--no"><i class="bi bi-slash-circle" aria-hidden="true"></i>No se aplicará</span>
   </li>

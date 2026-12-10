@@ -48,13 +48,16 @@ merge (decisión 341).
 | d582 | El importador admite no federados: sin número de federación entran con `tieneLicencia = false` y sin número (nunca inventado); sin número, los repetidos se detectan por DNI o por nombre + fecha de nacimiento. |
 | d583 | Al sincronizar, un grado quitado del molde que tienen alumnos no se aplica hasta cambiarlos de grado. |
 | d584 | En el importador, un DAN pasa a PUM solo si el alumno no llega a la edad adulta de la disciplina (`edad_adulto`, la regla de la app), no por ser menor de 18 (hoy `J/plataforma/importacion/ConversionGrados.java:14-60` y `ValidacionFilas.java:116`). |
+| d585 | Al sincronizar, un grado quitado del molde que en la escuela tiene productos de examen o recompensas no se aplica, aunque no tenga alumnos. |
+| d586 | Cada grado del molde lleva a quién aplica: menores, adultos o ambos, editable en la ficha. |
+| d587 | La ficha del deporte permite editar edad adulta, competición y licencia; se siembran con los valores actuales (Gimnasia acrobática: adulto a los 14, sin competición ni licencia). |
+| d588 | El alta de una escuela copia de la plantilla las tarifas y productos que no son de un deporte (desactivados) y las categorías de competición. |
+| d589 | Importador: si un alumno ya está en la escuela (DNI, o nombre y fecha de nacimiento) y llega con otro deporte, se le añade la inscripción y el ensayo lo avisa. |
 
 Del importador también: Sierra Sur necesita alumnos con dos deportes (p. ej. kickboxing y taekwondo, en dos grupos).
 
-**Aviso sobre el boceto.** Su bloque «Decisiones que refleja» usa una numeración previa: su d575 son los deportes de
-partida (aquí d579 y d580), su d577 los meses (aquí d576), su d578 la copia sin tarifas (aquí d574 y d581), su d579 la
-sincronización (aquí d575), su d580 quién lo hace (aquí d577), su d581 el bloqueo (aquí d578) y su «Por decidir» es
-d583. Manda la numeración de esta tabla; la maqueta manda en lo visual.
+**Boceto.** Su bloque «Decisiones que refleja» usa ya esta numeración (d574-d587). Manda la numeración de esta
+tabla; la maqueta manda en lo visual.
 
 ## 3. Modelo de datos destino
 
@@ -70,8 +73,8 @@ Como `usuario` y `organizacion`: excepción consciente a la decisión 1 de `mode
 | `codigo` | VARCHAR(40) NOT NULL | `UNIQUE uk_deporte_codigo`. Mismo valor que `disciplina.codigo` en las escuelas. Fijo una vez creado. |
 | `nombre` | VARCHAR(100) NOT NULL | Nombre del catálogo («Por defecto, el del catálogo» en el estado 11). |
 | `tiene_grados` | BOOLEAN NOT NULL | «Tiene grados Sí/No» de la ficha (estados 3-5). |
-| `permite_competicion`, `requiere_licencia` | BOOLEAN NOT NULL DEFAULT FALSE | Se copian a la disciplina al activar. |
-| `edad_adulto` | TINYINT NOT NULL | Se copia al activar (regla de menores y d584). |
+| `permite_competicion`, `requiere_licencia` | BOOLEAN NOT NULL DEFAULT FALSE | Editables en la ficha (d587); se copian a la disciplina al activar. |
+| `edad_adulto` | TINYINT NOT NULL | Editable en la ficha (d587); se copia al activar (regla de menores y d584). |
 | `orden` | INT NOT NULL DEFAULT 0 | Orden de la lista del catálogo (estado 2). |
 | `activo` | BOOLEAN NOT NULL DEFAULT TRUE | Un deporte retirado no se ofrece para activar. |
 | `actualizado_en` | DATETIME NOT NULL | Último guardado de la ficha. |
@@ -84,7 +87,7 @@ Como `usuario` y `organizacion`: excepción consciente a la decisión 1 de `mode
 | `deporte_id` | BIGINT NOT NULL | FK `fk_deporte_grado_deporte` → `deporte(id)`. |
 | `codigo` | VARCHAR(40) NOT NULL | `UNIQUE uk_deporte_grado_codigo (deporte_id, codigo)`. Mismo valor que `grado.codigo`. |
 | `nombre`, `orden`, `color_1`, `color_2` | como en `grado` | Solo la plataforma (d576). |
-| `aplica_a` | ENUM('TODOS','MENORES','ADULTOS','NINGUNO') NOT NULL DEFAULT 'TODOS' | Estructural: solo la plataforma (pregunta 2). |
+| `aplica_a` | ENUM('TODOS','MENORES','ADULTOS','NINGUNO') NOT NULL DEFAULT 'TODOS' | Estructural: solo la plataforma. Selector «A quién aplica» en cada fila de la ficha (d586): Menores, Adultos o Ambos (`TODOS`). |
 | `requiere_examen` | BOOLEAN NOT NULL DEFAULT TRUE | Estructural. |
 | `equivalente_adulto_id` | BIGINT NULL | FK a `deporte_grado(id)`. Sin uso hoy (`Grado.java:62`); se copia. |
 | `meses_minimos_menor`, `meses_minimos_adulto` | INT NULL | Los de la federación: valor por defecto de la escuela y «Federación: N» del estado 11. |
@@ -116,7 +119,7 @@ y `Grado` ganan los campos con `@JsonIgnore` (el JSON de `/api/catalogo` y de lo
 | Rayas | — | Sí (`disciplina.rallas_activas`, como hoy) |
 | Productos y precios de examen | — | Sí (Tesorería, como hoy) |
 | `bloque_temario` | Valor inicial | Se queda el suyo |
-| Edad adulta, competición, licencia | Valor inicial | No cambia en estas pantallas (pregunta 3) |
+| Edad adulta, competición, licencia | Sí, en la ficha del deporte (d587); se copian al activar | No cambia en estas pantallas |
 
 **Activar** (plataforma, en `TransaccionEnEscuela.escribir(orgId, …)`):
 
@@ -134,14 +137,14 @@ y `Grado` ganan los campos con `@JsonIgnore` (el JSON de `/api/catalogo` y de lo
 la disciplina. Con alguno, 409 con los dos números (estado 9). Con cero, `disciplina.activa = FALSE`: no se borra
 nada, los id siguen y las inscripciones antiguas siguen apuntando a sus grados.
 
-**Revisar y aplicar** (d575, d583). Cambios = comparación en vivo, por `deporte_grado_id`, entre el molde y la copia de
+**Revisar y aplicar** (d575, d583, d585). Cambios = comparación en vivo, por `deporte_grado_id`, entre el molde y la copia de
 la escuela (no hay histórico de versiones):
 
 | Cambio | Se detecta | Se aplica |
 |---|---|---|
 | Grado nuevo | `deporte_grado` no retirado sin copia en el sistema de la escuela | Inserta el grado con meses y bloque del molde y sin productos. |
 | Cambio de nombre, orden, color, `aplica_a` o `requiere_examen` | Valor distinto entre molde y copia | Actualiza esa columna; nunca toca meses, bloque ni productos. |
-| Grado quitado | `deporte_grado.retirado` con copia en la escuela | Con alumnos en ese grado (cualquier `alumno_deporte.grado_id`, activo o no): **no se aplica** y se dice cuántos (d583). Sin alumnos: se borra la copia (antes, `equivalente_adulto_id` que la apunten a NULL). Si tiene productos de examen o recompensa enlazados: pregunta 1. |
+| Grado quitado | `deporte_grado.retirado` con copia en la escuela | Con alumnos en ese grado (cualquier `alumno_deporte.grado_id`, activo o no): **no se aplica** y se dice cuántos (d583). Sin alumnos: se borra la copia (antes, `equivalente_adulto_id` que la apunten a NULL). Con productos de examen o recompensa enlazados en la escuela, aunque no tenga alumnos: **no se aplica** y se dice (d585). |
 
 Aplicar es todo o nada para los cambios aplicables y pone `grados_sincronizados_en = ahora`. «Al día» = ningún cambio.
 La comparación usa los bytes (`CAST(CONVERT(x USING utf8mb4) AS BINARY)` en SQL, `equals` en Java), no la intercalación.
@@ -157,7 +160,8 @@ tiene copiado, se puede borrar de verdad); el código de un grado nuevo se deriv
 (`AptoExamenPorTiempoService`, `FiltroCumpleTiempo`): es el efecto esperado de d576, y se prueba.
 
 **Alta de escuela** (d581 sobre la decisión 392): la lista de deportes sale del molde (`deporte.activo`) y cada deporte
-elegido se activa con la regla de arriba. De la plantilla solo se sigue copiando lo que no es de un deporte (pregunta 4).
+elegido se activa con la regla de arriba. De la plantilla se sigue copiando lo que no es de un deporte: tarifas y productos sin disciplina (desactivados) y
+las categorías de competición (d588).
 
 ## 4. Migraciones
 
@@ -181,7 +185,7 @@ claves ajenas añadidas con `foreign_key_checks = 0` tras rellenar (como `M/V23:
    |---|---|---|---|---|
    | 1 | `TAEKWONDO` | Taekwondo | 19, copia del sistema de TAEKWONDO de la org. 1 | de la org. 1 (competición, licencia, 14) |
    | 2 | `KICKBOXING` | Kickboxing | 19, copia del sistema de KICKBOXING de la org. 1 (d579: MARRÓN, `NINGUNO` en intermedios y PUM, PUM sin bloque) | de la org. 1 (competición, licencia, 15) |
-   | 3 | `GIMNASIA_ACROBATICA` | Gimnasia acrobática | 19, copia de los `deporte_grado` de TAEKWONDO (d580), `bloque_temario` NULL | pregunta 3 (propuesta: sin competición ni licencia, 14) |
+   | 3 | `GIMNASIA_ACROBATICA` | Gimnasia acrobática | 19, copia de los `deporte_grado` de TAEKWONDO (d580), `bloque_temario` NULL | d587: sin competición ni licencia, 14 |
    | 4 | `PILATES` | Pilates | sin grados | de la org. 1 |
    | 5 | `DEFENSA_PERSONAL_FEMENINA` | Defensa personal femenina | sin grados | de la org. 1 |
    | 6 | `ACONDICIONAMIENTO` | Acondicionamiento físico | sin grados | de la org. 1 |
@@ -266,7 +270,8 @@ Cambios:
   en la hoja y en la escuela (como hoy, `ValidacionFilas.java:101`). Sin número, `tieneLicencia = false`, número
   NULL (nunca inventado), y repetidos por DNI o por nombre + fecha de nacimiento contra los alumnos de la escuela. La
   cabecera `numero_federacion` sigue siendo obligatoria; la celda no.
-- **Alumno ya existente** en la escuela con esa disciplina: «ya cargada» (se salta). Con otra disciplina: pregunta 5.
+- **Alumno ya existente** en la escuela con esa disciplina: «ya cargada» (se salta). Con otra disciplina (d589): se le añade la
+  inscripción a esa disciplina (y su grado y grupo) sin tocar sus datos personales, y el ensayo lo avisa en esa fila.
 - **Grado**: obligatorio solo si la disciplina tiene grados; en una sin grados, la celda vacía (si no, error). Se quita
   el 400 «no tiene sistema de grados» (`ImportacionAlumnosService.java:280-281`). Conversión (d584):
   `ConversionGrados.convertir(texto, menorEnLaDisciplina)` con
@@ -344,7 +349,11 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   - Escuela (`ROLE_ADMIN`): `GET/PUT /api/admin/configuracion/deportes` (nombre visible, rayas, meses con los de la
     federación). `/api/admin/configuracion/rallas` se queda hasta que la pantalla deje de usarlo.
   - Alta: `AltaEscuelaService` y `GET /api/plataforma/plantilla/disciplinas` leen el molde; `CopiaCatalogo` deja de
-    copiar lo de cada deporte (pregunta 4) y activa cada deporte elegido.
+    copiar lo de cada deporte y activa cada deporte elegido; sigue copiando tarifas y productos sin disciplina
+    (desactivados) y las categorías de competición (d588).
+  - Molde: la ficha lee y guarda `aplica_a` de cada grado (d586) y `edad_adulto`, `permite_competicion` y
+    `requiere_licencia` del deporte (d587, validados: edad entre 1 y 99); se copian a la disciplina al activar.
+  - Revisar y aplicar: un grado quitado con productos de examen o recompensa en la escuela no se aplica y lo dice (d585).
   - Todo escritor de `disciplina` y `grado` fija los vínculos (incluido `J/config/InicializadorDatos.java`, que siembra
     grados en una base vacía).
   - Auditoría de plataforma en activar, quitar, sincronizar y guardar el molde, sin datos personales.
@@ -353,11 +362,13 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   `J/controllers/` configuración de deportes; DTO; `M/V32_17__catalogo_deportes_resincronizar.sql`;
   `src-api/src/test/resources/seguridad/matriz-permisos.txt`.
 - **Tests**: integración de activar (copia enlazada, sin tarifas ni productos, d581), reactivar, quitar bloqueado y
-  permitido (d578), sincronizar con grado nuevo, color cambiado y grado quitado con y sin alumnos (d583), Moiskimdo «Al
-  día» y sin cambios tras sincronizar; molde: guardar, retirar grado, «Tiene grados» con escuelas; Configuración: meses
+  permitido (d578), sincronizar con grado nuevo, color cambiado, `aplica_a` cambiado y grado quitado con y sin alumnos (d583) y
+  con productos de examen o recompensa sin alumnos (d585), Moiskimdo «Al
+  día» y sin cambios tras sincronizar; molde: guardar, retirar grado, «Tiene grados» con escuelas, `aplica_a`, edad adulta, competición y licencia (d586,
+  d587) y su copia al activar; Configuración: meses
   y nombre, todo o nada, «Restablecer»; meses cambiados → «Cumple tiempo» y apto con los meses nuevos; nada escrito en
   otra escuela; alta (`AltaEscuela*IntegrationTest`, `PlantillaCatalogoTest`, `OtraEscuela*IntegrationTest` actualizados
-  a d581); paridad (`CatalogoParidadIntegrationTest`, `TarifasProductosParidadIntegrationTest`) sin cambios; migración
+  a d581 y d588: tarifas y productos sin disciplina desactivados y categorías de competición copiados); paridad (`CatalogoParidadIntegrationTest`, `TarifasProductosParidadIntegrationTest`) sin cambios; migración
   V32_17. **Matriz de permisos**: una línea por método y ruta nuevos (plataforma: solo SOLO_PLATAFORMA; configuración
   de deportes: solo PROPIETARIO), `MatrizPermisosTest` en verde. Dorados sin cambios. Maven completo.
 - **Riesgo**: alto (escribe el catálogo de escuelas reales; los meses mueven el apto automático).
@@ -375,6 +386,8 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
   bloqueado y Revisar y aplicar), con entradas en el grupo Plataforma (`F/panel-nuevo/navegacion/menu-panel.ts:170-195`,
   `condicion: 'plataforma'`, `plataformaGuard`); Escuela › Configuración: la sección «Rayas hacia el examen» pasa a
   «Deportes», un bloque plegable por deporte (`F/panel-nuevo/escuela/configuracion/`). «Nueva escuela» lista el molde.
+  En la ficha del deporte, el selector «A quién aplica» en cada fila de grado (d586) y, en «Datos», edad adulta,
+  competición y licencia federativa (d587); en «Revisar y aplicar», el aviso del grado con productos de examen (d585).
   Carga diferida (lazy); skill `impeccable`; maqueta delante en cada revisión.
 - **Ficheros**: `F/app.routes.ts` (rutas hermanas de `/plataformaNuevaEscuela`), componentes nuevos de plataforma,
   `F/servicios/plataforma/`, `F/panel-nuevo/escuela/configuracion/*`, `menu-panel.ts`.
@@ -390,12 +403,14 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
 
 ### PR-D · Importador: varios deportes, no federados y regla DAN/PUM
 
-- **Alcance**: §6.
+- **Alcance**: §6, con d589: una segunda carga añade la inscripción de otro deporte a un alumno que ya está en la
+  escuela, con aviso en el ensayo.
 - **Ficheros**: `J/plataforma/importacion/` (`ColumnasHoja`, `ValidacionFilas`, `ConversionGrados`,
   `ContextoEscuela`, `DatosAlumno`, `ImportacionAlumnosService`, `InformeImportacion`, `HojaRevisada`).
 - **Tests**: `T/integracion/ImportacionAlumnosIntegrationTest` ampliado: persona con taekwondo y kickboxing en dos
   grupos (un alumno, dos inscripciones); filas con datos personales distintos; no federado sin número (sin licencia, sin
-  número) y su repetido por DNI y por nombre + fecha; repetir la carga no duplica; DAN de un alumno de 14 en taekwondo
+  número) y su repetido por DNI y por nombre + fecha; repetir la carga no duplica; segunda carga con otro deporte añade la
+  inscripción al alumno existente (por DNI y por nombre + fecha) y el ensayo lo avisa (d589); DAN de un alumno de 14 en taekwondo
   (adulto: DAN) y de 14 en kickboxing (menor: error, sin PUM); disciplina sin grados con grado relleno; grupo de otra
   disciplina; ensayo sin escritura; todo o nada; nada en otra escuela; cero cargos y cero correos; tests unitarios de
   `ConversionGrados`. Matriz de permisos sin cambios. Maven completo.
@@ -419,25 +434,17 @@ debe estar desplegada antes de la carga real de Sierra Sur (I5). Entre B y E, un
 - **Prueba en la app real**: en la copia, precheck → arranque con V32_18 → postcheck; alta de una escuela de prueba,
   activar y quitar un deporte, sincronizar.
 
-## 9. Preguntas abiertas (la recomendada primero)
+## 9. Preguntas abiertas
 
-1. **Grado quitado del molde sin alumnos pero con productos de examen o recompensa enlazados en la escuela.**
-   (a) No se aplica y se dice «tiene productos de examen», como con los alumnos. Pro: nadie pierde un precio sin
-   verlo. Contra: hay que quitar el producto antes. (b) Se desenlaza el producto y se borra el grado. Pro: se aplica a
-   la primera. Contra: un producto de examen sin grado en Tesorería.
-2. **A quién aplica un grado nuevo del molde (menores, adultos, todos o ninguno).** La ficha del boceto no lo muestra y
-   la progresión lo necesita. (a) Añadir al boceto un selector en la fila del grado. Pro: correcto desde el primer
-   grado nuevo. Contra: un control más en la ficha. (b) Siempre «todos». Pro: sin cambio de UI. Contra: un 6º DAN
-   saldría como destino para menores.
-3. **Datos del deporte que el boceto no enseña (edad adulta, competición, licencia) y los de Gimnasia acrobática.**
-   (a) Se siembran y se copian al activar, sin editarlos por ahora; Gimnasia acrobática: adulto a los 14 (como el
-   taekwondo, sus cinturones), sin competición ni licencia, sin temario. Pro: no hay pantalla nueva. Contra: cambiarlos
-   pide una migración. (b) Añadirlos a la ficha del deporte. Pro: autonomía. Contra: boceto nuevo.
-4. **Qué sigue copiando el alta de la escuela plantilla** tras d581. (a) Solo lo que no es de un deporte: tarifas y
-   productos sin disciplina (tarifas desactivadas, como hoy) y nada de categorías de competición. Pro: sin precios de
-   Moiskimdo en los deportes. Contra: la escuela crea sus categorías. (b) También las categorías de competición. Pro:
-   las tiene ya. Contra: son las edades de Moiskimdo.
-5. **Importar a un alumno que ya está en la escuela con otro deporte** (segunda carga, p. ej. kickboxing después del
-   taekwondo). (a) Añadir la inscripción al alumno existente si coincide por DNI o por nombre + fecha, con aviso. Pro:
-   no hay duplicados. Contra: un falso positivo por nombre y fecha une a dos personas. (b) Error de fila: todo en una
-   sola carga. Pro: sin riesgo de unir. Contra: obliga a repetir la carga entera.
+Todas resueltas el 10/12/2026:
+
+1. Grado quitado del molde sin alumnos pero con productos de examen o recompensa: resuelta con d585 (no se aplica).
+2. A quién aplica un grado del molde: resuelta con d586 (selector en la fila del grado).
+3. Edad adulta, competición y licencia, y los de Gimnasia acrobática: resuelta con d587 (editables en la ficha).
+4. Qué sigue copiando el alta de la escuela plantilla: resuelta con d588 (lo que no es de un deporte, desactivado, y
+   las categorías de competición).
+5. Importar a un alumno que ya está en la escuela con otro deporte: resuelta con d589 (se añade la inscripción, con
+   aviso).
+
+Pendiente, surgida al bocetar d586: el selector ofrece Menores, Adultos y Ambos, pero el molde de kickboxing lleva
+`NINGUNO` en los intermedios y en los PUM (d579, §4.1). Falta decidir cómo se muestra y edita ese valor en la ficha.
