@@ -602,9 +602,10 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 					json.readTree(otraDisciplina.getResponse().getContentAsString()).get("mensaje").asText());
 		}
 		// Varias disciplinas, sin columna disciplina y sin decir cuál: error de cada fila (PR-D; antes, 400).
+		MoldeDePrueba.deporte(jdbc, "IT_OTRA");
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'IT_OTRA', 'Otra IT', NULL, 14, 9)""", e.org());
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'IT_OTRA', 'Otra IT', NULL, 14, 9, (SELECT id FROM deporte WHERE codigo = 'IT_OTRA'))""", e.org());
 		JsonNode varias = enviar("ensayo", e.org(),
 				new HojaDePrueba().fila(alumno(numero(), nombre(1), MENOR, "Mollina")).xlsx(), 200);
 		assertEquals(List.of("La escuela tiene varias disciplinas: escribe cuál en la columna disciplina."),

@@ -769,8 +769,10 @@ class WebPublicaIntegrationTest extends MySqlIntegrationTest {
 
 	private long disciplina(long org, String codigo, String nombre, boolean activa) {
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, activa)
-				VALUES (?, ?, ?, NULL, 14, 1, ?)""", org, codigo, nombre, activa);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, activa,
+				  deporte_id)
+				VALUES (?, ?, ?, NULL, 14, 1, ?, (SELECT id FROM deporte WHERE codigo = ?))""", org, codigo, nombre, activa,
+				codigo);
 		return jdbc.queryForObject("SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = ?", Long.class, org,
 				codigo);
 	}

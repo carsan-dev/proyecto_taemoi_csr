@@ -138,12 +138,13 @@ class MaterialExamenIntegrationTest extends MySqlIntegrationTest {
 				org2);
 		long sistema = jdbc.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ?", Long.class, org2);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', ?, 14, 1)""", org2, sistema);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', ?, 14, 1, (SELECT id FROM deporte WHERE codigo = 'TAEKWONDO'))""", org2, sistema);
 		jdbc.update("""
 				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, color_1, color_2, aplica_a,
-				  bloque_temario)
-				VALUES (?, ?, 'BLANCO', 'Blanco IT', 1, NULL, NULL, 'TODOS', ?)""", org2, sistema, BLOQUE_ORG2);
+				  bloque_temario, deporte_grado_id)
+				VALUES (?, ?, 'BLANCO', 'Blanco IT', 1, NULL, NULL, 'TODOS', ?,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'BLANCO'))""", org2, sistema, BLOQUE_ORG2);
 		tPropietario = token(ORG1, RolMembresia.PROPIETARIO, "prop");
 		tGestor = token(ORG1, RolMembresia.ADMINISTRADOR, "gestor");
 		tFamilia = token(ORG1, RolMembresia.FAMILIA, "familia");

@@ -57,6 +57,8 @@ class MensualidadAltaYGeneradorIntegrationTest extends MySqlIntegrationTest {
 	@Autowired AlumnoRepository alumnos;
 	@Autowired GradoRepository grados;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired ProductoRepository productos;
 	@Autowired com.taemoi.project.repositories.TarifaRepository tarifas;
@@ -194,10 +196,10 @@ class MensualidadAltaYGeneradorIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("INSERT INTO sede (organizacion_id, nombre, activa) VALUES (?, 'Sede principal', TRUE)", org);
 		TenantContext.ejecutarCon(org, () -> {
 			// Catálogo propio de la escuela (V26): grados por disciplina.
-			DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, "TAEKWONDO", 14, TipoGrado.BLANCO);
+			DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, moldeDeportes, moldeGrados, "TAEKWONDO", 14, TipoGrado.BLANCO);
 			com.taemoi.project.entities.Disciplina kb = DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados,
-					"KICKBOXING", 15, TipoGrado.BLANCO);
-			DisciplinasDePrueba.asegurar(disciplinas, "PILATES");
+					moldeDeportes, moldeGrados, "KICKBOXING", 15, TipoGrado.BLANCO);
+			DisciplinasDePrueba.asegurar(disciplinas, moldeDeportes, "PILATES");
 			// Tarifa propia de la escuela (V27): la cuantía por defecto del alta sale de ella.
 			DisciplinasDePrueba.tarifa(tarifas, "KICKBOXING", "30.00", kb);
 			// V28: las demás tarifas de estas altas también son de la escuela (un código que la escuela no tiene es
@@ -225,7 +227,7 @@ class MensualidadAltaYGeneradorIntegrationTest extends MySqlIntegrationTest {
 				VALUES (1, 0, ?, 0, 1, (SELECT t.id FROM tarifa t WHERE t.organizacion_id = ? AND t.codigo = 'ADULTO'),
 				  30, 0, ?, '2020-09-01', '2020-09-01', ?)
 				""", id, TenantContext.get(), TenantContext.get(),
-				DisciplinasDePrueba.asegurar(disciplinas, "TAEKWONDO").getId());
+				DisciplinasDePrueba.asegurar(disciplinas, moldeDeportes, "TAEKWONDO").getId());
 		return id;
 	}
 

@@ -57,8 +57,8 @@ final class EscuelaConSedesDePrueba {
 		jdbc.update("INSERT INTO organizacion (slug, nombre) VALUES (?, 'Escuela IT sedes')", slug);
 		e.org = jdbc.queryForObject("SELECT id FROM organizacion WHERE slug = ?", Long.class, slug);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', NULL, 14, 1)""", e.org);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', NULL, 14, 1, (SELECT id FROM deporte WHERE codigo = 'TAEKWONDO'))""", e.org);
 		e.disciplina = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'TAEKWONDO'", Long.class, e.org);
 		e.sA = e.sede("A");

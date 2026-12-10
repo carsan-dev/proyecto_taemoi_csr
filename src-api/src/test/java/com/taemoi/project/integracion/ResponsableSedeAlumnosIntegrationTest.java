@@ -122,13 +122,14 @@ class ResponsableSedeAlumnosIntegrationTest extends MySqlIntegrationTest {
 				e.org);
 		jdbc.update("""
 				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, aplica_a,
-				  meses_minimos_menor, meses_minimos_adulto)
-				VALUES (?, ?, 'NARANJA', 'Naranja IT', 1, 'TODOS', 4, 6)""", e.org, sistema);
+				  meses_minimos_menor, meses_minimos_adulto, deporte_grado_id)
+				VALUES (?, ?, 'NARANJA', 'Naranja IT', 1, 'TODOS', 4, 6,
+				         (SELECT dg.id FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'KICKBOXING' AND dg.codigo = 'NARANJA'))""", e.org, sistema);
 		long grado = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ? AND codigo = 'NARANJA'",
 				Long.class, sistema);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2)""", e.org, sistema);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', ?, 14, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING'))""", e.org, sistema);
 		long disciplina = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
 

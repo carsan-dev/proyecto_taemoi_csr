@@ -54,6 +54,8 @@ class CuantiaPersonalizadaIntegrationTest extends MySqlIntegrationTest {
 
 	@Autowired OrganizacionRepository organizaciones;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired GradoRepository grados;
 	@Autowired TarifaRepository tarifas;
@@ -203,7 +205,7 @@ class CuantiaPersonalizadaIntegrationTest extends MySqlIntegrationTest {
 		assertNotEquals(ORG_TAEMOI, org);
 		jdbc.update("INSERT INTO sede (organizacion_id, nombre, activa) VALUES (?, 'Sede principal', TRUE)", org);
 		TenantContext.ejecutarCon(org, () -> {
-			DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, TKD, 14, TipoGrado.BLANCO);
+			DisciplinasDePrueba.conGrados(disciplinas, sistemas, grados, moldeDeportes, moldeGrados, TKD, 14, TipoGrado.BLANCO);
 			Disciplina tkd = disciplinas.findByCodigo(TKD).orElseThrow();
 			tarifa("CUOTA", "Cuota", new BigDecimal("45.00"), null, null, tkd);
 			tarifa("OTRA", "Otra", new BigDecimal("38.00"), null, null, tkd);

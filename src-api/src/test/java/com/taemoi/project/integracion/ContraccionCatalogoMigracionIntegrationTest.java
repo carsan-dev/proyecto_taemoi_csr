@@ -48,6 +48,12 @@ class ContraccionCatalogoMigracionIntegrationTest extends MySqlIntegrationTest {
 	/** Placeholder de Flyway que desactiva la guarda «V28 no va en el mismo despliegue que V27». */
 	static final String PERMITIR_CON_V27 = "v28_permitir_mismo_despliegue_que_v27";
 
+	/**
+	 * Hasta dónde migran los despliegues «como en producción» que siguen a V28: V32_20 tiene su propia guarda (no en el
+	 * mismo despliegue que V32_16, con este mismo placeholder) y pararía una ejecución que aplica las dos.
+	 */
+	private static final String ANTES_DE_V32_20 = "32.19";
+
 	/** Columnas que borra V28: tabla -> columna. */
 	private static final List<String[]> HEREDADAS = List.of(
 			new String[] { "alumno_deporte", "deporte" },
@@ -280,7 +286,7 @@ class ContraccionCatalogoMigracionIntegrationTest extends MySqlIntegrationTest {
 
 		// 4. Corregido: termina.
 		g.update("DELETE FROM grado WHERE codigo IS NULL");
-		Flyway f = flyway(fuenteGuarda, null);
+		Flyway f = flyway(fuenteGuarda, ANTES_DE_V32_20);
 		f.repair();
 		f.migrate();
 		for (String[] heredada : HEREDADAS) {
@@ -306,7 +312,7 @@ class ContraccionCatalogoMigracionIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(0, versionAplicada(m, "28"));
 		assertNadaCambiado(m);
 
-		Flyway siguiente = flyway(fuenteM, null);
+		Flyway siguiente = flyway(fuenteM, ANTES_DE_V32_20);
 		siguiente.repair();
 		siguiente.migrate();
 		assertEquals(1, versionAplicada(m, "28"));
@@ -348,7 +354,7 @@ class ContraccionCatalogoMigracionIntegrationTest extends MySqlIntegrationTest {
 				"SELECT comportamiento_legado_taemoi FROM organizacion WHERE id = 1", Boolean.class));
 
 		r.execute("DROP TRIGGER it_v28_fallo_simulado");
-		Flyway reintento = flyway(fuenteR, null);
+		Flyway reintento = flyway(fuenteR, ANTES_DE_V32_20);
 		reintento.repair();
 		reintento.migrate();
 

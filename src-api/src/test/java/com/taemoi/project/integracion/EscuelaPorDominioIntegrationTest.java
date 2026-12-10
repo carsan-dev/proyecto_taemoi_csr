@@ -226,8 +226,8 @@ class EscuelaPorDominioIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("INSERT INTO organizacion (slug, nombre) VALUES (?, 'Escuela IT dominio')", slug);
 		long org = jdbc.queryForObject("SELECT id FROM organizacion WHERE slug = ?", Long.class, slug);
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', NULL, 14, 1)""", org);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'TAEKWONDO', 'Taekwondo IT', NULL, 14, 1, (SELECT id FROM deporte WHERE codigo = 'TAEKWONDO'))""", org);
 		long disciplina = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'TAEKWONDO'", Long.class, org);
 		jdbc.update("""

@@ -61,8 +61,8 @@ class ProfesorGruposInscripcionInactivaIntegrationTest extends MySqlIntegrationT
 	void preparar() {
 		e = EscuelaConSedesDePrueba.crear(jdbc, grupoService, usuarios, "it-mg-inactiva");
 		jdbc.update("""
-				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
-				VALUES (?, 'KICKBOXING', 'Kickboxing IT', NULL, 14, 2)""", e.org);
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden, deporte_id)
+				VALUES (?, 'KICKBOXING', 'Kickboxing IT', NULL, 14, 2, (SELECT id FROM deporte WHERE codigo = 'KICKBOXING'))""", e.org);
 		kickboxing = jdbc.queryForObject(
 				"SELECT id FROM disciplina WHERE organizacion_id = ? AND codigo = 'KICKBOXING'", Long.class, e.org);
 

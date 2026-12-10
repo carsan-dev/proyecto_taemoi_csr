@@ -187,6 +187,8 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 	@Autowired AlumnoDeporteRepository alumnoDeportes;
 	@Autowired GradoRepository grados;
 	@Autowired DisciplinaRepository disciplinas;
+	@Autowired com.taemoi.project.repositories.DeporteRepository moldeDeportes;
+	@Autowired com.taemoi.project.repositories.DeporteGradoRepository moldeGrados;
 	@Autowired SistemaGradosRepository sistemas;
 	@Autowired com.taemoi.project.repositories.ConvocatoriaRepository convocatorias;
 	@Autowired com.taemoi.project.repositories.AlumnoConvocatoriaRepository alumnosConvocatoria;
@@ -989,10 +991,10 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 		long org = TenantContext.calcularCon(ORG_TAEMOI, () -> organizaciones.save(o).getId());
 		long[] ids = TenantContext.calcularCon(org, () -> tx.execute(s -> {
 			SistemaGrados propio = sistemaPropio("Propio");
-			Grado inicio = gradoPropio(propio, "INICIO", 1, TipoGrado.BLANCO);
-			Grado avanzado = gradoPropio(propio, "AVANZADO", 2, TipoGrado.AMARILLO);
+			Grado inicio = gradoPropio(propio, "TAEKWONDO", "INICIO", 1, TipoGrado.BLANCO);
+			Grado avanzado = gradoPropio(propio, "TAEKWONDO", "AVANZADO", 2, TipoGrado.AMARILLO);
 			SistemaGrados corto = sistemaPropio("Corto");
-			Grado inicioCorto = gradoPropio(corto, "INICIO", 1, TipoGrado.BLANCO);
+			Grado inicioCorto = gradoPropio(corto, "KICKBOXING", "INICIO", 1, TipoGrado.BLANCO);
 			Disciplina principal = disciplinaPropia("TAEKWONDO", propio);
 			Disciplina otra = disciplinaPropia("KICKBOXING", corto);
 
@@ -1042,8 +1044,11 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 		return sistemas.save(sistema);
 	}
 
-	private Grado gradoPropio(SistemaGrados sistema, String codigo, int orden, TipoGrado columnaHeredada) {
+	/** Grado con código propio; enlazado (V32_20) al grado del molde de ese deporte con el código de columnaHeredada. */
+	private Grado gradoPropio(SistemaGrados sistema, String deporte, String codigo, int orden,
+			TipoGrado columnaHeredada) {
 		Grado grado = new Grado();
+		grado.setDeporteGrado(MoldeDePrueba.grado(moldeGrados, deporte, columnaHeredada.name()));
 		grado.setCodigo(codigo);
 		grado.setNombre(codigo);
 		grado.setOrden(orden);
@@ -1055,6 +1060,7 @@ class CambioGradosDisciplinasIntegrationTest extends MySqlIntegrationTest {
 
 	private Disciplina disciplinaPropia(String codigo, SistemaGrados sistema) {
 		Disciplina disciplina = new Disciplina();
+		disciplina.setDeporte(MoldeDePrueba.deporte(moldeDeportes, codigo));
 		disciplina.setCodigo(codigo);
 		disciplina.setNombre(codigo);
 		disciplina.setSistemaGrados(sistema);
