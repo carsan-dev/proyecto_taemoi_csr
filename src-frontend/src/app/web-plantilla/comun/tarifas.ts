@@ -7,8 +7,8 @@ import { SedeWeb, SitioWeb, TarifaWeb } from '../datos/modelos';
 
 export interface TarifaEnSede {
   sede: SedeWeb;
-  /** Lo que se paga hoy en la sede: el importe propio vigente o, sin él, el de la tarifa. */
-  importe: number;
+  /** Lo que se paga hoy en la sede: el importe propio vigente o, sin él, el de la tarifa; null: sin precio (d592). */
+  importe: number | null;
   /** Si hoy la sede paga distinto de la tarifa general. */
   propia: boolean;
   /** El próximo cambio anunciado (fecha posterior a hoy con otro importe); null si no hay. */
@@ -33,7 +33,7 @@ export function tarifaPorSede(sitio: SitioWeb, tarifa: TarifaWeb, hoy: Date): Ta
       .filter((ts) => ts.vigenteDesde == null || ts.vigenteDesde <= hoyIso)
       .sort((a, b) => (a.vigenteDesde ?? '').localeCompare(b.vigenteDesde ?? ''))
       .pop();
-    const importe = vigente?.importe ?? general ?? 0;
+    const importe = vigente?.importe ?? general ?? null;
     const futura = propias
       .filter((ts) => ts.vigenteDesde != null && ts.vigenteDesde > hoyIso && ts.importe !== importe)
       .sort((a, b) => a.vigenteDesde!.localeCompare(b.vigenteDesde!))[0];

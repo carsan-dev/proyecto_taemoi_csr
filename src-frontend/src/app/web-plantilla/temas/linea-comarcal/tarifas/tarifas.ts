@@ -131,14 +131,19 @@ export function vistaTarifas(sitio: SitioWeb, ahora: Date): VistaTarifas {
   const filas = sitio.tarifas.map((x) => filaCuadro(x, textos)).filter((f): f is FilaCuadro => f !== null);
   let porSede: VistaTarifas['porSede'] = null;
   if (tarifa && sedes.length > 1) {
-    const paradas = tarifaPorSede(sitio, tarifa, ahora).map(
-      (x): ParadaTarifa => ({
-        clave: claveSede(x.sede),
-        nombre: x.sede.nombre,
-        enlace: x.sede.slug ? `/sedes/${x.sede.slug}` : null,
-        importe: importeEnTexto(x.importe),
-        cambio: x.cambio ? t(P.cambio, { x: mesYAnio(x.cambio.desde), importe: importeEnTexto(x.cambio.importe) }) : null,
-      }),
+    // Una sede sin precio (d592) no sale, como las tarifas sin precio en el cuadro.
+    const paradas = tarifaPorSede(sitio, tarifa, ahora).flatMap((x): ParadaTarifa[] =>
+      x.importe == null
+        ? []
+        : [
+            {
+              clave: claveSede(x.sede),
+              nombre: x.sede.nombre,
+              enlace: x.sede.slug ? `/sedes/${x.sede.slug}` : null,
+              importe: importeEnTexto(x.importe),
+              cambio: x.cambio ? t(P.cambio, { x: mesYAnio(x.cambio.desde), importe: importeEnTexto(x.cambio.importe) }) : null,
+            },
+          ],
     );
     porSede = { paradas, conCambio: paradas.some((p) => p.cambio) };
   }

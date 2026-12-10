@@ -211,9 +211,10 @@ describe('catalogo-reglas', () => {
     describe('tarifas', () => {
       // Importe por tarifa y rol frente a los valores anteriores: tarifas-taemoi.equivalencia.spec.ts.
 
-      it('tarifa desconocida -> 0', () => {
+      it('tarifa desconocida o sin precio (d592) -> 0', () => {
         expect(cuantiaEstandar(undefined, 'PADRE')).toBe(0);
         expect(cuantiaEstandar(null)).toBe(0);
+        expect(cuantiaEstandar({ ...T.tarifas[0], importe: null, importeAdulto: null, importeMenor: null }, 'PADRE')).toBe(0);
       });
 
       it('PADRES_HIJOS por rol: 28 progenitor, 26 hijo, 0 en otro caso', () => {

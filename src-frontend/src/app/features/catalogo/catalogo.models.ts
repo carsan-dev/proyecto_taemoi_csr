@@ -59,7 +59,8 @@ export interface CatalogoTarifa {
   nombre: string;
   /** Única disciplina que admite la tarifa, o nulo si admite cualquiera. */
   disciplina: string | null;
-  importe: number;
+  /** Precio al mes; null: sin precio (las tarifas que crea el alta de una escuela, d592). */
+  importe: number | null;
   importeAdulto: number | null;
   importeMenor: number | null;
   orden: number | null;

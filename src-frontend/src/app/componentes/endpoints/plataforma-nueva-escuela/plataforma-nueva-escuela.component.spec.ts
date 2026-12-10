@@ -87,7 +87,8 @@ describe('PlataformaNuevaEscuelaComponent', () => {
     expect(filas[0].textContent!.replace(/\s+/g, ' ')).toContain('Con grados · 3 tarifas base · 1 producto');
     expect(filas[1].textContent).toContain('Pilates');
     expect(filas[1].textContent!.replace(/\s+/g, ' ')).toContain('Sin grados · 1 tarifa base · 2 productos');
-    expect(texto()).toContain('Las tarifas base llegan desactivadas');
+    expect(texto()).toContain('Las tarifas llegan sin precio y desactivadas. La escuela pone el precio y las activa en Escuela › Tarifas antes de cobrar.');
+    expect(texto()).not.toContain('importe de referencia');
     expect(texto()).toContain('0 / 150');
     expect(texto()).toContain('0 / 100');
   });

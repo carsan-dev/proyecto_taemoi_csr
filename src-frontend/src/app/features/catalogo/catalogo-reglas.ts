@@ -278,7 +278,7 @@ export function tarifasDeDisciplina(
 /**
  * Cuantía estándar de una tarifa según el rol familiar: réplica de `TarifasServiceImpl.calcularImporte`.
  * PADRE/MADRE -> `importeAdulto` y HIJO/HIJA -> `importeMenor` si están definidos; en otro caso `importe`.
- * Tarifa desconocida (nula): 0, como la antigua `obtenerCuantiaTarifaEstandar`.
+ * Tarifa desconocida (nula) o sin precio: 0, como la antigua `obtenerCuantiaTarifaEstandar`.
  */
 export function cuantiaEstandar(tarifa: CatalogoTarifa | null | undefined, rolFamiliar?: string | null): number {
   if (!tarifa) {
@@ -290,5 +290,6 @@ export function cuantiaEstandar(tarifa: CatalogoTarifa | null | undefined, rolFa
   if ((rolFamiliar === 'HIJO' || rolFamiliar === 'HIJA') && tarifa.importeMenor !== null) {
     return tarifa.importeMenor;
   }
-  return tarifa.importe;
+  // Sin precio (d592): solo las desactivadas, que no se pueden elegir; como una tarifa desconocida.
+  return tarifa.importe ?? 0;
 }
