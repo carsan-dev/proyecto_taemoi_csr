@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS deporte (
   actualizado_en DATETIME NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uk_deporte_codigo (codigo)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS deporte_grado (
   id BIGINT NOT NULL AUTO_INCREMENT,
@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS deporte_grado (
   KEY idx_deporte_grado_equivalente (equivalente_adulto_id),
   CONSTRAINT fk_deporte_grado_deporte FOREIGN KEY (deporte_id) REFERENCES deporte(id),
   CONSTRAINT fk_deporte_grado_equivalente FOREIGN KEY (equivalente_adulto_id) REFERENCES deporte_grado(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ============================================================================
 -- 3. Siembra del molde

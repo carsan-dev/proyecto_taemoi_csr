@@ -51,6 +51,8 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 
 	private static final String ESQUEMA = "taemoi_v32_16_it";
 	private static final String ESQUEMA_FALLOS = "taemoi_v32_16_fallos_it";
+	private static final String ESQUEMA_BORDE_GRADO = "taemoi_v32_16_borde_grado_it";
+	private static final String ESQUEMA_BORDE_GIMNASIA = "taemoi_v32_16_borde_gimnasia_it";
 	private static final String V32_16 = "db/migration/V32_16__catalogo_deportes_plataforma.sql";
 
 	private static final List<String> CODIGOS = List.of("TAEKWONDO", "KICKBOXING", "GIMNASIA_ACROBATICA", "PILATES",
@@ -307,6 +309,12 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 					Integer.class, fk), fk);
 		}
 		assertEquals(1, jdbc.queryForObject("SELECT @@foreign_key_checks", Integer.class));
+		// Intercalación fija, como V31_15 y V32_15: no depende de la que tenga por defecto la base.
+		for (String tabla : List.of("deporte", "deporte_grado")) {
+			assertEquals("utf8mb4_0900_ai_ci", jdbc.queryForObject("""
+					SELECT TABLE_COLLATION FROM information_schema.TABLES
+					WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?""", String.class, tabla), tabla);
+		}
 	}
 
 	@Test
@@ -430,7 +438,98 @@ class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTes
 				WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'fk_grado_deporte_grado'""", Integer.class));
 	}
 
+	/**
+	 * Una escuela (no la org. 1) con un grado cuyo código no está en el molde de su deporte: V32_16 no para (no es una
+	 * guarda); ese grado queda sin vínculo y el resto de su sistema se enlaza.
+	 */
+	@Test
+	@Order(13)
+	void gradoConCodigoFueraDelMolde_noPara_yQuedaSinVinculo() {
+		DataSource fuente = recrear(ESQUEMA_BORDE_GRADO);
+		JdbcTemplate f = new JdbcTemplate(fuente);
+		flyway(fuente, "32.15").migrate();
+		long org = organizacionConDisciplinaPropia(f, "borde-grado-v32-16", "TAEKWONDO", "Taekwondo propio");
+		long sistema = f.queryForObject("SELECT sistema_grados_id FROM disciplina WHERE organizacion_id = ?", Long.class,
+				org);
+		f.update("""
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden)
+				VALUES (?, ?, 'DORADO_PROPIO', 'Dorado propio', 3)""", org, sistema);
+
+		flyway(fuente, "32.16").migrate();
+
+		assertEquals("32.16", ultimaVersion(f));
+		assertNull(f.queryForObject("SELECT deporte_grado_id FROM grado WHERE sistema_grados_id = ? AND codigo = "
+				+ "'DORADO_PROPIO'", Long.class, sistema), "el código fuera del molde queda sin vínculo");
+		assertEquals(2, f.queryForObject("""
+				SELECT COUNT(*) FROM grado g JOIN deporte_grado dg ON dg.id = g.deporte_grado_id
+				JOIN deporte p ON p.id = dg.deporte_id
+				WHERE g.sistema_grados_id = ? AND p.codigo = 'TAEKWONDO'
+				  AND CAST(g.codigo AS BINARY) = CAST(dg.codigo AS BINARY)""", Integer.class, sistema),
+				"AMARILLO y VERDE, enlazados al molde de taekwondo");
+		assertEquals("TAEKWONDO", f.queryForObject("""
+				SELECT p.codigo FROM disciplina d JOIN deporte p ON p.id = d.deporte_id WHERE d.organizacion_id = ?""",
+				String.class, org));
+	}
+
+	/**
+	 * Una escuela que ya tiene su propia GIMNASIA_ACROBATICA antes de V32_16: el código está en el molde, así que no para;
+	 * el molde de gimnasia se siembra igual (literales de d587 y grados de taekwondo, no de esa escuela) y la disciplina
+	 * se enlaza a ese deporte, con sus grados enlazados por código a los de gimnasia del molde (no a los de taekwondo).
+	 */
+	@Test
+	@Order(14)
+	void gimnasiaAcrobaticaPropiaPrevia_seEnlazaAlDeporteDelMolde() {
+		DataSource fuente = recrear(ESQUEMA_BORDE_GIMNASIA);
+		JdbcTemplate f = new JdbcTemplate(fuente);
+		flyway(fuente, "32.15").migrate();
+		long org = organizacionConDisciplinaPropia(f, "borde-gimnasia-v32-16", "GIMNASIA_ACROBATICA",
+				"Gimnasia propia");
+		f.update("UPDATE disciplina SET permite_competicion = TRUE, edad_adulto = 16 WHERE organizacion_id = ?", org);
+		long sistema = f.queryForObject("SELECT sistema_grados_id FROM disciplina WHERE organizacion_id = ?", Long.class,
+				org);
+
+		flyway(fuente, "32.16").migrate();
+
+		assertEquals("32.16", ultimaVersion(f));
+		assertEquals(6, f.queryForObject("SELECT COUNT(*) FROM deporte", Integer.class));
+		Map<String, Object> gimnasia = f.queryForMap("SELECT * FROM deporte WHERE codigo = 'GIMNASIA_ACROBATICA'");
+		assertEquals(false, gimnasia.get("permite_competicion"), "el molde no copia los datos de esa escuela");
+		assertEquals(14, ((Number) gimnasia.get("edad_adulto")).intValue());
+		assertEquals(19, f.queryForObject("""
+				SELECT COUNT(*) FROM deporte_grado dg JOIN deporte p ON p.id = dg.deporte_id
+				WHERE p.codigo = 'GIMNASIA_ACROBATICA'""", Integer.class));
+		assertEquals("GIMNASIA_ACROBATICA", f.queryForObject("""
+				SELECT p.codigo FROM disciplina d JOIN deporte p ON p.id = d.deporte_id WHERE d.organizacion_id = ?""",
+				String.class, org));
+		assertEquals(2, f.queryForObject("""
+				SELECT COUNT(*) FROM grado g JOIN deporte_grado dg ON dg.id = g.deporte_grado_id
+				JOIN deporte p ON p.id = dg.deporte_id
+				WHERE g.sistema_grados_id = ? AND p.codigo = 'GIMNASIA_ACROBATICA'
+				  AND CAST(g.codigo AS BINARY) = CAST(dg.codigo AS BINARY)""", Integer.class, sistema));
+		// Sus columnas propias no cambian: conserva competición y edad adulta.
+		assertEquals(true, f.queryForObject("SELECT permite_competicion FROM disciplina WHERE organizacion_id = ?",
+				Boolean.class, org));
+		assertEquals(16, f.queryForObject("SELECT edad_adulto FROM disciplina WHERE organizacion_id = ?",
+				Integer.class, org));
+	}
+
 	// ------------------------------------------------------------------ utilidades
+
+	/** Escuela nueva con una sola disciplina de ese código y su propio sistema con AMARILLO y VERDE. */
+	private static long organizacionConDisciplinaPropia(JdbcTemplate f, String slug, String codigo, String nombre) {
+		f.update("INSERT INTO organizacion (slug, nombre) VALUES (?, ?)", slug, "Escuela " + slug);
+		long org = f.queryForObject("SELECT id FROM organizacion WHERE slug = ?", Long.class, slug);
+		f.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, ?, NULL)", org,
+				"Sistema " + slug);
+		long sistema = f.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ?", Long.class, org);
+		f.update("""
+				INSERT INTO disciplina (organizacion_id, codigo, nombre, sistema_grados_id, edad_adulto, orden)
+				VALUES (?, ?, ?, ?, 14, 1)""", org, codigo, nombre, sistema);
+		f.update("""
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden)
+				VALUES (?, ?, 'AMARILLO', 'Amarillo', 1), (?, ?, 'VERDE', 'Verde', 2)""", org, sistema, org, sistema);
+		return org;
+	}
 
 	private void assertFallaSinCambiar(DataSource fuente, String nombreDelError) {
 		JdbcTemplate f = new JdbcTemplate(fuente);
