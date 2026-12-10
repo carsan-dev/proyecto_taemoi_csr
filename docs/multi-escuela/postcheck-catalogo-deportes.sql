@@ -12,7 +12,7 @@
 --   orden codigo                     nombre_ok grados retirados tiene_grados competicion licencia edad activo
 --   1     TAEKWONDO                  1         19     0         1            1           1        14   1
 --   2     KICKBOXING                 1         19     0         1            1           1        15   1
---   3     GIMNASIA_ACROBATICA        1         19     0         1            (los que decida la pregunta 3)  1
+--   3     GIMNASIA_ACROBATICA        1         19     0         1            0           0        14   1
 --   4     PILATES                    1         0      0         0            0           0        14   1
 --   5     DEFENSA_PERSONAL_FEMENINA  1         0      0         0            0           0        14   1
 --   6     ACONDICIONAMIENTO          1         0      0         0            0           0        14   1
@@ -74,7 +74,7 @@ SELECT p.orden,
 -- Consulta 3
 -- ----------------------------------------------------------------------------------------------------------------
 SELECT
-  (SELECT COUNT(*) FROM (
+  (SELECT COUNT(*) FROM (SELECT t.firma FROM (
      SELECT CAST(CONVERT(CONCAT_WS('|', dg.codigo, COALESCE(dg.nombre, '~'), COALESCE(dg.orden, '~'),
                  COALESCE(dg.color_1, '~'), COALESCE(dg.color_2, '~'), dg.aplica_a, dg.requiere_examen,
                  COALESCE(dg.meses_minimos_menor, '~'), COALESCE(dg.meses_minimos_adulto, '~'),
@@ -90,7 +90,7 @@ SELECT
       WHERE CAST(CONVERT(d.codigo USING utf8mb4) AS BINARY) = CAST('TAEKWONDO' AS BINARY)
    ) t GROUP BY t.firma HAVING SUM(t.lado = 'molde') <> 1 OR SUM(t.lado = 'escuela') <> 1) x)
     AS tkd_diferencias,
-  (SELECT COUNT(*) FROM (
+  (SELECT COUNT(*) FROM (SELECT t.firma FROM (
      SELECT CAST(CONVERT(CONCAT_WS('|', dg.codigo, COALESCE(dg.nombre, '~'), COALESCE(dg.orden, '~'),
                  COALESCE(dg.color_1, '~'), COALESCE(dg.color_2, '~'), dg.aplica_a, dg.requiere_examen,
                  COALESCE(dg.meses_minimos_menor, '~'), COALESCE(dg.meses_minimos_adulto, '~'),
@@ -106,7 +106,7 @@ SELECT
       WHERE CAST(CONVERT(d.codigo USING utf8mb4) AS BINARY) = CAST('KICKBOXING' AS BINARY)
    ) t GROUP BY t.firma HAVING SUM(t.lado = 'molde') <> 1 OR SUM(t.lado = 'escuela') <> 1) x)
     AS kb_diferencias,
-  (SELECT COUNT(*) FROM (
+  (SELECT COUNT(*) FROM (SELECT t.firma FROM (
      SELECT CAST(CONVERT(CONCAT_WS('|', dg.codigo, COALESCE(dg.nombre, '~'), COALESCE(dg.orden, '~'),
                  COALESCE(dg.color_1, '~'), COALESCE(dg.color_2, '~'), dg.aplica_a, dg.requiere_examen,
                  COALESCE(dg.meses_minimos_menor, '~'), COALESCE(dg.meses_minimos_adulto, '~')) USING utf8mb4)
