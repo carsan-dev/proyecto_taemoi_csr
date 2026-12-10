@@ -39,7 +39,11 @@ public class Tarifa extends EntidadOrganizacion {
 	@Column(nullable = false, length = 100)
 	private String nombre;
 
-	@Column(nullable = false, precision = 8, scale = 2)
+	/**
+	 * Cuantía general. NULL = «sin precio» (V32_18, d593): las tarifas por defecto del alta de una escuela nacen así y
+	 * no se pueden asignar a un alumno hasta tener precio (TarifasService#asignarTarifa).
+	 */
+	@Column(precision = 8, scale = 2)
 	private BigDecimal importe;
 
 	/** Importe del progenitor (PADRE/MADRE) en tarifas por rol familiar; NULL si no aplica. */

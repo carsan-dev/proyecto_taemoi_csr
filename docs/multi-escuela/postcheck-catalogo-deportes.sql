@@ -3,10 +3,11 @@
 -- Solo funciona con V32_16 aplicada (usa deporte, deporte_grado y las columnas de vinculo).
 -- Literales en ASCII: los nombres con tilde se comparan por HEX de sus bytes UTF-8, asi que no hace falta
 -- --default-character-set=utf8mb4 (no estorba).
--- Cuando: tras la PR-A (V32_16), tras la PR-B (V32_17), antes y despues de la PR-E (V32_18).
+-- Cuando: tras la PR-A (V32_16), tras la PR-B (V32_17 y V32_18), antes y despues de la PR-E (V32_19).
 --
 -- Consulta 1. Versiones:
---   v32_16, v32_17, v32_18   1 si esa version esta aplicada con exito (0 si aun no toca)
+--   v32_16 .. v32_19         1 si esa version esta aplicada con exito (0 si aun no toca); v32_18 es la de
+--                            tarifa.importe sin precio (PR-B), v32_19 la contraccion (PR-E)
 --   ultima_version           la del despliegue que se comprueba
 -- Consulta 2. El molde, por orden. Justo tras la PR-A debe salir EXACTAMENTE:
 --   orden codigo                     nombre_ok grados retirados tiene_grados competicion licencia edad activo
@@ -37,6 +38,7 @@ SELECT
   (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.16' AND success = 1) AS v32_16,
   (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.17' AND success = 1) AS v32_17,
   (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.18' AND success = 1) AS v32_18,
+  (SELECT COUNT(*) FROM flyway_schema_history WHERE version = '32.19' AND success = 1) AS v32_19,
   (SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1)
     AS ultima_version;
 

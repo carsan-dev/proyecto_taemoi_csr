@@ -83,7 +83,7 @@ public class Grado extends EntidadOrganizacion {
 	@Column(name = "bloque_temario", length = 60)
 	private String bloqueTemario;
 
-	/** Grado del molde de la plataforma del que es copia (V32_16; NULL solo hasta V32_18). */
+	/** Grado del molde de la plataforma del que es copia (V32_16; NULL solo hasta V32_19). */
 	@JsonIgnore
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "deporte_grado_id")

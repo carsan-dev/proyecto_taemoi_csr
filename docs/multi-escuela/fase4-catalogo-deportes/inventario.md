@@ -205,7 +205,7 @@ sin tocar la base.
 - Si no se tocan las respuestas de `/api/catalogo`, los dorados y la paridad no cambian. Hay que pasar el
   `verify` completo.
 
-### Paso 3 · Contraer: `V32_18`, en un despliegue posterior y con el precheck limpio
+### Paso 3 · Contraer: `V32_19` (antes `V32_18`; V32_18 es la de `tarifa.importe` sin precio, d593), en un despliegue posterior y con el precheck limpio
 
 - `disciplina.deporte_id` NOT NULL.
 - `UNIQUE (organizacion_id, deporte_id)`.
@@ -247,7 +247,7 @@ SELECT COUNT(*) FROM grado g JOIN disciplina d ON d.sistema_grados_id=g.sistema_
 3. **PR-B** API de plataforma y de escuela + alta desde `deporte` (+ V32_17) → `desplegar_migrar`.
 4. **PR-C** pantallas del panel nuevo (lazy, con impeccable y el boceto aprobado), sin migración.
 5. **PR-D** importador multidisciplina (antes de importar Sierra Sur).
-6. **PR-E** contraer (V32_18), en un despliegue posterior, con precheck.
+6. **PR-E** contraer (V32_19), en un despliegue posterior, con precheck.
 
 PR-B y PR-C pueden ir juntas si el diff es pequeño.
 
