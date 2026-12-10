@@ -41,6 +41,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * Repetirla no falla ni cambia nada, también desde un estado intermedio. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class GrupoSedeObligatoriaV32_1MigracionIntegrationTest extends MySqlIntegrationTest {

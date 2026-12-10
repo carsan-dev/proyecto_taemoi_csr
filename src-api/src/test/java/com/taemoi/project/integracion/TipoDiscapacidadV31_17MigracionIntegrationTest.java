@@ -31,6 +31,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class TipoDiscapacidadV31_17MigracionIntegrationTest extends MySqlIntegrationTest {

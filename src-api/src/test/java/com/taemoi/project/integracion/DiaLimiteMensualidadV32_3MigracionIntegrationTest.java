@@ -36,6 +36,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * faltara. Ejecuta {@code docs/multi-escuela/postcheck-dia-limite-mensualidad.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DiaLimiteMensualidadV32_3MigracionIntegrationTest extends MySqlIntegrationTest {

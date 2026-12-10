@@ -38,6 +38,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * medias) crea solo lo que falta. Ejecuta {@code docs/multi-escuela/postcheck-v31_6.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CargosCanceladosV31_6MigracionIntegrationTest extends MySqlIntegrationTest {

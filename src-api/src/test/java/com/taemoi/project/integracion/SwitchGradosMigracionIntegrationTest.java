@@ -33,6 +33,7 @@ import com.taemoi.project.legado.TipoGrado;
  * V24 (sin clasificar). Después se aplica V26 y se repite.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SwitchGradosMigracionIntegrationTest extends MySqlIntegrationTest {
 

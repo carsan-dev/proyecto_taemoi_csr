@@ -31,6 +31,7 @@ import com.taemoi.project.legado.TipoGrado;
  * monodeporte de alumno antes de V23) y se repite V23. V23 solo amplía: ningún grado_id cambia.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CatalogoMigracionIntegrationTest extends MySqlIntegrationTest {
 

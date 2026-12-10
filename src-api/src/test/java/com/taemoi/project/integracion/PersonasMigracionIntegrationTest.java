@@ -26,6 +26,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * segunda escuela y preinscripciones finalizadas (menor y adulto), pendientes y sin alumno.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PersonasMigracionIntegrationTest extends MySqlIntegrationTest {
 

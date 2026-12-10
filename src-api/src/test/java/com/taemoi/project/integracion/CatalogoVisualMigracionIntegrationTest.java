@@ -35,6 +35,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * {@code repair} + {@code migrate}. Todos los datos son sintéticos.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CatalogoVisualMigracionIntegrationTest extends MySqlIntegrationTest {
 

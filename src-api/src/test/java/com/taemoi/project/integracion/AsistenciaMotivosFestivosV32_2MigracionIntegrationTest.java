@@ -33,6 +33,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * un fallo a medias, y {@code docs/multi-escuela/postcheck-asistencia-motivos-festivos.sql}. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AsistenciaMotivosFestivosV32_2MigracionIntegrationTest extends MySqlIntegrationTest {

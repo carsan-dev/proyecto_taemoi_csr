@@ -32,6 +32,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * ninguna otra tabla, columna, índice ni fila cambia; repetirla no hace nada. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DisenoPanelV31_10MigracionIntegrationTest extends MySqlIntegrationTest {

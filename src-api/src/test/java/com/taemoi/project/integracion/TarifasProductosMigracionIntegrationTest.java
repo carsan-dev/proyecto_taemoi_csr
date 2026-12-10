@@ -40,6 +40,7 @@ import com.taemoi.project.legado.TipoTarifa;
  * Se migra a la última versión y se repite V24. V24 solo amplía.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class TarifasProductosMigracionIntegrationTest extends MySqlIntegrationTest {
 

@@ -46,6 +46,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * después) y {@code postcheck-v31.sql}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SedesVinculosMigracionIntegrationTest extends MySqlIntegrationTest {
 
