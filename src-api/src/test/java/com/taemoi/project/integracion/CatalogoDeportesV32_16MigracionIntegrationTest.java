@@ -45,6 +45,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * después: la foto de invariantes (consultas 5 y 6) debe salir idéntica. Datos inventados.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CatalogoDeportesV32_16MigracionIntegrationTest extends MySqlIntegrationTest {

@@ -44,6 +44,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * script se relanza a mano con {@link ScriptUtils}.
  */
 @Tag("migracion")
+@Tag("migracion-antigua")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AcondicionamientoV32_13MigracionIntegrationTest extends MySqlIntegrationTest {
