@@ -2,8 +2,14 @@ package com.taemoi.project.plataforma;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -30,10 +36,15 @@ import com.taemoi.project.repositories.TarifaRepository;
  * enlazadas a su disciplina nueva), las tarifas sin disciplina DESACTIVADAS ({@code activa = false}, con los importes
  * de la plantilla como referencia) y los productos sin disciplina ni grado (conservan su precio: no tienen
  * interruptor).</li>
+ * <li>Crea las tarifas por defecto de cada deporte elegido ({@link TarifasPorDefecto}, d593): de su disciplina nueva,
+ * DESACTIVADAS y SIN PRECIO (importes NULL), detrás de las copiadas. Un código que ya existe en la escuela (único por
+ * escuela, V24) no se repite.</li>
  * </ol>
  */
 @Component
 class CopiaCatalogo {
+
+	private static final Logger log = LoggerFactory.getLogger(CopiaCatalogo.class);
 
 	private final CatalogoEnEscuela catalogo;
 	private final ProductoRepository productos;
@@ -82,6 +93,30 @@ class CopiaCatalogo {
 			nueva.setOrden(t.orden());
 			tarifasNuevas.add(nueva);
 		}
+		// d593: el juego fijo de cada deporte elegido, desactivado y sin precio, detrás de las copiadas.
+		Set<String> ocupados = new HashSet<>();
+		int orden = 0;
+		for (Tarifa copiada : tarifasNuevas) {
+			ocupados.add(clave(copiada.getCodigo()));
+			orden = Math.max(orden, copiada.getOrden() == null ? 0 : copiada.getOrden());
+		}
+		for (TarifasPorDefecto.Tarifa t : TarifasPorDefecto.para(deportes)) {
+			if (!ocupados.add(clave(t.codigo()))) {
+				// La plantilla ya trae una sin disciplina con ese código: se queda la copiada (no se repite).
+				log.warn("Alta de escuela: la tarifa por defecto {} ya existe en la escuela; no se crea otra", t.codigo());
+				continue;
+			}
+			Tarifa nueva = new Tarifa();
+			nueva.setCodigo(t.codigo());
+			nueva.setNombre(t.nombre());
+			nueva.setDisciplina(disciplinaPorCodigo.get(t.deporte()));
+			nueva.setImporte(null);
+			nueva.setImporteAdulto(null);
+			nueva.setImporteMenor(null);
+			nueva.setActiva(Boolean.FALSE);
+			nueva.setOrden(++orden);
+			tarifasNuevas.add(nueva);
+		}
 		tarifas.saveAll(tarifasNuevas);
 
 		for (PlantillaCatalogo.Producto p : seleccion.productos()) {
@@ -94,5 +129,10 @@ class CopiaCatalogo {
 			productos.save(nuevo);
 		}
 		tarifas.flush();
+	}
+
+	/** Código como lo compara la clave única de {@code tarifa} (intercalación sin mayúsculas). */
+	private static String clave(String codigo) {
+		return codigo == null ? "" : codigo.toUpperCase(Locale.ROOT);
 	}
 }

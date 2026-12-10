@@ -79,6 +79,33 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 	private static final String RUTA = "/api/plataforma/escuelas";
 	private static final String RUTA_PLANTILLA = "/api/plataforma/plantilla/disciplinas";
 
+	/**
+	 * d593: el juego fijo por deporte (codigo, nombre, disciplina, importe, adulto, menor, activa), en su orden.
+	 */
+	private static final Map<String, List<List<String>>> TARIFAS_POR_DEFECTO = Map.of(
+			"TAEKWONDO", List.of(
+					fila("ADULTO", "Adulto", "TAEKWONDO"), fila("ADULTO_GRUPO", "Adulto Grupo", "TAEKWONDO"),
+					fila("FAMILIAR", "Familiar", "TAEKWONDO"), fila("INFANTIL", "Infantil", "TAEKWONDO"),
+					fila("INFANTIL_GRUPO", "Infantil Grupo", "TAEKWONDO"), fila("HERMANOS", "Hermanos", "TAEKWONDO"),
+					fila("PADRES_HIJOS", "Padres e Hijos", "TAEKWONDO")),
+			"KICKBOXING", List.of(fila("KICKBOXING", "Kickboxing", "KICKBOXING")),
+			"PILATES", List.of(fila("PILATES", "Pilates", "PILATES")),
+			"DEFENSA_PERSONAL_FEMENINA", List.of(fila("DEFENSA_PERSONAL_FEMENINA", "Defensa Personal Femenina",
+					"DEFENSA_PERSONAL_FEMENINA")),
+			"ACONDICIONAMIENTO", List.of(
+					fila("ACONDICIONAMIENTO_1_DIA", "Acondicionamiento físico · 1 día", "ACONDICIONAMIENTO"),
+					fila("ACONDICIONAMIENTO_2_DIAS", "Acondicionamiento físico · 2 días", "ACONDICIONAMIENTO"),
+					fila("ACONDICIONAMIENTO_1_DIA_OTRO", "Acondicionamiento físico · 1 día con otro deporte",
+							"ACONDICIONAMIENTO"),
+					fila("ACONDICIONAMIENTO_2_DIAS_OTRO", "Acondicionamiento físico · 2 días con otro deporte",
+							"ACONDICIONAMIENTO")),
+			"GIMNASIA_ACROBATICA", List.of(fila("GIMNASIA_ACROBATICA", "?", "GIMNASIA_ACROBATICA")));
+
+	/** Una tarifa por defecto: sin precio y desactivada; el orden lo pone {@link #tarifasPorDefecto}. */
+	private static List<String> fila(String codigo, String nombre, String disciplina) {
+		return List.of(codigo, nombre, disciplina, "NULL", "NULL", "NULL", "false");
+	}
+
 	@Autowired MockMvc mvc;
 	@Autowired ObjectMapper json;
 	@Autowired JdbcTemplate jdbc;
@@ -173,8 +200,9 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 			assertEquals(d.get("codigo"), dto.get("codigo").asText());
 			assertEquals(d.get("nombre"), dto.get("nombre").asText());
 			assertEquals(d.get("tiene_grados"), dto.get("conGrados").asBoolean());
-			// d581: por deporte no se copian tarifas ni productos.
-			assertEquals(0, dto.get("tarifas").asLong(), dto.toString());
+			// d581: por deporte no se copian productos; d593: tarifas = las por defecto que crea el alta.
+			assertEquals(TARIFAS_POR_DEFECTO.getOrDefault(dto.get("codigo").asText(), List.of(List.of())).size(),
+					dto.get("tarifas").asLong(), dto.toString());
 			assertEquals(0, dto.get("productos").asLong(), dto.toString());
 		}
 		java.util.Set<String> campos = new java.util.TreeSet<>();
@@ -275,16 +303,22 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 				SELECT COUNT(*) FROM categoria c JOIN disciplina d ON d.id = c.disciplina_id
 				WHERE c.organizacion_id = ? AND d.organizacion_id <> c.organizacion_id""", org));
 
-		// d588: tarifas sin disciplina, desactivadas, con los importes de la plantilla como referencia; ninguna de un
-		// deporte (d581).
+		// d588: tarifas sin disciplina, desactivadas, con los importes de la plantilla como referencia.
 		assertEquals(huella("""
 				SELECT t.codigo, t.nombre, t.importe, t.importe_adulto, t.importe_menor, t.orden FROM tarifa t
 				WHERE t.organizacion_id = ? AND t.disciplina_id IS NULL ORDER BY t.codigo""", ORG1), huella("""
 						SELECT t.codigo, t.nombre, t.importe, t.importe_adulto, t.importe_menor, t.orden FROM tarifa t
-						WHERE t.organizacion_id = ? ORDER BY t.codigo""", org));
+						WHERE t.organizacion_id = ? AND t.disciplina_id IS NULL ORDER BY t.codigo""", org));
+		// d593: el juego fijo de taekwondo (familiares incluidas), de su disciplina nueva, desactivado y sin precio.
+		assertEquals(TARIFAS_POR_DEFECTO.get("TAEKWONDO"), tarifasPorDefecto(org));
 		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND activa = TRUE", org));
-		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND disciplina_id IS NOT NULL",
-				org));
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ?
+				  AND (importe IS NOT NULL OR importe_adulto IS NOT NULL OR importe_menor IS NOT NULL)
+				  AND disciplina_id IS NOT NULL""", org));
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM tarifa t JOIN disciplina d ON d.id = t.disciplina_id
+				WHERE t.organizacion_id = ? AND d.organizacion_id <> t.organizacion_id""", org));
 
 		// d588: productos sin disciplina ni grado, con precio, tipo y código; ni los de taekwondo ni los de examen.
 		assertEquals(huella("""
@@ -343,6 +377,14 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 				WHERE d.organizacion_id = ? AND (p.id IS NULL OR p.codigo <> d.codigo)""", primera));
 		assertEquals(0, contar("""
 				SELECT COUNT(*) FROM grado WHERE organizacion_id = ? AND deporte_grado_id IS NULL""", primera));
+		// d593: el juego de cada deporte, en el orden del catálogo, con órdenes 1..n tras las copiadas.
+		List<List<String>> esperadas = new java.util.ArrayList<>(TARIFAS_POR_DEFECTO.get("TAEKWONDO"));
+		esperadas.addAll(TARIFAS_POR_DEFECTO.get("KICKBOXING"));
+		esperadas.addAll(TARIFAS_POR_DEFECTO.get("PILATES"));
+		assertEquals(esperadas, tarifasPorDefecto(primera));
+		assertEquals(TARIFAS_POR_DEFECTO.get("PILATES"), tarifasPorDefecto(segunda));
+		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo IN ('FAMILIAR', "
+				+ "'HERMANOS', 'PADRES_HIJOS')", segunda), "sin taekwondo, sin familiares");
 
 		// Solo pilates: sin grados ni productos de examen; sí lo común.
 		assertEquals(0, contar("SELECT COUNT(*) FROM sistema_grados WHERE organizacion_id = ?", segunda));
@@ -364,6 +406,64 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 				WHERE p.codigo = 'KICKBOXING' AND dg.retirado = FALSE"""),
 				contar("SELECT COUNT(*) FROM grado WHERE organizacion_id = ? AND deporte_grado_id IS NOT NULL", org));
 		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo = 'ADULTO'", org));
+		// d593: solo la suya, sin familiares (no tiene taekwondo).
+		assertEquals(TARIFAS_POR_DEFECTO.get("KICKBOXING"), tarifasPorDefecto(org));
+	}
+
+	@Test
+	void alta_acondicionamientoYDefensa_susTarifasPorDefecto_sinFamiliares() throws Exception {
+		long org = leer(alta(cuerpo("Escuela IT Acond " + marca, "ac-" + marca + "@example.test", "Sede", "Eva",
+				"Ficticia", "it-f42-acond-" + marca + "@example.test", "DEFENSA_PERSONAL_FEMENINA", "ACONDICIONAMIENTO")),
+				cookieSuperadmin, 201).get("id").asLong();
+		List<String> orden = jdbc.queryForList("SELECT codigo FROM deporte WHERE codigo IN (?, ?) ORDER BY orden, id",
+				String.class, "DEFENSA_PERSONAL_FEMENINA", "ACONDICIONAMIENTO");
+		List<List<String>> esperadas = new java.util.ArrayList<>();
+		orden.forEach(c -> esperadas.addAll(TARIFAS_POR_DEFECTO.get(c)));
+		assertEquals(esperadas, tarifasPorDefecto(org));
+		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo IN ('FAMILIAR', "
+				+ "'HERMANOS', 'PADRES_HIJOS')", org));
+	}
+
+	/**
+	 * d593: los códigos y nombres del juego por defecto son los de Moiskimdo (V24, V32_13) para cada deporte que tiene,
+	 * para que la lógica que va por código (HERMANOS, PADRES_HIJOS, acondicionamiento) los reconozca.
+	 */
+	@Test
+	void tarifasPorDefecto_mismosCodigosYNombresQueLaOrganizacion1() {
+		for (String deporte : List.of("TAEKWONDO", "KICKBOXING", "PILATES", "DEFENSA_PERSONAL_FEMENINA",
+				"ACONDICIONAMIENTO")) {
+			List<List<String>> org1 = jdbc.query("""
+					SELECT t.codigo, t.nombre FROM tarifa t JOIN disciplina d ON d.id = t.disciplina_id
+					WHERE t.organizacion_id = 1 AND d.codigo = ? ORDER BY t.codigo""",
+					(rs, i) -> List.of(rs.getString(1), rs.getString(2)), deporte).stream()
+					.sorted(java.util.Comparator.comparing(t -> t.get(0))).toList();
+			List<List<String>> porDefecto = TARIFAS_POR_DEFECTO.get(deporte).stream()
+					.map(t -> List.of(t.get(0), t.get(1))).sorted(java.util.Comparator.comparing(t -> t.get(0))).toList();
+			assertEquals(org1, porDefecto, deporte);
+		}
+	}
+
+	/**
+	 * d593: si la plantilla trae una tarifa sin disciplina con el código de una por defecto, se queda la copiada y no se
+	 * crea otra (único por escuela, V24): el alta no falla. La tarifa de la plantilla se retira al terminar.
+	 */
+	@Test
+	void alta_codigoPorDefectoYaCopiadoDeLaPlantilla_noSeRepite() throws Exception {
+		jdbc.update("""
+				INSERT INTO tarifa (organizacion_id, disciplina_id, codigo, nombre, importe, activa, orden)
+				VALUES (1, NULL, 'GIMNASIA_ACROBATICA', 'Gimnasia de la plantilla', 22.00, TRUE, 0)""");
+		try {
+			long org = leer(alta(cuerpo("Escuela IT Choque " + marca, "ch-" + marca + "@example.test", "Sede", "Eva",
+					"Ficticia", "it-f42-choque-" + marca + "@example.test", "GIMNASIA_ACROBATICA", "PILATES")),
+					cookieSuperadmin, 201).get("id").asLong();
+			assertEquals(List.of("GIMNASIA_ACROBATICA|Gimnasia de la plantilla|22.00|false"), jdbc.query("""
+					SELECT codigo, nombre, importe, activa FROM tarifa WHERE organizacion_id = ? AND codigo = 'GIMNASIA_ACROBATICA'""",
+					(rs, i) -> rs.getString(1) + "|" + rs.getString(2) + "|" + rs.getBigDecimal(3) + "|" + rs.getBoolean(4),
+					org));
+			assertEquals(TARIFAS_POR_DEFECTO.get("PILATES"), tarifasPorDefecto(org));
+		} finally {
+			jdbc.update("DELETE FROM tarifa WHERE organizacion_id = 1 AND codigo = 'GIMNASIA_ACROBATICA'");
+		}
 	}
 
 	@Test
@@ -385,6 +485,10 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 		assertTrue(vigentes > 0);
 		assertEquals(vigentes,
 				contar("SELECT COUNT(*) FROM grado WHERE organizacion_id = ? AND deporte_grado_id IS NOT NULL", org));
+		// d593: un deporte sin tarifas en la plantilla tiene una, con su código y su nombre del molde.
+		assertEquals(List.of(List.of("GIMNASIA_ACROBATICA", jdbc.queryForObject(
+				"SELECT nombre FROM deporte WHERE codigo = 'GIMNASIA_ACROBATICA'", String.class), "GIMNASIA_ACROBATICA",
+				"NULL", "NULL", "NULL", "false")), tarifasPorDefecto(org));
 	}
 
 	@Test
@@ -619,6 +723,34 @@ class AltaEscuelaIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(estado, resultado.getResponse().getStatus(), resultado.getResponse().getContentAsString());
 		String cuerpo = resultado.getResponse().getContentAsString();
 		return cuerpo.isEmpty() ? json.nullNode() : json.readTree(cuerpo);
+	}
+
+	/**
+	 * Las tarifas de un deporte de la escuela (con disciplina) en el orden de la escuela, como las filas de
+	 * {@link #TARIFAS_POR_DEFECTO}. Comprueba de paso que su orden sigue a las copiadas sin huecos ni repetidos.
+	 */
+	private List<List<String>> tarifasPorDefecto(long org) {
+		List<Integer> ordenes = jdbc.queryForList(
+				"SELECT orden FROM tarifa WHERE organizacion_id = ? AND disciplina_id IS NOT NULL ORDER BY orden, id",
+				Integer.class, org);
+		int base = jdbc.queryForObject(
+				"SELECT COALESCE(MAX(orden), 0) FROM tarifa WHERE organizacion_id = ? AND disciplina_id IS NULL",
+				Integer.class, org);
+		for (int i = 0; i < ordenes.size(); i++) {
+			assertEquals(base + i + 1, ordenes.get(i), "orden de las tarifas por defecto: " + ordenes);
+		}
+		return jdbc.query("""
+				SELECT t.codigo, t.nombre, d.codigo AS disciplina, t.importe, t.importe_adulto, t.importe_menor, t.activa
+				FROM tarifa t JOIN disciplina d ON d.id = t.disciplina_id
+				WHERE t.organizacion_id = ? ORDER BY t.orden, t.id""",
+				(rs, i) -> {
+					List<String> fila = new java.util.ArrayList<>();
+					for (int c = 1; c <= 7; c++) {
+						Object v = rs.getObject(c);
+						fila.add(v == null ? "NULL" : String.valueOf(v));
+					}
+					return fila;
+				}, org);
 	}
 
 	private long contar(String sql, Object... parametros) {

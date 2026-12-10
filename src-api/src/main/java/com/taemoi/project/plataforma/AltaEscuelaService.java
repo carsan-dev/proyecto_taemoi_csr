@@ -129,12 +129,13 @@ public class AltaEscuelaService {
 
 	/**
 	 * Los deportes que se ofrecen: los activos del molde, en el orden del catálogo. Por deporte ya no se copian tarifas
-	 * ni productos (d581): {@code tarifas} y {@code productos} son 0; lo común se copia aparte.
+	 * ni productos (d581): {@code productos} es 0 y lo común se copia aparte; {@code tarifas} son las tarifas por defecto
+	 * que el alta crea para ese deporte, desactivadas y sin precio (d593, {@link TarifasPorDefecto}).
 	 */
 	public List<DisciplinaPlantillaDTO> disciplinasDeLaPlantilla() {
 		return deportes.findByActivoTrueOrderByOrdenAscIdAsc().stream()
 				.map(d -> new DisciplinaPlantillaDTO(d.getCodigo(), d.getNombre(), Boolean.TRUE.equals(d.getTieneGrados()),
-						0, 0))
+						TarifasPorDefecto.de(d.getCodigo(), d.getNombre()).size(), 0))
 				.toList();
 	}
 

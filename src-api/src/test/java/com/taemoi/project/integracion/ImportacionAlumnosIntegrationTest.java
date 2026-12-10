@@ -844,12 +844,21 @@ class ImportacionAlumnosIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("""
 				INSERT INTO tarifa (organizacion_id, disciplina_id, codigo, nombre, importe, importe_adulto, importe_menor,
 				  activa) VALUES (?, ?, 'IT_FAMILIA', 'Familia IT', 40.00, 30.00, 20.00, TRUE)""", e.org(), e.disciplina());
-		// HERMANOS ya no viene de la plantilla del alta (es de una disciplina: d581); se crea activa, sin disciplina y con
-		// un importe conocido.
-		assertEquals(0, contar("SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo = 'HERMANOS'", e.org()));
-		assertEquals(1, jdbc.update("""
-				INSERT INTO tarifa (organizacion_id, disciplina_id, codigo, nombre, importe, activa)
-				VALUES (?, NULL, 'HERMANOS', 'Hermanos', 28.00, TRUE)""", e.org()));
+		// d593: el alta con taekwondo crea HERMANOS entre sus tarifas por defecto, de taekwondo, desactivada y sin precio.
+		assertEquals(1, contar("""
+				SELECT COUNT(*) FROM tarifa WHERE organizacion_id = ? AND codigo = 'HERMANOS' AND disciplina_id = ?
+				  AND activa = FALSE AND importe IS NULL AND importe_adulto IS NULL AND importe_menor IS NULL""",
+				e.org(), e.disciplina()));
+		// Activada pero aún sin precio: error de la fila (el alta la rechazaría).
+		assertEquals(1, jdbc.update("UPDATE tarifa SET activa = TRUE WHERE organizacion_id = ? AND codigo = 'HERMANOS'",
+				e.org()));
+		JsonNode sinPrecio = enviar("ensayo", e.org(), new HojaDePrueba()
+				.fila(alumno(numero(), nombre(4), MENOR, "Mollina", "tarifa", "HERMANOS")).xlsx(), 200);
+		assertEquals(List.of("La tarifa «HERMANOS» no tiene precio en esta escuela: ponle precio antes de cargar."),
+				motivos(sinPrecio.get("errores")));
+		// La escuela le pone precio: ya se puede cargar.
+		assertEquals(1, jdbc.update("UPDATE tarifa SET importe = 28.00 WHERE organizacion_id = ? AND codigo = 'HERMANOS'",
+				e.org()));
 		int familia = numero(), hermanos = numero();
 		JsonNode ensayo = enviar("ensayo", e.org(), new HojaDePrueba()
 				.fila(alumno(numero(), nombre(1), MENOR, "Mollina", "tarifa", "IT_APAGADA"))
