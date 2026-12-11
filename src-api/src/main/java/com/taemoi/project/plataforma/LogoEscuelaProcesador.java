@@ -181,7 +181,51 @@ public class LogoEscuelaProcesador {
 		}
 		revisar(raiz);
 		limitarComplejidad(raiz);
-		return rasterizarSvg(contenido);
+		return rasterizarSvg(contenido, proporcion(raiz));
+	}
+
+	/** Unidades absolutas de {@code width}/{@code height} en píxeles CSS (96 por pulgada). */
+	private static final java.util.Map<String, Double> PIXELES_POR_UNIDAD = java.util.Map.of("", 1.0, "px", 1.0,
+			"pt", 96.0 / 72, "pc", 16.0, "in", 96.0, "cm", 96.0 / 2.54, "mm", 96.0 / 25.4);
+	private static final Pattern LONGITUD = Pattern.compile(
+			"\\s*([+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*(px|pt|pc|in|cm|mm)?\\s*",
+			Pattern.CASE_INSENSITIVE);
+	private static final Pattern SEPARADOR_VIEWBOX = Pattern.compile("[\\s,]+");
+
+	/**
+	 * Ancho entre alto del dibujo, leído del DOM ya revisado: el del {@code viewBox} (Batik lo encaja en el tamaño
+	 * pedido) o, si no lo hay, el de {@code width}/{@code height} absolutos. Sin ninguno de los dos, cuadrado.
+	 */
+	static double proporcion(Element raiz) {
+		String viewBox = raiz.getAttribute("viewBox").trim();
+		if (!viewBox.isEmpty()) {
+			String[] partes = SEPARADOR_VIEWBOX.split(viewBox);
+			if (partes.length == 4) {
+				try {
+					double ancho = Double.parseDouble(partes[2]);
+					double alto = Double.parseDouble(partes[3]);
+					if (ancho > 0 && alto > 0 && Double.isFinite(ancho) && Double.isFinite(alto)) {
+						return ancho / alto;
+					}
+				} catch (NumberFormatException e) {
+					// viewBox no válido: se mira width/height.
+				}
+			}
+		}
+		double ancho = longitudAbsoluta(raiz.getAttribute("width"));
+		double alto = longitudAbsoluta(raiz.getAttribute("height"));
+		return ancho > 0 && alto > 0 ? ancho / alto : 1.0;
+	}
+
+	/** Longitud en píxeles; 0 si falta, es relativa ({@code %}, {@code em}…) o no es válida. */
+	private static double longitudAbsoluta(String valor) {
+		Matcher longitud = LONGITUD.matcher(valor);
+		if (!longitud.matches()) {
+			return 0;
+		}
+		String unidad = longitud.group(2) == null ? "" : longitud.group(2).toLowerCase(Locale.ROOT);
+		double pixeles = Double.parseDouble(longitud.group(1)) * PIXELES_POR_UNIDAD.get(unidad);
+		return Double.isFinite(pixeles) ? pixeles : 0;
 	}
 
 	/** Parser sin DOCTYPE (y por tanto sin entidades internas ni externas), sin DTD ni esquemas externos, sin XInclude. */
@@ -329,12 +373,24 @@ public class LogoEscuelaProcesador {
 	 * revisión). Visible para los tests de esta segunda barrera.
 	 */
 	static BufferedImage rasterizarSvg(byte[] contenido) {
+		return rasterizarSvg(contenido, 1.0);
+	}
+
+	/**
+	 * Ancho y alto explícitos con la {@code proporcion} del dibujo y el lado mayor en {@link #LADO_MAXIMO_SALIDA}:
+	 * solo con el ancho, un SVG sin {@code width}/{@code height} tomaba el alto del visor por defecto de Batik (400) y
+	 * salía 600×400 con franjas.
+	 */
+	static BufferedImage rasterizarSvg(byte[] contenido, double proporcion) {
+		float ancho = proporcion >= 1 ? LADO_MAXIMO_SALIDA
+				: Math.max(1, Math.round(LADO_MAXIMO_SALIDA * proporcion));
+		float alto = proporcion >= 1 ? Math.max(1, Math.round(LADO_MAXIMO_SALIDA / proporcion))
+				: LADO_MAXIMO_SALIDA;
 		PNGTranscoder transcoder = new TranscoderSinRecursosExternos();
 		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_ALLOW_EXTERNAL_RESOURCES, Boolean.FALSE);
 		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_EXECUTE_ONLOAD, Boolean.FALSE);
-		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_WIDTH, (float) LADO_MAXIMO_SALIDA);
-		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_MAX_WIDTH, (float) LADO_MAXIMO_SALIDA);
-		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_MAX_HEIGHT, (float) LADO_MAXIMO_SALIDA);
+		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_WIDTH, ancho);
+		transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_HEIGHT, alto);
 		ByteArrayOutputStream png = new ByteArrayOutputStream();
 		try {
 			transcoder.transcode(new TranscoderInput(new ByteArrayInputStream(contenido)), new TranscoderOutput(png));

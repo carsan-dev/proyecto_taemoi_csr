@@ -84,6 +84,44 @@ class LogoEscuelaProcesadorTest {
 		assertEquals(0, peticiones.get());
 	}
 
+	// ------------------------------------------------------------------ proporción del SVG
+
+	@Test
+	void svgSoloConViewBoxRespetaSuProporcionYLlenaElPng() throws Exception {
+		assertSvgRellena("viewBox=\"0 0 730 730\"", 730, 730, 600, 600);
+		assertSvgRellena("viewBox=\"0 0 200 100\"", 200, 100, 600, 300);
+		assertSvgRellena("viewBox=\"0,0,100,200\"", 100, 200, 300, 600);
+	}
+
+	@Test
+	void svgSoloConWidthYHeightRespetaSuProporcion() throws Exception {
+		assertSvgRellena("width=\"200\" height=\"100\"", 200, 100, 600, 300);
+		assertSvgRellena("width=\"100px\" height=\"200px\"", 100, 200, 300, 600);
+	}
+
+	@Test
+	void svgPequenoSeAmpliaHastaElLadoMaximo() throws Exception {
+		// Vectorial: el lado mayor sale a 600 aunque declare 32×32 o 40×20 (como antes del arreglo).
+		assertSvgRellena("width=\"32\" height=\"32\" viewBox=\"0 0 32 32\"", 32, 32, 600, 600);
+		assertSvgRellena("width=\"40\" height=\"20\"", 40, 20, 600, 300);
+	}
+
+	/** Un rectángulo que ocupa todo el dibujo: las esquinas del PNG deben ser opacas (sin franjas transparentes). */
+	private void assertSvgRellena(String atributos, int anchoDibujo, int altoDibujo, int ancho, int alto)
+			throws Exception {
+		String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" " + atributos + "><rect width=\"" + anchoDibujo
+				+ "\" height=\"" + altoDibujo + "\" fill=\"#00f\"/></svg>";
+		LogoEscuelaProcesador.LogoProcesado logo = procesador.procesar(svg.getBytes(StandardCharsets.UTF_8));
+		assertEquals(ancho, logo.ancho(), atributos);
+		assertEquals(alto, logo.alto(), atributos);
+		assertEsPng(logo.png(), ancho, alto);
+		BufferedImage imagen = ImageIO.read(new ByteArrayInputStream(logo.png()));
+		for (int[] punto : new int[][] { { 2, 2 }, { ancho - 3, 2 }, { 2, alto - 3 }, { ancho - 3, alto - 3 } }) {
+			int alfa = imagen.getRGB(punto[0], punto[1]) >>> 24;
+			assertTrue(alfa > 200, atributos + ": esquina transparente en " + punto[0] + "," + punto[1]);
+		}
+	}
+
 	// ------------------------------------------------------------------ SVG maliciosos
 
 	@Test
