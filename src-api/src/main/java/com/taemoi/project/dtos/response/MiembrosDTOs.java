@@ -24,8 +24,11 @@ public final class MiembrosDTOs {
 		RESTABLECIBLE, GOOGLE, OTRA_ESCUELA, INVITACION_PENDIENTE
 	}
 
-	/** Una membresía de la cuenta en la escuela (activa o no) y su cargo (texto libre, o {@code null}). */
-	public record Rol(RolMembresia rol, boolean activa, String cargo) {
+	/**
+	 * Una membresía de la cuenta en la escuela (activa o no) y su cargo (texto libre, o {@code null}).
+	 * {@code accesoPlataforma}: PROPIETARIO de «Darme acceso» (V32_21), que no cuenta como propietario de la escuela.
+	 */
+	public record Rol(RolMembresia rol, boolean activa, String cargo, boolean accesoPlataforma) {
 	}
 
 	/** Una sede de su membresía RESPONSABLE_SEDE. */

@@ -23,10 +23,13 @@ import com.taemoi.project.services.AuditoriaService;
 
 /**
  * Fase 4, pieza «Darme acceso»: el superadmin de plataforma se da una membresía PROPIETARIO activa en una escuela para
- * poder entrar en ella ({@code POST /api/auth/organizacion}). Es una membresía normal, la misma que crea el alta de la
- * escuela ({@link AltaEscuelaService}) o la gestión de miembros: sale en Miembros y otro propietario se la puede quitar
- * (D8-8, {@code GestionMiembrosService#quitarRol}), sin ninguna excepción. PROPIETARIO no lleva más filas
- * ({@code membresia_sede} es solo de RESPONSABLE_SEDE; las asignaciones, de PROFESOR).
+ * poder entrar en ella ({@code POST /api/auth/organizacion}). Es la misma membresía que crea el alta de la escuela
+ * ({@link AltaEscuelaService}) o la gestión de miembros, con una marca ({@link Membresia#isAccesoPlataforma()}, V32_21):
+ * sale en Miembros, es propietario a todos los efectos de permisos y otro propietario se la puede quitar (D8-8,
+ * {@code GestionMiembrosService#quitarRol}), pero no cuenta como propietario en la regla de no dejar la escuela sin
+ * propietario y se puede quitar siempre. La marca se pone al crearla y al reactivarla; una membresía PROPIETARIO ya
+ * activa (real o de plataforma) no cambia. PROPIETARIO no lleva más filas ({@code membresia_sede} es solo de
+ * RESPONSABLE_SEDE; las asignaciones, de PROFESOR).
  *
  * <p>Se escribe en la escuela DESTINO con {@link TransaccionEnEscuela#escribir} (no en la escuela activa de la sesión),
  * y en la misma transacción se registra en el registro de acciones de esa escuela, con el superadmin como actor (todo
@@ -60,8 +63,9 @@ public class AccesoEscuelaService {
 	}
 
 	/**
-	 * Da a la cuenta de la sesión una membresía PROPIETARIO activa en la escuela: la crea si no la tiene, la reactiva si
-	 * la tiene inactiva y, si ya está activa, no cambia nada. Sus otras membresías no se tocan. Idempotente.
+	 * Da a la cuenta de la sesión una membresía PROPIETARIO activa en la escuela: la crea si no la tiene y la reactiva si
+	 * la tiene inactiva, las dos con la marca de acceso de plataforma; si ya está activa (real o de plataforma), no
+	 * cambia nada. Sus otras membresías no se tocan. Idempotente.
 	 *
 	 * @throws NoSuchElementException (404) la escuela no existe
 	 * @throws IllegalStateException  (409) la escuela está desactivada: con ella no se podría entrar
@@ -115,11 +119,14 @@ public class AccesoEscuelaService {
 		AuditoriaAccion accion;
 		String resumen;
 		if (membresia == null) {
-			membresias.saveAndFlush(new Membresia(cuenta.getId(), organizacionId, RolMembresia.PROPIETARIO));
+			Membresia nueva = new Membresia(cuenta.getId(), organizacionId, RolMembresia.PROPIETARIO);
+			nueva.setAccesoPlataforma(true);
+			membresias.saveAndFlush(nueva);
 			accion = AuditoriaAccion.CREATE;
 			resumen = "PLATAFORMA ACCESO_DADO usuario=#" + cuenta.getId();
 		} else if (!membresia.isActiva()) {
 			membresia.setActiva(true);
+			membresia.setAccesoPlataforma(true);
 			membresias.saveAndFlush(membresia);
 			accion = AuditoriaAccion.UPDATE;
 			resumen = "PLATAFORMA ACCESO_REACTIVADO usuario=#" + cuenta.getId();

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -324,6 +325,191 @@ class DarmeAccesoPlataformaIntegrationTest extends MySqlIntegrationTest {
 				.getResponse().getStatus());
 	}
 
+	// ------------------------------------------------------------------ marca de acceso de plataforma (V32_21)
+
+	@Test
+	void marca_alCrear_alReactivar_yNuncaSobreUnaPropietarioReal() throws Exception {
+		String marca = marca();
+		long nueva = escuela("marca-nueva-" + marca);
+		long inactiva = escuela("marca-inactiva-" + marca);
+		long real = escuela("marca-real-" + marca);
+		Usuario superadmin = superadmin("marca-" + marca);
+		membresia(superadmin, inactiva, "PROPIETARIO", false);
+		membresia(superadmin, real, "PROPIETARIO", true);
+		Cookie sesion = sesion(superadmin);
+
+		leer(post(acceso(nueva)), sesion, 200);
+		leer(post(acceso(inactiva)), sesion, 200);
+		leer(post(acceso(real)), sesion, 200);
+
+		assertTrue(accesoPlataforma(superadmin, nueva), "la crea «Darme acceso»: marcada");
+		assertTrue(accesoPlataforma(superadmin, inactiva), "la reactiva «Darme acceso»: marcada");
+		assertFalse(accesoPlataforma(superadmin, real), "ya era propietario real: no cambia");
+
+		// Repetir no cambia nada: la creada sigue marcada y la real sigue sin marca.
+		leer(post(acceso(nueva)), sesion, 200);
+		leer(post(acceso(real)), sesion, 200);
+		assertTrue(accesoPlataforma(superadmin, nueva));
+		assertFalse(accesoPlataforma(superadmin, real));
+
+		// La lectura de Miembros lo dice en el rol.
+		Usuario dueno = cuenta("dueno-marca-" + marca, "Duena", "Ficticia");
+		membresia(dueno, nueva, "PROPIETARIO", true);
+		JsonNode roles = miembro(leer(get("/api/miembros"), sesion(dueno), 200), superadmin.getId()).get("roles");
+		assertTrue(roles.get(0).get("accesoPlataforma").asBoolean(), roles.toString());
+		JsonNode rolesDueno = miembro(leer(get("/api/miembros"), sesion(dueno), 200), dueno.getId()).get("roles");
+		assertFalse(rolesDueno.get(0).get("accesoPlataforma").asBoolean(), rolesDueno.toString());
+	}
+
+	@Test
+	void marca_enLaOrganizacion1_elSuperadminPropietarioRealNoSeMarca() throws Exception {
+		String marca = marca();
+		Usuario superadmin = superadmin("org1-" + marca);
+		membresia(superadmin, ORG1, "PROPIETARIO", true);
+		try {
+			leer(post(acceso(ORG1)), sesion(superadmin), 200);
+			assertFalse(accesoPlataforma(superadmin, ORG1));
+			assertEquals(1, contar("SELECT COUNT(*) FROM membresia WHERE usuario_id = ?", superadmin.getId()));
+		} finally {
+			// Solo la fila que este caso añadió a la organización 1.
+			jdbc.update("DELETE FROM membresia WHERE usuario_id = ? AND organizacion_id = ?", superadmin.getId(), ORG1);
+		}
+	}
+
+	@Test
+	void propietarioReal_noSePuedeQuitarSiSoloQuedaElSuperadminConMarca_409() throws Exception {
+		String marca = marca();
+		long escuela = escuela("solo-plat-" + marca);
+		Usuario dueno = cuenta("dueno-sp-" + marca, "Duena", "Ficticia");
+		membresia(dueno, escuela, "PROPIETARIO", true);
+		Usuario superadmin = superadmin("solo-plat-" + marca);
+		leer(post(acceso(escuela)), sesion(superadmin), 200);
+
+		assertSinPropietario(delete(rolPropietario(dueno)), sesion(dueno));
+
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, dueno.getId(), escuela), "el 409 no cambia nada");
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, superadmin.getId(), escuela));
+	}
+
+	@Test
+	void superadminConMarca_noPuedeQuitarAlUltimoPropietarioReal_409() throws Exception {
+		String marca = marca();
+		long escuela = escuela("quita-real-" + marca);
+		Usuario dueno = cuenta("dueno-qr-" + marca, "Duena", "Ficticia");
+		membresia(dueno, escuela, "PROPIETARIO", true);
+		Usuario superadmin = superadmin("quita-real-" + marca);
+		Cookie sesion = sesion(superadmin);
+		leer(post(acceso(escuela)), sesion, 200);
+
+		assertSinPropietario(delete(rolPropietario(dueno)), sesionEn(sesion, escuela));
+
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, dueno.getId(), escuela), "el 409 no cambia nada");
+	}
+
+	@Test
+	void superadminConMarca_seQuitaASiMismo_sinNingunPropietarioReal_200() throws Exception {
+		String marca = marca();
+		long escuela = escuela("sin-real-" + marca);
+		Usuario superadmin = superadmin("sin-real-" + marca);
+		Cookie sesion = sesion(superadmin);
+		leer(post(acceso(escuela)), sesion, 200);
+		assertEquals(0, contar("""
+				SELECT COUNT(*) FROM membresia WHERE organizacion_id = ? AND rol = 'PROPIETARIO' AND activa = TRUE
+				  AND acceso_plataforma = FALSE""", escuela), "ningún propietario real");
+
+		leer(delete(rolPropietario(superadmin)), sesionEn(sesion, escuela), 200);
+
+		assertEquals(0, contar(PROPIETARIO_ACTIVO, superadmin.getId(), escuela));
+	}
+
+	@Test
+	void otroPropietario_leQuitaLaMarcada_sinNingunPropietarioReal_200() throws Exception {
+		String marca = marca();
+		long escuela = escuela("dos-plat-" + marca);
+		Usuario uno = superadmin("dos-plat-a" + marca);
+		Usuario otro = superadmin("dos-plat-b" + marca);
+		Cookie sesionUno = sesion(uno);
+		leer(post(acceso(escuela)), sesionUno, 200);
+		leer(post(acceso(escuela)), sesion(otro), 200);
+
+		leer(delete(rolPropietario(otro)), sesionEn(sesionUno, escuela), 200);
+
+		assertEquals(0, contar(PROPIETARIO_ACTIVO, otro.getId(), escuela));
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, uno.getId(), escuela));
+	}
+
+	@Test
+	void dosPropietariosRealesYElSuperadmin_quitarAUnReal_200_yAlSegundo409() throws Exception {
+		String marca = marca();
+		long escuela = escuela("dos-reales-" + marca);
+		Usuario a = cuenta("real-a-" + marca, "Real", "A");
+		Usuario b = cuenta("real-b-" + marca, "Real", "B");
+		membresia(a, escuela, "PROPIETARIO", true);
+		membresia(b, escuela, "PROPIETARIO", true);
+		Usuario superadmin = superadmin("dos-reales-" + marca);
+		Cookie sesion = sesion(superadmin);
+		leer(post(acceso(escuela)), sesion, 200);
+		Cookie enLaEscuela = sesionEn(sesion, escuela);
+
+		leer(delete(rolPropietario(a)), enLaEscuela, 200);
+		assertEquals(0, contar(PROPIETARIO_ACTIVO, a.getId(), escuela));
+
+		// Queda un real y el superadmin: el real ya no se quita (ni él mismo ni el superadmin).
+		assertSinPropietario(delete(rolPropietario(b)), enLaEscuela);
+		assertSinPropietario(delete(rolPropietario(b)), sesion(b));
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, b.getId(), escuela));
+	}
+
+	/** Como en Moi's Kim Do: el superadmin es propietario real (sin marca) y su propiedad sigue protegida. */
+	@Test
+	void superadminPropietarioReal_sinMarca_sigueProtegido_409() throws Exception {
+		String marca = marca();
+		long escuela = escuela("como-org1-" + marca);
+		Usuario duenoSuperadmin = superadmin("como-org1-a" + marca);
+		membresia(duenoSuperadmin, escuela, "PROPIETARIO", true);
+		Usuario visitante = superadmin("como-org1-b" + marca);
+		leer(post(acceso(escuela)), sesion(visitante), 200);
+		Cookie sesionDueno = sesion(duenoSuperadmin);
+		leer(post(acceso(escuela)), sesionDueno, 200);
+		assertFalse(accesoPlataforma(duenoSuperadmin, escuela), "su «Darme acceso» no le cambia nada");
+		assertTrue(accesoPlataforma(visitante, escuela));
+
+		assertSinPropietario(delete(rolPropietario(duenoSuperadmin)), sesionDueno);
+		assertSinPropietario(delete(rolPropietario(duenoSuperadmin)), sesionEn(sesion(visitante), escuela));
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, duenoSuperadmin.getId(), escuela));
+
+		// El visitante con marca sí se va.
+		leer(delete(rolPropietario(visitante)), sesionDueno, 200);
+		assertEquals(0, contar(PROPIETARIO_ACTIVO, visitante.getId(), escuela));
+	}
+
+	/**
+	 * Fija el comportamiento ACTUAL, no una regla decidida: un propietario real que, desde Miembros, vuelve a dar
+	 * PROPIETARIO al superadmin (su membresía marcada e inactiva) la reactiva y la marca SE CONSERVA, así que sigue sin
+	 * contar como propietario. DECISIÓN PENDIENTE del propietario: si dar el rol desde Miembros debería convertirla en
+	 * real (quitar la marca). Si se decide que sí, este test cambia.
+	 */
+	@Test
+	void darRolPropietario_desdeMiembros_sobreLaMarcadaInactiva_reactivaYConservaLaMarca() throws Exception {
+		String marca = marca();
+		long escuela = escuela("dar-rol-" + marca);
+		Usuario dueno = cuenta("dueno-dr-" + marca, "Duena", "Ficticia");
+		membresia(dueno, escuela, "PROPIETARIO", true);
+		Usuario superadmin = superadmin("dar-rol-" + marca);
+		leer(post(acceso(escuela)), sesion(superadmin), 200);
+		Cookie sesionDueno = sesion(dueno);
+		leer(delete(rolPropietario(superadmin)), sesionDueno, 200);
+		assertEquals(0, contar(PROPIETARIO_ACTIVO, superadmin.getId(), escuela));
+		assertTrue(accesoPlataforma(superadmin, escuela), "quitada, sigue marcada");
+
+		leer(put(rolPropietario(superadmin)), sesionDueno, 200);
+
+		assertEquals(1, contar(PROPIETARIO_ACTIVO, superadmin.getId(), escuela), "reactivada");
+		assertTrue(accesoPlataforma(superadmin, escuela), "conserva la marca (decisión pendiente)");
+		// Por eso el dueño sigue siendo el único propietario real.
+		assertSinPropietario(delete(rolPropietario(dueno)), sesionDueno);
+	}
+
 	// ------------------------------------------------------------------ listado
 
 	@Test
@@ -359,8 +545,37 @@ class DarmeAccesoPlataformaIntegrationTest extends MySqlIntegrationTest {
 
 	// ------------------------------------------------------------------ ayudas
 
+	private static final String PROPIETARIO_ACTIVO = """
+			SELECT COUNT(*) FROM membresia WHERE usuario_id = ? AND organizacion_id = ? AND rol = 'PROPIETARIO'
+			  AND activa = TRUE""";
+
 	private static String acceso(long escuela) {
 		return ESCUELAS + "/" + escuela + "/acceso";
+	}
+
+	private static String rolPropietario(Usuario usuario) {
+		return "/api/miembros/" + usuario.getId() + "/roles/PROPIETARIO";
+	}
+
+	private boolean accesoPlataforma(Usuario usuario, long escuela) {
+		return Boolean.TRUE.equals(jdbc.queryForObject("""
+				SELECT acceso_plataforma FROM membresia WHERE usuario_id = ? AND organizacion_id = ? AND rol = 'PROPIETARIO'""",
+				Boolean.class, usuario.getId(), escuela));
+	}
+
+	/** La sesión pasada a la escuela ({@code POST /api/auth/organizacion}). */
+	private Cookie sesionEn(Cookie sesion, long escuela) throws Exception {
+		MvcResult cambio = mvc.perform(post("/api/auth/organizacion").cookie(sesion)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"organizacionId\":" + escuela + "}")).andReturn();
+		assertEquals(200, cambio.getResponse().getStatus(), cambio.getResponse().getContentAsString());
+		return new Cookie("jwt", json.readTree(cambio.getResponse().getContentAsString()).get("token").asText());
+	}
+
+	private void assertSinPropietario(MockHttpServletRequestBuilder peticion, Cookie cookie) throws Exception {
+		MvcResult r = mvc.perform(peticion.cookie(cookie)).andReturn();
+		assertEquals(409, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+		assertEquals("La escuela se quedaría sin propietario.",
+				json.readTree(r.getResponse().getContentAsString()).get("mensaje").asText());
 	}
 
 	private static String marca() {

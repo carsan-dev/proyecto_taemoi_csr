@@ -44,6 +44,14 @@ public class Membresia {
 	@Column(nullable = false)
 	private Boolean activa = Boolean.TRUE;
 
+	/**
+	 * V32_21: membresía PROPIETARIO de «Darme acceso» (el superadmin de plataforma en una escuela que no es suya). Es
+	 * propietario a todos los efectos de permisos, pero no cuenta en la regla de no dejar la escuela sin propietario
+	 * ({@code GestionMiembrosService}) y se puede quitar siempre. FALSE en toda membresía real.
+	 */
+	@Column(name = "acceso_plataforma", nullable = false)
+	private Boolean accesoPlataforma = Boolean.FALSE;
+
 	@Column(name = "creada_en", nullable = false, insertable = false, updatable = false)
 	private LocalDateTime creadaEn;
 
@@ -86,6 +94,14 @@ public class Membresia {
 
 	public void setActiva(boolean activa) {
 		this.activa = activa;
+	}
+
+	public boolean isAccesoPlataforma() {
+		return Boolean.TRUE.equals(accesoPlataforma);
+	}
+
+	public void setAccesoPlataforma(boolean accesoPlataforma) {
+		this.accesoPlataforma = accesoPlataforma;
 	}
 
 	public LocalDateTime getCreadaEn() {
