@@ -29,7 +29,9 @@ Bootstrap Icons, SweetAlert2), API Spring Boot con MySQL 8. Se usa en escritorio
   convocatorias y material de examen. Supuesto: casi siempre desde el móvil y de forma ocasional.
 - **Superadmin de plataforma.** Edita la marca de cada escuela: logo y, con la E8b, colores
   (decisiones 135, 136 y 212). Desde la fase 4 también da de alta escuelas: escuela, primera sede, invitación al
-  propietario y catálogo de las disciplinas elegidas (decisiones 390 y 444). No gestiona alumnos ni miembros.
+  propietario y catálogo de las disciplinas elegidas (decisiones 390 y 444). No gestiona alumnos ni miembros desde
+  Plataforma; puede darse acceso como propietario a una escuela («Darme acceso»): la escuela lo ve en Miembros y en
+  su registro de acciones, y puede quitárselo.
 - **Visitantes de la web pública.** Posibles alumnos o sus familias que buscan escuela y se preinscriben.
 
 ## Product Purpose

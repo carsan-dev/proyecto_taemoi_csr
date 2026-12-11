@@ -8,6 +8,13 @@ import { ErrorPlataforma, EscuelaPlataforma, FiltrosErroresPlataforma } from '..
 import { PaginatedResponse } from '../../interfaces/paginated-response';
 import { AuthenticationService } from '../authentication/authentication.service';
 
+/** Respuesta de `POST /api/plataforma/escuelas/{organizacionId}/acceso` («Darme acceso»). */
+export interface AccesoEscuela {
+  organizacionId: number;
+  nombre: string;
+  rol: 'PROPIETARIO';
+}
+
 /** Consultas de plataforma (todas las escuelas). Solo lo usan pantallas de carga diferida. */
 @Injectable({ providedIn: 'root' })
 export class PlataformaService {
@@ -23,6 +30,17 @@ export class PlataformaService {
   /** Todas las escuelas (id y nombre), ordenadas por nombre. */
   escuelas(): Observable<EscuelaPlataforma[]> {
     return this.http.get<EscuelaPlataforma[]>(`${environment.apiUrl}/plataforma/escuelas`, {
+      withCredentials: true,
+      context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
+    });
+  }
+
+  /**
+   * «Darme acceso»: la cuenta de plataforma pasa a ser propietaria de la escuela. Idempotente; 403 sin ser superadmin y
+   * 404 si la escuela no existe. El error lo avisa la pantalla.
+   */
+  darmeAcceso(organizacionId: number): Observable<AccesoEscuela> {
+    return this.http.post<AccesoEscuela>(`${environment.apiUrl}/plataforma/escuelas/${organizacionId}/acceso`, null, {
       withCredentials: true,
       context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
     });
