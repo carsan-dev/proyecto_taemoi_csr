@@ -7,12 +7,20 @@ import { environment } from '../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../core/http-context';
 import { errorInterceptor } from '../../core/interceptors/error.interceptor';
 import { AvisosService } from '../avisos/avisos.service';
-import { TIPOS_TURNO, TurnoPanelComponent } from './turno-panel.component';
+import { TurnoPanelComponent } from './turno-panel.component';
 import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
 
 const API = environment.apiUrl;
 const GRUPOS = [{ id: 1, nombre: 'Infantiles A', deporte: 'TAEKWONDO', numAlumnos: 99, turnos: [] },
-  { id: 2, nombre: 'Infantiles B', numAlumnos: 80, turnos: [] }];
+  { id: 2, nombre: 'Infantiles B', numAlumnos: 80, turnos: [] },
+  { id: 3, nombre: 'Gimnasia acrobática M-J 16:00', deporte: 'GIMNASIA', numAlumnos: 4, turnos: [] }];
+/** Tipos de la escuela (P-6): sus disciplinas y «X Competición» en las que la permiten. */
+const TIPOS = [
+  { nombre: 'Taekwondo', disciplina: 'TAEKWONDO', competicion: false },
+  { nombre: 'Taekwondo Competición', disciplina: 'TAEKWONDO', competicion: true },
+  { nombre: 'Kickboxing', disciplina: 'KICKBOXING', competicion: false },
+  { nombre: 'Gimnasia acrobática', disciplina: 'GIMNASIA', competicion: false },
+];
 const TURNO = { id: 7, diaSemana: 'Lunes', horaInicio: '17:00:00', horaFin: '18:30:00', grupoId: 1,
   grupoNombre: 'Infantiles A', alumnos: [{ id: 31 }, { id: 32 }] };
 
@@ -42,15 +50,22 @@ describe('TurnoPanelComponent (3m-3)', () => {
     expect(grupos.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
     grupos.flush(GRUPOS);
     if (editar) http.expectOne(`${API}/turnos/7`).flush(TURNO);
+    else tipos();
     fixture.detectChanges();
     return fixture.componentInstance;
+  }
+  function tipos(): void {
+    const req = http.expectOne(`${API}/grupos/tipos`);
+    expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    req.flush(TIPOS);
   }
   function horario(panel: TurnoPanelComponent): void {
     panel.form.patchValue({ diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:30' });
   }
 
   it('muestra metadatos obligatorios y ayuda enlazada al crear', () => {
-    iniciar(false, 1);
+    // Grupo sin disciplina: no hay tipo que preseleccionar y el error del tipo vacío se ve al tocarlo.
+    iniciar(false, 2);
     const host = fixture.nativeElement as HTMLElement;
     for (const selector of ['#turno-dia-etiqueta', 'label[for="turno-inicio"]', 'label[for="turno-fin"]', 'label[for="turno-tipo"]']) {
       expect(host.querySelector(selector)!.textContent).toContain('obligatorio');
@@ -74,21 +89,22 @@ describe('TurnoPanelComponent (3m-3)', () => {
     expect(host.querySelector('#turno-tipo')).toBeNull();
   });
 
-  it('conserva los ocho valores exactos y exige tipo solo al crear con grupo', () => {
+  it('ofrece los tipos de la escuela, en su orden, y exige tipo solo al crear con grupo', () => {
     const panel = iniciar();
-    expect(TIPOS_TURNO).toEqual(['Taekwondo Infantil', 'Taekwondo Joven', 'Taekwondo Adulto', 'Kickboxing',
-      'Pilates', 'Acondicionamiento físico', 'Defensa Personal Femenina', 'Competición']);
     horario(panel);
     expect(panel.form.valid).toBeTrue();
-    panel.form.controls.grupoId.setValue('1');
+    panel.form.controls.grupoId.setValue('2');
     panel.form.controls.tipoGrupo.markAsTouched();
     fixture.detectChanges();
+    expect(panel.form.controls.tipoGrupo.value).toBe('', 'un grupo sin disciplina no inventa tipo');
     expect(panel.form.invalid).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('El tipo de grupo es obligatorio');
-    expect(fixture.nativeElement.querySelectorAll('#turno-tipo option').length).toBe(9);
-    panel.form.controls.tipoGrupo.setValue('TAEKWONDO');
-    expect(panel.form.invalid).toBeTrue();
+    const opciones: HTMLOptionElement[] = Array.from(fixture.nativeElement.querySelectorAll('#turno-tipo option'));
+    expect(opciones.map((o) => o.textContent!.trim())).toEqual(['Selecciona un tipo…', 'Taekwondo', 'Taekwondo Competición',
+      'Kickboxing', 'Gimnasia acrobática']);
     panel.form.controls.tipoGrupo.setValue('Taekwondo Infantil');
+    expect(panel.form.invalid).toBeTrue();
+    panel.form.controls.tipoGrupo.setValue('Taekwondo Competición');
     expect(panel.form.valid).toBeTrue();
     panel.form.controls.grupoId.setValue('');
     fixture.detectChanges();
@@ -124,21 +140,42 @@ describe('TurnoPanelComponent (3m-3)', () => {
     expect(fixture.componentInstance.form.controls.diaSemana.value).toBe('Miércoles');
   });
 
-  for (const tipo of [undefined, 'TAEKWONDO', 'Taekwondo Infantil']) {
-    it(`preselecciona grupo sin inventar tipo (${tipo})`, () => {
-      fixture.componentRef.setInput('grupoInicialId', 1);
-      fixture.detectChanges();
-      http.expectOne(`${API}/grupos/resumen`).flush([{ ...GRUPOS[0], tipo }]);
-      expect(fixture.componentInstance.form.controls.grupoId.value).toBe('1');
-      expect(fixture.componentInstance.form.controls.tipoGrupo.value).toBe(tipo === 'Taekwondo Infantil' ? tipo : '');
-    });
-  }
+  it('con el grupo de entrada preselecciona el tipo de su disciplina', () => {
+    const panel = iniciar(false, 3);
+    expect(panel.form.controls.grupoId.value).toBe('3');
+    expect(panel.form.controls.tipoGrupo.value).toBe('Gimnasia acrobática');
+    expect((fixture.nativeElement.querySelector('#turno-tipo') as HTMLSelectElement).value).toBe('Gimnasia acrobática');
+  });
+
+  it('al elegir grupo preselecciona su disciplina (no la de competición), se puede cambiar y sin grupo se vacía', () => {
+    const panel = iniciar();
+    horario(panel);
+    const grupo = fixture.nativeElement.querySelector('#turno-grupo') as HTMLSelectElement;
+    grupo.value = '1';
+    grupo.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(panel.form.controls.tipoGrupo.value).toBe('Taekwondo');
+    expect(panel.form.valid).toBeTrue();
+    const tipo = fixture.nativeElement.querySelector('#turno-tipo') as HTMLSelectElement;
+    tipo.value = 'Taekwondo Competición';
+    tipo.dispatchEvent(new Event('change'));
+    expect(panel.form.controls.tipoGrupo.value).toBe('Taekwondo Competición');
+    panel.form.controls.grupoId.setValue('3');
+    expect(panel.form.controls.tipoGrupo.value).toBe('Gimnasia acrobática');
+    panel.form.controls.grupoId.setValue('');
+    expect(panel.form.controls.tipoGrupo.value).toBe('');
+  });
+
+  it('no pide los tipos al editar', () => {
+    iniciar(true);
+    http.expectNone(`${API}/grupos/tipos`);
+  });
 
   for (const conGrupo of [false, true]) {
     it(`crea con el cuerpo y endpoint de hoy (grupo ${conGrupo}) y bloquea envíos/cierre duplicados`, () => {
       const panel = iniciar();
       horario(panel);
-      if (conGrupo) panel.form.patchValue({ grupoId: '1', tipoGrupo: 'Pilates' });
+      if (conGrupo) panel.form.patchValue({ grupoId: '1', tipoGrupo: 'Kickboxing' });
       const guardado = spyOn(panel.guardado, 'emit');
       const cerrado = spyOn(panel.cerrado, 'emit');
       panel.guardar();
@@ -153,7 +190,7 @@ describe('TurnoPanelComponent (3m-3)', () => {
       expect(req.request.withCredentials).toBeTrue();
       expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
       expect(req.request.body).toEqual({ diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:30',
-        asignarGrupo: conGrupo, grupoId: conGrupo ? '1' : '', tipoGrupo: conGrupo ? 'Pilates' : '' });
+        asignarGrupo: conGrupo, grupoId: conGrupo ? '1' : '', tipoGrupo: conGrupo ? 'Kickboxing' : '' });
       req.flush({ id: 9 });
       expect(guardado).toHaveBeenCalled();
       expect(avisos.exito).toHaveBeenCalledWith('Turno creado');
@@ -167,11 +204,13 @@ describe('TurnoPanelComponent (3m-3)', () => {
     panel.guardar();
     http.expectNone(`${API}/turnos/crear`);
     http.expectOne(`${API}/grupos/resumen`).flush({}, { status: 500, statusText: 'Error' });
+    expect(http.expectOne(`${API}/grupos/tipos`).cancelled).toBeTrue();
     panel.guardar();
     expect(panel.errorCarga).toBeTruthy();
     http.expectNone(`${API}/turnos/crear`);
     panel.cargar();
     http.expectOne(`${API}/grupos/resumen`).flush(GRUPOS);
+    tipos();
     expect(panel.cargando).toBeFalse();
     expect(panel.errorCarga).toBe('');
     expect(Swal.fire).not.toHaveBeenCalled();

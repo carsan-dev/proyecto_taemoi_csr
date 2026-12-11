@@ -1,4 +1,8 @@
 {
+  "Acondicionamiento físico" : {
+    "active" : 0,
+    "total" : 0
+  },
   "Defensa Personal Femenina" : {
     "active" : 0,
     "total" : 0
@@ -6,6 +10,10 @@
   "Kickboxing" : {
     "active" : 7,
     "total" : 7
+  },
+  "Kickboxing Competición" : {
+    "active" : 2,
+    "total" : 2
   },
   "Pilates" : {
     "active" : 0,

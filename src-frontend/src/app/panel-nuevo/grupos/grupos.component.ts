@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { CatalogoService } from '../../features/catalogo/catalogo.service';
+import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
 import { GrupoResumen, TurnoDeGrupoResumen } from '../../interfaces/grupo-resumen';
 import { TurnoResumen } from '../../interfaces/turno-resumen';
 import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
@@ -25,9 +26,6 @@ import { TurnoPanelComponent } from './turno-panel.component';
 import { SeccionDisciplina, rangoEdad, resumenHorario, seccionesPorDisciplina, textoTurno } from './grupos-vista';
 
 type Estado = 'cargando' | 'listo' | 'error';
-
-/** Los tipos de grupo de hoy (los de «Alumnos por tipo de grupo» de la pantalla de hoy). */
-export const TIPOS_GRUPO: readonly string[] = ['Taekwondo', 'Taekwondo Competición', 'Kickboxing'];
 
 /**
  * Grupos del panel nuevo (8b-3c): estructura de C (alumnos por tipo de grupo, filtro por disciplina con su número y los
@@ -66,8 +64,12 @@ export class GruposComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly permisos = inject(PermisosSesionService);
 
-  readonly tipos = TIPOS_GRUPO;
+  /** Tipos de grupo de la escuela (decisión P-6), en el orden de `GET /api/grupos/tipos`. */
+  tipos: string[] = [];
+  /** La escuela tiene más de una sede activa: la tarjeta enseña la sede del grupo. */
+  variasSedes = false;
   readonly numero = numero;
   readonly rangoEdad = rangoEdad;
   readonly resumenHorario = resumenHorario;
@@ -109,6 +111,7 @@ export class GruposComponent implements OnInit, OnDestroy {
   private cargaGrupos?: Subscription;
   private cargaTurnos?: Subscription;
   private cargaConteo?: Subscription;
+  private cargaTipos?: Subscription;
 
   get subtitulo(): string {
     const partes: string[] = [];
@@ -168,6 +171,16 @@ export class GruposComponent implements OnInit, OnDestroy {
     this.cargarGrupos(false, typeof resaltarId === 'number' ? resaltarId : undefined);
     this.cargarTurnos();
     this.cargarConteo();
+    // Lo mismo que mira el filtro de sede (`variasSedes` de los permisos, ya pedidos al entrar); si falla, como con una.
+    this.cargas.add(this.permisos.obtener().subscribe({
+      next: (permisos) => {
+        this.variasSedes = !!permisos?.variasSedes;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.variasSedes = false;
+      },
+    }));
   }
 
   ngOnDestroy(): void {
@@ -176,6 +189,7 @@ export class GruposComponent implements OnInit, OnDestroy {
     this.cargaGrupos?.unsubscribe();
     this.cargaTurnos?.unsubscribe();
     this.cargaConteo?.unsubscribe();
+    this.cargaTipos?.unsubscribe();
   }
 
   // ------------------------------------------------------------------ lecturas
@@ -230,14 +244,31 @@ export class GruposComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** `GET /api/grupos/conteo-alumnos`: los activos de cada tipo. */
+  /**
+   * `GET /api/grupos/tipos` (los botones, en cuanto llegan) y `GET /api/grupos/conteo-alumnos` (los activos de cada
+   * tipo). Si falla cualquiera de los dos, el bloque de error de la fila, que vuelve a pedir ambos.
+   */
   cargarConteo(): void {
     this.cargaConteo?.unsubscribe();
+    this.cargaTipos?.unsubscribe();
     this.estadoConteo = 'cargando';
+    let conteoListo = false;
+    let tiposListos = false;
+    this.cargaTipos = this.lecturas.tiposGrupo().subscribe({
+      next: (tipos) => {
+        this.tipos = (tipos ?? []).map((t) => t.nombre);
+        tiposListos = true;
+        if (conteoListo && this.estadoConteo === 'cargando') this.estadoConteo = 'listo';
+      },
+      error: () => {
+        this.estadoConteo = 'error';
+      },
+    });
     this.cargaConteo = this.lecturas.conteoAlumnosPorGrupo().subscribe({
       next: (conteo) => {
         this.conteo = conteo ?? {};
-        this.estadoConteo = 'listo';
+        conteoListo = true;
+        if (tiposListos && this.estadoConteo === 'cargando') this.estadoConteo = 'listo';
       },
       error: () => {
         this.estadoConteo = 'error';

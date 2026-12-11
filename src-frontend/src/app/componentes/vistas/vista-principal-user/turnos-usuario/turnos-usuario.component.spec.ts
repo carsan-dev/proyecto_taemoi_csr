@@ -76,4 +76,23 @@ describe('TurnosUsuarioComponent', () => {
       expect(component.diasSemana.length).toBe(6);
     });
   });
+
+  describe('deporte por tipo de grupo', () => {
+    it('Kickboxing Competición es kickboxing, no competición', () => {
+      const component = crear([]);
+      const info = (component as any).getDeporteInfo('Kickboxing Competición');
+      expect(info.key).toBe('kickboxing');
+      expect(info.nombreCorto).toBe('Kickboxing');
+    });
+
+    it('Taekwondo Competición sigue siendo competición', () => {
+      const component = crear([]);
+      expect((component as any).getDeporteInfo('Taekwondo Competición').key).toBe('competicion');
+    });
+
+    it('Taekwondo sin más sigue siendo taekwondo', () => {
+      const component = crear([]);
+      expect((component as any).getDeporteInfo('Taekwondo').key).toBe('taekwondo');
+    });
+  });
 });

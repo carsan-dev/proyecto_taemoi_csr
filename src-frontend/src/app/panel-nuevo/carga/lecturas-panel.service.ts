@@ -10,6 +10,7 @@ import { GrupoResumen } from '../../interfaces/grupo-resumen';
 import { PaginatedResponse } from '../../interfaces/paginated-response';
 import { TesoreriaMovimiento } from '../../interfaces/tesoreria-movimiento';
 import { TesoreriaResumen } from '../../interfaces/tesoreria-resumen';
+import { TipoGrupo } from '../../interfaces/tipo-grupo';
 import { TurnoResumen } from '../../interfaces/turno-resumen';
 
 /**
@@ -104,6 +105,15 @@ export class LecturasPanelService {
   conteoAlumnosPorGrupo(): Observable<Record<string, { active?: number; total?: number }>> {
     return this.http.get<Record<string, { active?: number; total?: number }>>(`${environment.apiUrl}/grupos/conteo-alumnos`, {
       withCredentials: true,
+      context: contextoErrorLocal(),
+    });
+  }
+
+  /** Tipos de grupo de la escuela (decisión P-6): «Alumnos por tipo de grupo» de Grupos y el tipo del alta de turno. */
+  tiposGrupo(): Observable<TipoGrupo[]> {
+    return this.http.get<TipoGrupo[]>(`${environment.apiUrl}/grupos/tipos`, {
+      withCredentials: true,
+      headers: new HttpHeaders({ 'X-Skip-Loading': 'true' }),
       context: contextoErrorLocal(),
     });
   }

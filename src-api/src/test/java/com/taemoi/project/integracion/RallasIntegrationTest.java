@@ -1264,7 +1264,8 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(3, deportes.get(0).get("mediasRallas").asInt());
 		assertTrue(deportes.get(0).get("aplicaRallas").asBoolean());
 
-		JsonNode porTipo = leer(get("/api/grupos/tipo/taekwondo/alumnos"), tGestor, 200);
+		// Decisión P-6: el tipo es la disciplina de la escuela de la prueba («Taekwondo IT»), sin distinguir mayúsculas.
+		JsonNode porTipo = leer(get("/api/grupos/tipo/{tipo}/alumnos", "taekwondo it"), tGestor, 200);
 		JsonNode corto = null;
 		for (JsonNode fila : porTipo) {
 			if (fila.get("id").asLong() == a) {

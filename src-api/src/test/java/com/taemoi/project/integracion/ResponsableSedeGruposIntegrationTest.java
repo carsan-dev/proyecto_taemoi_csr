@@ -292,7 +292,7 @@ class ResponsableSedeGruposIntegrationTest extends MySqlIntegrationTest {
 
 		assertEquals(201, estado(post("/api/turnos/crear-asignando-grupo").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"id\":" + e.tB + ",\"diaSemana\":\"Viernes\",\"horaInicio\":\"20:00\",\"horaFin\":\"21:00\","
-						+ "\"tipoGrupo\":\"IT\",\"grupoId\":" + e.gA + "}"), tokenA));
+						+ "\"tipoGrupo\":\"Taekwondo IT\",\"grupoId\":" + e.gA + "}"), tokenA));
 
 		assertEquals(antes, jdbc.queryForMap("SELECT * FROM turno WHERE id = ?", e.tB));
 		assertEquals(enGrupoA + 1, turnosDe(e.gA));
@@ -375,7 +375,7 @@ class ResponsableSedeGruposIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	private String turno(Long grupo) {
-		return "{\"diaSemana\":\"Lunes\",\"horaInicio\":\"20:00\",\"horaFin\":\"21:00\",\"tipoGrupo\":\"IT\""
+		return "{\"diaSemana\":\"Lunes\",\"horaInicio\":\"20:00\",\"horaFin\":\"21:00\",\"tipoGrupo\":\"Taekwondo IT\""
 				+ (grupo == null ? "" : ",\"grupoId\":" + grupo) + "}";
 	}
 

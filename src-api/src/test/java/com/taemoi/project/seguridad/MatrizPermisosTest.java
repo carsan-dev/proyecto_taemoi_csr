@@ -284,6 +284,8 @@ class MatrizPermisosTest extends MySqlIntegrationTest {
 			// Filtrados en el servicio: GestionPorSede.idsAlumnosEnAlcance y filtroTesoreria.
 			m.put(metodo + " /api/grupos/conteo-alumnos", pantallas + "grupos_conteoYAlumnosPorTipo_soloDeSusSedes");
 			m.put(metodo + " /api/grupos/tipo/{tipo}/alumnos", pantallas + "grupos_conteoYAlumnosPorTipo_soloDeSusSedes");
+			// Decisión P-6: los tipos de grupo de la escuela (sus disciplinas), sin datos de sede ni de alumnos.
+			m.put(metodo + " /api/grupos/tipos", pantallas + "grupos_conteoYAlumnosPorTipo_soloDeSusSedes");
 			m.put(metodo + " /api/tesoreria/pendiente-vencido",
 					pantallas + "inicio_lasLecturasResponden_yElVencidoSoloLleva_elDineroDeSusSedes");
 			m.put(metodo + " /api/tesoreria/pendientes-por-alumno",

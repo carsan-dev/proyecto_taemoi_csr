@@ -94,6 +94,27 @@
   gap: 8px;
 }
 
+// Tres botones-hueco del alto de `.grupos__tipo` mientras llegan los tipos (el pulso y el reposo con
+// `prefers-reduced-motion` los pone `pn-esqueleto`).
+.grupos__esqueleto-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  span {
+    width: 150px;
+    height: 40px;
+    border-radius: var(--pn-radio-m);
+    background: var(--pn-serie-pista);
+  }
+}
+
+.grupos__tipos-vacio {
+  margin: 0;
+  font: var(--pn-secundario);
+  color: var(--pn-tinta-2);
+}
+
 .grupos__tipo {
   @include c.boton-secundario;
 
@@ -304,6 +325,24 @@
     color: var(--pn-acento);
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+}
+
+// Sede del grupo bajo el nombre, solo con más de una sede (boceto tipo-grupo-sede): la tinta secundaria de
+// «Sin turnos asignados» de la misma tarjeta.
+.grupos__sede-grupo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 16px;
+  font: var(--pn-secundario);
+  color: var(--pn-tinta-2);
+  overflow-wrap: anywhere;
+
+  .bi {
+    font-size: 0.875rem;
   }
 }
 
@@ -680,6 +719,10 @@
 
   .grupos__accion {
     padding: 0 9px;
+  }
+
+  .grupos__esqueleto-tipos span {
+    height: 44px;
   }
 
   .grupos__datos {

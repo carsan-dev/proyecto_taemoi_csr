@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grupos · Sede en la tarjeta y tipos por disciplina (boceto)</title>
+<meta name="claude:search" content="Boceto de interfaz de un panel de gestión de escuelas deportivas: pantalla de grupos con la sede en cada tarjeta cuando la escuela tiene varias sedes y botones de alumnos por tipo de grupo sacados de sus disciplinas. Incluye el panel lateral para crear un turno con el tipo de grupo preseleccionado y la vista móvil. Maqueta estática de una pantalla de administración.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Tokens de src-frontend/src/panel-nuevo.scss (bajo .pn), con los mismos nombres. Tema neutro (#1A2230): el de una
+   escuela sin color; Moi's Kim Do lleva el suyo en .tema-moiskimdo (los valores que llegan de la API). */
+:root {
+  --pn-fondo: #F5F5F2;
+  --pn-superficie: #FFFFFF;
+  --pn-superficie-2: #FAFAF8;
+  --pn-linea: #E4E4DF;
+  --pn-linea-fuerte: #CFCFC8;
+  --pn-borde-control: #868D97;
+  --pn-tinta: #1A2230;
+  --pn-tinta-2: #5D6573;
+  --pn-tinta-3: #7A8290;
+  --pn-peligro: #B42318;
+  --pn-acento: #466396;
+  --pn-acento-borde: #6F8ABB;
+  --pn-acento-suave: #E6EFFF;
+  --pn-marca-primario-tinta: #1A2230;
+  --pn-marca-sobre-primario: #FFFFFF;
+  --pn-marca-primario-suave: #E8E9EA;
+  --pn-disc-1: #3D75BF;
+  --pn-serie-pista: #ECEEF1;
+  --pn-fuente-titulo: "Montserrat", system-ui, sans-serif;
+  --pn-fuente-cuerpo: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --pn-titulo-pantalla: 700 1.5rem / 1.15 var(--pn-fuente-titulo);
+  --pn-titulo-pantalla-espaciado: -0.01em;
+  --pn-titulo-bloque: 700 1.0625rem / 1.25 var(--pn-fuente-titulo);
+  --pn-titulo-dialogo: 700 1.125rem / 1.3 var(--pn-fuente-titulo);
+  --pn-cuerpo: 400 0.9375rem / 1.45 var(--pn-fuente-cuerpo);
+  --pn-secundario: 400 0.875rem / 1.35 var(--pn-fuente-cuerpo);
+  --pn-etiqueta: 600 0.8125rem / 1.2 var(--pn-fuente-cuerpo);
+  --pn-radio-s: 6px;
+  --pn-radio-m: 8px;
+  --pn-radio-pastilla: 999px;
+  --pn-sombra-menu: 0 6px 20px -6px rgb(26 34 48 / 22%), 0 2px 4px rgb(26 34 48 / 6%);
+  --pn-sombra-dialogo: 0 24px 48px -12px rgb(26 34 48 / 28%), 0 4px 10px rgb(26 34 48 / 8%);
+  --pn-velo: rgb(26 34 48 / 40%);
+  --pn-transicion: 150ms ease-out;
+}
+.tema-moiskimdo {
+  --pn-marca-primario-tinta: #1B2B2E;
+  --pn-marca-primario-suave: #E8EAEA;
+  --pn-acento: #01707F;
+  --pn-acento-borde: #4595A3;
+  --pn-acento-suave: #D5F5FC;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #E9E9E4; color: var(--pn-tinta); font: var(--pn-cuerpo); }
+.bi { width: 1em; height: 1em; flex: none; fill: currentColor; }
+.trazo { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 3px solid var(--pn-acento-borde); outline-offset: 2px; }
+[data-cifras] { font-variant-numeric: tabular-nums; }
+
+/* Página de bocetos (como boceto-darme-acceso.html) */
+.pagina { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+.pagina > h1 { font: 700 1.5rem/1.15 var(--pn-fuente-titulo); letter-spacing: -0.01em; margin: 0 0 32px; }
+.estado { margin: 0 0 40px; }
+.rotulo { font: 600 0.8125rem/1.2 var(--pn-fuente-cuerpo); color: var(--pn-tinta-2); margin: 0 0 8px; }
+.marco { background: var(--pn-fondo); border: 1px solid var(--pn-linea-fuerte); border-radius: 8px; overflow: hidden; position: relative; }
+.marco--escritorio { max-width: 808px; }
+.marco--movil { width: 375px; max-width: 100%; }
+.contenido { padding: 24px 24px 28px; }
+.marco--movil .contenido { padding: 16px 16px 24px; }
+
+/* capas/_capas.scss: botones */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--pn-radio-m); font: var(--pn-etiqueta); font-size: 0.875rem; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--pn-transicion), color var(--pn-transicion), border-color var(--pn-transicion); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn--primario { border: 0; background: var(--pn-marca-primario-tinta); color: var(--pn-marca-sobre-primario); }
+.btn--primario:hover { background: color-mix(in srgb, var(--pn-marca-primario-tinta) 86%, #000); }
+.btn--secundario { border: 1px solid var(--pn-acento-borde); background: var(--pn-superficie); color: var(--pn-acento); }
+.btn--secundario:hover { background: var(--pn-acento-suave); }
+.btn--texto { padding: 0 12px; border: 0; background: transparent; color: var(--pn-acento); }
+.btn--texto:hover { background: var(--pn-acento-suave); }
+.btn-icono { display: flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--pn-radio-s); background: none; color: var(--pn-tinta-2); cursor: pointer; }
+.btn-icono svg { width: 18px; height: 18px; }
+.btn-icono:hover { background: var(--pn-marca-primario-suave); color: var(--pn-tinta); }
+
+/* grupos.component.scss: cabecera */
+.grupos__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.grupos__titulo { margin: 0; font: var(--pn-titulo-pantalla); letter-spacing: var(--pn-titulo-pantalla-espaciado); color: var(--pn-tinta); }
+.grupos__subtitulo { min-height: 1.35em; margin: 6px 0 0; font: var(--pn-secundario); color: var(--pn-tinta-2); }
+.grupos__acciones { display: flex; align-items: center; gap: 10px; }
+
+/* grupos.component.scss: alumnos por tipo */
+.grupos__tipos { margin-bottom: 24px; }
+.grupos__rotulo { margin: 0 0 10px; font: var(--pn-etiqueta); color: var(--pn-tinta-2); }
+.grupos__tipos-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.grupos__tipo { gap: 8px; }
+.grupos__tipo-cifra { color: var(--pn-tinta); font-variant-numeric: tabular-nums; }
+.grupos__punto-medio { color: var(--pn-tinta-2); white-space: pre; }
+
+/* filtro-sede.component.scss (etiqueta solo para lectores de pantalla, como en Grupos) */
+.grupos__sede { max-width: 280px; margin-bottom: 16px; }
+.filtro-sede__control { width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--pn-borde-control); border-radius: var(--pn-radio-m); background-color: var(--pn-superficie); color: var(--pn-tinta); font: var(--pn-cuerpo); cursor: pointer; }
+
+/* grupos.component.scss: filtro por disciplina (segmentos) */
+.grupos__filtro { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; margin-bottom: 28px; padding: 3px; border-radius: var(--pn-radio-m); background: var(--pn-serie-pista); }
+.grupos__segmento { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--pn-radio-s); background: transparent; color: var(--pn-tinta-2); font: var(--pn-etiqueta); font-size: 0.875rem; white-space: nowrap; cursor: pointer; }
+.grupos__segmento:hover { color: var(--pn-tinta); }
+.grupos__segmento[aria-checked='true'] { background: var(--pn-acento-suave); color: var(--pn-acento); box-shadow: inset 0 0 0 1px var(--pn-acento-borde); }
+.grupos__segmento[aria-checked='true'] .grupos__punto-medio { color: inherit; }
+
+/* grupos.component.scss: secciones */
+.grupos__seccion-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.grupos__seccion-titulo { display: flex; align-items: center; gap: 10px; margin: 0; font: var(--pn-titulo-bloque); color: var(--pn-tinta); }
+.grupos__seccion-total { margin: 0; font: var(--pn-etiqueta); font-size: 0.875rem; color: var(--pn-tinta-2); }
+.grupos__disc { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+.grupos__disc--1 { background: var(--pn-disc-1); }
+.grupos__rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-items: start; gap: 16px; margin: 0; padding: 0; list-style: none; }
+
+/* grupos.component.scss: tarjeta de grupo */
+.grupos__tarjeta { display: flex; flex-direction: column; min-width: 0; background: var(--pn-superficie); border: 1px solid var(--pn-linea); border-radius: var(--pn-radio-m); }
+.grupos__cabeza { margin: 0; padding: 14px 16px 0; font: var(--pn-titulo-bloque); }
+.grupos__nombre { display: inline-flex; align-items: center; min-height: 28px; color: var(--pn-tinta); text-decoration: none; overflow-wrap: anywhere; border-radius: var(--pn-radio-s); }
+.grupos__nombre:hover { color: var(--pn-acento); text-decoration: underline; text-underline-offset: 3px; }
+/* NUEVO: línea de sede bajo el nombre (solo con más de una sede). Tinta secundaria y --pn-secundario, como
+   «Sin turnos asignados» de la misma tarjeta; el icono bi-geo-alt a 14 px. */
+.grupos__sede-grupo { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 0 16px; font: var(--pn-secundario); color: var(--pn-tinta-2); overflow-wrap: anywhere; }
+.grupos__sede-grupo .bi { font-size: 0.875rem; }
+.grupos__datos { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 12px 20px; margin: 0; padding: 10px 16px 14px; }
+.grupos__dato { min-width: 0; }
+.grupos__dato dt { margin-bottom: 2px; font: var(--pn-etiqueta); font-weight: 500; color: var(--pn-tinta-2); }
+.grupos__dato dd { margin: 0; font: var(--pn-cuerpo); font-weight: 600; color: var(--pn-tinta); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.grupos__turnos { border-top: 1px solid var(--pn-linea); }
+.grupos__turnos-boton { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 12px 0 16px; border: 0; background: transparent; color: var(--pn-tinta); font: var(--pn-etiqueta); font-size: 0.875rem; cursor: pointer; }
+.grupos__turnos-boton:hover { background: var(--pn-marca-primario-suave); }
+.grupos__chevron { width: 18px; height: 18px; color: var(--pn-tinta-2); }
+.grupos__pie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: auto; padding: 8px 8px 8px 10px; border-top: 1px solid var(--pn-linea); }
+.grupos__accion { min-height: 36px; padding: 0 10px; }
+.grupos__papelera { width: 36px; height: 36px; margin-left: auto; color: var(--pn-peligro); }
+.grupos__papelera:hover { color: var(--pn-peligro); }
+
+/* Móvil: el @media (max-width: 767.98px) de grupos.component.scss, aplicado al marco de 375 */
+.marco--movil .grupos__titulo { font-size: 1.375rem; }
+.marco--movil .grupos__cabecera { flex-direction: column; align-items: stretch; }
+.marco--movil .grupos__acciones { flex-wrap: wrap; }
+.marco--movil .grupos__acciones > a, .marco--movil .grupos__acciones > button { flex: 1 1 140px; }
+.marco--movil .btn, .marco--movil .grupos__segmento, .marco--movil .grupos__turnos-boton, .marco--movil .grupos__nombre { min-height: 44px; }
+.marco--movil .grupos__papelera { width: 44px; height: 44px; }
+.marco--movil .grupos__pie { padding: 4px 4px 4px 6px; }
+.marco--movil .grupos__accion { padding: 0 9px; }
+.marco--movil .grupos__datos { gap: 10px 16px; }
+
+/* panel-lateral.component.scss: panel a la derecha, sobre el velo (aquí dentro del marco y sin la cabecera de 64 px) */
+.marco--panel { min-height: 900px; }
+.velo { position: absolute; inset: 0; background: var(--pn-velo); }
+.pn-panel { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; max-width: 100%; display: flex; flex-direction: column; background: var(--pn-superficie); color: var(--pn-tinta); border-left: 1px solid var(--pn-linea); box-shadow: var(--pn-sombra-dialogo); }
+.pn-panel__cabecera { display: flex; flex: none; align-items: flex-start; gap: 16px; padding: 16px 16px 20px 24px; border-bottom: 1px solid var(--pn-linea); }
+.pn-panel__titulos { flex: 1; min-width: 0; padding-top: 8px; }
+.pn-panel__titulo { margin: 0; font: var(--pn-titulo-dialogo); }
+.pn-panel__cuerpo { flex: 1; min-height: 0; padding: 24px; overflow: visible; }
+.pn-panel__pie { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--pn-linea); background: var(--pn-superficie); }
+.pn-panel__pie .btn { min-height: 44px; }
+
+/* turno-panel.component.scss */
+.turno__campos, .turno__dias { min-width: 0; padding: 0; margin: 0; border: 0; }
+.pn-panel label, .pn-panel legend { color: var(--pn-tinta); font: var(--pn-etiqueta); }
+.turno__dias legend { margin-bottom: 8px; padding: 0; }
+.turno__metadato { color: var(--pn-tinta-2); font-weight: 400; }
+.turno__pastillas { display: flex; gap: 4px; }
+.turno__dia { position: relative; flex: 1; min-width: 0; }
+.turno__dia input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.turno__dia span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--pn-borde-control); border-radius: var(--pn-radio-m); }
+.turno__dia input:checked + span { background: var(--pn-acento-suave); color: var(--pn-acento); border-color: var(--pn-acento-borde); }
+.turno__horas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 24px; }
+.turno__campo { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--pn-borde-control); border-radius: var(--pn-radio-m); background: var(--pn-superficie); color: var(--pn-tinta); font: var(--pn-cuerpo); caret-color: var(--pn-acento); }
+.turno__grupo { display: block; margin-top: 24px; }
+.turno__ayuda { margin: 8px 0 0; color: var(--pn-tinta-2); font: var(--pn-secundario); }
+/* Aproximación de la lista nativa abierta del select (Chrome no deja pintarla en una captura). */
+.turno__tipo-caja { position: relative; }
+.turno__campo--abierto { outline: 3px solid var(--pn-acento-borde); outline-offset: 2px; }
+.lista-nativa { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 2; margin: 0; padding: 4px 0; list-style: none; background: var(--pn-superficie); border: 1px solid var(--pn-linea-fuerte); border-radius: var(--pn-radio-m); box-shadow: var(--pn-sombra-menu); }
+.lista-nativa li { display: flex; align-items: center; min-height: 36px; padding: 0 12px; font: var(--pn-cuerpo); color: var(--pn-tinta); }
+.lista-nativa li[aria-disabled='true'] { color: var(--pn-tinta-2); }
+.lista-nativa li[aria-selected='true'] { background: var(--pn-acento-suave); color: var(--pn-acento); font-weight: 600; }
+
+/* Notas */
+.notas { background: var(--pn-superficie); border: 1px solid var(--pn-linea); border-radius: 8px; padding: 18px 20px 16px; }
+.notas h2 { font: var(--pn-titulo-bloque); margin: 0 0 12px; }
+.notas ul { margin: 0; padding-left: 20px; }
+.notas li { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<!-- Iconos: bi-geo-alt (Bootstrap Icons 16×16, el mismo trazado) y los iconos de trazo de grupos.component.html y
+     panel-lateral.component.html. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="bi-geo-alt" viewBox="0 0 16 16"><path d="M12.166 8.94c-.524 1.062-1.234 2.12-1.96 3.07A32 32 0 0 1 8 14.58a32 32 0 0 1-2.206-2.57c-.726-.95-1.436-2.008-1.96-3.07C3.304 7.867 3 6.862 3 6a5 5 0 0 1 10 0c0 .862-.305 1.867-.834 2.94M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10"/><path d="M8 8a2 2 0 1 1 0-4 2 2 0 0 1 0 4m0 1a3 3 0 1 0 0-6 3 3 0 0 0 0 6"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.4c1.6.9 2.6 2.7 3 5.1"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-papelera" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </defs>
+</svg>
+
+<main class="pagina">
+<h1>Grupos · Sede en la tarjeta y tipos por disciplina (boceto)</h1>
+
+<!-- 1. Sierra Sur, escritorio -->
+<section class="estado" aria-labelledby="e1">
+<p class="rotulo" id="e1">1. Taekwondo Sierra Sur, escritorio: «Todas las sedes» y pestaña Taekwondo</p>
+<div class="marco marco--escritorio">
+<div class="contenido">
+  <header class="grupos__cabecera">
+    <div>
+      <h1 class="grupos__titulo">Grupos</h1>
+      <p class="grupos__subtitulo" data-cifras>6 grupos · 0 turnos</p>
+    </div>
+    <div class="grupos__acciones">
+      <a class="btn btn--secundario" href="#"><svg class="trazo" aria-hidden="true"><use href="#i-reloj"/></svg><span>Crear turno</span></a>
+      <button type="button" class="btn btn--primario"><svg class="trazo" aria-hidden="true"><use href="#i-mas"/></svg><span>Nuevo grupo</span></button>
+    </div>
+  </header>
+
+  <section class="grupos__tipos" aria-labelledby="e1-tipos">
+    <h2 class="grupos__rotulo" id="e1-tipos">Alumnos por tipo de grupo</h2>
+    <div class="grupos__tipos-fila">
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo Competición<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Kickboxing<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Gimnasia acrobática<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+    </div>
+  </section>
+
+  <div class="grupos__sede">
+    <label class="oculto" for="e1-sede">Sede</label>
+    <select class="filtro-sede__control" id="e1-sede"><option selected>Todas las sedes</option><option>Casariche</option><option>Estepa</option></select>
+  </div>
+
+  <div class="grupos__filtro" role="radiogroup" aria-label="Filtrar por disciplina">
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Todas</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>6</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="true"><span>Taekwondo</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>5</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Kickboxing</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>0</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Gimnasia acrobática</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>1</span></button>
+  </div>
+
+  <section aria-labelledby="e1-s">
+    <div class="grupos__seccion-cabecera">
+      <h2 class="grupos__seccion-titulo" id="e1-s"><span class="grupos__disc grupos__disc--1" aria-hidden="true"></span>Taekwondo</h2>
+      <p class="grupos__seccion-total" data-cifras>0 alumnos</p>
+    </div>
+    <ul class="grupos__rejilla" aria-label="Grupos de Taekwondo">
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 16:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 16:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 17:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 17:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 18:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 18:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo adultos M-J 20:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo adultos M-J 20:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 18:45</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Estepa</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 18:45" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+    </ul>
+  </section>
+</div>
+</div>
+</section>
+
+<!-- 2. Moi's Kim Do, escritorio -->
+<section class="estado" aria-labelledby="e2">
+<p class="rotulo" id="e2">2. Moi's Kim Do, escritorio (una sede: tarjetas sin línea de sede; nombres y cifras de ejemplo)</p>
+<div class="marco marco--escritorio tema-moiskimdo">
+<div class="contenido">
+  <header class="grupos__cabecera">
+    <div>
+      <h1 class="grupos__titulo">Grupos</h1>
+      <p class="grupos__subtitulo" data-cifras>7 grupos · 12 turnos</p>
+    </div>
+    <div class="grupos__acciones">
+      <a class="btn btn--secundario" href="#"><svg class="trazo" aria-hidden="true"><use href="#i-reloj"/></svg><span>Crear turno</span></a>
+      <button type="button" class="btn btn--primario"><svg class="trazo" aria-hidden="true"><use href="#i-mas"/></svg><span>Nuevo grupo</span></button>
+    </div>
+  </header>
+
+  <section class="grupos__tipos" aria-labelledby="e2-tipos">
+    <h2 class="grupos__rotulo" id="e2-tipos">Alumnos por tipo de grupo</h2>
+    <div class="grupos__tipos-fila">
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>32</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo Competición<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>8</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Kickboxing<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>15</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Pilates<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>9</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Defensa personal femenina<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>6</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Acondicionamiento físico<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>7</span></span></button>
+    </div>
+  </section>
+
+  <div class="grupos__filtro" role="radiogroup" aria-label="Filtrar por disciplina">
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Todas</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>7</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="true"><span>Taekwondo</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>2</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Kickboxing</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>2</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Pilates</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>1</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Defensa personal femenina</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>1</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Acondicionamiento físico</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>1</span></button>
+  </div>
+
+  <section aria-labelledby="e2-s">
+    <div class="grupos__seccion-cabecera">
+      <h2 class="grupos__seccion-titulo" id="e2-s"><span class="grupos__disc grupos__disc--1" aria-hidden="true"></span>Taekwondo</h2>
+      <p class="grupos__seccion-total" data-cifras>32 alumnos</p>
+    </div>
+    <ul class="grupos__rejilla" aria-label="Grupos de Taekwondo">
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo infantil</a></h3>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>18</dd></div><div class="grupos__dato"><dt>Edad</dt><dd data-cifras>6–11 años</dd></div><div class="grupos__dato"><dt>Horario</dt><dd data-cifras>L y X · 17:00</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (2)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo infantil" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo adultos</a></h3>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>14</dd></div><div class="grupos__dato"><dt>Edad</dt><dd data-cifras>Desde 16 años</dd></div><div class="grupos__dato"><dt>Horario</dt><dd data-cifras>M y J · 20:00</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (2)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo adultos" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+    </ul>
+  </section>
+</div>
+</div>
+</section>
+
+<!-- 3. Panel «Nuevo turno» -->
+<section class="estado" aria-labelledby="e3">
+<p class="rotulo" id="e3">3. Taekwondo Sierra Sur: panel «Nuevo turno» con «Gimnasia acrobática M-J 16:00» elegido y el tipo preseleccionado; lista del tipo abierta</p>
+<div class="marco marco--escritorio marco--panel">
+<div class="contenido" aria-hidden="true">
+  <header class="grupos__cabecera">
+    <div>
+      <h1 class="grupos__titulo">Grupos</h1>
+      <p class="grupos__subtitulo">6 grupos · 0 turnos</p>
+    </div>
+  </header>
+  <section class="grupos__tipos">
+    <h2 class="grupos__rotulo">Alumnos por tipo de grupo</h2>
+    <div class="grupos__tipos-fila">
+      <span class="btn btn--secundario grupos__tipo"><svg class="trazo"><use href="#i-personas"/></svg><span>Taekwondo<span class="grupos__punto-medio"> · </span><span class="grupos__tipo-cifra">0</span></span></span>
+      <span class="btn btn--secundario grupos__tipo"><svg class="trazo"><use href="#i-personas"/></svg><span>Taekwondo Competición<span class="grupos__punto-medio"> · </span><span class="grupos__tipo-cifra">0</span></span></span>
+      <span class="btn btn--secundario grupos__tipo"><svg class="trazo"><use href="#i-personas"/></svg><span>Kickboxing<span class="grupos__punto-medio"> · </span><span class="grupos__tipo-cifra">0</span></span></span>
+      <span class="btn btn--secundario grupos__tipo"><svg class="trazo"><use href="#i-personas"/></svg><span>Gimnasia acrobática<span class="grupos__punto-medio"> · </span><span class="grupos__tipo-cifra">0</span></span></span>
+    </div>
+  </section>
+  <ul class="grupos__rejilla">
+    <li class="grupos__tarjeta">
+      <h3 class="grupos__cabeza"><span class="grupos__nombre">Taekwondo L-X 16:00</span></h3>
+      <p class="grupos__sede-grupo"><svg class="bi"><use href="#bi-geo-alt"/></svg>Casariche</p>
+      <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+    </li>
+    <li class="grupos__tarjeta">
+      <h3 class="grupos__cabeza"><span class="grupos__nombre">Taekwondo L-X 17:00</span></h3>
+      <p class="grupos__sede-grupo"><svg class="bi"><use href="#bi-geo-alt"/></svg>Casariche</p>
+      <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+    </li>
+  </ul>
+</div>
+<div class="velo"></div>
+<div class="pn-panel" role="dialog" aria-modal="true" aria-labelledby="e3-t">
+  <div class="pn-panel__cabecera">
+    <div class="pn-panel__titulos"><h2 class="pn-panel__titulo" id="e3-t">Nuevo turno</h2></div>
+    <button type="button" class="btn-icono" aria-label="Cerrar"><svg class="trazo" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+  </div>
+  <div class="pn-panel__cuerpo">
+    <form id="e3-form" onsubmit="return false">
+      <fieldset class="turno__campos">
+        <fieldset class="turno__dias" role="radiogroup" aria-labelledby="e3-dia">
+          <legend id="e3-dia">Día de la semana <span class="turno__metadato">obligatorio</span></legend>
+          <div class="turno__pastillas">
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Lunes"><span aria-hidden="true">L</span></label>
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Martes" checked><span aria-hidden="true">M</span></label>
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Miércoles"><span aria-hidden="true">X</span></label>
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Jueves"><span aria-hidden="true">J</span></label>
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Viernes"><span aria-hidden="true">V</span></label>
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Sábado"><span aria-hidden="true">S</span></label>
+            <label class="turno__dia"><input type="radio" name="e3-dia" aria-label="Domingo"><span aria-hidden="true">D</span></label>
+          </div>
+        </fieldset>
+        <div class="turno__horas">
+          <div><label for="e3-inicio">Hora de inicio <span class="turno__metadato">obligatorio</span></label><input id="e3-inicio" class="turno__campo" type="time" value="16:00"></div>
+          <div><label for="e3-fin">Hora de fin <span class="turno__metadato">obligatorio</span></label><input id="e3-fin" class="turno__campo" type="time" value="17:00"></div>
+        </div>
+        <p class="turno__ayuda">Duración: 1 h</p>
+        <label class="turno__grupo" for="e3-grupo">Grupo <span class="turno__metadato">opcional</span></label>
+        <select id="e3-grupo" class="turno__campo" aria-describedby="e3-grupo-ayuda">
+          <option value="">Sin grupo</option>
+          <option>Taekwondo L-X 16:00</option>
+          <option selected>Gimnasia acrobática M-J 16:00</option>
+        </select>
+        <p id="e3-grupo-ayuda" class="turno__ayuda">Puedes asignar este turno a un grupo o dejarlo sin grupo. «Sin grupo» es la primera opción.</p>
+        <label class="turno__grupo" for="e3-tipo">Tipo de grupo <span class="turno__metadato">obligatorio</span></label>
+        <div class="turno__tipo-caja">
+          <select id="e3-tipo" class="turno__campo turno__campo--abierto" required aria-describedby="e3-tipo-ayuda" aria-expanded="true">
+            <option value="">Selecciona un tipo…</option>
+            <option>Taekwondo</option>
+            <option>Taekwondo Competición</option>
+            <option>Kickboxing</option>
+            <option selected>Gimnasia acrobática</option>
+          </select>
+          <ul class="lista-nativa" role="listbox" aria-label="Tipo de grupo">
+            <li role="option" aria-disabled="true">Selecciona un tipo…</li>
+            <li role="option">Taekwondo</li>
+            <li role="option">Taekwondo Competición</li>
+            <li role="option">Kickboxing</li>
+            <li role="option" aria-selected="true">Gimnasia acrobática</li>
+          </ul>
+        </div>
+        <p id="e3-tipo-ayuda" class="turno__ayuda">Elige el tipo del turno. Solo se pide al crear.</p>
+      </fieldset>
+    </form>
+  </div>
+  <div class="pn-panel__pie">
+    <button type="button" class="btn btn--texto">Cancelar</button>
+    <button type="submit" form="e3-form" class="btn btn--primario">Crear turno</button>
+  </div>
+</div>
+</div>
+</section>
+
+<!-- 4. Sierra Sur, móvil -->
+<section class="estado" aria-labelledby="e4">
+<p class="rotulo" id="e4">4. Móvil (375 px) del estado 1</p>
+<div class="marco marco--movil">
+<div class="contenido">
+  <header class="grupos__cabecera">
+    <div>
+      <h1 class="grupos__titulo">Grupos</h1>
+      <p class="grupos__subtitulo" data-cifras>6 grupos · 0 turnos</p>
+    </div>
+    <div class="grupos__acciones">
+      <a class="btn btn--secundario" href="#"><svg class="trazo" aria-hidden="true"><use href="#i-reloj"/></svg><span>Crear turno</span></a>
+      <button type="button" class="btn btn--primario"><svg class="trazo" aria-hidden="true"><use href="#i-mas"/></svg><span>Nuevo grupo</span></button>
+    </div>
+  </header>
+
+  <section class="grupos__tipos" aria-labelledby="e4-tipos">
+    <h2 class="grupos__rotulo" id="e4-tipos">Alumnos por tipo de grupo</h2>
+    <div class="grupos__tipos-fila">
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo Competición<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Kickboxing<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Gimnasia acrobática<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>0</span></span></button>
+    </div>
+  </section>
+
+  <div class="grupos__sede">
+    <label class="oculto" for="e4-sede">Sede</label>
+    <select class="filtro-sede__control" id="e4-sede"><option selected>Todas las sedes</option><option>Casariche</option><option>Estepa</option></select>
+  </div>
+
+  <div class="grupos__filtro" role="radiogroup" aria-label="Filtrar por disciplina">
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Todas</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>6</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="true"><span>Taekwondo</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>5</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Kickboxing</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>0</span></button>
+    <button type="button" role="radio" class="grupos__segmento" aria-checked="false" tabindex="-1"><span>Gimnasia acrobática</span><span class="grupos__punto-medio" aria-hidden="true"> · </span><span data-cifras>1</span></button>
+  </div>
+
+  <section aria-labelledby="e4-s">
+    <div class="grupos__seccion-cabecera">
+      <h2 class="grupos__seccion-titulo" id="e4-s"><span class="grupos__disc grupos__disc--1" aria-hidden="true"></span>Taekwondo</h2>
+      <p class="grupos__seccion-total" data-cifras>0 alumnos</p>
+    </div>
+    <ul class="grupos__rejilla" aria-label="Grupos de Taekwondo">
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 16:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 16:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 17:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 17:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 18:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 18:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo adultos M-J 20:00</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Casariche</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo adultos M-J 20:00" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+      <li class="grupos__tarjeta">
+        <h3 class="grupos__cabeza"><a class="grupos__nombre" href="#">Taekwondo L-X 18:45</a></h3>
+        <p class="grupos__sede-grupo"><svg class="bi" aria-hidden="true"><use href="#bi-geo-alt"/></svg><span class="oculto">Sede: </span>Estepa</p>
+        <dl class="grupos__datos"><div class="grupos__dato"><dt>Alumnos</dt><dd data-cifras>0</dd></div><div class="grupos__dato"><dt>Edad</dt><dd>Sin rango</dd></div><div class="grupos__dato"><dt>Horario</dt><dd>Sin turnos</dd></div></dl>
+        <div class="grupos__turnos"><button type="button" class="grupos__turnos-boton" aria-expanded="false"><span>Turnos (0)</span><svg class="grupos__chevron trazo" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="grupos__pie"><a class="btn btn--texto grupos__accion" href="#">Alumnos</a><a class="btn btn--texto grupos__accion" href="#">Pasar lista</a><a class="btn btn--texto grupos__accion" href="#">Editar</a><button type="button" class="btn btn--texto grupos__accion">Rango de edad</button><button type="button" class="btn-icono grupos__papelera" aria-label="Eliminar grupo Taekwondo L-X 18:45" title="Eliminar"><svg class="trazo" aria-hidden="true"><use href="#i-papelera"/></svg></button></div>
+      </li>
+    </ul>
+  </section>
+</div>
+</div>
+</section>
+
+<!-- Comprobación: los 6 tipos de Moi's Kim Do en 375 px -->
+<section class="estado" aria-labelledby="e4b">
+<p class="rotulo" id="e4b">Comprobación: los 6 tipos de Moi's Kim Do en móvil (375 px), solo la sección</p>
+<div class="marco marco--movil tema-moiskimdo">
+<div class="contenido">
+  <section class="grupos__tipos" aria-labelledby="e4b-tipos" style="margin-bottom: 0">
+    <h2 class="grupos__rotulo" id="e4b-tipos">Alumnos por tipo de grupo</h2>
+    <div class="grupos__tipos-fila">
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>32</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Taekwondo Competición<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>8</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Kickboxing<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>15</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Pilates<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>9</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Defensa personal femenina<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>6</span></span></button>
+      <button type="button" class="btn btn--secundario grupos__tipo"><svg class="trazo" aria-hidden="true"><use href="#i-personas"/></svg><span>Acondicionamiento físico<span class="grupos__punto-medio" aria-hidden="true"> · </span><span class="grupos__tipo-cifra" data-cifras>7</span></span></button>
+    </div>
+  </section>
+</div>
+</div>
+</section>
+
+<section class="notas" aria-labelledby="notas-t">
+<h2 id="notas-t">Notas</h2>
+<ul>
+  <li>Estilos copiados del panel: grupos.component.scss (cabecera, alumnos por tipo, segmentos, secciones, tarjeta y su @media de 767.98 px), capas/_capas.scss (botones), filtro-sede.component.scss, panel-lateral.component.scss, turno-panel.component.scss y los tokens de panel-nuevo.scss.</li>
+  <li>Sede en la tarjeta: línea nueva bajo el nombre, solo si la escuela tiene más de una sede. Icono bi-geo-alt de 14 px, tinta secundaria y --pn-secundario (el de «Sin turnos asignados» en la misma tarjeta). Lleva «Sede:» oculto para lectores de pantalla. Con una sede (estado 2) la tarjeta queda como hoy.</li>
+  <li>Alumnos por tipo: un botón por disciplina activa y «X Competición» en las que la permiten. La fila es la de hoy (flex con salto de línea y 8 px de hueco); con 6 botones salta a una segunda línea en escritorio y ocupa cinco en móvil, cada botón con su ancho natural y 44 px de alto.</li>
+  <li>Tipo de grupo del turno: las opciones salen de las mismas disciplinas. Al elegir el grupo se preselecciona su disciplina y se puede cambiar. La etiqueta, «obligatorio», la ayuda y el error no cambian.</li>
+  <li>El título del panel es «Nuevo turno», el de hoy al crear; «Crear turno» es el botón de la pantalla y el de guardar del pie.</li>
+  <li>Aproximaciones: la lista abierta del select es un dibujo (Chrome no pinta la lista nativa en una captura; en la app será la del sistema). Sierra Sur va con el tema neutro (#1A2230), porque su color llega de la API; Moi's Kim Do, con el suyo. El panel va dentro del marco, sin la cabecera de 64 px. Las cifras de Moi's Kim Do, los nombres de sus grupos, el grupo de Gimnasia acrobática y su cuenta en las pestañas de Sierra Sur son de ejemplo.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>
