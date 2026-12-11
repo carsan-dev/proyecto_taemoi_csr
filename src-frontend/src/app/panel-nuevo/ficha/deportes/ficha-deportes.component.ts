@@ -7,6 +7,7 @@ import { SearchableSelectDirective } from '../../../directives/searchable-select
 import { AlumnoDeporteDTO } from '../../../interfaces/alumno-deporte-dto';
 import { coloresCinturon, tiempoConGrado } from '../../alumnos/alumno-vista';
 import { AcentoEscuelaActual } from '../../acento-escuela.directive';
+import { etiquetaGrupoConSede } from '../../grupos/agrupar-por-sede';
 import { fecha, numero, plural } from '../../formato/formato-es';
 import { variablesDelTema } from '../../tema-escuela';
 import type { FichaAlumnoComponent } from '../ficha-alumno.component';
@@ -32,6 +33,7 @@ export class FichaDeportesComponent {
   readonly numero = numero;
   readonly plural = plural;
   readonly mediasVisibles = mediasVisibles;
+  readonly etiquetaGrupoConSede = etiquetaGrupoConSede;
 
   private readonly temaActual = inject(AcentoEscuelaActual);
   /** 8b-C: las listas flotantes van en el body, fuera del `.pn` de la ficha: llevan copiado el tema de la escuela. */

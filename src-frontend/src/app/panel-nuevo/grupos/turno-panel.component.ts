@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } fro
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
 import { Subscription, forkJoin, of } from 'rxjs';
+import { agruparPorSede, BloqueDeSede } from './agrupar-por-sede';
 import { GrupoResumen } from '../../interfaces/grupo-resumen';
 import { TipoGrupo } from '../../interfaces/tipo-grupo';
 import { mensajeDeError } from '../../servicios/endpoints/caja.service';
@@ -58,12 +59,16 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     tipoGrupo: new FormControl('', { nonNullable: true }),
   }, { validators: horasValidas });
   grupos: GrupoResumen[] = [];
+  /** Con varias sedes, los grupos por sede (sedes por nombre, «Sin sede» al final); con una, vacío y el select va plano. */
+  gruposPorSede: BloqueDeSede<GrupoResumen>[] = [];
+  private variasSedes = false;
   turno: DetalleTurno | null = null;
   cargando = true;
   errorCarga = '';
   errorGuardar = '';
   enviando = false;
   private carga?: Subscription;
+  private sedes?: Subscription;
   private envio?: Subscription;
   private readonly cambios = this.form.controls.grupoId.valueChanges.subscribe(() => {
     this.preseleccionarTipo();
@@ -99,6 +104,12 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     this.errorCarga = '';
     this.errorGuardar = '';
     this.turno = null;
+    // Lo mismo que mira grupos.component; si falla, como con una sede (el select va plano).
+    this.sedes?.unsubscribe();
+    this.sedes = this.permisos.obtener().subscribe({
+      next: (p) => { this.variasSedes = !!p?.variasSedes; this.agruparPorSede(); },
+      error: () => { this.variasSedes = false; this.agruparPorSede(); },
+    });
     this.carga = forkJoin({
       grupos: this.endpoints.obtenerResumenGrupos(contextoErrorLocal()),
       turno: this.editando ? this.endpoints.obtenerTurnoPorId(this.turnoId!, contextoErrorLocal()) : of(null),
@@ -107,6 +118,7 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: ({ grupos, turno, tipos }: { grupos: GrupoResumen[]; turno: DetalleTurno | null; tipos: TipoGrupo[] }) => {
         this.grupos = grupos ?? [];
+        this.agruparPorSede();
         this.tipos = tipos ?? [];
         this.turno = turno;
         if (this.editando && !turno) {
@@ -130,6 +142,10 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
         this.errorCarga = mensajeDeError(error) ?? 'No se pudieron cargar los datos del turno. Inténtalo de nuevo.';
       },
     });
+  }
+
+  private agruparPorSede(): void {
+    this.gruposPorSede = agruparPorSede(this.grupos, this.variasSedes);
   }
 
   private esTipo(valor: string | undefined): boolean {
@@ -197,5 +213,5 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     this.avisos.exito(mensaje);
     this.guardado.emit();
   }
-  ngOnDestroy(): void { this.carga?.unsubscribe(); this.envio?.unsubscribe(); this.cambios.unsubscribe(); }
+  ngOnDestroy(): void { this.carga?.unsubscribe(); this.sedes?.unsubscribe(); this.envio?.unsubscribe(); this.cambios.unsubscribe(); }
 }

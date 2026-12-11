@@ -107,13 +107,13 @@ describe('MiembrosPanelComponent (E9-4, pantalla Miembros del panel nuevo)', () 
   }
 
   /** Abre la ficha de una fila y responde la ficha completa (y el catálogo de grupos si es profesor). */
-  async function abrirFicha(f: FichaCompleta, id = f.usuarioId): Promise<void> {
+  async function abrirFicha(f: FichaCompleta, id = f.usuarioId, catalogoGrupos: unknown[] = [{ id: 10, nombre: 'Infantil martes', numAlumnos: 3, turnos: [] }, { id: 11, nombre: 'Adultos', numAlumnos: 5, turnos: [] }]): Promise<void> {
     el().querySelector<HTMLButtonElement>(`.miembros__fila[data-id="${id}"]`)!.click();
     pintar();
     http.expectOne((r) => r.method === 'GET' && r.url === `${API}/${id}`).flush(f);
     await esperar();
     const catalogo = http.match((r) => r.url === GRUPOS);
-    catalogo.forEach((r) => r.flush([{ id: 10, nombre: 'Infantil martes', numAlumnos: 3, turnos: [] }, { id: 11, nombre: 'Adultos', numAlumnos: 5, turnos: [] }]));
+    catalogo.forEach((r) => r.flush(catalogoGrupos));
     await esperar();
   }
 
@@ -1589,6 +1589,33 @@ describe('MiembrosPanelComponent (E9-4, pantalla Miembros del panel nuevo)', () 
     const cajas = Array.from(panel()!.querySelectorAll<HTMLInputElement>('.miembros__sedes input'));
     expect(cajas.map((c) => texto(c.parentElement))).toEqual(['Casariche']);
     expect(cajas[0].checked).toBeTrue();
+  });
+
+  describe('añadir grupo por sede', () => {
+    const CATALOGO = [
+      { id: 10, nombre: 'Taekwondo L-X 17:00', sedeNombre: 'Mollina', numAlumnos: 1, turnos: [] },
+      { id: 11, nombre: 'Taekwondo L-X 17:00', sedeNombre: 'Casariche', numAlumnos: 1, turnos: [] },
+      { id: 12, nombre: 'Sin sitio', sedeNombre: null, numAlumnos: 1, turnos: [] }];
+
+    it('con varias sedes agrupa por sede, «Sin sede» al final y el marcador fuera', async () => {
+      cargar();
+      await abrirFicha(ficha({ numeroGrupos: 0, grupos: [] }), 1, CATALOGO);
+      const nuevo = panel()!.querySelector<HTMLSelectElement>('#miembro-grupo-nuevo')!;
+      expect(nuevo.firstElementChild!.tagName).toBe('OPTION');
+      expect(texto(nuevo.firstElementChild)).toBe('Añadir un grupo…');
+      const bloques = Array.from(nuevo.querySelectorAll('optgroup'));
+      expect(bloques.map((b) => b.label)).toEqual(['Casariche', 'Mollina', 'Sin sede']);
+      expect(bloques.map((b) => Array.from(b.querySelectorAll('option')).map((o) => o.value))).toEqual([['11'], ['10'], ['12']]);
+    });
+
+    it('con una sola sede el select queda plano', async () => {
+      cargar();
+      fixture.componentInstance.contexto = { ...fixture.componentInstance.contexto, variasSedes: false };
+      await abrirFicha(ficha({ numeroGrupos: 0, grupos: [] }), 1, CATALOGO);
+      const nuevo = panel()!.querySelector<HTMLSelectElement>('#miembro-grupo-nuevo')!;
+      expect(nuevo.querySelectorAll('optgroup').length).toBe(0);
+      expect(nuevo.querySelectorAll('option').length).toBe(4);
+    });
   });
 
   it('PUT /grupos conserva un grupo que no está en el catálogo', async () => {

@@ -187,8 +187,18 @@
               <select class="miembros__control" id="miembro-grupo-nuevo" [value]="grupoNuevo" [disabled]="gruposOcupado"
                 (change)="grupoNuevo = $any($event.target).value">
                 <option value="">Añadir un grupo…</option>
+                @if (gruposDisponiblesPorSede.length) {
+                @for (bloque of gruposDisponiblesPorSede; track bloque.sede) {
+                <optgroup [label]="bloque.sede">
+                  @for (g of bloque.grupos; track g.id) {
+                  <option [value]="g.id" [selected]="'' + g.id === grupoNuevo">{{ g.nombre }}</option>
+                  }
+                </optgroup>
+                }
+                } @else {
                 @for (g of gruposDisponibles; track g.id) {
                 <option [value]="g.id" [selected]="'' + g.id === grupoNuevo">{{ g.nombre }}</option>
+                }
                 }
               </select>
               <label class="miembros__oculto" for="miembro-grupo-nuevo-rol">Rol en el grupo nuevo</label>

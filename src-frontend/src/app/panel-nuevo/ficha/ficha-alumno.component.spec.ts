@@ -98,7 +98,7 @@ const DOCUMENTOS = () =>
 
 const GRUPOS = () => [
   { id: 1, nombre: 'Taekwondo Lunes y Miércoles', deporte: 'TAEKWONDO' },
-  { id: 2, nombre: 'Taekwondo Martes y Jueves', deporte: 'TAEKWONDO' },
+  { id: 2, nombre: 'Taekwondo Martes y Jueves', deporte: 'TAEKWONDO', sedeNombre: 'Casariche' },
   { id: 9, nombre: 'Kickboxing Lunes y Miércoles', deporte: 'KICKBOXING' },
 ];
 const TURNOS = () => [
@@ -794,6 +794,20 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       const m2 = await montar(FichaAlumnoComponent, '/alumnosEditar/7', datos);
       expect(texto(m2.el(), '[data-dato="sede"] dd')).toBe('Mollina');
       expect(m2.el().querySelector('[data-dato="sede"] button')).toBeNull();
+    });
+
+    itSinReloj('«Añadir grupo…» con varias sedes pone la sede tras el nombre; con una, solo el nombre', async () => {
+      permisosFicha = PERMISOS_VARIAS_SEDES;
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7', datosPorDefecto());
+      const opciones = () => Array.from(bloque(m, 'TAEKWONDO').querySelectorAll<HTMLOptionElement>('select.deportes__anadir-grupo option')).map((o) => o.textContent!.trim());
+      expect(opciones()).toContain('Taekwondo Martes y Jueves · Casariche');
+      m.harness.fixture.destroy();
+
+      permisosFicha = PERMISOS_UNA_SEDE;
+      const m2 = await montar(FichaAlumnoComponent, '/alumnosEditar/7', datosPorDefecto());
+      const planas = Array.from(bloque(m2, 'TAEKWONDO').querySelectorAll<HTMLOptionElement>('select.deportes__anadir-grupo option')).map((o) => o.textContent!.trim());
+      expect(planas).toContain('Taekwondo Martes y Jueves');
+      expect(planas.some((t) => t.includes('·'))).toBeFalse();
     });
 
     itSinReloj('un alumno sin sede dice «Sin sede»', async () => {

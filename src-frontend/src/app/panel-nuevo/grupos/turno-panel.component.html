@@ -39,7 +39,15 @@
         [attr.aria-describedby]="'turno-grupo-ayuda' + (errorCampo('grupoId') ? ' turno-grupo-error' : '')">
         <option value="">{{ exigeGrupo ? 'Selecciona un grupo' : 'Sin grupo' }}</option>
         @if (grupoActualAusente) { <option [value]="turno!.grupoId">{{ turno!.grupoNombre }}</option> }
-        @for (grupo of grupos; track grupo.id) { <option [value]="grupo.id">{{ grupo.nombre }}</option> }
+        @if (gruposPorSede.length) {
+          @for (bloque of gruposPorSede; track bloque.sede) {
+            <optgroup [label]="bloque.sede">
+              @for (grupo of bloque.grupos; track grupo.id) { <option [value]="grupo.id">{{ grupo.nombre }}</option> }
+            </optgroup>
+          }
+        } @else {
+          @for (grupo of grupos; track grupo.id) { <option [value]="grupo.id">{{ grupo.nombre }}</option> }
+        }
       </select>
       <p id="turno-grupo-ayuda" class="turno__ayuda">{{ exigeGrupo ? 'El turno pertenece a la sede de su grupo.' : 'Puedes asignar este turno a un grupo o dejarlo sin grupo. «Sin grupo» es la primera opción.' }}</p>
       @if (errorCampo('grupoId')) { <p id="turno-grupo-error" class="turno__error" role="alert">{{ errorCampo('grupoId') }}</p> }
