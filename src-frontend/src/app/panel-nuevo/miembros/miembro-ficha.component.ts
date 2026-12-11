@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 
+import { agruparPorSede, BloqueDeSede } from '../grupos/agrupar-por-sede';
 import { GrupoResumen } from '../../interfaces/grupo-resumen';
 import { RolAsignacionProfesor } from '../../interfaces/profesor';
 import { SedeVisible } from '../../servicios/authentication/permisos-sesion.service';
@@ -278,6 +279,11 @@ export class MiembroFichaComponent implements OnInit, OnDestroy {
   get gruposDisponibles(): GrupoResumen[] {
     const tiene = new Set(this.gruposElegidos.map((g) => g.grupoId));
     return (this.catalogo ?? []).filter((g) => !tiene.has(g.id));
+  }
+
+  /** Con varias sedes, los grupos que se pueden añadir por sede (`<optgroup>`); con una, vacío y el select va plano. */
+  get gruposDisponiblesPorSede(): BloqueDeSede<GrupoResumen>[] {
+    return agruparPorSede(this.gruposDisponibles, this.contexto.variasSedes);
   }
 
   etiquetaDeGrupo(grupo: GrupoDeMiembro): string {

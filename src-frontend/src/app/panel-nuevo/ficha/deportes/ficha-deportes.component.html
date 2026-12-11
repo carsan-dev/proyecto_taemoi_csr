@@ -381,7 +381,7 @@
           (change)="ficha.agregarGrupoAlumno(+$any($event.target).value); $any($event.target).value = ''">
           <option value="" selected disabled>Añadir grupo…</option>
           @for (grupo of ficha.getGruposDisponiblesDelDeporte(d.deporte); track grupo.id) {
-          <option [value]="grupo.id">{{ grupo.nombre }}</option>
+          <option [value]="grupo.id">{{ etiquetaGrupoConSede(grupo, ficha.variasSedes) }}</option>
           }
         </select>
         }

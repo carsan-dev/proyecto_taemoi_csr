@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Swal from 'sweetalert2';
+import { of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../core/http-context';
 import { errorInterceptor } from '../../core/interceptors/error.interceptor';
@@ -28,14 +29,17 @@ describe('TurnoPanelComponent (3m-3)', () => {
   let fixture: ComponentFixture<TurnoPanelComponent>;
   let http: HttpTestingController;
   let avisos: jasmine.SpyObj<AvisosService>;
+  let permisosVarias = false;
 
   beforeEach(async () => {
     avisos = jasmine.createSpyObj('AvisosService', ['exito', 'error']);
     spyOn(Swal, 'fire');
+    permisosVarias = false;
     await TestBed.configureTestingModule({ imports: [TurnoPanelComponent], providers: [
       provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(), provideRouter([]),
       { provide: AvisosService, useValue: avisos },
     ] }).compileComponents();
+    spyOn(TestBed.inject(PermisosSesionService), 'obtener').and.callFake(() => of({ roles: [], esAdminPlataforma: false, sedes: [], variasSedes: permisosVarias, tieneGrupos: true, capacidades: [] }));
     fixture = TestBed.createComponent(TurnoPanelComponent);
     http = TestBed.inject(HttpTestingController);
     document.body.appendChild(fixture.nativeElement);
@@ -62,6 +66,41 @@ describe('TurnoPanelComponent (3m-3)', () => {
   function horario(panel: TurnoPanelComponent): void {
     panel.form.patchValue({ diaSemana: 'Lunes', horaInicio: '17:00', horaFin: '18:30' });
   }
+
+  describe('grupos por sede', () => {
+    const CON_SEDE = [
+      { id: 1, nombre: 'Taekwondo L-X 17:00', sedeNombre: 'Herrera', numAlumnos: 1, turnos: [] },
+      { id: 2, nombre: 'Taekwondo L-X 17:00', sedeNombre: 'Casariche', numAlumnos: 1, turnos: [] },
+      { id: 3, nombre: 'Huérfano', sedeNombre: null, numAlumnos: 1, turnos: [] },
+      { id: 4, nombre: 'Infantiles', sedeNombre: 'Casariche', numAlumnos: 1, turnos: [] }];
+    function abrir(): HTMLSelectElement {
+      fixture.componentRef.setInput('turnoId', null);
+      fixture.detectChanges();
+      http.expectOne(`${API}/grupos/resumen`).flush(CON_SEDE);
+      tipos();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('#turno-grupo') as HTMLSelectElement;
+    }
+
+    it('con varias sedes agrupa por sede ordenada, «Sin sede» al final y «Sin grupo» fuera', () => {
+      permisosVarias = true;
+      const select = abrir();
+      expect(select.firstElementChild!.tagName).toBe('OPTION');
+      expect(select.firstElementChild!.textContent).toContain('Sin grupo');
+      const bloques = Array.from(select.querySelectorAll('optgroup'));
+      expect(bloques.map((b) => b.label)).toEqual(['Casariche', 'Herrera', 'Sin sede']);
+      expect(bloques.map((b) => Array.from(b.querySelectorAll('option')).map((o) => o.textContent!.trim())))
+        .toEqual([['Taekwondo L-X 17:00', 'Infantiles'], ['Taekwondo L-X 17:00'], ['Huérfano']]);
+      expect(select.querySelectorAll(':scope > option').length).toBe(1);
+    });
+
+    it('con una sola sede el select queda plano', () => {
+      permisosVarias = false;
+      const select = abrir();
+      expect(select.querySelectorAll('optgroup').length).toBe(0);
+      expect(select.querySelectorAll('option').length).toBe(5);
+    });
+  });
 
   it('muestra metadatos obligatorios y ayuda enlazada al crear', () => {
     // Grupo sin disciplina: no hay tipo que preseleccionar y el error del tipo vacío se ve al tocarlo.
