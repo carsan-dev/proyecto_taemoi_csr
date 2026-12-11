@@ -6,7 +6,9 @@ import {
   GradoMolde,
   ResumenCambios,
 } from '../../../servicios/plataforma/deportes-plataforma.service';
+import { EscuelaPlataforma } from '../../../interfaces/error-plataforma';
 import { fecha, plural } from '../../formato/formato-es';
+import type { EscuelaUsuario } from '../../selector-escuela/selector-escuela.service';
 import { listaConY } from '../deportes/ficha-deporte-vista';
 
 /**
@@ -19,6 +21,60 @@ import { listaConY } from '../deportes/ficha-deporte-vista';
 export function textoDeportesEscuela(e: EscuelaConDeportes): string {
   if (!e.deportes.length) return 'Sin deportes';
   return `${plural(e.deportes.length, 'deporte', 'deportes')}: ${listaConY(e.deportes.map((d) => d.nombre))}`;
+}
+
+/** Fila de la lista (estado 6 y boceto «Darme acceso»): los deportes y si la cuenta de plataforma ya es propietaria. */
+export type FilaEscuela = EscuelaConDeportes & {
+  soyPropietario: boolean;
+  colorPrimario: string | null;
+  /** Origen del logo, con la misma regla que `MarcaPanelService` de la API: subido, heredado o ninguno. */
+  logo: EscuelaUsuario['logo'];
+};
+
+/** Une la lista de deportes con la de escuelas (`soyPropietario`, color) por id; la que falte en la segunda, sin acceso. */
+export function filasEscuelas(deportes: readonly EscuelaConDeportes[], escuelas: readonly EscuelaPlataforma[]): FilaEscuela[] {
+  const porId = new Map(escuelas.map((e) => [e.id, e]));
+  return deportes.map((d) => {
+    const e = porId.get(d.organizacionId);
+    const logo: EscuelaUsuario['logo'] = e?.tieneLogo ? 'SUBIDO' : e?.marcaHeredada ? 'LEGADO' : 'NINGUNO';
+    return { ...d, soyPropietario: e?.soyPropietario === true, colorPrimario: e?.colorPrimario ?? null, logo };
+  });
+}
+
+/** Textos del boceto «Darme acceso» (diálogo y avisos). */
+export const TEXTOS_ACCESO = {
+  titulo: (escuela: string) => `¿Darte acceso a ${escuela}?`,
+  mensaje: 'Entrarás como propietario y podrás gestionarlo todo: sedes, grupos, alumnos y cobros.',
+  explicacion: 'La escuela te verá en Miembros y en su registro de acciones, y cualquier propietario podrá quitarte el acceso.',
+  accion: 'Sí, darme acceso',
+  ocupada: 'Dando acceso…',
+  hecho: (escuela: string) => `Ya eres propietario de ${escuela}.`,
+  entrar: 'Entrar en la escuela',
+  fallo: 'No se ha podido darte acceso. Inténtalo otra vez.',
+  falloCambio: 'No se ha podido cambiar de escuela. Inténtalo otra vez.',
+} as const;
+
+/**
+ * La escuela recién abierta, como la pide `SelectorEscuelaService.cambiar`: la lista de escuelas de la cuenta se leyó
+ * antes del acceso y no la trae. Se usan el id (el `POST` del cambio) y el nombre, el logo y el color («Entrando en
+ * …»); la app se recarga entera después. La lista de plataforma no trae la versión del logo subido: `ahora` la sustituye
+ * (solo rompe la caché de la URL; la API sirve el logo vigente sin mirarla).
+ */
+export function escuelaParaEntrar(
+  fila: Pick<FilaEscuela, 'organizacionId' | 'nombre' | 'colorPrimario' | 'logo'>,
+  ahora: number = Date.now()
+): EscuelaUsuario {
+  return {
+    id: fila.organizacionId,
+    slug: '',
+    nombre: fila.nombre,
+    roles: ['ROLE_ADMIN'],
+    activa: false,
+    logo: fila.logo,
+    logoVersion: fila.logo === 'SUBIDO' ? ahora : null,
+    colorPrimario: fila.colorPrimario,
+    numeroSedes: 0,
+  };
 }
 
 /** «1 grado nuevo, 1 color cambiado y 1 grado quitado.» (estado 7). */

@@ -18,6 +18,14 @@ export interface ErrorPlataforma {
 export interface EscuelaPlataforma {
   id: number;
   nombre: string;
+  /** Tiene logo subido. */
+  tieneLogo?: boolean;
+  /** Usa el logo heredado de Moiskimdo (comportamiento legado). */
+  marcaHeredada?: boolean;
+  /** `#RRGGBB`; null sin color guardado. */
+  colorPrimario?: string | null;
+  /** La cuenta de plataforma ya es propietaria de la escuela («Darme acceso»). */
+  soyPropietario?: boolean;
 }
 
 export interface FiltrosErroresPlataforma {

@@ -57,4 +57,17 @@ describe('PlataformaService', () => {
     expect(vacia.request.params.keys()).toEqual(['page', 'size']);
     vacia.flush({ content: [] });
   });
+
+  it('darmeAcceso() hace POST sin cuerpo a /plataforma/escuelas/{id}/acceso y el error lo trata la pantalla', async () => {
+    const resultado = firstValueFrom(service.darmeAcceso(2));
+
+    const req = http.expectOne((r) => r.url.endsWith('/plataforma/escuelas/2/acceso'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    req.flush({ organizacionId: 2, nombre: 'Taekwondo Sierra Sur', rol: 'PROPIETARIO' });
+
+    expect(await resultado).toEqual({ organizacionId: 2, nombre: 'Taekwondo Sierra Sur', rol: 'PROPIETARIO' });
+  });
 });

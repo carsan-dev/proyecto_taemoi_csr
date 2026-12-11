@@ -242,7 +242,11 @@ describe('EscuelasPlataformaComponent (catálogo común, estado 6)', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // PlataformaService crea el servicio de sesión, que comprueba la sesión al nacer.
+    http.match((r) => r.url.endsWith('/auth/auth-status')).forEach((r) => r.flush(false));
+    http.verify();
+  });
 
   const el = () => harness.routeNativeElement as HTMLElement;
   const texto = (s: string) => (el().querySelector(s)?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -266,6 +270,10 @@ describe('EscuelasPlataformaComponent (catálogo común, estado 6)', () => {
         ],
       },
     ]);
+    http.expectOne(`${BASE}/escuelas`).flush([
+      { id: 1, nombre: 'Moiskimdo', soyPropietario: true },
+      { id: 2, nombre: 'Taekwondo Sierra Sur', soyPropietario: false },
+    ]);
     harness.detectChanges();
     expect(texto('.pl-contador')).toBe('2 escuelas');
     expect(texto('[data-escuela="1"]')).toContain('1 deporte: Taekwondo');
@@ -278,6 +286,8 @@ describe('EscuelasPlataformaComponent (catálogo común, estado 6)', () => {
   it('error al cargar: bloque de error', async () => {
     await harness.navigateByUrl('/plataformaEscuelas', EscuelasPlataformaComponent);
     http.expectOne(`${BASE}/escuelas/deportes`).flush(null, { status: 500, statusText: 'Error' });
+    // forkJoin cancela la otra petición al fallar la primera.
+    http.match(`${BASE}/escuelas`);
     harness.detectChanges();
     expect(el().querySelector('pn-bloque-error')).not.toBeNull();
   });

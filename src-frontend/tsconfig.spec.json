@@ -341,6 +341,7 @@
     "src/app/panel-nuevo/plataforma/deportes/ficha-deporte.component.spec.ts",
     "src/app/panel-nuevo/plataforma/escuelas/escuelas-vista.spec.ts",
     "src/app/panel-nuevo/plataforma/escuelas/escuela-deportes.component.spec.ts",
+    "src/app/panel-nuevo/plataforma/escuelas/escuelas-plataforma.component.spec.ts",
     "src/app/componentes/endpoints/plataforma-nueva-escuela/plataforma-nueva-escuela.component.spec.ts",
     "src/app/servicios/plataforma/alta-escuela.service.spec.ts",
     "src/app/servicios/plataforma/importacion-alumnos.service.spec.ts",

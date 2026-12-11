@@ -1,9 +1,9 @@
-// Plataforma › Escuelas (boceto del catálogo común, estado 6).
+// Plataforma › Escuelas (boceto del catálogo común, estado 6, y boceto fase4-darme-acceso).
 @use '../plataforma';
 
 .esc-fila {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 16px;
   align-items: center;
   min-height: 64px;
@@ -37,6 +37,42 @@
   }
 }
 
+// «Darme acceso»: el botón secundario con las medidas pequeñas de Miembros (.miembros__boton-pequeno).
+.pl-btn--pequeno {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+// «Eres propietario»: texto secundario con el icono a la medida del de .pl-estado. Recibe el foco (tabindex -1) al
+// darse acceso, porque el botón desaparece.
+.esc-fila__propietario {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: var(--pn-radio-s);
+
+  .bi {
+    font-size: 1rem;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--pn-acento-borde);
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  // 44 px en móvil, como todos los pl-btn.
+  .pl-btn--pequeno {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 640px) {
   .esc-fila {
     grid-template-columns: 1fr auto;
@@ -49,9 +85,16 @@
       justify-self: start;
     }
 
-    .pl-btn {
+    // El acceso baja a una tercera línea con su ancho natural; «Deportes» ocupa las tres a la derecha.
+    .esc-fila__acceso {
+      grid-column: 1;
+      grid-row: 3;
+      justify-self: start;
+    }
+
+    .esc-fila__deportes {
       grid-column: 2;
-      grid-row: 1 / span 2;
+      grid-row: 1 / span 3;
     }
   }
 }

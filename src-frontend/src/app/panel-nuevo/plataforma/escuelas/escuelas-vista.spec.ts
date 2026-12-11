@@ -1,6 +1,8 @@
 import { CambioGrado, GradoMolde, ResumenCambios } from '../../../servicios/plataforma/deportes-plataforma.service';
 import {
   cintosCambio,
+  escuelaParaEntrar,
+  filasEscuelas,
   detalleCambio,
   frasesBloqueo,
   textoAplicado,
@@ -122,5 +124,32 @@ describe('escuelas-vista (catálogo común, estados 6-10)', () => {
     expect(textoAplicar(2)).toBe('Aplicar 2 cambios');
     expect(textoAplicar(0)).toBe('Aplicar');
     expect(textoAplicado('Taekwondo', 2, 1)).toBe('Taekwondo: 2 cambios aplicados; 1 no se ha aplicado.');
+  });
+});
+
+describe('escuelas-vista: «Darme acceso»', () => {
+  const deporte = (organizacionId: number) => ({ organizacionId, nombre: `Escuela ${organizacionId}`, deportes: [], deportesConCambios: 0 });
+
+  it('filasEscuelas: el logo con la regla de la API (subido, heredado o ninguno) y sin datos, sin acceso', () => {
+    const filas = filasEscuelas(
+      [deporte(1), deporte(2), deporte(3), deporte(4)],
+      [
+        { id: 1, nombre: 'Escuela 1', tieneLogo: true, marcaHeredada: true, colorPrimario: '#1A2230', soyPropietario: true },
+        { id: 2, nombre: 'Escuela 2', tieneLogo: false, marcaHeredada: true, colorPrimario: null, soyPropietario: false },
+        { id: 3, nombre: 'Escuela 3', tieneLogo: false, marcaHeredada: false, colorPrimario: '#C8102E', soyPropietario: false },
+      ]
+    );
+    expect(filas.map((f) => f.logo)).toEqual(['SUBIDO', 'LEGADO', 'NINGUNO', 'NINGUNO']);
+    expect(filas.map((f) => f.soyPropietario)).toEqual([true, false, false, false]);
+    expect(filas[3].colorPrimario).toBeNull();
+  });
+
+  it('escuelaParaEntrar: con logo subido lleva una versión (para su URL); sin él, ninguna', () => {
+    const base = { organizacionId: 2, nombre: 'Taekwondo Sierra Sur', colorPrimario: '#C8102E' };
+    expect(escuelaParaEntrar({ ...base, logo: 'SUBIDO' }, 1234)).toEqual(
+      jasmine.objectContaining({ id: 2, nombre: 'Taekwondo Sierra Sur', logo: 'SUBIDO', logoVersion: 1234, colorPrimario: '#C8102E' })
+    );
+    expect(escuelaParaEntrar({ ...base, logo: 'LEGADO' }, 1234)).toEqual(jasmine.objectContaining({ logo: 'LEGADO', logoVersion: null }));
+    expect(escuelaParaEntrar({ ...base, logo: 'NINGUNO' }, 1234)).toEqual(jasmine.objectContaining({ logo: 'NINGUNO', logoVersion: null }));
   });
 });

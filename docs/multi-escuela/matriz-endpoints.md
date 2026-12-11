@@ -631,6 +631,24 @@ de `/api/escuela/**`, y el mismo `@PreAuthorize` de clase; fuera de la lista bla
   `diaLimiteMensualidad`.
 Lo prueban `DatosEscuelaIntegrationTest` y `RegistroUnicoProfesorIntegrationTest`.
 
+Pieza «Darme acceso» (fase 4, el superadmin entra en una escuela): 1 línea nueva en `PlataformaController`; ninguna
+casilla existente cambia. Cae en la regla `/api/plataforma/**` (`ROLE_ADMIN_PLATAFORMA`) y en el `@PreAuthorize` de
+clase, como el logo, la marca y el alta; fuera de la lista blanca de la sesión solo-profesor.
+- `POST /api/plataforma/escuelas/{organizacionId}/acceso` (`#darmeAcceso`, sin cuerpo): solo SOLO_PLATAFORMA
+  `PERMITE`; el resto `DENIEGA`, también el propietario de la escuela. 200 con `{organizacionId, nombre, rol}`: la
+  cuenta de la sesión queda con una membresía PROPIETARIO activa en esa escuela. Escuela inexistente, 404; escuela
+  desactivada, 409 con `{mensaje}` sin escribir nada. Idempotente: si ya la tiene activa no cambia nada, si la tiene
+  inactiva la reactiva (sin fila nueva) y sus otras membresías no se tocan; dos peticiones a la vez dejan una sola
+  fila. Se escribe con la escuela destino explícita y todo 2xx registra en ESA escuela, con el superadmin como actor
+  (módulo `plataforma`, solo ids: `PLATAFORMA ACCESO_DADO usuario=#id`, `PLATAFORMA ACCESO_REACTIVADO usuario=#id` o
+  `PLATAFORMA ACCESO_DADO usuario=#id sinCambios=SI`); está en `EscrituraConRegistroPropio` (`ACCESO_PLATAFORMA`) y
+  los 4xx siguen pasando por el filtro genérico.
+- `GET /api/plataforma/escuelas` (línea existente, sin cambio de permisos) devuelve además `soyPropietario`: si la
+  cuenta de la sesión tiene en esa escuela una membresía PROPIETARIO activa.
+- La membresía es normal: sale en Miembros, otro propietario se la quita (D8-8) y cuenta como propietario en la regla
+  `SIN_PROPIETARIO`.
+Lo prueban `DarmeAccesoPlataformaIntegrationTest` y `AuditoriaRequestFilterRegistroPropioTest`.
+
 ## Cómo actualizarlo
 
 - **Endpoint nuevo.** El test A falla y en el mensaje aparece la línea que hay que añadir, con la decisión

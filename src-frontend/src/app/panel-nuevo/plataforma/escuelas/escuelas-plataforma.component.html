@@ -34,7 +34,14 @@
             } @else {
             <span></span>
             }
-            <a class="pl-btn pl-btn--texto" [routerLink]="['/plataformaEscuelas', e.organizacionId]" [attr.aria-label]="'Deportes de ' + e.nombre">
+            @if (e.soyPropietario) {
+            <span class="esc-fila__acceso esc-fila__propietario pl-sec" tabindex="-1"><i class="bi bi-person-check" aria-hidden="true"></i>Eres propietario</span>
+            } @else {
+            <button type="button" class="esc-fila__acceso pl-btn pl-btn--secundario pl-btn--pequeno" [attr.aria-label]="'Darme acceso a ' + e.nombre" (click)="darmeAcceso(e)">
+              <i class="bi bi-key" aria-hidden="true"></i>Darme acceso
+            </button>
+            }
+            <a class="pl-btn pl-btn--texto esc-fila__deportes" [routerLink]="['/plataformaEscuelas', e.organizacionId]" [attr.aria-label]="'Deportes de ' + e.nombre">
               Deportes<i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
           </li>

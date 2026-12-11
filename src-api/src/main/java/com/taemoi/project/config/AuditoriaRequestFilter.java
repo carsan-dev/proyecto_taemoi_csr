@@ -130,6 +130,13 @@ public class AuditoriaRequestFilter extends OncePerRequestFilter {
 		 */
 		ESCUELA_CREAR("POST", "/api/plataforma/escuelas"),
 		/**
+		 * Fase 4, pieza «Darme acceso»: el superadmin se da el rol de propietario en una escuela. AccesoEscuelaService
+		 * registra todo 2xx en la escuela DESTINO (módulo plataforma, «PLATAFORMA ACCESO_DADO usuario=#n», recurso la
+		 * cuenta; solo ids), con el superadmin como actor; aquí iría a su escuela activa. Caso en
+		 * DarmeAccesoPlataformaIntegrationTest.
+		 */
+		ACCESO_PLATAFORMA("POST", "/api/plataforma/escuelas/[^/]+/acceso"),
+		/**
 		 * Fase 4, pieza I1: importador de alumnos de una escuela (superadmin). ImportacionAlumnosService registra todo 2xx
 		 * en la escuela DESTINO, solo con recuentos (nunca nombres, DNI, teléfonos ni correos): la carga como CREATE
 		 * (PLATAFORMA IMPORTACION_ALUMNOS) y el ensayo y la hoja con errores, que no escriben, como READ

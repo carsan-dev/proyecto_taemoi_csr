@@ -50,6 +50,8 @@ class AuditoriaRequestFilterRegistroPropioTest {
 			Map.entry(EscrituraConRegistroPropio.MARCA_ESCUELA_COLOR,
 					new Ejemplo("PUT", "/api/plataforma/escuelas/7/marca")),
 			Map.entry(EscrituraConRegistroPropio.ESCUELA_CREAR, new Ejemplo("POST", "/api/plataforma/escuelas")),
+			Map.entry(EscrituraConRegistroPropio.ACCESO_PLATAFORMA,
+					new Ejemplo("POST", "/api/plataforma/escuelas/7/acceso")),
 			Map.entry(EscrituraConRegistroPropio.IMPORTACION_ALUMNOS_ENSAYO,
 					new Ejemplo("POST", "/api/plataforma/escuelas/7/importacion/alumnos/ensayo")),
 			Map.entry(EscrituraConRegistroPropio.IMPORTACION_ALUMNOS_CARGA,

@@ -82,11 +82,13 @@ class RegistroUnicoProfesorIntegrationTest extends MySqlIntegrationTest {
 	 * examen, en MaterialExamenIntegrationTest#cadaEscritura_soloSuRegistro_yLaFallida_soloElGenerico (sobre disco). El
 	 * alta de una escuela (F4-2), en AltaEscuelaIntegrationTest. Publicar la web (W3, propietario y superadmin), en
 	 * WebPublicacionIntegrationTest. Las fotos de una sede (web por plantilla), en
-	 * SedeFotosIntegrationTest#elFiltroNoDuplica_yLosFallosQuedanEnElGenerico (sobre disco).
+	 * SedeFotosIntegrationTest#elFiltroNoDuplica_yLosFallosQuedanEnElGenerico (sobre disco). Darse acceso como
+	 * propietario (superadmin, escuela destino), en DarmeAccesoPlataformaIntegrationTest.
 	 */
 	private static final Set<EscrituraConRegistroPropio> CON_CASO_EN_OTRO_TEST = EnumSet.of(
 			EscrituraConRegistroPropio.LOGO_ESCUELA_CAMBIAR, EscrituraConRegistroPropio.LOGO_ESCUELA_QUITAR,
 			EscrituraConRegistroPropio.MARCA_ESCUELA_COLOR, EscrituraConRegistroPropio.ESCUELA_CREAR,
+			EscrituraConRegistroPropio.ACCESO_PLATAFORMA,
 			EscrituraConRegistroPropio.IMPORTACION_ALUMNOS_ENSAYO, EscrituraConRegistroPropio.IMPORTACION_ALUMNOS_CARGA,
 			EscrituraConRegistroPropio.IMPORTACION_ALUMNOS_HOJA,
 			EscrituraConRegistroPropio.WEB_PUBLICAR, EscrituraConRegistroPropio.WEB_PUBLICAR_PLATAFORMA,
