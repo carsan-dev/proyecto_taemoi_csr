@@ -645,9 +645,14 @@ clase, como el logo, la marca y el alta; fuera de la lista blanca de la sesión 
   los 4xx siguen pasando por el filtro genérico.
 - `GET /api/plataforma/escuelas` (línea existente, sin cambio de permisos) devuelve además `soyPropietario`: si la
   cuenta de la sesión tiene en esa escuela una membresía PROPIETARIO activa.
-- La membresía es normal: sale en Miembros, otro propietario se la quita (D8-8) y cuenta como propietario en la regla
-  `SIN_PROPIETARIO`.
-Lo prueban `DarmeAccesoPlataformaIntegrationTest` y `AuditoriaRequestFilterRegistroPropioTest`.
+- La membresía lleva la marca `membresia.acceso_plataforma` (V32_21), que se pone al crearla y al reactivarla; si ya
+  era PROPIETARIO activa (real o de plataforma), no cambia. Sale en Miembros (cada rol de la ficha trae
+  `accesoPlataforma`), es propietario a todos los efectos de permisos y otro propietario se la quita (D8-8), pero NO
+  cuenta como propietario en la regla `SIN_PROPIETARIO` (`DELETE /api/miembros/{id}/roles/PROPIETARIO` y
+  `DELETE /api/miembros/{id}/invitacion`): quitar o cancelar a un propietario real exige que quede otro real activo
+  (409 si no), y la marcada se quita siempre, aunque no quede ningún propietario real.
+Lo prueban `DarmeAccesoPlataformaIntegrationTest`, `CancelarInvitacionIntegrationTest`,
+`MembresiaAccesoPlataformaV32_21MigracionIntegrationTest` y `AuditoriaRequestFilterRegistroPropioTest`.
 
 ## Cómo actualizarlo
 
