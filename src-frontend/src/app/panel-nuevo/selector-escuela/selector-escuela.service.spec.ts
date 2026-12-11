@@ -201,6 +201,32 @@ describe('SelectorEscuelaService', () => {
     http.expectNone(URL_LISTA);
   });
 
+  it('recargarOrganizaciones vuelve a pedir la lista y la publica en escuelasRecargadas', async () => {
+    servicio.organizaciones().subscribe();
+    http.expectOne(URL_LISTA).flush([escuela({ activa: true })]);
+    expect(servicio.escuelasRecargadas()).toBeNull();
+
+    const recarga = firstValueFrom(servicio.recargarOrganizaciones());
+    const peticion = http.expectOne(URL_LISTA);
+    expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    peticion.flush([escuela({ activa: true }), escuela({ id: 2, nombre: 'Club Ficticio Sur' })]);
+    expect((await recarga).length).toBe(2);
+    expect(servicio.escuelasRecargadas()?.length).toBe(2);
+    // La lista nueva queda guardada: la siguiente lectura no pide nada.
+    expect((await firstValueFrom(servicio.organizaciones())).length).toBe(2);
+    http.expectNone(URL_LISTA);
+  });
+
+  it('recargarOrganizaciones: un error se propaga y deja la lista publicada como estaba', async () => {
+    servicio.organizaciones().subscribe();
+    http.expectOne(URL_LISTA).flush([escuela({ activa: true })]);
+
+    const recarga = firstValueFrom(servicio.recargarOrganizaciones()).catch((e) => e);
+    http.expectOne(URL_LISTA).flush('no', { status: 500, statusText: 'Error' });
+    expect((await recarga).status).toBe(500);
+    expect(servicio.escuelasRecargadas()).toBeNull();
+  });
+
   it('no guarda un error: la siguiente llamada vuelve a pedir', async () => {
     const fallo = firstValueFrom(servicio.organizaciones()).catch((e) => e);
     http.expectOne(URL_LISTA).flush('no', { status: 500, statusText: 'Error' });

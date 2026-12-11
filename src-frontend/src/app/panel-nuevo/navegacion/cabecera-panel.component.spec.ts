@@ -140,7 +140,7 @@ describe('CabeceraPanelComponent (8b-N)', () => {
         },
         { provide: SolicitudesContadorService, useValue: { total, refrescar, reiniciar: () => undefined } },
         { provide: RECARGAR_PAGINA, useValue: recargar },
-        { provide: SelectorEscuelaService, useValue: { organizaciones: () => of(escuelasCuenta) } },
+        { provide: SelectorEscuelaService, useValue: { organizaciones: () => of(escuelasCuenta), escuelasRecargadas: () => null } },
         { provide: CatalogoService, useValue: { catalogo: catalogoEscuela } },
       ],
     }).compileComponents();

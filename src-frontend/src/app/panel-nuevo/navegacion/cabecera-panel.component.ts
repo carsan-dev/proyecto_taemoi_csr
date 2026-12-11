@@ -197,9 +197,12 @@ export class CabeceraPanelComponent implements OnInit {
   readonly contador = computed(() => this.soloProfesor() ? 0 : this.contadorSolicitudes.total());
 
   /** Escuelas de la cuenta (selector de escuela): con dos o más, el nombre de la escuela abre «Cambiar de escuela». */
-  readonly escuelas = toSignal(inject(SelectorEscuelaService).organizaciones().pipe(catchError(() => of([]))), {
+  private readonly selectorEscuela = inject(SelectorEscuelaService);
+  private readonly escuelasAlEntrar = toSignal(this.selectorEscuela.organizaciones().pipe(catchError(() => of([]))), {
     initialValue: [],
   });
+  /** La lista de la sesión, o la recargada si la cuenta ganó una escuela después («Darme acceso»). */
+  readonly escuelas = computed(() => this.selectorEscuela.escuelasRecargadas() ?? this.escuelasAlEntrar());
   readonly variasEscuelas = computed(() => this.escuelas().length > 1);
   /** Sin logo y con varias escuelas, sus iniciales: con una sola, la cabecera de siempre. */
   readonly inicialesActiva = computed(() => inicialesEscuela(this.escuelas().find((e) => e.activa)?.nombre));

@@ -91,6 +91,7 @@ export class EscuelasPlataformaComponent implements OnInit {
         lista?.map((e) => (e.organizacionId === escuela.organizacionId ? { ...e, soyPropietario: true } : e)) ?? lista
       );
       this.enfocarPropietario(escuela.organizacionId);
+      this.refrescarSelector();
       this.avisos.exito(TEXTOS_ACCESO.hecho(escuela.nombre), {
         texto: TEXTOS_ACCESO.entrar,
         alPulsar: () => this.entrar(escuela),
@@ -98,6 +99,14 @@ export class EscuelasPlataformaComponent implements OnInit {
     } finally {
       this.dandoAcceso = false;
     }
+  }
+
+  /**
+   * La cuenta ya tiene una escuela más: se recarga la lista del selector de la cabecera. Si falla, el acceso ya está
+   * dado y el aviso sale igual (la cabecera se pondrá al día en la próxima carga).
+   */
+  private refrescarSelector(): void {
+    this.injector.get(SelectorEscuelaService).recargarOrganizaciones().subscribe({ error: () => undefined });
   }
 
   /** El mismo cambio que el selector de escuela de la cabecera: sale de la pantalla, cambia la sesión y recarga. */

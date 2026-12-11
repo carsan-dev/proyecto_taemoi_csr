@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { AccionAviso, AvisosService } from '../../avisos/avisos.service';
@@ -46,6 +46,7 @@ describe('EscuelasPlataformaComponent: «Darme acceso» (boceto fase4-darme-acce
   let harness: RouterTestingHarness;
   let avisos: jasmine.SpyObj<AvisosService>;
   let cambiar: jasmine.Spy;
+  let recargar: jasmine.Spy;
   let confirmar: jasmine.Spy;
   let opcionesVistas: OpcionesConfirmacion[];
   let respuesta: Respuesta;
@@ -55,6 +56,7 @@ describe('EscuelasPlataformaComponent: «Darme acceso» (boceto fase4-darme-acce
     respuesta = 'aceptar';
     avisos = jasmine.createSpyObj<AvisosService>('AvisosService', ['exito', 'error']);
     cambiar = jasmine.createSpy('cambiar').and.returnValue(of(true));
+    recargar = jasmine.createSpy('recargarOrganizaciones').and.returnValue(of([]));
     // Como ConfirmacionService: con `ejecutar`, el diálogo espera a la petición y resuelve con su respuesta o su error.
     confirmar = jasmine.createSpy('confirmar').and.callFake((opciones: OpcionesConfirmacion) => {
       opcionesVistas.push(opciones);
@@ -75,7 +77,7 @@ describe('EscuelasPlataformaComponent: «Darme acceso» (boceto fase4-darme-acce
         ]),
         { provide: AvisosService, useValue: avisos },
         { provide: ConfirmacionService, useValue: { confirmar } },
-        { provide: SelectorEscuelaService, useValue: { cambiar } },
+        { provide: SelectorEscuelaService, useValue: { cambiar, recargarOrganizaciones: recargar } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -160,6 +162,35 @@ describe('EscuelasPlataformaComponent: «Darme acceso» (boceto fase4-darme-acce
     expect(avisos.exito).toHaveBeenCalledOnceWith('Ya eres propietario de Taekwondo Sierra Sur.', jasmine.any(Object));
     const accion = avisos.exito.calls.mostRecent().args[1] as AccionAviso;
     expect(accion.texto).toBe('Entrar en la escuela');
+  });
+
+  it('aceptar: pide recargar las escuelas del selector de la cabecera', async () => {
+    botonAcceso(2)!.click();
+    http.expectOne(`${BASE}/escuelas/2/acceso`).flush({ organizacionId: 2, nombre: 'Taekwondo Sierra Sur', rol: 'PROPIETARIO' });
+    await tick();
+
+    expect(recargar).toHaveBeenCalledTimes(1);
+  });
+
+  it('error: no recarga las escuelas del selector', async () => {
+    botonAcceso(2)!.click();
+    http.expectOne(`${BASE}/escuelas/2/acceso`).flush(null, { status: 500, statusText: 'Error' });
+    await tick();
+
+    expect(recargar).not.toHaveBeenCalled();
+  });
+
+  it('si la recarga de escuelas falla, el aviso de éxito sale igual y no sale el de error', async () => {
+    recargar.and.returnValue(throwError(() => new Error('sin red')));
+    botonAcceso(2)!.click();
+    http.expectOne(`${BASE}/escuelas/2/acceso`).flush({ organizacionId: 2, nombre: 'Taekwondo Sierra Sur', rol: 'PROPIETARIO' });
+    await tick();
+    harness.detectChanges();
+
+    expect(recargar).toHaveBeenCalledTimes(1);
+    expect(avisos.exito).toHaveBeenCalledOnceWith('Ya eres propietario de Taekwondo Sierra Sur.', jasmine.any(Object));
+    expect(avisos.error).not.toHaveBeenCalled();
+    expect(propietario(2)).not.toBeNull();
   });
 
   it('«Entrar en la escuela» cambia a esa escuela con el selector de escuela', async () => {
