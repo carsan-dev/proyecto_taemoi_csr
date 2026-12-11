@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plataforma · Escuelas · Darme acceso (boceto)</title>
+<meta name="claude:search" content="Boceto de interfaz de un panel de gestión de escuelas deportivas: lista de escuelas de la plataforma con un botón para darse acceso como propietario. Muestra la lista, el diálogo de confirmación, el aviso tras aceptar, el error y la vista móvil con hoja inferior. Maqueta estática de una pantalla de administración.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Tokens de src-frontend/src/panel-nuevo.scss (bajo .pn), con los mismos nombres. */
+:root {
+  --pn-fondo: #F5F5F2;
+  --pn-superficie: #FFFFFF;
+  --pn-superficie-2: #FAFAF8;
+  --pn-linea: #E4E4DF;
+  --pn-linea-fuerte: #CFCFC8;
+  --pn-tinta: #1A2230;
+  --pn-tinta-2: #5D6573;
+  --pn-peligro: #B42318;
+  --pn-bien: #2F6B3A;
+  --pn-acento: #466396;
+  --pn-acento-borde: #6F8ABB;
+  --pn-acento-suave: #E6EFFF;
+  --pn-marca-primario-tinta: #1A2230;
+  --pn-marca-sobre-primario: #FFFFFF;
+  --pn-marca-primario-suave: #E8E9EA;
+  --pn-fuente-titulo: "Montserrat", system-ui, sans-serif;
+  --pn-fuente-cuerpo: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --pn-titulo-pantalla: 700 1.5rem / 1.15 var(--pn-fuente-titulo);
+  --pn-titulo-pantalla-espaciado: -0.01em;
+  --pn-titulo-bloque: 700 1.0625rem / 1.25 var(--pn-fuente-titulo);
+  --pn-titulo-dialogo: 700 1.125rem / 1.3 var(--pn-fuente-titulo);
+  --pn-cuerpo: 400 0.9375rem / 1.45 var(--pn-fuente-cuerpo);
+  --pn-secundario: 400 0.875rem / 1.35 var(--pn-fuente-cuerpo);
+  --pn-etiqueta: 600 0.8125rem / 1.2 var(--pn-fuente-cuerpo);
+  --pn-radio-s: 6px;
+  --pn-radio-m: 8px;
+  --pn-radio-pastilla: 999px;
+  --pn-radio-carnet: 14px;
+  --pn-sombra-hoja: 0 -12px 32px -8px rgb(26 34 48 / 28%);
+  --pn-sombra-menu: 0 6px 20px -6px rgb(26 34 48 / 22%), 0 2px 4px rgb(26 34 48 / 6%);
+  --pn-sombra-dialogo: 0 24px 48px -12px rgb(26 34 48 / 28%), 0 4px 10px rgb(26 34 48 / 8%);
+  --pn-velo: rgb(26 34 48 / 40%);
+  --pn-transicion: 150ms ease-out;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #E9E9E4; color: var(--pn-tinta); font: var(--pn-cuerpo); }
+.bi { width: 1em; height: 1em; flex: none; fill: currentColor; }
+.trazo { flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Página de bocetos (como boceto-importar-alumnos.html) */
+.pagina { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+.pagina > h1 { font: 700 1.5rem/1.15 var(--pn-fuente-titulo); letter-spacing: -0.01em; margin: 0 0 32px; }
+.estado { margin: 0 0 40px; }
+.rotulo { font: 600 0.8125rem/1.2 var(--pn-fuente-cuerpo); color: var(--pn-tinta-2); margin: 0 0 8px; }
+.marco { background: var(--pn-fondo); border: 1px solid var(--pn-linea-fuerte); border-radius: 8px; overflow: hidden; position: relative; }
+.marco--escritorio { max-width: 808px; }
+.marco--movil { width: 375px; max-width: 100%; }
+.contenido { padding: 24px 24px 28px; }
+.marco--movil .contenido { padding: 16px 16px 24px; }
+
+/* _plataforma.scss: cabecera de página */
+.pl-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
+.pl-miga { margin: 0 0 4px; font: var(--pn-secundario); color: var(--pn-tinta-2); }
+.pl-titulo { margin: 0 0 8px; font: var(--pn-titulo-pantalla); letter-spacing: var(--pn-titulo-pantalla-espaciado); }
+.pl-entradilla { max-width: 65ch; margin: 0; color: var(--pn-tinta-2); }
+.pl-sec { font: var(--pn-secundario); color: var(--pn-tinta-2); }
+
+/* _plataforma.scss + capas/_capas.scss: botones */
+.pl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--pn-radio-m); background: none; font: var(--pn-etiqueta); font-size: 0.875rem; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--pn-transicion), color var(--pn-transicion), border-color var(--pn-transicion); }
+.pl-btn .bi { font-size: 1rem; }
+.pl-btn--secundario { border: 1px solid var(--pn-acento-borde); background: var(--pn-superficie); color: var(--pn-acento); }
+.pl-btn--secundario:hover { background: var(--pn-acento-suave); }
+.pl-btn--texto { min-height: 34px; padding: 0 10px; border: 0; background: transparent; color: var(--pn-acento); }
+.pl-btn--texto:hover { background: var(--pn-acento-suave); }
+/* Pequeño: las medidas de .miembros__boton-pequeno (miembros/miembro-panel.scss). */
+.pl-btn--pequeno { min-height: 34px; padding: 0 12px; }
+.pl-btn:focus-visible { outline: 3px solid var(--pn-acento-borde); outline-offset: 2px; }
+
+/* _plataforma.scss: lista */
+.pl-lista { margin: 0 0 20px; overflow: hidden; border: 1px solid var(--pn-linea); border-radius: var(--pn-radio-m); background: var(--pn-superficie); }
+.pl-lista > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 20px 12px; border-bottom: 1px solid var(--pn-linea); background: var(--pn-superficie-2); }
+.pl-lista ul { margin: 0; padding: 0; list-style: none; }
+.pl-lista-titulo { margin: 0; font: var(--pn-titulo-bloque); }
+.pl-contador { font: var(--pn-etiqueta); color: var(--pn-tinta-2); font-variant-numeric: tabular-nums; }
+.pl-estado { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: var(--pn-radio-pastilla); font: var(--pn-etiqueta); white-space: nowrap; }
+.pl-estado--bien { border: 1px solid currentColor; color: var(--pn-bien); }
+
+/* escuelas-plataforma.component.scss: fila, con la columna nueva (acceso) antes de «Deportes» */
+.esc-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 16px; align-items: center; min-height: 64px; padding: 10px 20px; border-bottom: 1px solid var(--pn-linea); }
+.esc-fila:last-child { border-bottom: 0; }
+.esc-fila__nombre { display: flex; flex-direction: column; min-width: 0; }
+.esc-fila__nombre a { font-weight: 600; color: var(--pn-tinta); text-decoration: none; text-underline-offset: 3px; }
+.esc-fila__nombre a:hover { text-decoration: underline; }
+/* Nuevo: «Eres propietario» (texto secundario con icono, como el icono de .pl-estado). */
+.esc-fila__propietario { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.esc-fila__propietario .bi { font-size: 1rem; }
+
+/* avisos/avisos.component.scss: el toast del panel, abajo a la derecha (fixed en la app; aquí, dentro del marco) */
+.pn-avisos { position: absolute; right: 24px; bottom: 24px; z-index: 2; display: flex; flex-direction: column; gap: 8px; width: 360px; max-width: calc(100% - 32px); }
+.marco--avisos .contenido { padding-bottom: 120px; }
+.pn-aviso { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 16px; overflow: hidden; border: 1px solid var(--pn-linea); border-radius: var(--pn-radio-m); background: var(--pn-superficie); color: var(--pn-tinta); font: var(--pn-cuerpo); box-shadow: var(--pn-sombra-menu); }
+.pn-aviso__icono { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--pn-tinta-2); }
+.pn-aviso--exito .pn-aviso__icono { color: var(--pn-bien); }
+.pn-aviso--error .pn-aviso__icono { color: var(--pn-peligro); }
+.pn-aviso__cuerpo { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding-top: 1px; }
+.pn-aviso__texto { margin: 0; overflow-wrap: anywhere; }
+.pn-aviso__acciones { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 16px; }
+.pn-aviso__accion { align-self: flex-start; display: inline-flex; align-items: center; min-height: 24px; padding: 0; border: 0; background: none; color: var(--pn-acento); font: var(--pn-etiqueta); font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pn-aviso__accion:hover { text-decoration-thickness: 2px; }
+.pn-aviso__cerrar, .pn-dialogo__cerrar { display: flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--pn-radio-s); background: none; color: var(--pn-tinta-2); cursor: pointer; }
+.pn-aviso__cerrar { width: 28px; height: 28px; }
+.pn-aviso__cerrar svg { width: 16px; height: 16px; }
+.pn-dialogo__cerrar svg { width: 18px; height: 18px; }
+.pn-aviso__tiempo { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: var(--pn-linea-fuerte); }
+
+/* dialogo/dialogo.component.scss: diálogo normal (sin .pn-dialogo--peligro), sobre el velo */
+.velo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--pn-velo); }
+.pn-dialogo { width: 440px; max-width: calc(100% - 32px); border-radius: var(--pn-radio-m); background: var(--pn-superficie); color: var(--pn-tinta); box-shadow: var(--pn-sombra-dialogo); }
+.pn-dialogo__cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 16px 0 24px; }
+.pn-dialogo__titulo { margin: 8px 0 0; font: var(--pn-titulo-dialogo); color: var(--pn-tinta); text-wrap: balance; }
+.pn-dialogo__cuerpo { display: flex; flex-direction: column; gap: 16px; padding: 8px 24px 0; }
+.pn-dialogo__explicacion { display: flex; flex-direction: column; gap: 8px; }
+.pn-dialogo__mensaje { margin: 0; max-width: 60ch; color: var(--pn-tinta-2); }
+.pn-dialogo__pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 24px; }
+.pn-dialogo__accion { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--pn-radio-m); background: var(--pn-marca-primario-tinta); color: var(--pn-marca-sobre-primario); font: var(--pn-etiqueta); font-size: 0.875rem; white-space: nowrap; cursor: pointer; }
+.pn-dialogo__accion:hover { background: color-mix(in srgb, var(--pn-marca-primario-tinta) 86%, #000); }
+.marco--dialogo { min-height: 430px; }
+
+/* dialogo.component.scss: hoja inferior (.pn-dialogo--hoja, por debajo de 768 px) */
+.velo--hoja { align-items: flex-end; padding: 0; }
+.pn-dialogo--hoja { width: 100%; max-width: 100%; border-radius: var(--pn-radio-carnet) var(--pn-radio-carnet) 0 0; box-shadow: var(--pn-sombra-hoja); }
+.pn-dialogo--hoja .pn-dialogo__caja { padding: 8px 16px 24px; }
+.pn-dialogo--hoja .pn-dialogo__asa { width: 36px; height: 4px; margin: 0 auto 8px; border-radius: var(--pn-radio-pastilla); background: var(--pn-linea-fuerte); }
+.pn-dialogo--hoja .pn-dialogo__cabecera { gap: 12px; padding: 0; }
+.pn-dialogo--hoja .pn-dialogo__titulo { margin-top: 10px; }
+.pn-dialogo--hoja .pn-dialogo__cerrar { width: 44px; height: 44px; margin-right: -8px; }
+.pn-dialogo--hoja .pn-dialogo__cerrar svg { width: 20px; height: 20px; }
+.pn-dialogo--hoja .pn-dialogo__cuerpo { padding: 4px 0 0; }
+.pn-dialogo--hoja .pn-dialogo__pie { flex-direction: column; gap: 8px; padding: 8px 0 0; }
+.pn-dialogo--hoja .pn-dialogo__pie .pl-btn, .pn-dialogo--hoja .pn-dialogo__accion { width: 100%; min-height: 44px; font-size: 0.9375rem; }
+.marco--hoja { min-height: 640px; }
+
+/* Móvil: los @media de _plataforma.scss (767.98) y escuelas-plataforma.component.scss (640), aplicados al marco de 375 */
+.marco--movil .pl-cab { flex-direction: column; align-items: stretch; }
+.marco--movil .pl-titulo { font-size: 1.375rem; }
+.marco--movil .pl-btn, .marco--movil .pl-btn--texto { min-height: 44px; }
+.marco--movil .pl-lista > header { padding: 14px 16px 12px; }
+.marco--movil .esc-fila { grid-template-columns: 1fr auto; gap: 6px 8px; padding: 10px 8px 10px 16px; }
+.marco--movil .esc-fila .pl-estado { grid-column: 1; grid-row: 2; justify-self: start; }
+/* Nuevo: el acceso baja a una tercera línea, con su ancho natural; «Deportes» ocupa las tres a la derecha. */
+.marco--movil .esc-fila .esc-fila__acceso { grid-column: 1; grid-row: 3; justify-self: start; }
+.marco--movil .esc-fila .esc-fila__deportes { grid-column: 2; grid-row: 1 / span 3; }
+.marco--movil .pn-avisos { right: 16px; left: 16px; width: auto; max-width: none; }
+.marco--movil .pn-aviso { padding-right: 4px; }
+.marco--movil .pn-aviso__cuerpo { gap: 2px; }
+.marco--movil .pn-aviso__accion { min-height: 44px; }
+.marco--movil .pn-aviso__cerrar { width: 44px; height: 44px; margin-top: -10px; }
+.marco--movil .pn-aviso__cerrar svg { width: 18px; height: 18px; }
+
+/* Notas */
+.notas { background: var(--pn-superficie); border: 1px solid var(--pn-linea); border-radius: 8px; padding: 18px 20px 16px; }
+.notas h2 { font: var(--pn-titulo-bloque); margin: 0 0 12px; }
+.notas ul { margin: 0; padding-left: 20px; }
+.notas li { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<!-- Bootstrap Icons 16×16 (los mismos trazados que bi-*), para no cargar la fuente de iconos. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="bi-check-circle" viewBox="0 0 16 16"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/><path d="m10.97 4.97-.02.022-3.473 4.425-2.093-2.094a.75.75 0 0 0-1.060 1.060L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05"/></symbol>
+    <symbol id="bi-chevron-right" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/></symbol>
+    <symbol id="bi-person-check" viewBox="0 0 16 16"><path d="M12.5 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7m1.679-4.493-1.335 2.226a.75.75 0 0 1-1.174.144l-.774-.773a.5.5 0 0 1 .708-.708l.547.548 1.170-1.951a.5.5 0 1 1 .858.514M11 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/><path d="M8.256 14a4.5 4.5 0 0 1-.229-1.004H3c.001-.246.154-.986.832-1.664C4.484 10.68 5.711 10 8 10q.39 0 .74.025c.226-.341.496-.65.804-.918Q8.844 9.002 8 9c-5 0-6 3-6 4s1 1 1 1z"/></symbol>
+    <symbol id="bi-key" viewBox="0 0 16 16"><path d="M0 8a4 4 0 0 1 7.465-2H14a.5.5 0 0 1 .354.146l1.5 1.5a.5.5 0 0 1 0 .708l-1.5 1.5a.5.5 0 0 1-.708 0L13 9.207l-.646.647a.5.5 0 0 1-.708 0L11 9.207l-.646.647a.5.5 0 0 1-.708 0L9 9.207l-.646.647A.5.5 0 0 1 8 10h-.535A4 4 0 0 1 0 8m4-3a3 3 0 1 0 2.712 4.285A.5.5 0 0 1 7.163 9h.63l.853-.854a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.793-.793-1-1h-6.63a.5.5 0 0 1-.451-.285A3 3 0 0 0 4 5"/><path d="M4 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></symbol>
+    <!-- Iconos de trazo de avisos.component.html y dialogo.component.html -->
+    <symbol id="i-exito" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.8"/></symbol>
+    <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </defs>
+</svg>
+
+<main class="pagina">
+<h1>Plataforma · Escuelas · Darme acceso (boceto)</h1>
+
+<!-- 1. Lista -->
+<section class="estado" aria-labelledby="e1">
+<p class="rotulo" id="e1">1. Lista</p>
+<div class="marco marco--escritorio">
+<div class="contenido">
+  <div class="pl-cab"><div>
+    <p class="pl-miga">Plataforma</p>
+    <h1 class="pl-titulo">Escuelas</h1>
+    <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+  </div></div>
+  <section class="pl-lista" aria-labelledby="e1-l">
+    <header><h2 class="pl-lista-titulo" id="e1-l">Escuelas</h2><span class="pl-contador">2 escuelas</span></header>
+    <ul>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Moi's Kim Do</a><span class="pl-sec">5 deportes: Taekwondo, Kickboxing, Pilates, Defensa personal femenina y Acondicionamiento físico</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi" aria-hidden="true"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Moi's Kim Do">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Taekwondo Sierra Sur</a><span class="pl-sec">3 deportes: Taekwondo, Kickboxing y Gimnasia acrobática</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <button type="button" class="esc-fila__acceso pl-btn pl-btn--secundario pl-btn--pequeno"><svg class="bi" aria-hidden="true"><use href="#bi-key"/></svg>Darme acceso</button>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Taekwondo Sierra Sur">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+    </ul>
+  </section>
+</div>
+</div>
+</section>
+
+<!-- 2. Diálogo -->
+<section class="estado" aria-labelledby="e2">
+<p class="rotulo" id="e2">2. Diálogo de confirmación (normal, no de peligro)</p>
+<div class="marco marco--escritorio marco--dialogo">
+<div class="contenido" aria-hidden="true">
+  <div class="pl-cab"><div>
+    <p class="pl-miga">Plataforma</p>
+    <h1 class="pl-titulo">Escuelas</h1>
+    <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+  </div></div>
+  <section class="pl-lista">
+    <header><h2 class="pl-lista-titulo">Escuelas</h2><span class="pl-contador">2 escuelas</span></header>
+    <ul>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#" tabindex="-1">Moi's Kim Do</a><span class="pl-sec">5 deportes: Taekwondo, Kickboxing, Pilates, Defensa personal femenina y Acondicionamiento físico</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" tabindex="-1">Deportes<svg class="bi"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#" tabindex="-1">Taekwondo Sierra Sur</a><span class="pl-sec">3 deportes: Taekwondo, Kickboxing y Gimnasia acrobática</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi"><use href="#bi-check-circle"/></svg>Al día</span>
+        <button type="button" class="esc-fila__acceso pl-btn pl-btn--secundario pl-btn--pequeno" tabindex="-1"><svg class="bi"><use href="#bi-key"/></svg>Darme acceso</button>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" tabindex="-1">Deportes<svg class="bi"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+    </ul>
+  </section>
+</div>
+<div class="velo">
+  <div class="pn-dialogo" role="dialog" aria-modal="true" aria-labelledby="e2-t" aria-describedby="e2-m e2-b">
+    <div class="pn-dialogo__cabecera">
+      <h2 class="pn-dialogo__titulo" id="e2-t">¿Darte acceso a Taekwondo Sierra Sur?</h2>
+      <button type="button" class="pn-dialogo__cerrar" aria-label="Cerrar"><svg class="trazo" stroke-width="2" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+    </div>
+    <div class="pn-dialogo__cuerpo">
+      <p class="pn-dialogo__mensaje" id="e2-m">Entrarás como propietario y podrás gestionarlo todo: sedes, grupos, alumnos y cobros.</p>
+      <div class="pn-dialogo__explicacion" id="e2-b">
+        <p class="pn-dialogo__mensaje">La escuela te verá en Miembros y en su registro de acciones, y cualquier propietario podrá quitarte el acceso.</p>
+      </div>
+    </div>
+    <div class="pn-dialogo__pie">
+      <button type="button" class="pl-btn pl-btn--secundario">Cancelar</button>
+      <button type="button" class="pn-dialogo__accion">Sí, darme acceso</button>
+    </div>
+  </div>
+</div>
+</div>
+</section>
+
+<!-- 3. Tras aceptar -->
+<section class="estado" aria-labelledby="e3">
+<p class="rotulo" id="e3">3. Tras aceptar</p>
+<div class="marco marco--escritorio marco--avisos">
+<div class="contenido">
+  <div class="pl-cab"><div>
+    <p class="pl-miga">Plataforma</p>
+    <h1 class="pl-titulo">Escuelas</h1>
+    <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+  </div></div>
+  <section class="pl-lista" aria-labelledby="e3-l">
+    <header><h2 class="pl-lista-titulo" id="e3-l">Escuelas</h2><span class="pl-contador">2 escuelas</span></header>
+    <ul>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Moi's Kim Do</a><span class="pl-sec">5 deportes: Taekwondo, Kickboxing, Pilates, Defensa personal femenina y Acondicionamiento físico</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi" aria-hidden="true"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Moi's Kim Do">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Taekwondo Sierra Sur</a><span class="pl-sec">3 deportes: Taekwondo, Kickboxing y Gimnasia acrobática</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi" aria-hidden="true"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Taekwondo Sierra Sur">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+    </ul>
+  </section>
+</div>
+<section class="pn-avisos" aria-label="Avisos">
+  <div class="pn-aviso pn-aviso--exito" role="status">
+    <svg class="pn-aviso__icono trazo" stroke-width="1.75" aria-hidden="true"><use href="#i-exito"/></svg>
+    <div class="pn-aviso__cuerpo">
+      <p class="pn-aviso__texto">Ya eres propietario de Taekwondo Sierra Sur.</p>
+      <div class="pn-aviso__acciones"><a class="pn-aviso__accion" href="#">Entrar en la escuela</a></div>
+    </div>
+    <button type="button" class="pn-aviso__cerrar" aria-label="Cerrar aviso"><svg class="trazo" stroke-width="2" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+    <div class="pn-aviso__tiempo" aria-hidden="true"></div>
+  </div>
+</section>
+</div>
+</section>
+
+<!-- 4. Error -->
+<section class="estado" aria-labelledby="e4">
+<p class="rotulo" id="e4">4. Error</p>
+<div class="marco marco--escritorio marco--avisos">
+<div class="contenido">
+  <div class="pl-cab"><div>
+    <p class="pl-miga">Plataforma</p>
+    <h1 class="pl-titulo">Escuelas</h1>
+    <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+  </div></div>
+  <section class="pl-lista" aria-labelledby="e4-l">
+    <header><h2 class="pl-lista-titulo" id="e4-l">Escuelas</h2><span class="pl-contador">2 escuelas</span></header>
+    <ul>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Moi's Kim Do</a><span class="pl-sec">5 deportes: Taekwondo, Kickboxing, Pilates, Defensa personal femenina y Acondicionamiento físico</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi" aria-hidden="true"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Moi's Kim Do">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Taekwondo Sierra Sur</a><span class="pl-sec">3 deportes: Taekwondo, Kickboxing y Gimnasia acrobática</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <button type="button" class="esc-fila__acceso pl-btn pl-btn--secundario pl-btn--pequeno"><svg class="bi" aria-hidden="true"><use href="#bi-key"/></svg>Darme acceso</button>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Taekwondo Sierra Sur">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+    </ul>
+  </section>
+</div>
+<section class="pn-avisos" aria-label="Avisos">
+  <div class="pn-aviso pn-aviso--error" role="alert">
+    <svg class="pn-aviso__icono trazo" stroke-width="1.75" aria-hidden="true"><use href="#i-error"/></svg>
+    <div class="pn-aviso__cuerpo">
+      <p class="pn-aviso__texto">No se ha podido darte acceso. Inténtalo otra vez.</p>
+    </div>
+    <button type="button" class="pn-aviso__cerrar" aria-label="Cerrar aviso"><svg class="trazo" stroke-width="2" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+  </div>
+</section>
+</div>
+</section>
+
+<!-- 5. Móvil -->
+<section class="estado" aria-labelledby="e5">
+<p class="rotulo" id="e5">5. Móvil (375 px) del estado 1: lista</p>
+<div class="marco marco--movil">
+<div class="contenido">
+  <div class="pl-cab"><div>
+    <p class="pl-miga">Plataforma</p>
+    <h1 class="pl-titulo">Escuelas</h1>
+    <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+  </div></div>
+  <section class="pl-lista" aria-labelledby="e5-l">
+    <header><h2 class="pl-lista-titulo" id="e5-l">Escuelas</h2><span class="pl-contador">2 escuelas</span></header>
+    <ul>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Moi's Kim Do</a><span class="pl-sec">5 deportes: Taekwondo, Kickboxing, Pilates, Defensa personal femenina y Acondicionamiento físico</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi" aria-hidden="true"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Moi's Kim Do">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#">Taekwondo Sierra Sur</a><span class="pl-sec">3 deportes: Taekwondo, Kickboxing y Gimnasia acrobática</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <button type="button" class="esc-fila__acceso pl-btn pl-btn--secundario pl-btn--pequeno"><svg class="bi" aria-hidden="true"><use href="#bi-key"/></svg>Darme acceso</button>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" aria-label="Deportes de Taekwondo Sierra Sur">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+    </ul>
+  </section>
+</div>
+</div>
+</section>
+
+<!-- 6. Diálogo en móvil -->
+<section class="estado" aria-labelledby="e6">
+<p class="rotulo" id="e6">6. Móvil (375 px) del estado 2: diálogo como hoja inferior</p>
+<div class="marco marco--movil marco--hoja">
+<div class="contenido" aria-hidden="true">
+  <div class="pl-cab"><div>
+    <p class="pl-miga">Plataforma</p>
+    <h1 class="pl-titulo">Escuelas</h1>
+    <p class="pl-entradilla">Qué deportes imparte cada escuela y si sus grados están al día con el catálogo.</p>
+  </div></div>
+  <section class="pl-lista">
+    <header><h2 class="pl-lista-titulo">Escuelas</h2><span class="pl-contador">2 escuelas</span></header>
+    <ul>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#" tabindex="-1">Moi's Kim Do</a><span class="pl-sec">5 deportes: Taekwondo, Kickboxing, Pilates, Defensa personal femenina y Acondicionamiento físico</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <span class="esc-fila__acceso esc-fila__propietario pl-sec"><svg class="bi" aria-hidden="true"><use href="#bi-person-check"/></svg>Eres propietario</span>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" tabindex="-1" aria-label="Deportes de Moi's Kim Do">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+      <li class="esc-fila">
+        <span class="esc-fila__nombre"><a href="#" tabindex="-1">Taekwondo Sierra Sur</a><span class="pl-sec">3 deportes: Taekwondo, Kickboxing y Gimnasia acrobática</span></span>
+        <span class="pl-estado pl-estado--bien"><svg class="bi" aria-hidden="true"><use href="#bi-check-circle"/></svg>Al día</span>
+        <button type="button" tabindex="-1" class="esc-fila__acceso pl-btn pl-btn--secundario pl-btn--pequeno"><svg class="bi" aria-hidden="true"><use href="#bi-key"/></svg>Darme acceso</button>
+        <a class="pl-btn pl-btn--texto esc-fila__deportes" href="#" tabindex="-1" aria-label="Deportes de Taekwondo Sierra Sur">Deportes<svg class="bi" aria-hidden="true"><use href="#bi-chevron-right"/></svg></a>
+      </li>
+    </ul>
+  </section>
+</div>
+<div class="velo velo--hoja">
+  <div class="pn-dialogo pn-dialogo--hoja" role="dialog" aria-modal="true" aria-labelledby="e6-t" aria-describedby="e6-m e6-b">
+    <div class="pn-dialogo__caja">
+      <div class="pn-dialogo__asa" aria-hidden="true"></div>
+      <div class="pn-dialogo__cabecera">
+        <h2 class="pn-dialogo__titulo" id="e6-t">¿Darte acceso a Taekwondo Sierra Sur?</h2>
+        <button type="button" class="pn-dialogo__cerrar" aria-label="Cerrar"><svg class="trazo" stroke-width="2" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+      </div>
+      <div class="pn-dialogo__cuerpo">
+        <p class="pn-dialogo__mensaje" id="e6-m">Entrarás como propietario y podrás gestionarlo todo: sedes, grupos, alumnos y cobros.</p>
+        <div class="pn-dialogo__explicacion" id="e6-b">
+          <p class="pn-dialogo__mensaje">La escuela te verá en Miembros y en su registro de acciones, y cualquier propietario podrá quitarte el acceso.</p>
+        </div>
+        <div class="pn-dialogo__pie">
+          <button type="button" class="pn-dialogo__accion">Sí, darme acceso</button>
+          <button type="button" class="pl-btn pl-btn--secundario">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</section>
+
+<section class="notas" aria-labelledby="notas-t">
+<h2 id="notas-t">Notas</h2>
+<ul>
+  <li>Estilos copiados del panel: _plataforma.scss (cabecera, lista, pl-estado, pl-btn), escuelas-plataforma.component.scss (esc-fila y su responsive), dialogo.component.scss (diálogo normal), avisos.component.scss (aviso de éxito y de error) y los tokens de panel-nuevo.scss.</li>
+  <li>«Darme acceso» es el botón secundario del panel con las medidas pequeñas de Miembros (34 px; 44 px en móvil, como todos los pl-btn).</li>
+  <li>Los avisos de los estados 3 y 4 son el toast del panel (AvisosService) en su sitio real: abajo a la derecha en escritorio y a lo ancho en móvil. El de éxito se va a los 5 s (barra de tiempo); el de error se queda hasta cerrarlo.</li>
+  <li>En móvil, el acceso baja a una tercera línea con su ancho natural, bajo el estado; «Deportes» sigue a la derecha y ocupa las tres líneas.</li>
+  <li>En móvil el diálogo sale como hoja inferior (.pn-dialogo--hoja de dialogo.component.scss): asa, botones de 44 px a todo el ancho y la acción arriba.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>
