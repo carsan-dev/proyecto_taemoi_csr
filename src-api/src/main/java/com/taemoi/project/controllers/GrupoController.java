@@ -24,11 +24,13 @@ import jakarta.validation.Valid;
 import com.taemoi.project.dtos.response.AlumnoCortoDTO;
 import com.taemoi.project.dtos.response.GrupoConAlumnosDTO;
 import com.taemoi.project.dtos.response.GrupoResumenDTO;
+import com.taemoi.project.dtos.response.TipoGrupoDTO;
 import com.taemoi.project.dtos.response.TurnoCortoDTO;
 import com.taemoi.project.dtos.response.TurnoDelAlumnoEnGrupoDTO;
 import com.taemoi.project.exceptions.grupo.GrupoNoEncontradoException;
 import com.taemoi.project.exceptions.turno.TurnoNoEncontradoException;
 import com.taemoi.project.services.GrupoService;
+import com.taemoi.project.services.TiposGrupoService;
 
 /**
  * Controlador REST que gestiona las operaciones relacionadas con los grupos en
@@ -47,6 +49,9 @@ public class GrupoController {
 	@Autowired
 	private GrupoService grupoService;
 
+	@Autowired
+	private TiposGrupoService tiposGrupoService;
+
 	@Autowired private com.taemoi.project.services.PreinscripcionService preinscripcionService;
 
 	/**
@@ -57,6 +62,16 @@ public class GrupoController {
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE')")
 	public List<GrupoResumenDTO> obtenerResumenGrupos(@RequestParam(required = false) Long sedeId) {
 		return sedeId != null ? grupoService.obtenerResumenGrupos(sedeId) : grupoService.obtenerResumenGrupos();
+	}
+
+	/**
+	 * Decisión P-6: los tipos de grupo de la escuela activa, en orden (cada disciplina activa y, si permite competición,
+	 * «X Competición» detrás). Los mismos permisos que el conteo, que lleva estas opciones como claves.
+	 */
+	@GetMapping("/tipos")
+	@PreAuthorize("hasRole('ROLE_MANAGER') || hasRole('ROLE_ADMIN') || hasRole('ROLE_RESPONSABLE_SEDE')")
+	public List<TipoGrupoDTO> obtenerTiposGrupo() {
+		return tiposGrupoService.opciones();
 	}
 
 	@GetMapping("/conteo-alumnos")

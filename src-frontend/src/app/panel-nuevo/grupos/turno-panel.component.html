@@ -48,7 +48,7 @@
       <select id="turno-tipo" class="turno__campo" formControlName="tipoGrupo" required
         [attr.aria-invalid]="errorCampo('tipoGrupo') ? 'true' : null" [attr.aria-describedby]="'turno-tipo-ayuda' + (errorCampo('tipoGrupo') ? ' turno-tipo-error' : '')">
         <option value="">Selecciona un tipo…</option>
-        @for (tipo of tipos; track tipo) { <option [value]="tipo">{{ tipo }}</option> }
+        @for (tipo of tipos; track tipo.nombre) { <option [value]="tipo.nombre">{{ tipo.nombre }}</option> }
       </select>
       <p id="turno-tipo-ayuda" class="turno__ayuda">Elige el tipo del turno. Solo se pide al crear.</p>
       @if (errorCampo('tipoGrupo')) { <p id="turno-tipo-error" class="turno__error" role="alert">{{ errorCampo('tipoGrupo') }}</p> }

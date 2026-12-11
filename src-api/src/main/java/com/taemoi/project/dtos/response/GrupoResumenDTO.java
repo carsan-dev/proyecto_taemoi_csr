@@ -11,7 +11,9 @@ import java.util.List;
  * del grupo y, si tienen deportes, con el deporte del grupo activo.
  *
  * <p>V32_14: {@code mostrarPlazasWeb}, «Mostrar plazas en la web» del grupo.
+ *
+ * <p>{@code sedeNombre}: nombre de la sede del grupo (la tarjeta de Grupos lo enseña cuando la escuela tiene varias).
  */
 public record GrupoResumenDTO(Long id, String nombre, String deporte, Integer rangoEdadMin, Integer rangoEdadMax,
-		long numAlumnos, List<TurnoDeGrupoResumenDTO> turnos, boolean mostrarPlazasWeb) {
+		long numAlumnos, List<TurnoDeGrupoResumenDTO> turnos, boolean mostrarPlazasWeb, String sedeNombre) {
 }

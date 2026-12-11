@@ -654,6 +654,21 @@ clase, como el logo, la marca y el alta; fuera de la lista blanca de la sesión 
 Lo prueban `DarmeAccesoPlataformaIntegrationTest`, `CancelarInvitacionIntegrationTest`,
 `MembresiaAccesoPlataformaV32_21MigracionIntegrationTest` y `AuditoriaRequestFilterRegistroPropioTest`.
 
+Tipo de grupo por disciplina (decisión P-6, todas las escuelas; boceto `fase4-tipo-grupo/boceto-tipo-grupo-sede.html`):
+2 líneas nuevas en `GrupoController`; ninguna casilla existente cambia. Comparte la regla de URL de
+`/api/grupos/conteo-alumnos` (ADMIN, MANAGER y RESPONSABLE_SEDE) y su `@PreAuthorize`; fuera de la lista blanca de la
+sesión solo-profesor.
+- `GET`/`HEAD /api/grupos/tipos` (`#obtenerTiposGrupo`): PROPIETARIO y GESTOR `PERMITE`; RESPONSABLE_SEDE `PERMITE`
+  declarado en `RESPONSABLE_SEDE_FILTRADO_EN_SERVICIO` (no lleva datos de sede ni de alumnos); ANONIMO, FAMILIA,
+  SOLO_PLATAFORMA y PROFESOR `DENIEGA`. Devuelve `[{nombre, disciplina, competicion}]` de la escuela activa: cada
+  disciplina activa en su orden y, si permite competición, «X Competición» justo detrás.
+- Sin cambio de permisos: `GET /api/grupos/conteo-alumnos` lleva como claves esas opciones, en ese orden (antes, cinco
+  tipos fijos); `GET /api/grupos/tipo/{tipo}/alumnos` acepta cualquiera de ellas sin distinguir mayúsculas (otra, 404);
+  `POST /api/turnos/crear-asignando-grupo` exige un `tipoGrupo` de la escuela (si no, 400 con `{mensaje}`) y sin tipo
+  guarda el nombre de la disciplina del grupo; `GET /api/grupos/resumen` trae además `sedeNombre`.
+Lo prueban `TiposGrupoIntegrationTest`, `ResponsableSedePantallasIntegrationTest` y los dorados `grupos_conteo` y
+`grupos_resumen_*`.
+
 ## Cómo actualizarlo
 
 - **Endpoint nuevo.** El test A falla y en el mensaje aparece la línea que hay que añadir, con la decisión

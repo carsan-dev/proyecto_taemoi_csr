@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import com.taemoi.project.dtos.TurnoDTO;
 import com.taemoi.project.config.ValidacionRelojConfig;
 import com.taemoi.project.dtos.response.TurnoPublicoDTO;
+import com.taemoi.project.dtos.response.TipoGrupoDTO;
 import com.taemoi.project.dtos.response.TurnoResumenDTO;
 import com.taemoi.project.entities.Grupo;
 import com.taemoi.project.entities.EstadoPreinscripcion;
@@ -28,6 +29,7 @@ import com.taemoi.project.services.TurnoService;
 import com.taemoi.project.utils.DiaSemanaUtils;
 import com.taemoi.project.services.AforoPreinscripcionService;
 import com.taemoi.project.services.TemporadaService;
+import com.taemoi.project.services.TiposGrupoService;
 
 import jakarta.persistence.criteria.JoinType;
 import jakarta.transaction.Transactional;
@@ -55,6 +57,7 @@ public class TurnoServiceImpl implements TurnoService {
 	@Autowired private PreinscripcionRepository preinscripcionRepository;
 	/** Entrega 6: alcance y comprobaciones del responsable de sede (sin efecto para la gestión). */
 	@Autowired private com.taemoi.project.acceso.GestionPorSede gestionPorSede;
+	@Autowired private TiposGrupoService tiposGrupoService;
 	/**
 	 * Reloj de la fecha de referencia de las edades de /horarios: Madrid (el visitante está en España; antes la
 	 * calculaba su navegador con su fecha local). Fijo en zona, no en la de la JVM (que suele ir en UTC).
@@ -195,8 +198,8 @@ public class TurnoServiceImpl implements TurnoService {
 		// D6-17: en una sede inactiva no se crean turnos (400).
 		gestionPorSede.exigirSedeActiva(grupo.getSedeId());
 
-		// Usar el tipo de grupo directamente del frontend
-		turno.setTipo(turnoDTO.getTipoGrupo()); // <- Aquí usamos el tipo de grupo del DTO
+		// Decisión P-6: el tipo es uno de los de la escuela (se guarda con su texto); sin tipo, la disciplina del grupo.
+		turno.setTipo(tipoDelTurno(turnoDTO.getTipoGrupo(), grupo));
 
 		// Asignar el grupo al turno
 		turno.setGrupo(grupo);
@@ -205,6 +208,14 @@ public class TurnoServiceImpl implements TurnoService {
 		// Guardar ambos objetos
 		turnoRepository.save(turno);
 		grupoRepository.save(grupo);
+	}
+
+	private String tipoDelTurno(String tipo, Grupo grupo) {
+		if (tipo == null || tipo.isBlank()) {
+			return grupo.getDisciplina().getNombre();
+		}
+		return tiposGrupoService.buscar(tipo).map(TipoGrupoDTO::nombre).orElseThrow(() -> new IllegalArgumentException(
+				"El tipo de grupo «" + tipo.trim() + "» no es de esta escuela: elige una de sus disciplinas."));
 	}
 
 	/**

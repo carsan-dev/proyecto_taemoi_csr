@@ -3,21 +3,19 @@ import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validatio
 import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
 import { Subscription, forkJoin, of } from 'rxjs';
 import { GrupoResumen } from '../../interfaces/grupo-resumen';
+import { TipoGrupo } from '../../interfaces/tipo-grupo';
 import { mensajeDeError } from '../../servicios/endpoints/caja.service';
 import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
 import { AvisosService } from '../avisos/avisos.service';
 import { BloqueErrorComponent } from '../carga/bloque-error.component';
 import { BotonOcupadoComponent } from '../carga/boton-ocupado.component';
 import { EsqueletoComponent } from '../carga/esqueleto.component';
-import { contextoErrorLocal } from '../carga/lecturas-panel.service';
+import { LecturasPanelService, contextoErrorLocal } from '../carga/lecturas-panel.service';
 import { PanelLateralComponent } from '../panel-lateral/panel-lateral.component';
 
-export const TIPOS_TURNO = ['Taekwondo Infantil', 'Taekwondo Joven', 'Taekwondo Adulto', 'Kickboxing',
-  'Pilates', 'Acondicionamiento físico', 'Defensa Personal Femenina', 'Competición'] as const;
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-interface GrupoDeTurno extends GrupoResumen { tipo?: string; }
 interface DetalleTurno {
   diaSemana: string;
   horaInicio: string;
@@ -44,12 +42,14 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
   private readonly endpoints = inject(EndpointsService);
   private readonly avisos = inject(AvisosService);
   private readonly permisos = inject(PermisosSesionService);
+  private readonly lecturas = inject(LecturasPanelService);
   @Input() turnoId: number | null = null;
   @Input() grupoInicialId: number | null = null;
   @Output() readonly cerrado = new EventEmitter<void>();
   @Output() readonly guardado = new EventEmitter<void>();
   readonly dias = DIAS.map((nombre, i) => ({ nombre, letra: ['L', 'M', 'X', 'J', 'V', 'S', 'D'][i] }));
-  readonly tipos = TIPOS_TURNO;
+  /** Tipos de grupo de la escuela (decisión P-6): sus disciplinas y «X Competición» en las que la permiten. */
+  tipos: TipoGrupo[] = [];
   readonly form = new FormGroup({
     diaSemana: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)$/)] }),
     horaInicio: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(HORA)] }),
@@ -57,7 +57,7 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     grupoId: new FormControl('', { nonNullable: true }),
     tipoGrupo: new FormControl('', { nonNullable: true }),
   }, { validators: horasValidas });
-  grupos: GrupoDeTurno[] = [];
+  grupos: GrupoResumen[] = [];
   turno: DetalleTurno | null = null;
   cargando = true;
   errorCarga = '';
@@ -65,7 +65,10 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
   enviando = false;
   private carga?: Subscription;
   private envio?: Subscription;
-  private readonly cambios = this.form.controls.grupoId.valueChanges.subscribe(() => this.validarTipo());
+  private readonly cambios = this.form.controls.grupoId.valueChanges.subscribe(() => {
+    this.preseleccionarTipo();
+    this.validarTipo();
+  });
 
   get editando(): boolean { return this.turnoId !== null; }
   /** El responsable de sede no crea turnos sin grupo: `POST /api/turnos/crear` es 403 (la sede sale del grupo). */
@@ -99,9 +102,12 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     this.carga = forkJoin({
       grupos: this.endpoints.obtenerResumenGrupos(contextoErrorLocal()),
       turno: this.editando ? this.endpoints.obtenerTurnoPorId(this.turnoId!, contextoErrorLocal()) : of(null),
+      // El tipo solo se pide al crear.
+      tipos: this.editando ? of([] as TipoGrupo[]) : this.lecturas.tiposGrupo(),
     }).subscribe({
-      next: ({ grupos, turno }: { grupos: GrupoDeTurno[]; turno: DetalleTurno | null }) => {
+      next: ({ grupos, turno, tipos }: { grupos: GrupoResumen[]; turno: DetalleTurno | null; tipos: TipoGrupo[] }) => {
         this.grupos = grupos ?? [];
+        this.tipos = tipos ?? [];
         this.turno = turno;
         if (this.editando && !turno) {
           this.errorCarga = 'No hemos podido cargar los detalles del turno';
@@ -113,7 +119,8 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
           if (!this.grupos.some((g) => String(g.id) === this.form.controls.grupoId.value)) {
             this.form.patchValue({ grupoId: '', tipoGrupo: '' });
           }
-          if (grupo) this.form.patchValue({ grupoId: String(grupo.id), tipoGrupo: this.esTipo(grupo.tipo) ? grupo.tipo : '' });
+          if (grupo) this.form.patchValue({ grupoId: String(grupo.id) }, { emitEvent: false });
+          this.preseleccionarTipo();
         }
         this.validarTipo();
         this.cargando = false;
@@ -125,8 +132,15 @@ export class TurnoPanelComponent implements OnInit, OnDestroy {
     });
   }
 
-  private esTipo(valor: string | undefined): valor is typeof TIPOS_TURNO[number] {
-    return TIPOS_TURNO.some((tipo) => tipo === valor);
+  private esTipo(valor: string | undefined): boolean {
+    return this.tipos.some((tipo) => tipo.nombre === valor);
+  }
+  /** Al elegir grupo, el tipo de su disciplina (se puede cambiar); sin grupo, o si no es un tipo de la escuela, vacío. */
+  private preseleccionarTipo(): void {
+    if (this.editando) return;
+    const grupo = this.grupos.find((g) => String(g.id) === this.form.controls.grupoId.value);
+    const tipo = grupo ? this.tipos.find((t) => !t.competicion && t.disciplina === grupo.deporte) : undefined;
+    this.form.controls.tipoGrupo.setValue(tipo?.nombre ?? '', { emitEvent: false });
   }
   private validarTipo(): void {
     const control = this.form.controls.tipoGrupo;

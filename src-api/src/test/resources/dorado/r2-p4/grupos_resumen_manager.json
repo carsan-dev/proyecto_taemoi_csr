@@ -7,6 +7,7 @@
     "numAlumnos" : 3,
     "rangoEdadMax" : 12,
     "rangoEdadMin" : 6,
+    "sedeNombre" : "Umbrete",
     "turnos" : [
       {
         "diaSemana" : "Lunes",
@@ -30,6 +31,7 @@
     "numAlumnos" : 1,
     "rangoEdadMax" : null,
     "rangoEdadMin" : null,
+    "sedeNombre" : "DORADOP4 sede 2",
     "turnos" : [
       {
         "diaSemana" : "Martes",
@@ -47,6 +49,7 @@
     "numAlumnos" : 2,
     "rangoEdadMax" : null,
     "rangoEdadMin" : null,
+    "sedeNombre" : "Umbrete",
     "turnos" : [
       {
         "diaSemana" : "Jueves",
@@ -70,6 +73,7 @@
     "numAlumnos" : 1,
     "rangoEdadMax" : null,
     "rangoEdadMin" : 4,
+    "sedeNombre" : "DORADOP4 sede 2",
     "turnos" : [ ]
   },
   {
@@ -80,6 +84,7 @@
     "numAlumnos" : 0,
     "rangoEdadMax" : 9,
     "rangoEdadMin" : null,
+    "sedeNombre" : "Umbrete",
     "turnos" : [ ]
   }
 ]

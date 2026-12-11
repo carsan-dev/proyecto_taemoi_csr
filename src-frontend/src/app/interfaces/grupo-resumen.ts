@@ -18,4 +18,6 @@ export interface GrupoResumen {
   rangoEdadMax?: number | null;
   numAlumnos: number;
   turnos: TurnoDeGrupoResumen[];
+  /** Nombre de la sede del grupo (la tarjeta de Grupos lo enseña cuando la escuela tiene varias). */
+  sedeNombre?: string | null;
 }

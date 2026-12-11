@@ -184,16 +184,21 @@ class ResponsableSedePantallasIntegrationTest extends MySqlIntegrationTest {
 
 	@Test
 	void grupos_conteoYAlumnosPorTipo_soloDeSusSedes() throws Exception {
-		// TAEKWONDO activo en la escuela: aA y aGrupoA, de su alcance (D9), y aB, no.
+		// TAEKWONDO activo en la escuela: aA y aGrupoA, de su alcance (D9), y aB, no. Decisión P-6: los tipos son las
+		// disciplinas de la escuela («Taekwondo IT» y, con competición, «Taekwondo IT Competición»).
+		jdbc.update("UPDATE disciplina SET permite_competicion = TRUE WHERE id = ?", e.disciplina);
 		JsonNode deR = leer(get("/api/grupos/conteo-alumnos"), tR);
-		assertEquals(2, deR.get("Taekwondo").get("active").asInt(), deR.toString());
-		assertEquals(2, deR.get("Taekwondo").get("total").asInt(), deR.toString());
-		assertEquals(0, deR.get("Kickboxing").get("total").asInt(), deR.toString());
-		assertEquals(3, leer(get("/api/grupos/conteo-alumnos"), tGestor).get("Taekwondo").get("active").asInt());
+		assertEquals(2, deR.get("Taekwondo IT").get("active").asInt(), deR.toString());
+		assertEquals(2, deR.get("Taekwondo IT").get("total").asInt(), deR.toString());
+		assertEquals(0, deR.get("Taekwondo IT Competición").get("total").asInt(), deR.toString());
+		assertEquals(2, deR.size(), "sin tipos de otras disciplinas: " + deR);
+		assertEquals(3, leer(get("/api/grupos/conteo-alumnos"), tGestor).get("Taekwondo IT").get("active").asInt());
 
-		assertEquals(Set.of(e.aA, e.aGrupoA), ids(leer(get("/api/grupos/tipo/Taekwondo/alumnos"), tR), "id"));
-		assertEquals(Set.of(e.aA, e.aB, e.aGrupoA), ids(leer(get("/api/grupos/tipo/Taekwondo/alumnos"), tGestor), "id"));
-		assertEquals(0, leer(get("/api/grupos/tipo/{tipo}/alumnos", "Taekwondo Competición"), tR).size());
+		assertEquals(Set.of(e.aA, e.aGrupoA), ids(leer(get("/api/grupos/tipo/{tipo}/alumnos", "Taekwondo IT"), tR), "id"));
+		assertEquals(Set.of(e.aA, e.aB, e.aGrupoA),
+				ids(leer(get("/api/grupos/tipo/{tipo}/alumnos", "Taekwondo IT"), tGestor), "id"));
+		assertEquals(0, leer(get("/api/grupos/tipo/{tipo}/alumnos", "Taekwondo IT Competición"), tR).size());
+		assertEquals(2, leer(get("/api/grupos/tipos"), tR).size(), "los tipos de la escuela, también para el responsable");
 	}
 
 	/** Cuenta por sus alumnos en la base: ni una inscripción cargada en memoria, por grande que sea la escuela. */
@@ -204,7 +209,7 @@ class ResponsableSedePantallasIntegrationTest extends MySqlIntegrationTest {
 		st.setStatisticsEnabled(true);
 		try {
 			st.clear();
-			assertEquals(2, leer(get("/api/grupos/conteo-alumnos"), tR).get("Taekwondo").get("total").asInt());
+			assertEquals(2, leer(get("/api/grupos/conteo-alumnos"), tR).get("Taekwondo IT").get("total").asInt());
 			assertTrue(st.getPrepareStatementCount() > 0, "las estadísticas cuentan");
 			assertEquals(0, st.getEntityStatistics(AlumnoDeporte.class.getName()).getLoadCount());
 		} finally {
@@ -216,7 +221,7 @@ class ResponsableSedePantallasIntegrationTest extends MySqlIntegrationTest {
 	void grupos_conteoDeOtraEscuela_noSeCuela() throws Exception {
 		// Misma disciplina y mismos tipos en la otra escuela: sus alumnos no cuentan nunca.
 		JsonNode deOtra = leer(get("/api/grupos/conteo-alumnos"), otra.token(jwtService, usuarios, otra.gestor));
-		assertEquals(3, deOtra.get("Taekwondo").get("active").asInt(), "la otra escuela, sin sumar la primera");
+		assertEquals(3, deOtra.get("Taekwondo IT").get("active").asInt(), "la otra escuela, sin sumar la primera");
 	}
 
 	@Test

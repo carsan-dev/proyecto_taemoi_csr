@@ -409,7 +409,8 @@ public class SecurityConfiguration {
 						.hasAnyAuthority(Roles.ROLE_ADMIN.toString(), Roles.ROLE_MANAGER.toString(),
 								Roles.ROLE_USER.toString(), Roles.ROLE_RESPONSABLE_SEDE.toString())
 						// Pieza 9-5: el responsable cuenta solo los alumnos de su alcance (en el servicio).
-						.requestMatchers(HttpMethod.GET, "/api/grupos/conteo-alumnos")
+						// Decisión P-6: los tipos de grupo de la escuela, con los permisos del conteo.
+						.requestMatchers(HttpMethod.GET, "/api/grupos/conteo-alumnos", "/api/grupos/tipos")
 						.hasAnyAuthority(Roles.ROLE_ADMIN.toString(), Roles.ROLE_MANAGER.toString(),
 								Roles.ROLE_RESPONSABLE_SEDE.toString())
 						// Entrega 6-1: grupos abiertos al responsable de sede.

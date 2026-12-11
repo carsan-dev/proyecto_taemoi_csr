@@ -25,6 +25,13 @@
       <pn-bloque-error class="grupos__bloque-estado" titulo="No se pudo leer cuántos alumnos hay por tipo" (reintentar)="cargarConteo()" />
       } @else {
       <div class="grupos__tipos-fila" [attr.aria-busy]="estadoConteo === 'cargando' ? 'true' : null">
+        @if (estadoConteo === 'cargando' && tipos.length === 0) {
+        <pn-esqueleto etiqueta="Cargando tipos de grupo">
+          <div class="grupos__esqueleto-tipos"><span></span><span></span><span></span></div>
+        </pn-esqueleto>
+        } @else if (estadoConteo === 'listo' && tipos.length === 0) {
+        <p class="grupos__tipos-vacio">Esta escuela no tiene disciplinas activas.</p>
+        }
         @for (t of tipos; track t) {
         <button type="button" class="grupos__tipo" aria-haspopup="dialog" (click)="abrirTipo(t)">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -97,6 +104,9 @@
           <h3 class="grupos__cabeza">
             <a class="grupos__nombre" [routerLink]="['/gruposEditar', g.id]">{{ g.nombre }}</a>
           </h3>
+          @if (variasSedes && g.sedeNombre) {
+          <p class="grupos__sede-grupo"><i class="bi bi-geo-alt" aria-hidden="true"></i><span class="grupos__oculto">Sede: </span>{{ g.sedeNombre }}</p>
+          }
           <dl class="grupos__datos">
             <div class="grupos__dato">
               <dt>Alumnos</dt>

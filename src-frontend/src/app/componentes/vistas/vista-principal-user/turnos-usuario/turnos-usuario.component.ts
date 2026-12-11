@@ -545,6 +545,16 @@ export class TurnosUsuarioComponent implements OnInit, OnDestroy {
   private getDeporteInfo(tipoGrupo: string): DeporteInfo {
     const key = this.normalizarDeporte(tipoGrupo);
 
+    if (key.includes('kickboxing')) {
+      return {
+        key: 'kickboxing',
+        nombre: 'Kickboxing',
+        nombreCorto: 'Kickboxing',
+        iconClass: 'bi-fire',
+        color: '#ff4500',
+      };
+    }
+
     if (key.includes('competici')) {
       return {
         key: 'competicion',
@@ -562,16 +572,6 @@ export class TurnosUsuarioComponent implements OnInit, OnDestroy {
         nombreCorto: 'Taekwondo',
         iconClass: 'bi-lightning-charge-fill',
         color: '#0d47a1',
-      };
-    }
-
-    if (key.includes('kickboxing')) {
-      return {
-        key: 'kickboxing',
-        nombre: 'Kickboxing',
-        nombreCorto: 'Kickboxing',
-        iconClass: 'bi-fire',
-        color: '#ff4500',
       };
     }
 

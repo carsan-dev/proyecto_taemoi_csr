@@ -38,8 +38,8 @@ function normalizarTexto(valor: string | null | undefined): string {
  */
 export function deporteDeTurno(tipoGrupo: string | null | undefined): CodigoDeporteArea | null {
   const deporte = (tipoGrupo || '').toString().toLowerCase().trim();
-  if (deporte.includes('competici') || deporte.includes('taekwondo')) return 'TAEKWONDO';
   if (deporte.includes('kickboxing')) return 'KICKBOXING';
+  if (deporte.includes('competici') || deporte.includes('taekwondo')) return 'TAEKWONDO';
   if (deporte.includes('pilates')) return 'PILATES';
   if (deporte.includes('defensa')) return 'DEFENSA_PERSONAL_FEMENINA';
   return null;

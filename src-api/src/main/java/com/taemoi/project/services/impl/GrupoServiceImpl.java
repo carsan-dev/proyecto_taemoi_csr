@@ -1,11 +1,10 @@
 package com.taemoi.project.services.impl;
 
 
-import com.taemoi.project.services.CatalogoLegadoTaemoi;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +24,7 @@ import com.taemoi.project.dtos.response.AlumnoCortoDTO;
 import com.taemoi.project.dtos.response.GrupoConAlumnosDTO;
 import com.taemoi.project.dtos.response.GrupoResponseDTO;
 import com.taemoi.project.dtos.response.GrupoResumenDTO;
+import com.taemoi.project.dtos.response.TipoGrupoDTO;
 import com.taemoi.project.dtos.response.TurnoDeGrupoResumenDTO;
 import com.taemoi.project.dtos.response.TurnoCortoDTO;
 import com.taemoi.project.dtos.response.TurnoDelAlumnoEnGrupoDTO;
@@ -44,6 +44,7 @@ import com.taemoi.project.repositories.PreinscripcionRepository;
 import com.taemoi.project.repositories.SedeRepository;
 import com.taemoi.project.repositories.TurnoRepository;
 import com.taemoi.project.services.GrupoService;
+import com.taemoi.project.services.TiposGrupoService;
 import com.taemoi.project.utils.OrdenAlfabetico;
 
 import jakarta.persistence.criteria.JoinType;
@@ -96,6 +97,9 @@ public class GrupoServiceImpl implements GrupoService {
 	@Autowired
 	private SedeRepository sedeRepository;
 
+	@Autowired
+	private TiposGrupoService tiposGrupoService;
+
 	private static final Set<EstadoPreinscripcion> ESTADOS_PREINSCRIPCION_ACTIVA =
 			Set.of(EstadoPreinscripcion.PENDIENTE, EstadoPreinscripcion.EN_LISTA_ESPERA);
 
@@ -137,10 +141,18 @@ public class GrupoServiceImpl implements GrupoService {
 			turnosPorGrupo.computeIfAbsent((Long) fila[0], k -> new ArrayList<>()).add(new TurnoDeGrupoResumenDTO(
 					(Long) fila[1], (String) fila[2], (String) fila[3], (String) fila[4]));
 		}
+		// Nombre de la sede de cada grupo (tarjeta de Grupos con varias sedes): una consulta para todas.
+		Map<Long, String> nombresSede = new HashMap<>();
+		Set<Long> sedes = grupos.stream().map(Grupo::getSedeId).filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+		if (!sedes.isEmpty()) {
+			sedeRepository.findByIdInOrderByIdAsc(sedes).forEach(s -> nombresSede.put(s.getId(), s.getNombre()));
+		}
 		return grupos.stream()
 				.map(g -> new GrupoResumenDTO(g.getId(), g.getNombre(), g.getDeporte(), g.getRangoEdadMin(),
 						g.getRangoEdadMax(), alumnosPorGrupo.getOrDefault(g.getId(), 0L),
-						turnosPorGrupo.getOrDefault(g.getId(), List.of()), g.isMostrarPlazasWeb()))
+						turnosPorGrupo.getOrDefault(g.getId(), List.of()), g.isMostrarPlazasWeb(),
+						nombresSede.get(g.getSedeId())))
 				.toList();
 	}
 
@@ -342,32 +354,20 @@ public class GrupoServiceImpl implements GrupoService {
 		}
 	}
 
+	/**
+	 * Decisión P-6: un conteo por cada tipo de grupo de la escuela ({@link TiposGrupoService#opciones()}), en su orden.
+	 * La disciplina cuenta sus inscripciones activas; «X Competición», las de competidor. {@code active}, además con el
+	 * alumno activo. Las mismas consultas que con los cinco tipos fijos de antes, ahora por el código de cada disciplina.
+	 */
 	@Override
 	public Map<String, Map<String, Long>> contarAlumnosPorGrupo() {
-		Map<String, Map<String, Long>> conteoAlumnosPorGrupo = new HashMap<>();
-
-		List<String> tipos = Arrays.asList("Taekwondo", "Taekwondo Competición", "Pilates", "Kickboxing",
-				"Defensa Personal Femenina");
+		Map<String, Map<String, Long>> conteoAlumnosPorGrupo = new LinkedHashMap<>();
 		// Pieza 9-5: el responsable de sede cuenta solo los alumnos de su alcance (D9). Gestión: los COUNT de siempre.
 		Optional<Set<Long>> alcance = gestionPorSede.idsAlumnosEnAlcance();
 
-		for (String tipo : tipos) {
-			String tipoUpper = tipo.toUpperCase();
-			boolean esCompeticion = tipoUpper.contains("COMPET");
-			String deporte;
-
-			if (tipoUpper.contains("TAEKWONDO")) {
-				deporte = CatalogoLegadoTaemoi.TAEKWONDO;
-			} else if (tipoUpper.contains("KICKBOXING")) {
-				deporte = CatalogoLegadoTaemoi.KICKBOXING;
-			} else if (tipoUpper.contains("PILATES")) {
-				deporte = CatalogoLegadoTaemoi.PILATES;
-			} else if (tipoUpper.contains("DEFENSA")) {
-				deporte = CatalogoLegadoTaemoi.DEFENSA_PERSONAL_FEMENINA;
-			} else {
-				continue;
-			}
-
+		for (TipoGrupoDTO tipo : tiposGrupoService.opciones()) {
+			String deporte = tipo.disciplina();
+			boolean esCompeticion = tipo.competicion();
 			long totalCount;
 			long activeCount;
 
@@ -390,36 +390,23 @@ public class GrupoServiceImpl implements GrupoService {
 			counts.put("active", activeCount);
 			counts.put("total", totalCount);
 
-			conteoAlumnosPorGrupo.put(tipo, counts);
+			conteoAlumnosPorGrupo.put(tipo.nombre(), counts);
 		}
 
 		return conteoAlumnosPorGrupo;
 	}
 
+	/**
+	 * Alumnos de un tipo de grupo de la escuela (decisión P-6; el texto, sin distinguir mayúsculas): las inscripciones
+	 * activas de la disciplina o, con «X Competición», las de competidor. Un tipo que no es de la escuela, 404.
+	 */
 	@Override
 	public List<AlumnoCortoDTO> obtenerAlumnosPorTipo(String tipo) {
-		String tipoUpper = tipo.toUpperCase();
-		boolean esCompeticion = tipoUpper.contains("COMPET");
-		String deporte;
-		List<AlumnoDeporte> alumnosDeporte;
-
-		if (tipoUpper.contains("TAEKWONDO")) {
-			deporte = CatalogoLegadoTaemoi.TAEKWONDO;
-		} else if (tipoUpper.contains("KICKBOXING")) {
-			deporte = CatalogoLegadoTaemoi.KICKBOXING;
-		} else if (tipoUpper.contains("PILATES")) {
-			deporte = CatalogoLegadoTaemoi.PILATES;
-		} else if (tipoUpper.contains("DEFENSA")) {
-			deporte = CatalogoLegadoTaemoi.DEFENSA_PERSONAL_FEMENINA;
-		} else {
-			throw new GrupoNoEncontradoException("Deporte no válido: " + tipo);
-		}
-
-		if (esCompeticion) {
-			alumnosDeporte = alumnoDeporteRepository.findCompetidoresByDeporteWithAlumno(deporte);
-		} else {
-			alumnosDeporte = alumnoDeporteRepository.findActivosByDeporteWithAlumno(deporte);
-		}
+		TipoGrupoDTO opcion = tiposGrupoService.buscar(tipo)
+				.orElseThrow(() -> new GrupoNoEncontradoException("Deporte no válido: " + tipo));
+		List<AlumnoDeporte> alumnosDeporte = opcion.competicion()
+				? alumnoDeporteRepository.findCompetidoresByDeporteWithAlumno(opcion.disciplina())
+				: alumnoDeporteRepository.findActivosByDeporteWithAlumno(opcion.disciplina());
 
 		// Pieza 9-5: el responsable de sede ve solo los alumnos de su alcance (D9).
 		Optional<Set<Long>> alcance = gestionPorSede.idsAlumnosEnAlcance();

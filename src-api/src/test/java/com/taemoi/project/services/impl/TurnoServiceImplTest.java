@@ -39,7 +39,55 @@ class TurnoServiceImplTest {
 	/** Entrega 6-1: sin sedes (lista vacía) el reparto por día mira todos los grupos, como siempre. */
 	@Mock com.taemoi.project.repositories.SedeRepository sedes;
 	@Mock com.taemoi.project.acceso.GestionPorSede gestionPorSede;
+	@Mock com.taemoi.project.services.TiposGrupoService tiposGrupo;
 	@InjectMocks TurnoServiceImpl service;
+
+	// ------------------------------------------------------------------ P-6: tipo de grupo del turno al crear
+
+	@Test
+	void crearConGrupo_tipoQueNoEsDeLaEscuela_400ConMensajeClaro_yNoGuarda() {
+		when(grupoRepository.findById(5L)).thenReturn(Optional.of(grupo(5L)));
+		when(tiposGrupo.buscar("Taekwondo Infantil")).thenReturn(Optional.empty());
+
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+				() -> service.crearTurnoYAsignarAGrupo(turnoConGrupo(5L, "Taekwondo Infantil")));
+
+		assertEquals("El tipo de grupo «Taekwondo Infantil» no es de esta escuela: elige una de sus disciplinas.",
+				error.getMessage());
+		verify(turnoRepository, never()).save(org.mockito.ArgumentMatchers.any());
+	}
+
+	@Test
+	void crearConGrupo_sinTipo_usaElNombreDeLaDisciplinaDelGrupo() {
+		Grupo grupo = grupo(5L);
+		when(grupoRepository.findById(5L)).thenReturn(Optional.of(grupo));
+
+		service.crearTurnoYAsignarAGrupo(turnoConGrupo(5L, "  "));
+
+		assertEquals(grupo.getDisciplina().getNombre(), grupo.getTurnos().get(0).getTipo());
+	}
+
+	@Test
+	void crearConGrupo_tipoDeLaEscuela_seGuardaConSuNombre() {
+		Grupo grupo = grupo(5L);
+		when(grupoRepository.findById(5L)).thenReturn(Optional.of(grupo));
+		when(tiposGrupo.buscar("taekwondo competición")).thenReturn(Optional.of(
+				new com.taemoi.project.dtos.response.TipoGrupoDTO("Taekwondo Competición", "TAEKWONDO", true)));
+
+		service.crearTurnoYAsignarAGrupo(turnoConGrupo(5L, "taekwondo competición"));
+
+		assertEquals("Taekwondo Competición", grupo.getTurnos().get(0).getTipo());
+	}
+
+	private static TurnoDTO turnoConGrupo(Long grupoId, String tipo) {
+		TurnoDTO dto = new TurnoDTO();
+		dto.setDiaSemana("Lunes");
+		dto.setHoraInicio("18:00");
+		dto.setHoraFin("19:00");
+		dto.setGrupoId(grupoId);
+		dto.setTipoGrupo(tipo);
+		return dto;
+	}
 
 	@Test
 	void calculaEstadoDeAforoIndependienteParaTurnosDelMismoGrupo() {

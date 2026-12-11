@@ -74,7 +74,9 @@ describe('Área de Moiskimdo · próxima clase', () => {
   it('deporte del turno por su tipo; competición es taekwondo', () => {
     expect(deporteDeTurno('Taekwondo')).toBe('TAEKWONDO');
     expect(deporteDeTurno('Taekwondo Competición')).toBe('TAEKWONDO');
+    expect(deporteDeTurno('Competición')).toBe('TAEKWONDO');
     expect(deporteDeTurno('Kickboxing')).toBe('KICKBOXING');
+    expect(deporteDeTurno('Kickboxing Competición')).toBe('KICKBOXING');
     expect(deporteDeTurno('Pilates')).toBe('PILATES');
     expect(deporteDeTurno('Defensa Personal Femenina')).toBe('DEFENSA_PERSONAL_FEMENINA');
     expect(deporteDeTurno('Yoga')).toBeNull();

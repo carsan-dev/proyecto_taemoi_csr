@@ -52,6 +52,13 @@ function datosTurnos(): TurnoResumen[] {
   ];
 }
 
+/** Tipos de la escuela de la prueba (P-6), en el orden de `GET /api/grupos/tipos`. */
+const TIPOS = [
+  { nombre: 'Taekwondo', disciplina: 'TAEKWONDO', competicion: false },
+  { nombre: 'Taekwondo Competición', disciplina: 'TAEKWONDO', competicion: true },
+  { nombre: 'Kickboxing', disciplina: 'KICKBOXING', competicion: false },
+];
+
 const CONTEO = { Taekwondo: { active: 1_234, total: 1_300 }, 'Taekwondo Competición': { active: 12, total: 14 }, Kickboxing: { active: 50, total: 61 } };
 
 function alumnosTipo(): any[] {
@@ -143,7 +150,13 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     fixture.detectChanges();
   }
 
+  /** Responde los tipos de grupo pendientes (los de Grupos y, si está abierto, los del alta de turno). */
+  function responderTipos(tipos: object[] = TIPOS): void {
+    http.match(`${API}/grupos/tipos`).filter((r) => !r.cancelled).forEach((r) => r.flush(tipos));
+  }
+
   function lecturas(): { grupos: TestRequest[]; turnos: TestRequest[]; conteo: TestRequest[] } {
+    responderTipos();
     return {
       grupos: http.match(`${API}/grupos/resumen`),
       turnos: http.match(`${API}/turnos/resumen`),
@@ -207,6 +220,7 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     const enlace = el().querySelector<HTMLAnchorElement>('.grupos__boton-secundario')!;
     enlace.click(); fixture.detectChanges();
     http.expectOne(API + '/grupos/resumen').flush(datosGrupos());
+    responderTipos();
     fixture.detectChanges();
     expect(fixture.componentInstance.turnoAbierto).toBeTrue();
     expect(el().querySelector('dialog')?.textContent).toContain('Nuevo turno');
@@ -263,6 +277,10 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
 
   it('pide grupos, turnos y conteo una vez, con credenciales y ERROR_HANDLED_LOCALLY (su fallo lo enseña la pantalla)', () => {
     crear();
+    const tipos = http.expectOne(`${API}/grupos/tipos`);
+    expect(tipos.request.method).toBe('GET');
+    expect(tipos.request.withCredentials).toBeTrue();
+    expect(tipos.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
     const l = lecturas();
     for (const r of [l.grupos[0], l.turnos[0], l.conteo[0]]) {
       expect(r.request.method).toBe('GET');
@@ -306,7 +324,7 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     tick(1);
     fixture.detectChanges();
     expect(el().querySelectorAll('.grupos__esqueleto-tarjeta').length).toBeGreaterThanOrEqual(3);
-    expect(el().querySelector('pn-esqueleto [role="status"]')!.textContent).toContain('Cargando grupos');
+    expect(el().querySelector('.grupos__cargando [role="status"]')!.textContent).toContain('Cargando grupos');
     responder();
     expect(el().querySelector('pn-esqueleto')).toBeNull();
     flush();
@@ -357,6 +375,7 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     const error = el().querySelector('.grupos__tipos pn-bloque-error')!;
     expect(texto(error)).toContain('No se pudo leer cuántos alumnos hay por tipo');
     boton(error, 'Reintentar').click();
+    responderTipos();
     http.expectOne(`${API}/grupos/conteo-alumnos`).flush(CONTEO);
     fixture.detectChanges();
     expect(el().querySelectorAll('.grupos__tipo').length).toBe(3);
@@ -494,6 +513,69 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
   }));
 
   // ------------------------------------------------------------------ alumnos por tipo
+
+  it('alumnos por tipo: un botón por tipo de la escuela, en su orden, aunque el conteo no lo traiga (P-6)', () => {
+    crear();
+    responderTipos([...TIPOS, { nombre: 'Pilates', disciplina: 'PILATES', competicion: false },
+      { nombre: 'Defensa personal femenina', disciplina: 'DEFENSA_PERSONAL_FEMENINA', competicion: false }]);
+    responder(datosGrupos(), datosTurnos(), { ...CONTEO, 'Defensa personal femenina': { active: 6, total: 7 } });
+    expect(Array.from(el().querySelectorAll('.grupos__tipo')).map(texto)).toEqual([
+      'Taekwondo · 1.234', 'Taekwondo Competición · 12', 'Kickboxing · 50', 'Pilates · 0', 'Defensa personal femenina · 6',
+    ]);
+    el().querySelectorAll<HTMLButtonElement>('.grupos__tipo')[4].click();
+    fixture.detectChanges();
+    http.expectOne(`${API}/grupos/tipo/Defensa%20personal%20femenina/alumnos`).flush([]);
+  });
+
+  it('alumnos por tipo: los botones salen en cuanto llegan los tipos, con hueco hasta el conteo', () => {
+    crear();
+    responderTipos();
+    fixture.detectChanges();
+    expect(el().querySelectorAll('.grupos__tipo').length).toBe(3);
+    expect(el().querySelectorAll('.grupos__tipo-hueco').length).toBe(3);
+    expect(el().querySelector('.grupos__tipos-fila')!.getAttribute('aria-busy')).toBe('true');
+    responder();
+    expect(el().querySelectorAll('.grupos__tipo-hueco').length).toBe(0);
+  });
+
+  it('tipos cargando: tres botones-esqueleto y la fila con aria-busy', fakeAsync(() => {
+    crear();
+    tick(300);
+    fixture.detectChanges();
+    expect(el().querySelectorAll('.grupos__tipos .grupos__esqueleto-tipos span').length).toBe(3);
+    expect(el().querySelector('.grupos__tipos-fila')!.getAttribute('aria-busy')).toBe('true');
+    expect(el().querySelector('.grupos__tipos-vacio')).toBeNull();
+    responder();
+    expect(el().querySelector('.grupos__esqueleto-tipos')).toBeNull();
+    flush();
+  }));
+
+  it('sin tipos: texto «Esta escuela no tiene disciplinas activas.»', () => {
+    crear();
+    responderTipos([]);
+    const l = lecturas();
+    l.grupos[0].flush(datosGrupos());
+    l.turnos[0].flush(datosTurnos());
+    l.conteo[0].flush({});
+    fixture.detectChanges();
+    expect(texto(el().querySelector('.grupos__tipos-vacio')!)).toBe('Esta escuela no tiene disciplinas activas.');
+    expect(el().querySelectorAll('.grupos__tipo').length).toBe(0);
+    expect(el().querySelector('.grupos__tipos pn-bloque-error')).toBeNull();
+  });
+
+  it('error de los tipos: el bloque de la fila, y «Reintentar» vuelve a pedir tipos y conteo', () => {
+    crear();
+    http.expectOne(`${API}/grupos/tipos`).flush({}, { status: 500, statusText: 'Error' });
+    responder();
+    const error = el().querySelector('.grupos__tipos pn-bloque-error')!;
+    expect(texto(error)).toContain('No se pudo leer cuántos alumnos hay por tipo');
+    boton(error, 'Reintentar').click();
+    responderTipos();
+    http.expectOne(`${API}/grupos/conteo-alumnos`).flush(CONTEO);
+    fixture.detectChanges();
+    expect(el().querySelectorAll('.grupos__tipo').length).toBe(3);
+    expect(el().querySelector('.grupos__tipos pn-bloque-error')).toBeNull();
+  });
 
   it('alumnos por tipo: un botón por tipo de hoy con sus activos en es-ES', () => {
     crear();
@@ -1094,6 +1176,28 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
       l.turnos[0].flush(datosTurnos());
       l.conteo[0].flush(CONTEO);
       http.verify();
+    });
+
+    it('con una sede la tarjeta no lleva línea de sede', () => {
+      conPermisos(GESTION_UNA_SEDE);
+      crear();
+      responder(datosGrupos().map((g) => ({ ...g, sedeNombre: 'Umbrete' })));
+      expect(el().querySelector('.grupos__sede-grupo')).toBeNull();
+    });
+
+    it('con varias sedes, la sede del grupo bajo su nombre, con «Sede:» solo para lectores de pantalla', () => {
+      conPermisos(GESTION_VARIAS_SEDES);
+      crear();
+      responder(datosGrupos().map((g, i) => ({ ...g, sedeNombre: i === 1 ? 'Estepa' : 'Casariche' })));
+      const linea = tarjeta(2).querySelector<HTMLElement>('.grupos__sede-grupo')!;
+      expect(linea.tagName).toBe('P');
+      expect(linea.previousElementSibling!.tagName).toBe('H3');
+      expect(texto(linea)).toBe('Sede: Estepa');
+      expect(linea.querySelector('.grupos__oculto')!.textContent).toBe('Sede: ');
+      const icono = linea.querySelector('i.bi.bi-geo-alt')!;
+      expect(icono.getAttribute('aria-hidden')).toBe('true');
+      expect(getComputedStyle(icono).fontSize).toBe('14px');
+      expect(texto(tarjeta(1).querySelector('.grupos__sede-grupo'))).toBe('Sede: Casariche');
     });
 
     it('el responsable no ve el selector', () => {
