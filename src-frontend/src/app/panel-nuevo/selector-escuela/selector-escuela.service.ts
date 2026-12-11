@@ -209,12 +209,22 @@ export class SelectorEscuelaService {
   /** La escuela en la que se está entrando (la pinta «Entrando en …» en la ruta neutra); null sin cambio en vuelo. */
   readonly entrando = this.escuelaEntrando.asReadonly();
 
+  private readonly listaRecargada = signal<EscuelaUsuario[] | null>(null);
+
+  /** La lista tras la última {@link recargarOrganizaciones} correcta; null si no se ha recargado. La cabecera la usa. */
+  readonly escuelasRecargadas = this.listaRecargada.asReadonly();
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     inject(AuthenticationService)
       .emailCambio.pipe(distinctUntilChanged(), skip(1), takeUntilDestroyed(destroyRef))
-      .subscribe(() => (this.peticion$ = null));
-    sesionCerrada.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => (this.peticion$ = null));
+      .subscribe(() => this.descartarLista());
+    sesionCerrada.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => this.descartarLista());
+  }
+
+  private descartarLista(): void {
+    this.peticion$ = null;
+    this.listaRecargada.set(null);
   }
 
   /** Escuelas de la cuenta en el orden de la API; un error se propaga y no se guarda. */
@@ -238,6 +248,18 @@ export class SelectorEscuelaService {
       this.peticion$ = peticion$;
     }
     return this.peticion$;
+  }
+
+  /**
+   * Vuelve a pedir las escuelas de la cuenta (la misma llamada de siempre), por ejemplo tras ganar una membresía.
+   * Descarta la lista guardada; si va bien, la publica en {@link escuelasRecargadas}. Un error se propaga.
+   */
+  recargarOrganizaciones(): Observable<EscuelaUsuario[]> {
+    this.peticion$ = null;
+    return this.organizaciones().pipe(
+      take(1),
+      tap((lista) => this.listaRecargada.set(lista))
+    );
   }
 
   /**
