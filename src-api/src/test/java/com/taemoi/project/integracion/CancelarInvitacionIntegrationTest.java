@@ -694,6 +694,57 @@ class CancelarInvitacionIntegrationTest extends MySqlIntegrationTest {
 		assertTrue(cancelar(id, tPropietario, 200).get("cuentaBorrada").asBoolean());
 	}
 
+	/**
+	 * V32_21: la membresía PROPIETARIO de «Darme acceso» (acceso_plataforma) no cuenta como propietario. Caso de Sierra
+	 * Sur: la invitación de su propietario sigue pendiente y el superadmin tiene acceso; cancelarla dejaría la escuela
+	 * sin propietario real.
+	 */
+	@Test
+	void ultimoPropietarioRealPendiente_conSuperadminDeAcceso_409YNadaCambia() {
+		long escuela = escuelaSinNada("pendiente-y-acceso");
+		long id = cuentaPendiente(emailNuevo("ultimo-real"), escuela);
+		jdbc.update("INSERT INTO membresia (usuario_id, organizacion_id, rol) VALUES (?, ?, 'PROPIETARIO')", id,
+				escuela);
+		long superadmin = cuentaPendiente(emailNuevo("acceso-plataforma"), escuela);
+		jdbc.update("""
+				INSERT INTO membresia (usuario_id, organizacion_id, rol, acceso_plataforma)
+				VALUES (?, ?, 'PROPIETARIO', TRUE)""", superadmin, escuela);
+		String hash = hashDe(id);
+
+		IllegalStateException error = assertThrows(IllegalStateException.class,
+				() -> comoPropietario(escuela, () -> miembros.cancelarInvitacion(id)));
+
+		assertEquals(SIN_PROPIETARIO, error.getMessage());
+		assertEquals(List.of("PROPIETARIO"), rolesActivos(id, escuela));
+		assertEquals(hash, hashDe(id));
+	}
+
+	/**
+	 * V32_21: con otro propietario real activo, la invitación PROPIETARIO pendiente se cancela aunque además haya un
+	 * superadmin con la marca de «Darme acceso» (que no cuenta, pero tampoco estorba).
+	 */
+	@Test
+	void propietarioRealPendiente_conOtroRealYSuperadminDeAcceso_200() {
+		long escuela = escuelaSinNada("pendiente-otro-real-y-acceso");
+		long id = cuentaPendiente(emailNuevo("pendiente-real"), escuela);
+		membresia(escuela, id, "PROPIETARIO");
+		long otroReal = cuentaPendiente(emailNuevo("otro-real"), escuela);
+		jdbc.update("UPDATE usuario SET reset_token_hash = NULL, reset_token_expires_at = NULL WHERE id = ?", otroReal);
+		membresia(escuela, otroReal, "PROPIETARIO");
+		long superadmin = cuentaPendiente(emailNuevo("acceso-plataforma-y-real"), escuela);
+		jdbc.update("""
+				INSERT INTO membresia (usuario_id, organizacion_id, rol, acceso_plataforma)
+				VALUES (?, ?, 'PROPIETARIO', TRUE)""", superadmin, escuela);
+
+		boolean[] cuentaBorrada = new boolean[1];
+		comoPropietario(escuela, () -> cuentaBorrada[0] = miembros.cancelarInvitacion(id).cuentaBorrada());
+
+		assertTrue(cuentaBorrada[0]);
+		assertEquals(0L, filas("usuario", "id", id));
+		assertEquals(List.of("PROPIETARIO"), rolesActivos(otroReal, escuela));
+		assertEquals(List.of("PROPIETARIO"), rolesActivos(superadmin, escuela));
+	}
+
 	@Test
 	void ultimoPropietarioPendiente_409YNadaCambia() {
 		long sola = escuelaSinNada("sola");

@@ -392,8 +392,26 @@ public class GestionMiembrosService {
 		if (algunRolReservado && !sesionDePropietario()) {
 			throw new SecurityException(SOLO_PROPIETARIO);
 		}
-		boolean esPropietario = propietarios.stream().anyMatch(p -> id.equals(p.getUsuarioId()));
-		if (esPropietario && propietarios.size() <= 1) {
+		propietarios.stream().filter(p -> id.equals(p.getUsuarioId())).findFirst()
+				.ifPresent(propia -> exigirOtroPropietarioReal(propia, propietarios));
+	}
+
+	/**
+	 * La regla de no dejar la escuela sin propietario (D8-9, D8-19), al quitar la membresía PROPIETARIO {@code quitada},
+	 * que está entre {@code propietarios} (las filas PROPIETARIO activas de la escuela, ya bloqueadas con
+	 * {@link MembresiaRepository#bloquearPropietariosActivos}): si es real, después tiene que quedar otra real activa; si
+	 * no, 409 {@value #SIN_PROPIETARIO}. Las de «Darme acceso» ({@link Membresia#isAccesoPlataforma()}, V32_21) no cuentan
+	 * como propietario y se quitan siempre, aunque no quede ninguna real. Solo cambia el recuento: el bloqueo es el de
+	 * siempre (todas las filas PROPIETARIO activas, marcadas o no) y quién puede quitarla (D8-8) no cambia.
+	 */
+	private static void exigirOtroPropietarioReal(Membresia quitada, List<Membresia> propietarios) {
+		if (quitada.isAccesoPlataforma()) {
+			return;
+		}
+		Long id = quitada.getId();
+		boolean otraReal = propietarios.stream()
+				.anyMatch(p -> !Objects.equals(p.getId(), id) && !p.isAccesoPlataforma());
+		if (!otraReal) {
 			throw new IllegalStateException(SIN_PROPIETARIO);
 		}
 	}
@@ -502,7 +520,8 @@ public class GestionMiembrosService {
 	/**
 	 * Quita el rol (D8-7): {@code activa=false}, sin borrar la fila; conserva asignaciones y sedes. Ya desactivado: 200
 	 * con {@code sinCambios=SI}. PROPIETARIO: bloquea antes las filas PROPIETARIO activas de la escuela y, si es la
-	 * última, 409 {@link #SIN_PROPIETARIO} (D8-9, D8-19). FAMILIA (decisión 396), solo el propietario: sus alumnos siguen
+	 * última real, 409 {@link #SIN_PROPIETARIO} (D8-9, D8-19); la de «Darme acceso» no cuenta y se quita siempre
+	 * ({@link #exigirOtroPropietarioReal}). FAMILIA (decisión 396), solo el propietario: sus alumnos siguen
 	 * vinculados y, sin otro rol, la cuenta deja de entrar. A una cuenta pendiente que se queda sin ninguna membresía
 	 * activa en esta escuela (FAMILIA incluida), el enlace de esta escuela se le invalida, sin correo de cancelación
 	 * ({@link #invalidarEnlaceSiNoQuedanRoles}).
@@ -530,8 +549,8 @@ public class GestionMiembrosService {
 			if (rol == RolMembresia.PROPIETARIO) {
 				Long id = membresia.getId();
 				boolean bloqueada = propietarios.stream().anyMatch(p -> Objects.equals(p.getId(), id));
-				if (bloqueada && propietarios.size() <= 1) {
-					throw new IllegalStateException(SIN_PROPIETARIO);
+				if (bloqueada) {
+					exigirOtroPropietarioReal(membresia, propietarios);
 				}
 			}
 			membresia.setActiva(false);
@@ -1016,7 +1035,7 @@ public class GestionMiembrosService {
 		List<MiembrosDTOs.Rol> roles(Long usuarioId) {
 			return membresias.getOrDefault(usuarioId, List.of()).stream()
 					.sorted((a, b) -> a.getRol().compareTo(b.getRol()))
-					.map(m -> new MiembrosDTOs.Rol(m.getRol(), m.isActiva(), m.getCargo()))
+					.map(m -> new MiembrosDTOs.Rol(m.getRol(), m.isActiva(), m.getCargo(), m.isAccesoPlataforma()))
 					.toList();
 		}
 
