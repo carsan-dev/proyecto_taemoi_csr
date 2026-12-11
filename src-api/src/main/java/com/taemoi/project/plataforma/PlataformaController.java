@@ -52,15 +52,18 @@ public class PlataformaController {
 	private final AltaEscuelaService altas;
 	private final PublicacionWebService webs;
 	private final ImportacionAlumnosService importacion;
+	private final AccesoEscuelaService accesos;
 
 	public PlataformaController(ErroresPlataformaService errores, LogoEscuelaService logos, MarcaPanelService marcas,
-			AltaEscuelaService altas, PublicacionWebService webs, ImportacionAlumnosService importacion) {
+			AltaEscuelaService altas, PublicacionWebService webs, ImportacionAlumnosService importacion,
+			AccesoEscuelaService accesos) {
 		this.errores = errores;
 		this.logos = logos;
 		this.marcas = marcas;
 		this.altas = altas;
 		this.webs = webs;
 		this.importacion = importacion;
+		this.accesos = accesos;
 	}
 
 	/** Mensaje del 400 de {@code PUT …/marca} sin la clave {@code colorPrimario}. */
@@ -82,12 +85,24 @@ public class PlataformaController {
 	}
 
 	/**
-	 * Todas las escuelas ordenadas por nombre (id, nombre, tieneLogo, marcaHeredada): el filtro de escuela de la
-	 * pantalla de errores y la lista de la pantalla del logo (E7-7b).
+	 * Todas las escuelas ordenadas por nombre (id, nombre, tieneLogo, marcaHeredada, colorPrimario): el filtro de
+	 * escuela de la pantalla de errores y la lista de la pantalla del logo (E7-7b). Desde «Darme acceso», también
+	 * {@code soyPropietario}: si la cuenta de la sesión tiene una membresía PROPIETARIO activa en esa escuela.
 	 */
 	@GetMapping("/escuelas")
-	public ResponseEntity<List<EscuelaPlataformaDTO>> obtenerEscuelas() {
-		return ResponseEntity.ok(errores.escuelas());
+	public ResponseEntity<List<EscuelaListadoPlataformaDTO>> obtenerEscuelas() {
+		return ResponseEntity.ok(accesos.escuelasDeLaSesion());
+	}
+
+	/**
+	 * Fase 4, pieza «Darme acceso»: el superadmin se da una membresía PROPIETARIO activa en la escuela (la crea, o
+	 * reactiva la que tenía inactiva; con la activa, nada cambia), para entrar después con {@code POST
+	 * /api/auth/organizacion}. Sin cuerpo. 200 con {@code organizacionId}, {@code nombre} y {@code rol}; 404 si la
+	 * escuela no existe. Se registra en la escuela DESTINO. Es una membresía normal: otro propietario se la puede quitar.
+	 */
+	@PostMapping("/escuelas/{organizacionId}/acceso")
+	public ResponseEntity<AccesoEscuelaDTO> darmeAcceso(@PathVariable Long organizacionId) {
+		return ResponseEntity.ok(accesos.darAcceso(organizacionId));
 	}
 
 	/**
