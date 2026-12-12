@@ -373,7 +373,7 @@ describe('EscaparateDisciplinaComponent', () => {
         'Rafael Castaño Conejo',
       ]);
       expect(Array.from(profe.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual([
-        'assets/media/profesor_moises_fajardo_puno.webp',
+        'assets/media/profesor_moises_fajardo_kickboxing.webp',
         'assets/media/profesor_rafael_castano.webp',
       ]);
       const cargos = Array.from(profe.querySelectorAll('.cargo')).map(limpio);
@@ -383,6 +383,13 @@ describe('EscaparateDisciplinaComponent', () => {
       ]);
       expect(cargos.some((c) => c.includes('DAN'))).toBe(false);
       expect(fixture.componentInstance.contacto).toEqual(CONTACTO_ESCUELA);
+    });
+
+    it('la foto con guantes del maestro es solo de kickboxing: taekwondo conserva la del equipo', () => {
+      crear('taekwondo');
+      expect(el().querySelector('.profe img')!.getAttribute('src')).toBe(
+        'assets/media/profesor_moises_fajardo_puno.webp',
+      );
     });
 
     it('cierre con horarios, tarifas y contacto', () => {
