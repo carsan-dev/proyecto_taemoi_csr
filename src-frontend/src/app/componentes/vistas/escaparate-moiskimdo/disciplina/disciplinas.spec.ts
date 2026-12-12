@@ -115,6 +115,12 @@ describe('Datos de las páginas de disciplina', () => {
     );
     for (const c of ORDEN_DISCIPLINAS) {
       for (const p of DISCIPLINAS[c].profesores) {
+        // Única excepción: el maestro lleva en kickboxing una foto propia, con guantes.
+        if (c === 'kickboxing' && p.nombre === 'Moisés Sánchez Fajardo') {
+          expect(p.foto.src).toBe('assets/media/profesor_moises_fajardo_kickboxing.webp');
+          expect(p.foto.alt).toBe('Moisés Sánchez Fajardo, director de la escuela, en guardia con guantes de kickboxing');
+          continue;
+        }
         const ficha = PROFESORES.find((f) => f.nombre === p.nombre)!;
         expect(p.foto.src).withContext(p.nombre).toBe(ficha.foto!.src);
         expect(p.foto.alt).withContext(p.nombre).toBe(ficha.foto!.alt);

@@ -132,9 +132,20 @@ const MAESTRO_Y_AYUDANTE: readonly ProfesorDisciplina[] = [
   profesorDe('Rafael Castaño Conejo', 'ayuda en las clases'),
 ];
 
-/** Kickboxing: los mismos, sin grado (los danes son de taekwondo; el maestro no quiere ponerlos aquí). */
+/**
+ * Kickboxing: los mismos, sin grado (los danes son de taekwondo; el maestro no quiere ponerlos aquí). El maestro lleva
+ * foto propia, con guantes; en el equipo y en taekwondo sigue la de su ficha.
+ */
 const MAESTRO_Y_AYUDANTE_KICK: readonly ProfesorDisciplina[] = [
-  profesorDe('Moisés Sánchez Fajardo', 'maestro y director de la escuela, con muchos años de experiencia', ', ', '', false),
+  {
+    ...profesorDe('Moisés Sánchez Fajardo', 'maestro y director de la escuela, con muchos años de experiencia', ', ', '', false),
+    foto: {
+      src: `${MEDIA}profesor_moises_fajardo_kickboxing.webp`,
+      alt: 'Moisés Sánchez Fajardo, director de la escuela, en guardia con guantes de kickboxing',
+      ancho: 240,
+      alto: 320,
+    },
+  },
   profesorDe('Rafael Castaño Conejo', 'ayuda en las clases, con años de experiencia en artes marciales', ', ', '', false),
 ];
 
