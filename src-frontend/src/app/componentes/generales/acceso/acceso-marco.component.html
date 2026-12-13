@@ -1,0 +1,40 @@
+<div
+  class="acceso"
+  [attr.data-marca]="marca().tipo"
+  [style.--marca]="colores().marca"
+  [style.--marca-texto]="colores().texto"
+  [style.--marca-tinta]="colores().tinta"
+  [style.--marca-foco]="colores().foco"
+>
+  <div class="arriba"><app-volver-acceso /></div>
+  <!-- El hueco de la marca se reserva siempre: al llegar (o si no llega) nada salta. -->
+  <div class="marca-escuela">
+    @if (nombre()) {
+      <a class="marca-escuela-enlace" routerLink="/">
+        @if (logo(); as imagen) {
+          <img class="escudo" [src]="imagen.src" [attr.srcset]="imagen.srcset" alt="" width="64" height="64" (error)="logoFallo()" />
+        } @else {
+          <span class="monograma" [class.tres]="iniciales().length > 2" aria-hidden="true">{{ iniciales() }}</span>
+        }
+        <span class="nombre-escuela">{{ nombre() }}</span>
+      </a>
+    }
+  </div>
+  <div class="centro">
+    <section class="hoja" aria-labelledby="h1-acceso">
+      <span class="chincheta i" aria-hidden="true"></span><span class="chincheta d" aria-hidden="true"></span>
+      <ng-content />
+    </section>
+    <ng-content select="[accesoSecundarios]" />
+  </div>
+  <footer class="pie-acceso">
+    <ul>
+      <li><a routerLink="/politica-privacidad">Privacidad</a></li>
+      <li><a routerLink="/politica-cookies">Cookies</a></li>
+      <li><a routerLink="/aviso-legal">Aviso legal</a></li>
+      @if (conCookies) {
+        <li><button type="button" (click)="configurarCookies()">Configurar cookies</button></li>
+      }
+    </ul>
+  </footer>
+</div>

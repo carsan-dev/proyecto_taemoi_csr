@@ -150,11 +150,13 @@ export class AuthenticationService {
     return this.usuarioLogueadoSubject.value;
   }
 
+  /** Los errores los cuenta la pantalla de acceso (423 y 5xx abrían además el aviso global). */
   login(credenciales: LoginInterface): Observable<string[]> {
     return this.abrirSesion(
       () =>
         this.http.post<any>(`${this.urlBase}/signin`, credenciales, {
           withCredentials: true,
+          context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
         }),
       credenciales.email
     );
@@ -221,9 +223,13 @@ export class AuthenticationService {
       .pipe(catchError(this.manejarError));
   }
 
+  /** Como en {@link login}, los errores (el 400 trae el motivo) los cuenta la pantalla de acceso. */
   solicitarRegistro(payload: { email: string; fechaNacimiento: string; contrasena: string }): Observable<any> {
     return this.http
-      .post<any>(`${this.urlBase}/register/request`, payload, { withCredentials: true })
+      .post<any>(`${this.urlBase}/register/request`, payload, {
+        withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
+      })
       .pipe(catchError(this.manejarError));
   }
 

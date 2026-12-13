@@ -37,12 +37,12 @@ describe('VolverAccesoComponent', () => {
     return preventDefault;
   }
 
-  it('es un enlace real a / con el texto «Volver» y la flecha de Bootstrap Icons', () => {
+  it('es un enlace real a / con el texto «Volver» y una flecha decorativa', () => {
     vuelveAtras = false;
     const enlace = montar();
     expect(enlace.getAttribute('href')).toBe('/');
     expect(enlace.textContent?.trim()).toBe('Volver');
-    expect(enlace.querySelector('i.bi.bi-arrow-left')?.getAttribute('aria-hidden')).toBe('true');
+    expect(enlace.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('con una página anterior de la aplicación vuelve atrás en el historial', () => {
