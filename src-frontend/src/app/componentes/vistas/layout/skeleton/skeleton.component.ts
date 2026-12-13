@@ -154,13 +154,12 @@ export class SkeletonComponent implements OnInit {
   /**
    * ¿Ruta con su propia cabecera y pie (`data.sinMarcoGlobal`)? Entonces, en modo «hoy», sin la cabecera ni el pie
    * globales; todo lo demás (aviso de cookies, GA4, botón de subir) sigue igual. Antes de la primera navegación se
-   * deduce de la URL; nunca con la meta de la web por plantilla.
+   * deduce de la URL; con la meta de la web por plantilla no hace falta: hasta que acaba, el modo es «plantilla».
    */
   readonly sinMarcoGlobal = signal(
-    !this.conMetaPlantilla &&
-      (this.router.navigated
-        ? this.rutaMarcadaSinMarcoGlobal()
-        : rutaSinMarcoGlobal(this.rutaInicial, this.router.config))
+    this.router.navigated
+      ? this.rutaMarcadaSinMarcoGlobal()
+      : !this.conMetaPlantilla && rutaSinMarcoGlobal(this.rutaInicial, this.router.config)
   );
 
   /** Ha acabado (o fallado) la primera navegación. */
@@ -302,21 +301,24 @@ export class SkeletonComponent implements OnInit {
   /**
    * Una ruta que pinta su propia cabecera y su propio pie (`data.sinMarcoGlobal`). Manda la marca más cercana a la hoja:
    * con `paramsInheritanceStrategy: 'emptyOnly'` las hijas con camino (`userpage/clases`) no heredan la `data` del padre
-   * (el marco del área nueva), así que de la raíz a la hoja se queda la última ruta que la declare.
+   * (el marco del área nueva), así que de la raíz a la hoja se queda la última ruta que la declare. Con la meta de la
+   * web por plantilla solo cuenta `data.sinMarcoGlobalEnPlantilla`, la de las cinco pantallas de acceso: son comunes a
+   * todas las escuelas y su marco ya lleva la marca de la del Host. Las demás siguen allí con la cabecera y el pie.
    */
   private rutaMarcadaSinMarcoGlobal(): boolean {
+    const clave = this.conMetaPlantilla ? 'sinMarcoGlobalEnPlantilla' : 'sinMarcoGlobal';
     let ruta = this.router.routerState.snapshot.root;
-    let marca: unknown = ruta.data?.['sinMarcoGlobal'];
+    let marca: unknown = ruta.data?.[clave];
     while (ruta.firstChild) {
       ruta = ruta.firstChild;
-      marca = ruta.data?.['sinMarcoGlobal'] ?? marca;
+      marca = ruta.data?.[clave] ?? marca;
     }
     return marca === true;
   }
 
   private alCambiarDeRuta(url: string): void {
     this.rutaPlantilla.set(this.conMetaPlantilla && this.rutaMarcadaComoPlantilla());
-    this.sinMarcoGlobal.set(!this.conMetaPlantilla && this.rutaMarcadaSinMarcoGlobal());
+    this.sinMarcoGlobal.set(this.rutaMarcadaSinMarcoGlobal());
     this.rutaPanel.set(esRutaDelPanel(url) || this.rutaMarcadaComoPanel());
     if (this.rutaPanel()) {
       this.evaluarSesionPanel();
