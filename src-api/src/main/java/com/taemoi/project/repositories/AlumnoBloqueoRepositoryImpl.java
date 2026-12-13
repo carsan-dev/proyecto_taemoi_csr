@@ -1,12 +1,11 @@
 package com.taemoi.project.repositories;
 
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.Function;
 
 import org.hibernate.Hibernate;
+import org.hibernate.engine.spi.SessionImplementor;
 
 import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.entities.AlumnoDeporte;
@@ -20,6 +19,11 @@ import jakarta.persistence.PersistenceContext;
  * La consulta filtra por la escuela activa ({@code @TenantId}) y solo se refresca lo que devuelve. El refresco va SIN modo de
  * bloqueo: la fila ya es de esta transacción, y con él Hibernate añade {@code FOR UPDATE} a una consulta que une también
  * documentos, disciplinas, categorías y grados, y los dejaría bloqueados después del alumno (interbloqueo con la baja).
+ *
+ * <p>Refrescar va en cascada a lo que cuelga de la ficha (foto, documentos, disciplinas y las inscripciones de estas) y lo
+ * relee fila a fila ANTES que la propia ficha: si otra persona borró una, {@code UnresolvableObjectException}. Por eso antes
+ * se saca todo de la sesión: la cascada no encuentra nada que releer y la ficha carga de cero lo que haya. La instancia de
+ * {@code Alumno} es la misma, así que quien ya la tuviera en la petición ve la releída.
  */
 public class AlumnoBloqueoRepositoryImpl implements AlumnoBloqueoRepository {
 
@@ -28,45 +32,65 @@ public class AlumnoBloqueoRepositoryImpl implements AlumnoBloqueoRepository {
 
 	@Override
 	public Optional<Alumno> releerBloqueado(Long id) {
+		// Lo que la propia operación hubiera cambiado ya se guarda; al sacarlo de la sesión se perdería.
+		entityManager.flush();
 		Optional<Alumno> alumno = entityManager.createQuery("SELECT a FROM Alumno a WHERE a.id = :id", Alumno.class)
 				.setParameter("id", id).getResultList().stream().findFirst();
-		alumno.ifPresent(ficha -> {
-			Set<Long> documentos = idsDe(ficha.getDocumentos(), "SELECT d.id FROM Documento d WHERE d.alumno.id = :id", id);
-			Set<Long> disciplinas = idsDe(ficha.getDeportes(), "SELECT d.id FROM AlumnoDeporte d WHERE d.alumno.id = :id",
-					id);
-			// Solo en memoria y sin más consultas hasta el refresco, que vuelve a leer la foto y las listas: una consulta
-			// entre medias guardaría esto en la base.
-			ficha.setFotoAlumno(null);
-			soltarLosBorrados(ficha.getDocumentos(), Documento::getId, documentos);
-			soltarLosBorrados(ficha.getDeportes(), AlumnoDeporte::getId, disciplinas);
-			entityManager.refresh(ficha);
-		});
+		alumno.ifPresent(this::refrescarDeCero);
 		return alumno;
 	}
 
-	/** Los ids que siguen en la base, si la sesión ya tiene cargada la lista; si no, no hace falta consultarlos. */
-	private Set<Long> idsDe(List<?> cargados, String consulta, Long alumnoId) {
-		return Hibernate.isInitialized(cargados)
-				? new HashSet<>(entityManager.createQuery(consulta, Long.class).setParameter("id", alumnoId).getResultList())
-				: Set.of();
+	/**
+	 * Solo en memoria hasta el refresco, que descarta los cambios de la ficha y de sus listas: una consulta entre medias los
+	 * guardaría, y vaciar una lista con {@code orphanRemoval} borraría sus filas.
+	 */
+	private void refrescarDeCero(Alumno ficha) {
+		loQueCuelgaDe(ficha).forEach(entityManager::detach);
+		if (ficha.getFotoAlumno() != null) {
+			entityManager.detach(ficha.getFotoAlumno());
+			ficha.setFotoAlumno(null);
+		}
+		vaciar(ficha.getDocumentos());
+		vaciar(ficha.getDeportes());
+		entityManager.refresh(ficha);
 	}
 
-	private static <T> void soltarLosBorrados(List<T> cargados, Function<T, Long> idDe, Set<Long> siguen) {
-		if (Hibernate.isInitialized(cargados)) {
-			cargados.removeIf(cargado -> !siguen.contains(idDe.apply(cargado)));
+	/**
+	 * Sus documentos y disciplinas que la sesión tenga cargados, estén o no en las listas de la ficha. Las inscripciones salen
+	 * con su disciplina ({@code CascadeType.DETACH}).
+	 */
+	private List<Object> loQueCuelgaDe(Alumno ficha) {
+		List<Object> cargados = new ArrayList<>();
+		entityManager.unwrap(SessionImplementor.class).getPersistenceContext().managedEntitiesIterator()
+				.forEachRemaining(entidad -> {
+					if (entidad instanceof Documento documento && esDe(ficha, documento.getAlumno())
+							|| entidad instanceof AlumnoDeporte disciplina && esDe(ficha, disciplina.getAlumno())) {
+						cargados.add(entidad);
+					}
+				});
+		return cargados;
+	}
+
+	/** Por id: el alumno puede ser un proxy sin cargar, y preguntarle el id no lo carga. */
+	private static boolean esDe(Alumno ficha, Alumno otro) {
+		return otro != null && ficha.getId().equals(otro.getId());
+	}
+
+	private static void vaciar(List<?> lista) {
+		if (Hibernate.isInitialized(lista)) {
+			lista.clear();
 		}
 	}
 
 	@Override
-	public void bloquearYReleerDisciplinas(Long alumnoId) {
+	public void bloquearDisciplinas(Long alumnoId) {
 		List<Long> ids = entityManager
 				.createQuery("SELECT d.id FROM AlumnoDeporte d WHERE d.alumno.id = :id ORDER BY d.id", Long.class)
 				.setParameter("id", alumnoId).getResultList();
 		for (Long id : ids) {
-			// La consulta con bloqueo no refresca la que la sesión ya tuviera; si ya no existe, no devuelve nada.
-			entityManager.createQuery("SELECT d FROM AlumnoDeporte d WHERE d.id = :id", AlumnoDeporte.class)
-					.setParameter("id", id).setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList()
-					.forEach(entityManager::refresh);
+			// Solo el id, sin cargar la entidad: si ya no existe, no bloquea nada.
+			entityManager.createQuery("SELECT d.id FROM AlumnoDeporte d WHERE d.id = :id", Long.class).setParameter("id", id)
+					.setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
 		}
 	}
 }
