@@ -20,6 +20,12 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 
 	List<AlumnoConvocatoria> findByAlumnoId(Long alumnoId);
 
+	/** Si el alumno (él o su disciplina) ya tiene alguna inscripción en la convocatoria. */
+	@Query("SELECT COUNT(ac) > 0 FROM AlumnoConvocatoria ac WHERE ac.convocatoria.id = :convocatoriaId "
+			+ "AND (ac.alumno.id = :alumnoId OR ac.alumnoDeporte.id = :alumnoDeporteId)")
+	boolean estaInscrito(@Param("convocatoriaId") Long convocatoriaId, @Param("alumnoId") Long alumnoId,
+			@Param("alumnoDeporteId") Long alumnoDeporteId);
+
 	/**
 	 * Bloquea (SELECT ... FOR UPDATE) la fila de la inscripción de la escuela activa, sin cargar la entidad ni bloquear
 	 * filas de otras tablas. Solo en transacción y, si tiene cargo, DESPUÉS de bloquearlo.
@@ -43,6 +49,30 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("DELETE FROM AlumnoConvocatoria ac WHERE ac.id = :id")
 	int borrarPorId(@Param("id") Long id);
+
+	/** Una inscripción y el cargo de su examen ({@code null} en las más antiguas), sin cargar las entidades. */
+	interface InscripcionConCargo {
+		Long getId();
+
+		Long getCargoId();
+	}
+
+	/**
+	 * Inscripciones del alumno en convocatorias de esa disciplina, por id ascendente: las que apuntan a su disciplina y las
+	 * antiguas que no apuntan a ninguna, por la de la convocatoria. El cargo de un examen no apunta a la disciplina: solo se
+	 * llega a él por aquí.
+	 */
+	@Query("SELECT ac.id AS id, pa.id AS cargoId FROM AlumnoConvocatoria ac LEFT JOIN ac.productoAlumno pa "
+			+ "LEFT JOIN ac.convocatoria c WHERE ac.alumnoDeporte.id = :alumnoDeporteId OR (ac.alumnoDeporte IS NULL "
+			+ "AND ac.alumno.id = :alumnoId AND c.disciplina.id = :disciplinaId) ORDER BY ac.id")
+	List<InscripcionConCargo> deLaDisciplina(@Param("alumnoDeporteId") Long alumnoDeporteId,
+			@Param("alumnoId") Long alumnoId, @Param("disciplinaId") Long disciplinaId);
+
+	/** Como {@link #deLaDisciplina}, todas las del alumno. */
+	@Query("SELECT ac.id AS id, pa.id AS cargoId FROM AlumnoConvocatoria ac LEFT JOIN ac.productoAlumno pa "
+			+ "WHERE ac.alumno.id = :alumnoId OR ac.alumnoDeporte.id IN (SELECT ad.id FROM AlumnoDeporte ad "
+			+ "WHERE ad.alumno.id = :alumnoId) ORDER BY ac.id")
+	List<InscripcionConCargo> delAlumno(@Param("alumnoId") Long alumnoId);
 
 	/** Ids de los cargos de los inscritos en la convocatoria, ascendentes y sin cargar las entidades. */
 	@Query("SELECT pa.id FROM AlumnoConvocatoria ac JOIN ac.productoAlumno pa WHERE ac.convocatoria.id = :convocatoriaId "
