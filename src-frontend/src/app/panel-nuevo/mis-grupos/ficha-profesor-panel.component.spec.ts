@@ -243,11 +243,15 @@ describe('FichaProfesorPanelComponent', () => {
     it('guarda con la fecha elegida con la misma llamada de hoy', async () => {
       crear();
       await asentarFormulario();
-      profesor.actualizarFechaGrado.and.returnValue(of(deporte({ fechaGrado: '2026-05-01' })));
+      const avisado = jasmine.createSpy('fechaGradoCambiada');
+      fixture.componentInstance.fechaGradoCambiada.subscribe(avisado);
+      profesor.actualizarFechaGrado.and.returnValue(of(deporte({ fechaGrado: '2026-05-01', apto: true })));
       escribir('2026-05-01');
+      expect(avisado).not.toHaveBeenCalled();
       boton('Guardar')!.click();
       fixture.detectChanges();
       expect(profesor.actualizarFechaGrado).toHaveBeenCalledOnceWith(3, 'TAEKWONDO', '2026-05-01');
+      expect(avisado).toHaveBeenCalledOnceWith({ alumnoId: 3, deporte: 'TAEKWONDO', apto: true });
       expect(boton('Guardar')).toBeUndefined();
       expect(campo().value).toBe('2026-05-01');
     });

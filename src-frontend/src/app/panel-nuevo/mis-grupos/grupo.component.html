@@ -64,22 +64,20 @@
                 <a class="grupo-profesor__alumno" [href]="enlaceAlumno(alumno)" [attr.data-alumno]="alumno.id"
                   [attr.aria-current]="alumnoAbierto?.id === alumno.id ? 'true' : null" (click)="abrirAlumno($event, alumno)">{{ nombreCompleto(alumno.nombre, alumno.apellidos) }}</a>
                 @for (deporte of alumno.deportes; track deporte.deporte) {
-                  <span class="grupo-profesor__deporte">
-                    @let medias = mediasVisibles(deporte);
+                  @let medias = mediasVisibles(deporte);
+                  @let requisitos = requisitosDe(deporte, alumno);
+                  <span class="grupo-profesor__deporte" [class.grupo-profesor__deporte--completo]="requisitos?.completos">
                     @if (gradoDe(deporte); as grado) {
                       <pn-cinturon class="grupo-profesor__cinto" [color1]="grado.color1" [color2]="grado.color2" [medias]="medias" [codigoGrado]="grado.codigo" />
                       {{ deporte.deporteNombre }} · {{ grado.texto }}@if (medias !== null) {<span class="grupo-profesor__oculto">, {{ textoOcultoRallas(medias) }}</span>}
-                      @if (medias === 10 && !deporte.apto) { <pn-distintivo-examen data-listo [genero]="alumno.genero" /> }
                     } @else {
                       <pn-cinturon class="grupo-profesor__cinto" [sinGrado]="true" />
-                      {{ deporte.deporteNombre }} · Sin grado
+                      {{ deporte.deporteNombre }} · Sin grado@if (deporte.apto) { · {{ etiquetaApto(alumno.genero) }}}
                     }
                   </span>
+                  @if (requisitos) { <pn-requisitos-grado class="grupo-profesor__requisitos" [requisitos]="requisitos" /> }
                 }
               </span>
-              @if (esAptoAlumno(alumno)) {
-                <span class="grupo-profesor__apto">Apto@if (alumno.deportes.length > 1) {<span class="grupo-profesor__oculto"> en {{ deportesAptos(alumno) }}</span>}</span>
-              }
               @if (resumen) {
                 @let asistida = asistenciaDe(alumno);
                 <span class="grupo-profesor__constancia" data-cifras>
@@ -111,7 +109,7 @@
   @if (alumnoAbierto; as abierto) {
     <pn-panel-lateral [titulo]="nombreCompleto(abierto.nombre, abierto.apellidos)" [ancho]="anchoPanelFicha" [modal]="false" (cerrar)="cerrarAlumno()">
       <pn-ficha-profesor [embebida]="true" [alumnoId]="abierto.id" [grupoOrigen]="grupoId" (aptoCambiado)="alCambiarApto($event)"
-        (rallasCambiadas)="alCambiarRallas($event)" />
+        (rallasCambiadas)="alCambiarRallas($event)" (fechaGradoCambiada)="alCambiarFechaGrado($event)" />
     </pn-panel-lateral>
   }
   @if (documentos.length) { <pn-visor-pdf [documentos]="documentos" aviso="" [focoRetorno]="focoRetorno" (cerrar)="cerrarVisor()" /> }

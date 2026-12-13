@@ -567,7 +567,11 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		JsonNode listado = leer(get("/api/profesor/grupos/" + f.grupo + "/alumnos"), tProfA, 200);
 		for (JsonNode delListado : listado) {
 			JsonNode enLista = buscar(lista.get("alumnos"), delListado.get("id").asLong());
-			assertEquals(delListado.get("deportes"), enLista.get("deportes"), "misma forma y datos que el listado");
+			for (JsonNode d : delListado.get("deportes")) {
+				assertTrue(d.get("cumpleTiempo").isBoolean(), "solo en el listado: Pasar lista no lo lleva");
+				((com.fasterxml.jackson.databind.node.ObjectNode) d).remove("cumpleTiempo");
+			}
+			assertEquals(delListado.get("deportes"), enLista.get("deportes"), "misma forma y datos que el listado, sin cumpleTiempo");
 		}
 		assertEquals(1, alumno.get("deportes").size());
 		assertTrue(alumno.get("deportes").get(0).get("delGrupo").asBoolean());

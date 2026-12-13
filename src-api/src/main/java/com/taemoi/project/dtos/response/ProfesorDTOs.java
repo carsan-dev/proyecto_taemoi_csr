@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taemoi.project.entities.ParentescoTutor;
 import com.taemoi.project.entities.RolAsignacionProfesor;
 
@@ -58,11 +59,14 @@ public final class ProfesorDTOs {
 	 * Un deporte activo del alumno en la lista del grupo. {@code grado} nulo si no tiene; {@code delGrupo}: es la
 	 * disciplina del grupo. Rallas hacia el examen (decisión 510), solo lectura: {@code aplicaRallas} si se usan (la
 	 * disciplina las tiene activas, hay grado y no es PUM ni DAN) y {@code mediasRallas} de 0 a 10, o {@code null} si no
-	 * se usan.
+	 * se usan. {@code cumpleTiempo}: ya lleva los meses mínimos en su grado, con la regla del listado de Alumnos
+	 * ({@code AlumnoDeporteService.evaluadorCumpleTiempoEnGrado}); {@code false} si no se puede medir (sin grado…). Solo
+	 * lo rellena la lista del grupo: donde es nulo (Pasar lista) no sale en el JSON.
 	 */
 	public record DeporteEnLista(String deporte, String deporteNombre, Grado grado,
 			@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate fechaGrado, boolean apto,
-			boolean delGrupo, Integer mediasRallas, boolean aplicaRallas) {
+			boolean delGrupo, Integer mediasRallas, boolean aplicaRallas,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean cumpleTiempo) {
 	}
 
 	/**

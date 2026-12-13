@@ -95,7 +95,7 @@ describe('GrupoPanelComponent', () => {
     expect(elemento().textContent).not.toContain('Volver');
   });
 
-  it('la fila lleva el nombre como enlace, el grado formateado con su color, el chip Apto y sin chevron', () => {
+  it('la fila lleva el nombre como enlace, el grado formateado con su color, sin pastilla «Apto» ni chevron', () => {
     cargar([{ id: 21, nombre: 'Lucía', apellidos: 'Romero', deportes: [
       { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'BLANCO_AMARILLO', nombre: 'BLANCO-AMARILLO' }, fechaGrado: null, apto: true, delGrupo: true },
     ] }]);
@@ -103,32 +103,78 @@ describe('GrupoPanelComponent', () => {
     expect(fila.querySelector('a.grupo-profesor__alumno')?.textContent?.trim()).toBe('Lucía Romero');
     expect(fila.textContent).not.toContain('BLANCO-AMARILLO');
     expect(fila.querySelector('pn-cinturon.grupo-profesor__cinto svg [data-franja]')).not.toBeNull();
-    expect(fila.querySelector('.grupo-profesor__apto')?.textContent?.trim()).toBe('Apto');
-    expect(fila.querySelector('svg:not([data-tamano])')).toBeNull(); // el único SVG es el cinturón, no hay chevron
+    expect(fila.querySelector('.grupo-profesor__apto')).toBeNull();
+    // Los únicos SVG son el cinturón y las dos marcas de requisitos: no hay chevron.
+    expect(fila.querySelectorAll('svg:not([data-tamano])').length).toBe(2);
+    expect(fila.querySelectorAll('pn-requisitos-grado svg').length).toBe(2);
     expect(fila.querySelector('.grupo-profesor__avatar')?.textContent?.trim()).toBe('LR');
   });
 
-  it('rayas: con 10 y apto, solo «Apto» y ningún «Listo para examen»', () => {
-    cargar([
-      { id: 32, nombre: 'Ana', apellidos: 'Gil', deportes: [
-        { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: true, delGrupo: true, mediasRallas: 10, aplicaRallas: true },
-      ] },
-    ]);
-    const fila = elemento().querySelector('.grupo-profesor__fila')!;
-    expect(fila.querySelector('[data-listo]')).toBeNull();
-    expect(fila.querySelector('.grupo-profesor__apto')?.textContent?.trim()).toBe('Apto');
+  describe('«Tiempo» y «Apto» por disciplina (boceto-mis-grupos-tiempo-apto.html)', () => {
+    type Deporte = AlumnoDeGrupo['deportes'][number];
+    const deporte = (parcial: Partial<Deporte> = {}): Deporte => ({
+      deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: false,
+      delGrupo: true, mediasRallas: 4, aplicaRallas: true, cumpleTiempo: false, ...parcial,
+    });
+    const alumno = (deportes: Deporte[], genero: string | null = null): AlumnoDeGrupo => ({ id: 31, nombre: 'Alba', apellidos: 'Vega', genero, deportes });
+    const lineas = () => Array.from(elemento().querySelectorAll<HTMLElement>('pn-requisitos-grado'));
+    /** «si Tiempo / no Apto»: la marca y el texto de cada requisito. */
+    const leer = (linea: HTMLElement) => Array.from(linea.querySelectorAll<HTMLElement>('[data-req]'))
+      .map(r => `${/marca--(\w+)/.exec(r.querySelector('svg')!.getAttribute('class')!)![1]} ${r.textContent!.trim()}`).join(' / ');
+    const oculto = (linea: HTMLElement) => linea.querySelector('.oculto')!.textContent!.trim();
+    const peso = () => getComputedStyle(elemento().querySelector('.grupo-profesor__deporte')!).fontWeight;
+
+    it('los dos cumplidos: dos marcas llenas, «Apta» y disciplina y grado en peso 600', () => {
+      cargar([alumno([deporte({ cumpleTiempo: true, apto: true, mediasRallas: 10 })], 'FEMENINO')]);
+      expect(leer(lineas()[0])).toBe('si Tiempo / si Apta');
+      expect(oculto(lineas()[0])).toBe('Para pasar de grado: tiempo cumplido; apta para examen.');
+      expect(peso()).toBe('600');
+      expect(elemento().querySelector('pn-distintivo-examen')).toBeNull();
+    });
+
+    it('solo tiempo o solo apto: el otro, hueco, y peso normal', () => {
+      cargar([alumno([deporte({ cumpleTiempo: true }), deporte({ deporte: 'KICKBOXING', deporteNombre: 'Kickboxing', apto: true })])]);
+      expect(lineas().map(leer)).toEqual(['si Tiempo / no Apto', 'no Tiempo / si Apto']);
+      expect(peso()).toBe('400');
+    });
+
+    it('todas las rayas sin apto: «Listo» o «Lista», sin el distintivo «para examen»', () => {
+      cargar([
+        alumno([deporte({ cumpleTiempo: true, mediasRallas: 10 })]),
+        { ...alumno([deporte({ mediasRallas: 10 })], 'FEMENINO'), id: 32 },
+      ]);
+      expect(lineas().map(leer)).toEqual(['si Tiempo / lista Listo', 'no Tiempo / lista Lista']);
+      expect(oculto(lineas()[1])).toBe('Para pasar de grado: tiempo sin cumplir; lista para examen, sin apto.');
+      expect(elemento().querySelector('pn-distintivo-examen')).toBeNull();
+    });
+
+    it('sin nada cumplido, o con un API que no manda el tiempo, no hay línea', () => {
+      cargar([alumno([deporte(), deporte({ deporte: 'KICKBOXING', cumpleTiempo: undefined })])]);
+      expect(lineas().length).toBe(0);
+    });
+
+    it('cada disciplina lleva su línea justo debajo de su grado', () => {
+      cargar([alumno([
+        deporte({ cumpleTiempo: true, apto: true }),
+        deporte({ deporte: 'KICKBOXING', deporteNombre: 'Kickboxing', cumpleTiempo: true }),
+      ], 'FEMENINO')]);
+      const hijos = Array.from(elemento().querySelector('.grupo-profesor__identidad')!.children).slice(1);
+      expect(hijos.map(h => h.tagName)).toEqual(['SPAN', 'PN-REQUISITOS-GRADO', 'SPAN', 'PN-REQUISITOS-GRADO']);
+      expect(lineas().map(leer)).toEqual(['si Tiempo / si Apta', 'si Tiempo / no Apta']);
+    });
+
+    it('sin grado no hay línea; si es apto, se dice tras «Sin grado»', () => {
+      cargar([
+        alumno([deporte({ grado: null, mediasRallas: null, aplicaRallas: false, apto: true })], 'FEMENINO'),
+        { ...alumno([deporte({ grado: null, mediasRallas: null, aplicaRallas: false })]), id: 32 },
+      ]);
+      expect(lineas().length).toBe(0);
+      const textos = Array.from(elemento().querySelectorAll('.grupo-profesor__deporte')).map(d => d.textContent!.replace(/\s+/g, ' ').trim());
+      expect(textos).toEqual(['Taekwondo · Sin grado · Apta', 'Taekwondo · Sin grado']);
+    });
   });
 
-  it('rayas: con las 5 y género FEMENINO, «Lista para examen»', () => {
-    cargar([
-      { id: 31, nombre: 'Marta', apellidos: 'Gil', genero: 'FEMENINO', deportes: [
-        { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: false, delGrupo: true, mediasRallas: 10, aplicaRallas: true },
-      ] },
-    ]);
-    expect(elemento().querySelector('.grupo-profesor__fila [data-listo]')?.textContent?.trim()).toBe('Lista para examen');
-  });
-
-  it('rayas (solo lectura): el cinturón con sus rayas, el texto oculto y «Listo para examen» con las 5; sin grado, punta vacía', () => {
+  it('rayas (solo lectura): el cinturón con sus rayas, el texto oculto y «Listo» con las 5; sin grado, punta vacía', () => {
     cargar([
       { id: 21, nombre: 'Lucía', apellidos: 'Romero', deportes: [
         { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'VERDE', nombre: 'Verde' }, fechaGrado: null, apto: false, delGrupo: true, mediasRallas: 10, aplicaRallas: true },
@@ -146,10 +192,10 @@ describe('GrupoPanelComponent', () => {
     const filas = Array.from(elemento().querySelectorAll('.grupo-profesor__fila'));
     const rallas = (i: number) => filas[i].querySelectorAll('pn-cinturon [data-ralla]').length;
     expect(rallas(0)).toBe(5);
-    expect(filas[0].querySelector('[data-listo]')?.textContent?.trim()).toBe('Listo para examen');
+    expect(filas[0].querySelector('[data-req="examen"]')?.textContent?.trim()).toBe('Listo');
     expect(rallas(1)).toBe(3);
     expect(filas[1].querySelector('.grupo-profesor__deporte')?.textContent).toContain(', 2 y media de 5 rayas');
-    expect(filas[1].querySelector('[data-listo]')).toBeNull();
+    expect(filas[1].querySelector('pn-requisitos-grado')).toBeNull();
     expect(rallas(2)).toBe(0);
     expect(filas[2].querySelector('.grupo-profesor__deporte')?.textContent).not.toContain('rallas');
     expect(filas[3].querySelector('pn-cinturon rect[stroke-dasharray]')).not.toBeNull();
@@ -249,28 +295,30 @@ describe('GrupoPanelComponent', () => {
       expect(elemento().querySelectorAll('.grupo-profesor__alumno').length).toBe(2);
     });
 
-    it('cambiar «Apto» en la ficha actualiza el chip de la fila y el contador «Aptos»', () => {
-      cargar();
+    it('cambiar «Apto» en la ficha actualiza la línea de la fila y el contador «Aptos»', () => {
+      cargar([alumnos[0], { ...alumnos[1], deportes: [{ ...alumnos[1].deportes[0], grado: { codigo: 'VERDE', nombre: 'Verde' }, cumpleTiempo: true }] }]);
       spyOn(fixture.componentInstance, 'esEscritorio').and.returnValue(true);
       consulta.next(convertToParamMap({ alumno: '22' }));
       fixture.detectChanges();
       http.expectOne(`${api}/alumnos/22`).flush({ ...ficha, id: 22 });
       fixture.detectChanges();
       const aptos = () => elemento().querySelector('[data-filtro="aptos"]')!.textContent!.replace(/\s+/g, ' ').trim();
-      const chips = () => elemento().querySelectorAll('.grupo-profesor__apto').length;
+      const examen = () => elemento().querySelectorAll('.grupo-profesor__fila')[1].querySelector('[data-req="examen"]')!.classList;
       expect(aptos()).toBe('Aptos 1');
-      expect(chips()).toBe(1);
+      expect(examen()).toContain('req--no');
       const anterior = fixture.componentInstance.alumnos;
       fixture.debugElement.query(By.directive(FichaProfesorPanelComponent)).componentInstance
         .aptoCambiado.emit({ alumnoId: 22, deporte: 'TAEKWONDO', apto: true });
       fixture.detectChanges();
       expect(aptos()).toBe('Aptos 2');
-      expect(chips()).toBe(2);
+      expect(examen()).toContain('req--si');
+      expect(elemento().querySelectorAll('.grupo-profesor__fila')[1].querySelector('[data-req="tiempo"]')!.classList).toContain('req--si');
+      expect(elemento().querySelectorAll('.grupo-profesor__deporte--completo').length).toBe(1);
       expect(fixture.componentInstance.alumnos).not.toBe(anterior);
       expect(anterior[1].deportes[0].apto).toBeFalse();
     });
 
-    it('las rayas dadas en la ficha (decisión 514) ponen al día el cinturón, el distintivo y «Apto» de la fila', () => {
+    it('las rayas dadas en la ficha (decisión 514) ponen al día el cinturón y la línea de requisitos de la fila', () => {
       const conRallas: AlumnoDeGrupo[] = [alumnos[0], { id: 22, nombre: 'Hugo', apellidos: 'Martín', deportes: [
         { deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'AMARILLO', nombre: 'Amarillo' }, fechaGrado: null, apto: false, delGrupo: true, mediasRallas: 9, aplicaRallas: true },
       ] }];
@@ -281,22 +329,59 @@ describe('GrupoPanelComponent', () => {
       http.expectOne(`${api}/alumnos/22`).flush({ ...ficha, id: 22 });
       fixture.detectChanges();
       const fila = () => elemento().querySelectorAll<HTMLElement>('.grupo-profesor__fila')[1];
+      const examen = () => fila().querySelector('[data-req="examen"]');
       const aptos = () => elemento().querySelector('[data-filtro="aptos"]')!.textContent!.replace(/\s+/g, ' ').trim();
       const fichaHija = fixture.debugElement.query(By.directive(FichaProfesorPanelComponent)).componentInstance as FichaProfesorPanelComponent;
-      expect(fila().querySelector('[data-listo]')).toBeNull();
+      expect(fila().querySelector('pn-requisitos-grado')).toBeNull();
       expect(fila().querySelectorAll('pn-cinturon [data-ralla]').length).toBe(5);
 
       fichaHija.rallasCambiadas.emit({ alumnoId: 22, deporte: 'TAEKWONDO', medias: 10, apto: false });
       fixture.detectChanges();
-      expect(fila().querySelector('[data-listo]')?.textContent?.trim()).toBe('Listo para examen');
+      expect(examen()?.textContent?.trim()).toBe('Listo');
       expect(aptos()).toBe('Aptos 1');
 
       fichaHija.rallasCambiadas.emit({ alumnoId: 22, deporte: 'TAEKWONDO', medias: 0, apto: true });
       fixture.detectChanges();
-      expect(fila().querySelector('[data-listo]')).toBeNull();
       expect(fila().querySelectorAll('pn-cinturon [data-ralla]').length).toBe(0);
-      expect(fila().querySelector('.grupo-profesor__apto')).not.toBeNull();
+      expect(examen()?.textContent?.trim()).toBe('Apto');
+      expect(examen()?.classList).toContain('req--si');
       expect(aptos()).toBe('Aptos 2');
+    });
+
+    it('una fecha de grado guardada en la ficha: el apto al momento y el tiempo de la API, sin pisar lo demás', () => {
+      const conGrado = (cumpleTiempo: boolean, apto: boolean, mediasRallas: number): AlumnoDeGrupo[] => [alumnos[0], { ...alumnos[1], deportes: [
+        { ...alumnos[1].deportes[0], grado: { codigo: 'VERDE', nombre: 'Verde' }, aplicaRallas: true, mediasRallas, apto, cumpleTiempo },
+      ] }];
+      cargar(conGrado(false, false, 10));
+      spyOn(fixture.componentInstance, 'esEscritorio').and.returnValue(true);
+      consulta.next(convertToParamMap({ alumno: '22' }));
+      fixture.detectChanges();
+      http.expectOne(`${api}/alumnos/22`).flush({ ...ficha, id: 22 });
+      fixture.detectChanges();
+      const req = (cual: string) => elemento().querySelectorAll('.grupo-profesor__fila')[1].querySelector(`[data-req="${cual}"]`)!.classList;
+      const fichaHija = fixture.debugElement.query(By.directive(FichaProfesorPanelComponent)).componentInstance as FichaProfesorPanelComponent;
+
+      fichaHija.fechaGradoCambiada.emit({ alumnoId: 22, deporte: 'TAEKWONDO', apto: true });
+      fixture.detectChanges();
+      expect(req('examen')).toContain('req--si');
+      expect(req('tiempo')).toContain('req--no');
+      expect(elemento().querySelector('pn-esqueleto[etiqueta="Cargando el grupo…"]')).toBeNull();
+
+      // Lo que cambie mientras llega la lectura no se pierde: de ella solo se toma el tiempo.
+      fichaHija.rallasCambiadas.emit({ alumnoId: 22, deporte: 'TAEKWONDO', medias: 6 });
+      http.expectOne(`${api}/grupos/7/alumnos`).flush(conGrado(true, false, 10));
+      fixture.detectChanges();
+      expect(req('tiempo')).toContain('req--si');
+      expect(req('examen')).toContain('req--si');
+      expect(fixture.componentInstance.alumnos[1].deportes[0].mediasRallas).toBe(6);
+      expect(elemento().querySelector('pn-panel-lateral')).not.toBeNull();
+
+      // Si la lectura falla, la lista sigue en pantalla.
+      fichaHija.fechaGradoCambiada.emit({ alumnoId: 22, deporte: 'TAEKWONDO', apto: true });
+      http.expectOne(`${api}/grupos/7/alumnos`).flush({}, { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+      expect(req('tiempo')).toContain('req--si');
+      expect(elemento().querySelector('pn-bloque-error')).toBeNull();
     });
 
     it('el panel no es modal: sin velo, la lista sigue activa, la fila abierta queda marcada y el contenido se estrecha', () => {
