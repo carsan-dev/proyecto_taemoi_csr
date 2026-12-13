@@ -206,10 +206,10 @@ public class DniCompartidoService {
 			alumnos.save(alumno);
 			Cambio cambio = cambio(f, nif, nombreTutor);
 			if (cambio.tutorExistenteId() != null) {
-				tutorService.asignarNif(alumno.getId(), cambio.tutorExistenteId(), nif, cambio.responsableLegal());
+				tutorService.asignarNif(alumno, cambio.tutorExistenteId(), nif, cambio.responsableLegal());
 				completados++;
 			} else if (cambio.crearTutor()) {
-				tutorService.crear(alumno.getId(), new TutorRequest(nombreTutor.nombre(), nombreTutor.apellidos(), nif,
+				tutorService.crear(alumno, new TutorRequest(nombreTutor.nombre(), nombreTutor.apellidos(), nif,
 						ParentescoTutor.TUTOR_LEGAL, null, null, cambio.responsableLegal(), null));
 				creados++;
 			}

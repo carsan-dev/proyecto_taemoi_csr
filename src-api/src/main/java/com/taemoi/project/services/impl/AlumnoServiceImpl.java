@@ -621,7 +621,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 			AlumnoDeporte creado;
 			try {
 				creado = alumnoDeporteService.agregarDeporteAAlumnoCompleto(
-					alumnoGuardado.getId(),
+					alumnoGuardado,
 					deporteDTO.getDeporte(),
 					gradoTipo,
 					fechaAltaDeporte,

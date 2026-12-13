@@ -94,11 +94,10 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	}
 
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AlumnoDeporte agregarDeporteAAlumno(Long alumnoId, String deporte, String gradoInicial, Date fechaAlta,
 			Date fechaAltaInicial, Date fechaGrado) {
-		// Verificar que el alumno existe
-		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado con ID: " + alumnoId));
+		Alumno alumno = bloquearAlumno(alumnoId);
 
 		// Verificar que no tenga ya ese deporte activo
 		Optional<AlumnoDeporte> existente = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte);
@@ -137,17 +136,34 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
 
+	/** La ficha, para añadirle una disciplina: si la eliminaron anonimizando, 409 y no vuelve a tener ninguna activa. */
+	private Alumno bloquearAlumno(Long alumnoId) {
+		return FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
+				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado con ID: " + alumnoId));
+	}
+
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AlumnoDeporte agregarDeporteAAlumnoCompleto(Long alumnoId, String deporte, String gradoInicial,
 			Date fechaAlta, Date fechaAltaInicial, Date fechaGrado, String codigoTarifa, Double cuantiaTarifa,
 			String rolFamiliar, String grupoFamiliar, String categoria, Boolean competidor,
 			Date fechaAltaCompeticion, Date fechaAltaCompetidorInicial, Double peso,
 			Date fechaPeso, Boolean tieneLicencia, Integer numeroLicencia, Date fechaLicencia) {
+		return agregarDeporteAAlumnoCompleto(bloquearAlumno(alumnoId), deporte, gradoInicial, fechaAlta, fechaAltaInicial,
+				fechaGrado, codigoTarifa, cuantiaTarifa, rolFamiliar, grupoFamiliar, categoria, competidor,
+				fechaAltaCompeticion, fechaAltaCompetidorInicial, peso, fechaPeso, tieneLicencia, numeroLicencia,
+				fechaLicencia);
+	}
+
+	@Override
+	public AlumnoDeporte agregarDeporteAAlumnoCompleto(Alumno alumno, String deporte, String gradoInicial,
+			Date fechaAlta, Date fechaAltaInicial, Date fechaGrado, String codigoTarifa, Double cuantiaTarifa,
+			String rolFamiliar, String grupoFamiliar, String categoria, Boolean competidor,
+			Date fechaAltaCompeticion, Date fechaAltaCompetidorInicial, Double peso,
+			Date fechaPeso, Boolean tieneLicencia, Integer numeroLicencia, Date fechaLicencia) {
+		Long alumnoId = alumno.getId();
 		// Decisión 297 (ronda 3): la cuantía pasa tal cual al precio de las mensualidades; 2 decimales como mucho (400).
 		ImporteCargo.exigirPrecioValido(cuantiaTarifa);
-		// Verificar que el alumno existe
-		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado con ID: " + alumnoId));
 
 		// Verificar que no tenga ya ese deporte activo
 		Optional<AlumnoDeporte> existente = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte);

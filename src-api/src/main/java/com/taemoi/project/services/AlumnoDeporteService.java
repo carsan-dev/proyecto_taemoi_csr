@@ -53,6 +53,16 @@ public interface AlumnoDeporteService {
 		Double peso, java.util.Date fechaPeso, Boolean tieneLicencia, Integer numeroLicencia, java.util.Date fechaLicencia);
 
 	/**
+	 * Lo mismo para el alta: el alumno se acaba de crear en esta transacción, así que no se bloquea ni se vuelve a leer, y
+	 * las instancias que ya tiene quien llama siguen valiendo.
+	 */
+	AlumnoDeporte agregarDeporteAAlumnoCompleto(com.taemoi.project.entities.Alumno alumno, String deporte, String gradoInicial,
+		java.util.Date fechaAlta, java.util.Date fechaAltaInicial, java.util.Date fechaGrado, String codigoTarifa, Double cuantiaTarifa,
+		String rolFamiliar, String grupoFamiliar, String categoria, Boolean competidor,
+		java.util.Date fechaAltaCompeticion, java.util.Date fechaAltaCompetidorInicial,
+		Double peso, java.util.Date fechaPeso, Boolean tieneLicencia, Integer numeroLicencia, java.util.Date fechaLicencia);
+
+	/**
 	 * Marca un deporte como principal para un alumno (desmarca el resto).
 	 *
 	 * @param alumnoId ID del alumno

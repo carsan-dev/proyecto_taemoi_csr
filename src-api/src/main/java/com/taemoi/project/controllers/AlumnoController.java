@@ -1223,6 +1223,9 @@ public class AlumnoController {
 			return ResponseEntity.ok(dto);
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		} catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+			// El 409 con su motivo lo da GlobalExceptionHandler.
+			throw e;
 		} catch (Exception e) {
 			logger.error("Error al agregar deporte al alumno", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al agregar deporte");
