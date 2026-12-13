@@ -584,14 +584,14 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
 
   // ------------------------------------------------------------------ escrituras de la lista
 
-  it('conmutador: la MISMA llamada que hoy (PUT /convocatorias/alumno/{id} con cuantía y pagado), sin doble envío; aviso y relectura con el bloque abierto', () => {
+  it('conmutador: PUT /convocatorias/alumno/{id} con cuantía, pagado y lo leído (`antes`), sin doble envío; aviso y relectura con el bloque abierto', () => {
     cargar();
     abrir();
     botonEn(filaAlumno(1), 'Pendiente').click();
     fixture.detectChanges();
     const r = http.expectOne(`${API}/convocatorias/alumno/1`);
     expect(r.request.method).toBe('PUT');
-    expect(r.request.body).toEqual({ cuantiaExamen: 25, pagado: false });
+    expect(r.request.body).toEqual({ cuantiaExamen: 25, pagado: false, antes: { cuantiaExamen: 25, pagado: true } });
     expect(r.request.withCredentials).toBeTrue();
     // Con la escritura en vuelo, los controles de esa fila no envían otra.
     const pagado = botonEn(filaAlumno(1), 'Pagado');
@@ -651,7 +651,7 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
     responderRelectura(11, [inscrito(1, { pagado: false }), PENDIENTE]);
   });
 
-  it('cuantía: al cambiar el campo, el PUT de hoy con la cuantía (coma decimal) y el pagado; sin cambio, nada', () => {
+  it('cuantía: al cambiar el campo, el PUT con la cuantía (coma decimal), el pagado y lo leído (`antes`); sin cambio, nada', () => {
     cargar();
     abrir();
     const campo = filaAlumno(1).querySelector<HTMLInputElement>('.convocatorias__cuantia input')!;
@@ -665,7 +665,7 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
     fixture.detectChanges();
     const r = http.expectOne(`${API}/convocatorias/alumno/1`);
     expect(r.request.method).toBe('PUT');
-    expect(r.request.body).toEqual({ cuantiaExamen: 27.5, pagado: true });
+    expect(r.request.body).toEqual({ cuantiaExamen: 27.5, pagado: true, antes: { cuantiaExamen: 25, pagado: true } });
     r.flush(null);
     fixture.detectChanges();
     responderRelectura();
@@ -693,19 +693,19 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
       abrir();
       botonEn(filaAlumno(2), 'Pagado').click();
       fixture.detectChanges();
-      guardar(2, { cuantiaExamen: 30, pagado: true });
+      guardar(2, { cuantiaExamen: 30, pagado: true, antes: { cuantiaExamen: 30, pagado: false } });
       cambiarCuantia(2, '40');
-      guardar(2, { cuantiaExamen: 40, pagado: true });
+      guardar(2, { cuantiaExamen: 40, pagado: true, antes: { cuantiaExamen: 30, pagado: true } });
     });
 
     it('cuantía guardada y la relectura sin llegar: marcar Pagado envía la cuantía nueva con pagado: true', () => {
       cargar();
       abrir();
       cambiarCuantia(2, '40');
-      guardar(2, { cuantiaExamen: 40, pagado: false });
+      guardar(2, { cuantiaExamen: 40, pagado: false, antes: { cuantiaExamen: 30, pagado: false } });
       botonEn(filaAlumno(2), 'Pagado').click();
       fixture.detectChanges();
-      guardar(2, { cuantiaExamen: 40, pagado: true });
+      guardar(2, { cuantiaExamen: 40, pagado: true, antes: { cuantiaExamen: 40, pagado: false } });
     });
 
     it('Pagado guardado y la relectura sin llegar: Pendiente justo después sí se envía (pagado: false)', () => {
@@ -713,17 +713,17 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
       abrir();
       botonEn(filaAlumno(2), 'Pagado').click();
       fixture.detectChanges();
-      guardar(2, { cuantiaExamen: 30, pagado: true });
+      guardar(2, { cuantiaExamen: 30, pagado: true, antes: { cuantiaExamen: 30, pagado: false } });
       botonEn(filaAlumno(2), 'Pendiente').click();
       fixture.detectChanges();
-      guardar(2, { cuantiaExamen: 30, pagado: false });
+      guardar(2, { cuantiaExamen: 30, pagado: false, antes: { cuantiaExamen: 30, pagado: true } });
     });
 
     it('cuantía vacía: envía cuantiaExamen: null', () => {
       cargar();
       abrir();
       cambiarCuantia(1, '');
-      guardar(1, { cuantiaExamen: null, pagado: true });
+      guardar(1, { cuantiaExamen: null, pagado: true, antes: { cuantiaExamen: 25, pagado: true } });
     });
 
     it('un error al guardar no cambia lo guardado: el siguiente envío parte de lo anterior', () => {
@@ -733,7 +733,87 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
       http.expectOne(`${API}/convocatorias/alumno/2`).flush({}, { status: 500, statusText: 'Error' });
       fixture.detectChanges();
       cambiarCuantia(2, '40');
-      guardar(2, { cuantiaExamen: 40, pagado: false });
+      guardar(2, { cuantiaExamen: 40, pagado: false, antes: { cuantiaExamen: 30, pagado: false } });
+    });
+  });
+
+  describe('dos personas con la misma convocatoria abierta', () => {
+    const MENSAJE = 'El examen está pagado: no se puede cambiar la cuantía. Revierte el cobro antes.';
+    const campoCuantia = (id: number) => filaAlumno(id).querySelector<HTMLInputElement>('.convocatorias__cuantia input')!;
+    function escribirCuantia(id: number, valor: string): void {
+      campoCuantia(id).value = valor;
+      campoCuantia(id).dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+    const pulsado = (id: number, t: string) => botonEn(filaAlumno(id), t).getAttribute('aria-pressed');
+
+    it('409 al cambiar la cuantía de un examen que otra persona ya cobró: el mensaje del servidor y la fila releída, con el pago y la cuantía guardados', () => {
+      cargar();
+      abrir();
+      escribirCuantia(2, '35');
+      const r = http.expectOne(`${API}/convocatorias/alumno/2`);
+      expect(r.request.body).toEqual({ cuantiaExamen: 35, pagado: false, antes: { cuantiaExamen: 30, pagado: false } });
+      r.flush({ mensaje: MENSAJE }, { status: 409, statusText: 'Conflict' });
+      pintar();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: MENSAJE }]);
+      responderRelectura(11, [PAGADO, { ...PENDIENTE, pagado: true }]);
+      expect(pulsado(2, 'Pagado')).toBe('true');
+      // No «Pagado, 35 €»: ese importe no se ha guardado ni cobrado.
+      expect(campoCuantia(2).value).toBe('30,00');
+    });
+
+    it('409 de edición simultánea: el mensaje del servidor y la cuantía de la otra persona tras releer', () => {
+      cargar();
+      abrir();
+      botonEn(filaAlumno(2), 'Pagado').click();
+      http
+        .expectOne(`${API}/convocatorias/alumno/2`)
+        .flush(
+          { mensaje: 'Otra persona ha cambiado la cuantía.', codigo: 'EDICION_SIMULTANEA', campos: ['cuantiaExamen'] },
+          { status: 409, statusText: 'Conflict' }
+        );
+      pintar();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'Otra persona ha cambiado la cuantía.' }]);
+      responderRelectura(11, [PAGADO, { ...PENDIENTE, cuantiaExamen: 45 }]);
+      expect(pulsado(2, 'Pendiente')).toBe('true');
+      expect(campoCuantia(2).value).toBe('45,00');
+      // El siguiente envío parte de lo releído.
+      botonEn(filaAlumno(2), 'Pagado').click();
+      const r = http.expectOne(`${API}/convocatorias/alumno/2`);
+      expect(r.request.body).toEqual({ cuantiaExamen: 45, pagado: true, antes: { cuantiaExamen: 45, pagado: false } });
+      r.flush(null);
+      fixture.detectChanges();
+      responderRelectura();
+    });
+
+    it('guardado, pero el servidor conservó el pago que quitó otra persona: la fila enseña lo releído, no lo enviado', () => {
+      cargar();
+      abrir();
+      escribirCuantia(1, '27');
+      const r = http.expectOne(`${API}/convocatorias/alumno/1`);
+      expect(r.request.body).toEqual({ cuantiaExamen: 27, pagado: true, antes: { cuantiaExamen: 25, pagado: true } });
+      r.flush(null);
+      fixture.detectChanges();
+      responderRelectura(11, [inscrito(1, { cuantiaExamen: 27, pagado: false }), PENDIENTE]);
+      expect(pulsado(1, 'Pendiente')).toBe('true');
+      expect(campoCuantia(1).value).toBe('27,00');
+      // Y el siguiente cambio de cuantía no reenvía aquel pago.
+      escribirCuantia(1, '28');
+      const otra = http.expectOne(`${API}/convocatorias/alumno/1`);
+      expect(otra.request.body).toEqual({ cuantiaExamen: 28, pagado: false, antes: { cuantiaExamen: 27, pagado: false } });
+      otra.flush(null);
+      fixture.detectChanges();
+      responderRelectura();
+    });
+
+    it('cuantía rechazada con un 403: el campo vuelve a lo guardado, sin relectura', () => {
+      cargar();
+      abrir();
+      escribirCuantia(2, '35');
+      http.expectOne(`${API}/convocatorias/alumno/2`).flush({ mensaje: 'Acceso denegado.' }, { status: 403, statusText: 'Forbidden' });
+      fixture.detectChanges();
+      expect(campoCuantia(2).value).toBe('30,00');
+      http.expectNone(`${API}/convocatorias/11/alumnos`);
     });
   });
 

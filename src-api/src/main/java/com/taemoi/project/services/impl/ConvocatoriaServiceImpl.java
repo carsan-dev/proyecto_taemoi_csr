@@ -19,6 +19,7 @@ import com.taemoi.project.entities.AlumnoDeporte;
 import com.taemoi.project.entities.Convocatoria;
 import com.taemoi.project.entities.OrigenCobro;
 import com.taemoi.project.entities.ProductoAlumno;
+import com.taemoi.project.exceptions.EdicionSimultaneaException;
 import com.taemoi.project.repositories.AlumnoConvocatoriaRepository;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.ConvocatoriaRepository;
@@ -62,11 +63,14 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	@Autowired
 	private CobroService cobros;
 
-	/** Pieza 6c-1: relectura de la inscripción tras bloquear el cargo (194). */
+	/** Relectura de la inscripción tras bloquearla. */
 	@jakarta.persistence.PersistenceContext
 	private jakarta.persistence.EntityManager em;
 
 	private static final String MOTIVO_REVERSION_CONVOCATORIA = "pago revertido desde la convocatoria";
+
+	private static final String CUANTIA_CAMBIADA_POR_OTRA_PERSONA = "Otra persona ha cambiado la cuantía de este examen "
+			+ "mientras lo tenías abierto. No se ha guardado nada: revisa la cuantía y vuelve a intentarlo.";
 
 	@Override
 	public ConvocatoriaDTO crearConvocatoria(ConvocatoriaDTO convocatoriaDTO) {
@@ -270,72 +274,149 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		if (alumnoConvocatoria.getAlumno() != null) {
 			alumnoConvocatoria.getAlumno().exigirNoAnonimizado();
 		}
+		exigirPeticionCompleta(alumnoConvocatoriaDTO);
 		// Pieza 6b-1: revertir el pago de un examen cuyo cobro ya va en una entrega de caja → 409 antes de cambiar nada.
-		if (alumnoConvocatoria.getProductoAlumno() != null && !Boolean.TRUE.equals(alumnoConvocatoriaDTO.getPagado())) {
+		if (alumnoConvocatoria.getProductoAlumno() != null && cambiaElPago(alumnoConvocatoriaDTO)
+				&& !alumnoConvocatoriaDTO.getPagado()) {
 			cobros.exigirSinEntrega(alumnoConvocatoria.getProductoAlumno().getId());
 		}
 
 		// Pieza 6b-2: el cambio de pago de la inscripción va ENTERO en una transacción y con el orden de bloqueo de las
-		// demás reversiones: primero el cargo (FOR UPDATE), después su cobro (registrar o anular, que bloquea el cobro)
-		// y solo entonces se guarda la inscripción. Si una entrega de caja tomó el cobro entre la comprobación previa y
-		// el bloqueo, el 409 deshace todo y la inscripción queda como estaba. La fecha de grado y el derecho a examen se
-		// actualizan después, como antes, solo si el pago se guardó.
-		ProductoAlumno cargoDelExamen = alumnoConvocatoria.getProductoAlumno();
-		cobros.enTransaccion(() -> {
-			if (cargoDelExamen == null) {
-				InscripcionGuardada actual = leerInscripcion(alumnoConvocatoriaId);
-				if (actual.pagado() && Boolean.TRUE.equals(alumnoConvocatoriaDTO.getPagado())
-						&& !mismaCuantia(alumnoConvocatoriaDTO.getCuantiaExamen(), actual.cuantiaExamen())) {
-					// Pieza 6c-1, decisión 194: inscripción antigua sin cargo, pagada (leída ya en la transacción).
-					throw new IllegalStateException(CobroService.CUANTIA_EXAMEN_PAGADO);
-				}
-			}
-			if (cargoDelExamen != null) {
-				// Pieza 6b-1: el cargo se bloquea y se relee, y su cobro se registra (si pasa a pagado) o se anula (si
-				// pasa a no pagado). Si ya estaba pagado (p. ej. por el PUT del cargo), no hay otro cobro.
-				// Pieza 6c-1: si el cargo ya no existe (otra petición sacó al alumno de la convocatoria mientras se esperaba
-				// el bloqueo), 400 como si la inscripción no existiera, sin escribir nada. Antes se seguía con el cargo de
-				// la sesión y el cobro fallaba por la clave ajena (500).
-				ProductoAlumno productoAlumno = cobros.bloquearCargo(cargoDelExamen.getId())
-						.orElseThrow(() -> new IllegalArgumentException("AlumnoConvocatoria no encontrado"));
-				// Pieza 9-5: otra vez con la fila bloqueada: un cambio de sede pudo mover el cargo mientras se esperaba.
-				gestionPorSede.exigirSedePropia(productoAlumno.getSedeId());
-				boolean pagadoAntes = Boolean.TRUE.equals(productoAlumno.getPagado());
-				// Pieza 6c-1, decisión 194 (la 187 desde la convocatoria): con el examen pagado (con o sin cobro, también
-				// antes de la 6b-1) y una cuantía distinta de la que se ve (la de la inscripción) → 409 y no se cambia nada
-				// (la transacción se deshace entera). Con la misma cuantía, el precio del cargo pagado no se toca, aunque
-				// en el legado difiera de la cuantía. Sin pagar, o al desmarcar el pago (decisión 154), como siempre.
-				// La cuantía se relee con el cargo ya bloqueado: la leída al empezar puede ser anterior a otro PUT que
-				// confirmó mientras se esperaba (y daría un 409 de más).
-				boolean sigueComoPagado = pagadoAntes && Boolean.TRUE.equals(alumnoConvocatoriaDTO.getPagado());
-				if (sigueComoPagado && !mismaCuantia(alumnoConvocatoriaDTO.getCuantiaExamen(),
-						leerInscripcion(alumnoConvocatoriaId).cuantiaExamen())) {
-					throw new IllegalStateException(CobroService.CUANTIA_EXAMEN_PAGADO);
-				}
-				if (!sigueComoPagado) {
-					// Decisión 297 (ronda 2): la cuantía pasa a ser el precio del cargo; si cambia, con 2 decimales como
-					// mucho y no negativa (400; la transacción se deshace y no se cambia nada).
-					ImporteCargo.exigirPrecioValidoSiCambia(alumnoConvocatoriaDTO.getCuantiaExamen(),
-							productoAlumno.getPrecio());
-					productoAlumno.setPrecio(alumnoConvocatoriaDTO.getCuantiaExamen());
-				}
-				productoAlumno.setPagado(alumnoConvocatoriaDTO.getPagado());
-				productoAlumno.setFechaPago(alumnoConvocatoriaDTO.getPagado() ? new Date() : null);
-				ProductoAlumno guardado = productoAlumnoRepository.save(productoAlumno);
-				cobros.alCambiarPago(guardado, pagadoAntes, alumnoConvocatoriaDTO.getMetodoPago(),
-						OrigenCobro.CONVOCATORIA, MOTIVO_REVERSION_CONVOCATORIA);
-			}
-			alumnoConvocatoria.setCuantiaExamen(alumnoConvocatoriaDTO.getCuantiaExamen());
-			alumnoConvocatoria.setPagado(alumnoConvocatoriaDTO.getPagado());
-			if (alumnoConvocatoriaDTO.getPagado()) {
-				alumnoConvocatoria.setFechaPago(new Date());
-			} else {
-				alumnoConvocatoria.setFechaPago(null);
-			}
-			alumnoConvocatoriaRepository.save(alumnoConvocatoria);
-			return null;
-		});
+		// demás reversiones: primero el cargo (FOR UPDATE), después la inscripción y su cobro (registrar o anular, que
+		// bloquea el cobro). Si una entrega de caja tomó el cobro entre la comprobación previa y el bloqueo, el 409
+		// deshace todo y la inscripción queda como estaba. La fecha de grado y el derecho a examen se actualizan después,
+		// como antes, solo si el pago se guardó.
+		Long cargoId = alumnoConvocatoria.getProductoAlumno() == null ? null
+				: alumnoConvocatoria.getProductoAlumno().getId();
+		AlumnoConvocatoria guardada = cobros
+				.enTransaccion(() -> guardarInscripcion(alumnoConvocatoriaId, cargoId, alumnoConvocatoriaDTO));
 
+		// Ediciones simultáneas: si la persona no cambió el pago, nada de lo que sigue depende de su petición. Si lo
+		// cambió, se hace aunque el pago ya constara: va fuera de la transacción del cobro, así que un reintento completa
+		// lo que el primer intento pudo dejar a medias.
+		if (cambiaElPago(alumnoConvocatoriaDTO)) {
+			actualizarFechaDeGradoYDerecho(guardada);
+		}
+	}
+
+	/** Lo enviado, completo: el pago nuevo siempre; lo leído ({@code antes}), si viene, entero. Si no, 400. */
+	private static void exigirPeticionCompleta(AlumnoConvocatoriaDTO peticion) {
+		if (peticion.getPagado() == null) {
+			throw new IllegalArgumentException("Falta indicar si el examen está pagado.");
+		}
+		if (peticion.getAntes() != null && !peticion.getAntes().estaCompleto()) {
+			throw new IllegalArgumentException("Faltan la cuantía o el pago que había en la pantalla.");
+		}
+	}
+
+	/** Si la persona cambió el pago: lo nuevo difiere de lo leído. Sin lo leído (pantallas anteriores), siempre. */
+	private static boolean cambiaElPago(AlumnoConvocatoriaDTO peticion) {
+		return peticion.getAntes() == null || !peticion.getAntes().getPagado().equals(peticion.getPagado());
+	}
+
+	/** Como {@link #cambiaElPago}, con la cuantía. */
+	private static boolean cambiaLaCuantia(AlumnoConvocatoriaDTO peticion) {
+		return peticion.getAntes() == null
+				|| !mismaCuantia(peticion.getCuantiaExamen(), peticion.getAntes().getCuantiaExamen());
+	}
+
+	/**
+	 * Dentro de la transacción de {@link CobroService#enTransaccion}. Bloquea y relee el cargo (si tiene) y la
+	 * inscripción, y aplica sobre lo que hay AHORA solo lo que la persona cambió (ediciones simultáneas, pieza 1): cambiar
+	 * la cuantía no toca el pago, ni al revés. Se puede repetir: vuelve a leerlo todo.
+	 */
+	private AlumnoConvocatoria guardarInscripcion(Long inscripcionId, Long cargoId, AlumnoConvocatoriaDTO peticion) {
+		ProductoAlumno cargo = null;
+		if (cargoId != null) {
+			// Pieza 6c-1: si el cargo ya no existe (otra petición sacó al alumno de la convocatoria mientras se esperaba el
+			// bloqueo), 400 como si la inscripción no existiera, sin escribir nada.
+			cargo = cobros.bloquearCargo(cargoId)
+					.orElseThrow(() -> new IllegalArgumentException("AlumnoConvocatoria no encontrado"));
+			// Pieza 9-5: otra vez con la fila bloqueada: un cambio de sede pudo mover el cargo mientras se esperaba.
+			gestionPorSede.exigirSedePropia(cargo.getSedeId());
+		}
+		AlumnoConvocatoria inscripcion = bloquearInscripcion(inscripcionId);
+
+		// «Pagado» lo dice el cargo; solo una inscripción antigua sin cargo lo dice ella misma (decisiones 186 y 194).
+		boolean pagadoActual = Boolean.TRUE.equals(cargo != null ? cargo.getPagado() : inscripcion.getPagado());
+		Double cuantiaActual = inscripcion.getCuantiaExamen();
+		boolean cambiaPago = cambiaElPago(peticion);
+		boolean cambiaCuantia = cambiaLaCuantia(peticion);
+		boolean pagado = cambiaPago ? peticion.getPagado() : pagadoActual;
+		Double cuantia = cambiaCuantia ? peticion.getCuantiaExamen() : cuantiaActual;
+
+		exigirCuantiaVista(peticion, cuantiaActual, pagadoActual);
+		if (!cambiaPago && !cambiaCuantia) {
+			return inscripcion;
+		}
+		// Decisión del propietario del 13/12/2026: quitar el pago y cambiar la cuantía a la vez, no. Con lo leído cuenta lo
+		// que la persona cambió; sin ello, lo que difiere de lo que hay.
+		boolean otraCuantia = !mismaCuantia(cuantia, cuantiaActual);
+		if (pagadoActual && !pagado && (peticion.getAntes() != null ? cambiaCuantia : otraCuantia)) {
+			throw new IllegalStateException(CobroService.QUITAR_EL_PAGO_ANTES);
+		}
+		// Pieza 6c-1, decisión 194 (la 187 desde la convocatoria): con el examen pagado (con o sin cobro, también antes de
+		// la 6b-1) y una cuantía distinta de la que se ve (la de la inscripción) → 409 y no se cambia nada.
+		boolean siguePagado = pagadoActual && pagado;
+		if (siguePagado && otraCuantia) {
+			throw new IllegalStateException(CobroService.CUANTIA_EXAMEN_PAGADO);
+		}
+
+		Date ahora = new Date();
+		if (cargo != null) {
+			if (!siguePagado) {
+				// Con la misma cuantía, el precio de un cargo que sigue pagado no se toca, aunque en el legado difiera.
+				// Decisión 297 (ronda 2): la cuantía pasa a ser el precio del cargo; si cambia, con 2 decimales como mucho
+				// y no negativa (400; la transacción se deshace y no se cambia nada).
+				ImporteCargo.exigirPrecioValidoSiCambia(cuantia, cargo.getPrecio());
+				cargo.setPrecio(cuantia);
+				cargo.setFechaPago(pagado ? ahora : null);
+			}
+			cargo.setPagado(pagado);
+			// Pieza 6b-1: su cobro se registra (si pasa a pagado) o se anula (si pasa a no pagado); sin cambio, nada.
+			ProductoAlumno guardado = productoAlumnoRepository.save(cargo);
+			cobros.alCambiarPago(guardado, pagadoActual, peticion.getMetodoPago(), OrigenCobro.CONVOCATORIA,
+					MOTIVO_REVERSION_CONVOCATORIA);
+		}
+		inscripcion.setCuantiaExamen(cuantia);
+		if (cambiaPago) {
+			boolean yaConstabaPagada = Boolean.TRUE.equals(inscripcion.getPagado());
+			inscripcion.setPagado(pagado);
+			if (!pagado) {
+				inscripcion.setFechaPago(null);
+			} else if (!yaConstabaPagada) {
+				// La del cargo: si ya estaba pagado (p. ej. por el PUT del cargo), la inscripción no dice hoy.
+				inscripcion.setFechaPago(cargo != null && cargo.getFechaPago() != null
+						? new Date(cargo.getFechaPago().getTime())
+						: ahora);
+			}
+		}
+		return alumnoConvocatoriaRepository.save(inscripcion);
+	}
+
+	/**
+	 * 409 de edición simultánea si otra persona cambió la cuantía que esta pantalla leyó ({@code antes}; sin él, nada que
+	 * comparar) y guardar sería peligroso:
+	 * <ul>
+	 * <li>la persona la cambió también, y a otro valor: pisaría el cambio de la otra;</li>
+	 * <li>la persona cobra: cobraría (o daría por cobrado) un importe que no vio;</li>
+	 * <li>la persona quita un pago que sigue vivo: la cuantía de un examen pagado no se puede cambiar, así que ese cobro es
+	 * otro, posterior al que vio.</li>
+	 * </ul>
+	 * El pago no puede dar conflicto por sí solo: solo tiene dos valores, y si cambió ya es el que la persona pide.
+	 */
+	private static void exigirCuantiaVista(AlumnoConvocatoriaDTO peticion, Double cuantiaActual, boolean pagadoActual) {
+		if (peticion.getAntes() == null || mismaCuantia(cuantiaActual, peticion.getAntes().getCuantiaExamen())) {
+			return;
+		}
+		boolean conflicto = cambiaLaCuantia(peticion) ? !mismaCuantia(cuantiaActual, peticion.getCuantiaExamen())
+				: cambiaElPago(peticion) && (peticion.getPagado() || pagadoActual);
+		if (conflicto) {
+			throw new EdicionSimultaneaException(CUANTIA_CAMBIADA_POR_OTRA_PERSONA, List.of("cuantiaExamen"));
+		}
+	}
+
+	private void actualizarFechaDeGradoYDerecho(AlumnoConvocatoria alumnoConvocatoria) {
 		Alumno alumno = alumnoConvocatoria.getAlumno();
 		AlumnoDeporte alumnoDeporte = alumnoConvocatoria.getAlumnoDeporte();
 		if (alumnoDeporte == null && alumno != null) {
@@ -354,34 +435,27 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		}
 
 		if (alumno != null) {
-			alumno.setTieneDerechoExamen(alumnoConvocatoriaDTO.getPagado());
+			alumno.setTieneDerechoExamen(alumnoConvocatoria.getPagado());
 			alumnoRepository.save(alumno);
 		}
 	}
 
 	/**
-	 * Pieza 6c-1 (194): misma cuantía con {@link Double#compare}; null solo coincide con null (un valor frente a null es
-	 * distinto).
+	 * Bloquea la inscripción (después del cargo) y la relee: la que la sesión cargó al empezar puede ser anterior a otro
+	 * PUT que confirmó mientras se esperaba, y guardarla reescribiría todas sus columnas. Si ya no existe, 400 como al
+	 * empezar.
 	 */
-	private record InscripcionGuardada(Double cuantiaExamen, boolean pagado) {
-	}
-
-	/**
-	 * Pieza 6c-1 (194): cuantía y pago de la inscripción como están ahora en la base (consulta escalar: no devuelve la
-	 * entidad que la sesión ya tenga cargada). Dentro de la transacción READ COMMITTED de {@link CobroService#enTransaccion}.
-	 * Si ya no existe, 400 como al empezar.
-	 */
-	private InscripcionGuardada leerInscripcion(Long alumnoConvocatoriaId) {
-		List<Object[]> filas = em.createQuery(
-				"SELECT ac.cuantiaExamen, ac.pagado FROM AlumnoConvocatoria ac WHERE ac.id = :id", Object[].class)
-				.setParameter("id", alumnoConvocatoriaId).getResultList();
-		if (filas.isEmpty()) {
+	private AlumnoConvocatoria bloquearInscripcion(Long id) {
+		AlumnoConvocatoria inscripcion = alumnoConvocatoriaRepository.bloquearPorId(id).isEmpty() ? null
+				: em.find(AlumnoConvocatoria.class, id);
+		if (inscripcion == null) {
 			throw new IllegalArgumentException("AlumnoConvocatoria no encontrado");
 		}
-		Object[] fila = filas.get(0);
-		return new InscripcionGuardada((Double) fila[0], Boolean.TRUE.equals(fila[1]));
+		em.refresh(inscripcion);
+		return inscripcion;
 	}
 
+	/** Pieza 6c-1 (194): con {@link Double#compare}; null solo coincide con null. */
 	private static boolean mismaCuantia(Double nueva, Double guardada) {
 		if (nueva == null || guardada == null) {
 			return nueva == null && guardada == null;

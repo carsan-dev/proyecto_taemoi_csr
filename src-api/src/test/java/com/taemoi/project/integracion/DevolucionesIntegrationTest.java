@@ -469,6 +469,11 @@ class DevolucionesIntegrationTest extends MySqlIntegrationTest {
 				s.tPropietario);
 		assertEquals(409, a2.getResponse().getStatus(), a2.getResponse().getContentAsString());
 		assertEquals(CON_DEVOLUCION, mensaje(a2));
+		// Con lo que leyó la pantalla (ediciones simultáneas), el mismo 409.
+		MvcResult conLoLeido = peticion(pagoConvocatoria(inscripcion, "{\"cuantiaExamen\":20.0,\"pagado\":false,"
+				+ "\"antes\":{\"cuantiaExamen\":20.0,\"pagado\":true}}"), s.tPropietario);
+		assertEquals(409, conLoLeido.getResponse().getStatus(), conLoLeido.getResponse().getContentAsString());
+		assertEquals(CON_DEVOLUCION, mensaje(conLoLeido));
 
 		BigDecimal conDevolucion = s.saldo(s.e.sA);
 		assertEquals(204, estado(quitar(inscripcion, alumno), s.tGestor), "D6c-15: se desvincula");

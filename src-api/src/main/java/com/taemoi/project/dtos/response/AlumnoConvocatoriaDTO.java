@@ -108,6 +108,50 @@ public class AlumnoConvocatoriaDTO {
 		this.metodoPago = metodoPago;
 	}
 
+	/**
+	 * Ediciones simultáneas (pieza 1), opcional y solo de entrada: lo que la pantalla leyó de la inscripción. Con él, el
+	 * PUT solo cambia lo que difiere de lo leído. Ausente o nulo (pantallas anteriores): todo lo enviado cuenta como
+	 * pedido.
+	 */
+	@com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	private Leido antes;
+
+	public Leido getAntes() {
+		return antes;
+	}
+
+	public void setAntes(Leido antes) {
+		this.antes = antes;
+	}
+
+	/** Cuantía y pago leídos. Los dos tienen que venir; la cuantía puede ser nula y el pago no ({@link #estaCompleto}). */
+	public static class Leido {
+		private Double cuantiaExamen;
+		private boolean conCuantia;
+		private Boolean pagado;
+
+		public Double getCuantiaExamen() {
+			return cuantiaExamen;
+		}
+
+		public void setCuantiaExamen(Double cuantiaExamen) {
+			this.cuantiaExamen = cuantiaExamen;
+			this.conCuantia = true;
+		}
+
+		public Boolean getPagado() {
+			return pagado;
+		}
+
+		public void setPagado(Boolean pagado) {
+			this.pagado = pagado;
+		}
+
+		public boolean estaCompleto() {
+			return conCuantia && pagado != null;
+		}
+	}
+
 	public Boolean getPagado() {
 		return pagado;
 	}

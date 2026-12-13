@@ -554,15 +554,15 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
     return this.enProceso.has(a.id);
   }
 
-  /** Conmutador Pagado | Pendiente: la MISMA llamada que la casilla de hoy (`{cuantiaExamen, pagado}`). */
+  /** Conmutador Pagado | Pendiente: solo cambia el pago. */
   marcarPago(a: AlumnoConvocatoria, pagado: boolean): void {
     if (this.ocupado(a) || a.pagado === pagado) {
       return;
     }
-    this.guardarAlumno(a, { cuantiaExamen: a.cuantiaExamen, pagado });
+    this.guardarAlumno(a, { pagado });
   }
 
-  /** Cuantía: al cambiar el campo, el mismo PUT de hoy; lo que no es un número no se envía y el campo vuelve atrás. */
+  /** Cuantía: al cambiar el campo, solo cambia la cuantía; lo que no es un número no se envía y el campo vuelve atrás. */
   cambiarCuantia(a: AlumnoConvocatoria, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
     const texto = campo.value;
@@ -575,27 +575,39 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
       campo.value = cuantiaParaCampo(a.cuantiaExamen);
       return;
     }
-    this.guardarAlumno(a, { cuantiaExamen: valor, pagado: a.pagado });
+    this.guardarAlumno(a, { cuantiaExamen: valor }, campo);
   }
 
-  /** `actualizarAlumnoConvocatoria` de hoy: aviso y relectura; un error dice el del servidor y vuelve a lo guardado. */
-  private guardarAlumno(a: AlumnoConvocatoria, cuerpo: { cuantiaExamen: number | null; pagado: boolean }): void {
+  /**
+   * Aviso y relectura; un error dice el del servidor y vuelve a lo guardado. La fila solo tiene lo leído de la API y lo
+   * que ella ya confirmó, nunca lo que está por confirmar: va en `antes`, y la API cambia solo lo que la persona cambió,
+   * aunque otra haya tocado el resto mientras tanto.
+   */
+  private guardarAlumno(
+    a: AlumnoConvocatoria,
+    cambio: Partial<Pick<AlumnoConvocatoria, 'cuantiaExamen' | 'pagado'>>,
+    campoCuantia?: HTMLInputElement
+  ): void {
+    const antes = { cuantiaExamen: a.cuantiaExamen, pagado: a.pagado };
     this.enProceso.add(a.id);
     this.errorFila.delete(a.id);
     this.endpoints
-      .actualizarAlumnoConvocatoria(a.id, cuerpo, true)
+      .actualizarAlumnoConvocatoria(a.id, { ...antes, ...cambio, antes }, true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
           this.enProceso.delete(a.id);
-          // Lo guardado pasa a ser lo que hay hasta que llegue la relectura: el siguiente envío parte de ahí.
-          a.cuantiaExamen = cuerpo.cuantiaExamen;
-          a.pagado = cuerpo.pagado;
+          // Solo lo cambiado está confirmado; lo demás pudo cambiarlo otra persona y lo dirá la relectura.
+          Object.assign(a, cambio);
           this.avisos.exito('Datos del alumno actualizados correctamente.');
           this.leerBloque();
         },
         error: (e) => {
           this.enProceso.delete(a.id);
+          if (campoCuantia) {
+            // El campo conserva lo escrito si la relectura trae la misma cuantía: parecería guardada (o cobrada).
+            campoCuantia.value = cuantiaParaCampo(a.cuantiaExamen);
+          }
           if (e?.status === 403) {
             // Cargo de otra sede: lo dice la fila y no cambia nada (ni aviso ni relectura); el pago queda como estaba.
             this.errorFila.set(a.id, mensajeDeError(e) ?? 'No tienes permiso para cambiar este pago.');

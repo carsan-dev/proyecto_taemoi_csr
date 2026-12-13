@@ -81,6 +81,12 @@ public class CobroService {
 	/** Pieza 6c-1, decisión 194: 409 al cambiar desde la convocatoria la cuantía de un examen pagado. */
 	public static final String CUANTIA_EXAMEN_PAGADO = "El examen está pagado: no se puede cambiar la cuantía. "
 			+ "Revierte el cobro antes.";
+	/**
+	 * Decisión del propietario del 13/12/2026 (sustituye en esto a la 154): 409 al quitar el pago de un examen pagado y
+	 * cambiar su cuantía en la misma petición. Sirve también a una pantalla vieja que no sabe que ya está pagado.
+	 */
+	public static final String QUITAR_EL_PAGO_ANTES = "Este examen ya está pagado y no se ha cambiado nada. Quita "
+			+ "primero el pago y después cambia la cuantía.";
 
 	private final CobroRepository cobros;
 	private final ProductoAlumnoRepository cargos;
