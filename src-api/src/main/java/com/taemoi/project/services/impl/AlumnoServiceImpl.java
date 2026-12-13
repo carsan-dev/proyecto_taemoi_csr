@@ -1872,8 +1872,10 @@ public class AlumnoServiceImpl implements AlumnoService {
 		// borrar el cargo dejaría ese dinero sin camino (alBorrarCargos lo vuelve a comprobar).
 		cobros.exigirSinDevolucionPendiente(id, cargos);
 		// Pieza 8b-3l bis (decisión 287): con algún pago (en cualquier estado), 409 antes de tocar nada: borrarlo haría
-		// desaparecer ese dinero de la tesorería. Se da de baja o se elimina anonimizando.
-		if (resumenCargosAlumnoService.contarPagos(id) > 0) {
+		// desaparecer ese dinero de la tesorería. Se da de baja o se elimina anonimizando. Se miran también los cargos que
+		// se van a borrar: contarPagos no llega al de una inscripción antigua sin alumno_id, y aquí sí (por su disciplina).
+		if (resumenCargosAlumnoService.contarPagos(id) > 0
+				|| !cargos.isEmpty() && productoAlumnoRepository.algunoConPago(cargos)) {
 			throw new IllegalStateException(ALUMNO_CON_PAGOS);
 		}
 		// Pieza 6b-1: antes de borrar sus cargos (los suyos y los de sus convocatorias), en esta misma transacción, sus

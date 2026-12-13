@@ -715,6 +715,14 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 	List<Long> idsDelAlumno(@Param("alumnoId") Long alumnoId);
 
 	/**
+	 * Si alguno de esos cargos tiene un pago, con la regla de {@link ResumenCargosAlumnoRepository#contarPagos}: marcado
+	 * pagado o con algún cobro, en cualquier estado. Para cargos ya bloqueados, sin cargar las entidades.
+	 */
+	@Query("SELECT COUNT(pa) > 0 FROM ProductoAlumno pa WHERE pa.id IN :ids AND (pa.pagado = TRUE "
+			+ "OR EXISTS (SELECT c.id FROM Cobro c WHERE c.productoAlumnoId = pa.id))")
+	boolean algunoConPago(@Param("ids") Collection<Long> ids);
+
+	/**
 	 * Decisión 369: los cargos del alumno que el cambio de sede mueve a {@code :sedeId}: sin cobrar (pagado falso o
 	 * nulo, como en la tesorería), no cancelados y que no estén ya en esa sede. Un cargo sin pagar no debería tener cobro
 	 * ACTIVO (el pago y el cobro cambian juntos, con el cargo bloqueado); si lo tuviera, no se mueve: el cobro se quedaría
