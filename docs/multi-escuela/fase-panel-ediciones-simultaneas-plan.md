@@ -219,7 +219,17 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 - `@DynamicUpdate` en `ProductoAlumno` y `AlumnoConvocatoria`.
 - Queda para la pieza 3: anonimizar bloquea al revés (alumno → cargos). Si coincide con eliminar al mismo alumno, quien elimina recibe un 409 y el alumno queda anonimizado, sin nada a medias; antes se eliminaba.
 
-**2b, pendiente.** Todo lo de la lista siguiente que no está marcado como 2a.
+**2b, hecha el 13/12/2026.** Sin migración. Todo lo de la lista siguiente que no está marcado como 2a.
+
+- **Escribir en la ficha.** Cada operación empieza bloqueando al alumno, releyéndolo y comprobando que no está anonimizado (`FichaBloqueada`). Si alguien lo eliminó anonimizando justo antes, 409 «Este alumno está eliminado (anonimizado) y no se puede modificar.» y no vuelve ningún dato ni vínculo. Editar la ficha ya no pisa lo que otra persona guardó mientras tanto en otros campos; enviar lo leído sigue siendo la pieza 4.
+- **Disciplinas y alumno.** Baja, alta, activar una disciplina y finalizar una preinscripción bloquean antes las disciplinas del alumno, el orden de la 2a.
+- **Baja y alta.** Enteras o nada. La promoción de la lista de espera sigue yendo después, aparte.
+- **Foto.** Se procesa antes de bloquear. Si la edición se rechaza, se borra el fichero nuevo.
+- **Derecho a examen.** Una sentencia escribe solo esa columna y solo si el alumno no está anonimizado. Cobrar y revertir el examen de un anonimizado sigue funcionando y no toca su ficha.
+- **Racha.** Solo se guarda la fecha, en su propia transacción: la cuenta no queda bloqueada mientras salen los demás correos (pendiente 357).
+- **Releer sin bloquear de más.** Releer al alumno bloqueaba también sus disciplinas y filas del catálogo (disciplinas y categorías). Ya no; afecta también a guardar la salud y a anonimizar.
+- Queda para la pieza 3: anonimizar debe bloquear **cargos → disciplinas → alumno**. Hoy bloquea al alumno primero, así que si coincide con una baja, un alta, activar una disciplina o finalizar su preinscripción, una de las dos recibe un 409 y no queda nada a medias.
+- Queda para la pieza 3: añadir a un grupo bloquea alumno → turnos y finalizar una preinscripción, turnos → alumno. Ya pasaba antes de la 2b: una de las dos recibe un 409.
 
 - `@DynamicUpdate` en las seis entidades de §4 (dos, en la 2a).
 - Bloquear, releer y comprobar que no está anonimizado en las escrituras que cambian columnas de `Alumno`: `AlumnoServiceImpl:816, 980, 995, 1081, 2113, 2139, 3021`, `AlumnoDeporteServiceImpl:300`, `ConsentimientoService:126`, `DniCompartidoService:196-203` y `PreinscripcionService:186`.
