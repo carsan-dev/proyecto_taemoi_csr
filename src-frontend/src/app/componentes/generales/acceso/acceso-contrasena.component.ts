@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, viewChild } from '@angular/core';
 
 import { AccesoIconoComponent } from './acceso-icono.component';
 import { REGLAS_CONTRASENA } from './acceso-validacion';
+import { sincronizarValor } from './sincronizar-valor';
 
 /**
  * Campo de contraseña de las pantallas de acceso. Con `conReglas` enseña los requisitos y los marca al escribir; con
@@ -21,12 +22,12 @@ import { REGLAS_CONTRASENA } from './acceso-validacion';
         [type]="visible() ? 'text' : 'password'"
         [id]="idCampo()"
         [name]="idCampo()"
-        [value]="valor()"
         [attr.autocomplete]="autocompletar()"
         autocapitalize="none"
         spellcheck="false"
         [attr.aria-invalid]="error() ? 'true' : null"
         [attr.aria-describedby]="descripcion()"
+        #entrada
         (input)="escribir($event)"
       />
       @if (conBoton()) {
@@ -73,6 +74,11 @@ export class AccesoContrasenaComponent {
   readonly valor = model('');
   readonly error = model('');
   readonly visible = model(false);
+  private readonly entrada = viewChild<ElementRef<HTMLInputElement>>('entrada');
+
+  constructor() {
+    sincronizarValor(this.entrada, this.valor);
+  }
 
   protected readonly reglas = computed(() =>
     REGLAS_CONTRASENA.map((regla) => ({ texto: regla.texto, cumplida: regla.cumple(this.valor()) }))

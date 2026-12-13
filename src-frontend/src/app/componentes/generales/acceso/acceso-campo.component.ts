@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, viewChild } from '@angular/core';
 
 import { AccesoIconoComponent } from './acceso-icono.component';
+import { sincronizarValor } from './sincronizar-valor';
 
 /**
  * Campo de texto, correo o fecha de las pantallas de acceso, con su ayuda y su error debajo. Al escribir, el error se
@@ -19,12 +20,12 @@ import { AccesoIconoComponent } from './acceso-icono.component';
       [type]="tipo()"
       [id]="idCampo()"
       [name]="idCampo()"
-      [value]="valor()"
       [attr.autocomplete]="autocompletar()"
       [attr.inputmode]="tipo() === 'email' ? 'email' : null"
       [attr.spellcheck]="tipo() === 'email' ? 'false' : null"
       [attr.aria-invalid]="error() ? 'true' : null"
       [attr.aria-describedby]="descripcion()"
+      #entrada
       (input)="escribir($event)"
     />
     @if (ayuda()) {
@@ -43,6 +44,11 @@ export class AccesoCampoComponent {
   readonly ayuda = input('');
   readonly valor = model('');
   readonly error = model('');
+  private readonly entrada = viewChild<ElementRef<HTMLInputElement>>('entrada');
+
+  constructor() {
+    sincronizarValor(this.entrada, this.valor);
+  }
 
   protected readonly descripcion = computed(
     () =>
