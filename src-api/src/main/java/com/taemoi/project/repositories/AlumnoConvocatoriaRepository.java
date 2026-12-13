@@ -4,8 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.taemoi.project.entities.AlumnoConvocatoria;
+
+import jakarta.persistence.LockModeType;
 
 public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvocatoria, Long> {
 	Optional<AlumnoConvocatoria> findByProductoAlumnoId(Long productoAlumnoId);
@@ -13,4 +19,38 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 	Optional<AlumnoConvocatoria> findByConvocatoriaIdAndAlumnoId(Long convocatoriaId, Long alumnoId);
 
 	List<AlumnoConvocatoria> findByAlumnoId(Long alumnoId);
+
+	/**
+	 * Bloquea (SELECT ... FOR UPDATE) la fila de la inscripción de la escuela activa, sin cargar la entidad ni bloquear
+	 * filas de otras tablas. Solo en transacción y, si tiene cargo, DESPUÉS de bloquearlo.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ac.id FROM AlumnoConvocatoria ac WHERE ac.id = :id")
+	Optional<Long> bloquearPorId(@Param("id") Long id);
+
+	/** Como {@link #bloquearPorId}; devuelve si la inscripción está pagada, leído con la fila ya bloqueada. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ac.pagado FROM AlumnoConvocatoria ac WHERE ac.id = :id")
+	Optional<Boolean> bloquearYLeerPagado(@Param("id") Long id);
+
+	/**
+	 * Borra la inscripción de la escuela activa con una sentencia y vacía la sesión. {@code delete(entidad)} no sirve:
+	 * {@code Convocatoria.alumnosConvocatoria} y {@code AlumnoDeporte.convocatorias} propagan la persistencia y, si alguna
+	 * está cargada, Hibernate cancela el borrado sin avisar («un-scheduling entity deletion»). Bloquear un cargo las carga:
+	 * releerlo arrastra alumno → disciplinas → convocatorias. Tras llamarlo, las entidades ya leídas quedan desvinculadas:
+	 * no hay que volver a guardarlas. Devuelve las filas borradas (0 si ya no estaba).
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("DELETE FROM AlumnoConvocatoria ac WHERE ac.id = :id")
+	int borrarPorId(@Param("id") Long id);
+
+	/** Ids de los cargos de los inscritos en la convocatoria, ascendentes y sin cargar las entidades. */
+	@Query("SELECT pa.id FROM AlumnoConvocatoria ac JOIN ac.productoAlumno pa WHERE ac.convocatoria.id = :convocatoriaId "
+			+ "ORDER BY pa.id")
+	List<Long> idsDeCargos(@Param("convocatoriaId") Long convocatoriaId);
+
+	/** Como {@link #bloquearPorId}, todas las inscripciones de la convocatoria, por id ascendente. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ac.id FROM AlumnoConvocatoria ac WHERE ac.convocatoria.id = :convocatoriaId ORDER BY ac.id")
+	List<Long> bloquearDeConvocatoria(@Param("convocatoriaId") Long convocatoriaId);
 }

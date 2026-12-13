@@ -422,18 +422,39 @@ class BloqueosCargoCobradoIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(0, new BigDecimal("25.00").compareTo((BigDecimal) cobro.get("importe")));
 	}
 
+	/**
+	 * Decisión del propietario del 13/12/2026 (sustituye en esto a la 154): quitar el pago y cambiar la cuantía a la vez
+	 * → 409 sin cambiar nada; primero se quita el pago y después se cambia la cuantía.
+	 */
 	@Test
-	void desmarcarConCuantiaDistinta_200_decision154() throws Exception {
+	void desmarcarConCuantiaDistinta_409_sinCambios() throws Exception {
 		long inscripcion = inscripcionConCargo(e.aA);
 		long cargo = cargoDe(inscripcion);
 		assertEquals(200, estado(pagoConvocatoria(inscripcion, "{\"cuantiaExamen\":20.0,\"pagado\":true}"),
 				tokenGestor));
+		long cobro = idCobro(cargo);
+		Map<String, Object> inscripcionAntes = filaInscripcion(inscripcion);
+		Map<String, Object> cargoAntes = filaCargo(cargo);
+		Map<String, Object> cobroAntes = filaCobro(cobro);
+
+		MvcResult r = peticion(pagoConvocatoria(inscripcion, "{\"cuantiaExamen\":25.0,\"pagado\":false}"),
+				tokenGestor);
+		assertEquals(409, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+		assertEquals(CobroService.QUITAR_EL_PAGO_ANTES, mensaje(r));
+		assertEquals("ACTIVO", filaCobro(cobro).get("estado"));
+		assertEquals(cobroAntes, filaCobro(cobro));
+		assertEquals(cargoAntes, filaCargo(cargo));
+		assertEquals(inscripcionAntes, filaInscripcion(inscripcion));
+
+		// Con la misma cuantía, desmarcar sigue anulando el cobro (154); después, la cuantía nueva.
+		assertEquals(200, estado(pagoConvocatoria(inscripcion, "{\"cuantiaExamen\":20.0,\"pagado\":false}"),
+				tokenGestor));
+		assertEquals("ANULADO", filaCobro(cobro).get("estado"));
+		assertEquals("pago revertido desde la convocatoria", filaCobro(cobro).get("motivo_anulacion"));
+		assertFalse(pagado(cargo));
 		assertEquals(200, estado(pagoConvocatoria(inscripcion, "{\"cuantiaExamen\":25.0,\"pagado\":false}"),
 				tokenGestor));
-		Map<String, Object> cobro = cobros(cargo).get(0);
-		assertEquals("ANULADO", cobro.get("estado"));
-		assertEquals("pago revertido desde la convocatoria", cobro.get("motivo_anulacion"));
-		assertFalse(pagado(cargo));
+		assertEquals(25.0, precio(cargo));
 	}
 
 	@Test
@@ -628,7 +649,7 @@ class BloqueosCargoCobradoIntegrationTest extends MySqlIntegrationTest {
 		return cargo;
 	}
 
-	/** Inscripción a una convocatoria nueva con su cargo de derecho a examen pendiente (como al apuntarlo). */
+	/** Inscripción a una convocatoria nueva con su cargo de derecho a examen pendiente y su disciplina (como al apuntarlo). */
 	private long inscripcionConCargo(long alumno) {
 		long convocatoria = convocatoriaNueva();
 		jdbc.update("""
@@ -640,8 +661,9 @@ class BloqueosCargoCobradoIntegrationTest extends MySqlIntegrationTest {
 				e.org);
 		jdbc.update("""
 				INSERT INTO alumno_convocatoria (cuantia_examen, pagado, alumno_id, convocatoria_id, grado_actual,
-				  grado_siguiente, organizacion_id, producto_alumno_id) VALUES (20, 0, ?, ?, NULL, NULL, ?, ?)""",
-				alumno, convocatoria, e.org, cargo);
+				  grado_siguiente, organizacion_id, producto_alumno_id, alumno_deporte_id) VALUES (20, 0, ?, ?, NULL, NULL,
+				  ?, ?, (SELECT id FROM alumno_deporte WHERE alumno_id = ? AND disciplina_id = ?))""",
+				alumno, convocatoria, e.org, cargo, alumno, e.disciplina);
 		return inscripcionDe(alumno, convocatoria);
 	}
 

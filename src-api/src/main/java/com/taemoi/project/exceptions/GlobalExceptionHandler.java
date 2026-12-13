@@ -112,6 +112,13 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", e.getMessage()));
 	}
 
+	/** {@code mensaje} para las pantallas de hoy; {@code codigo} y {@code campos} para las que distingan el conflicto. */
+	@ExceptionHandler(EdicionSimultaneaException.class)
+	public ResponseEntity<Map<String,Object>> handleEdicionSimultanea(EdicionSimultaneaException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", e.getMessage(), "codigo",
+				EdicionSimultaneaException.CODIGO, "campos", e.getCampos()));
+	}
+
 	@ExceptionHandler(SecurityException.class)
 	public ResponseEntity<Map<String,String>> handleSecurity(SecurityException e) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("mensaje", e.getMessage()));

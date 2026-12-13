@@ -1140,7 +1140,7 @@ class CajaSedeIntegrationTest extends MySqlIntegrationTest {
 		Map<String, Object> cargoConvAntes = jdbc.queryForMap("SELECT * FROM producto_alumno WHERE id = ?", cargoConv);
 		assertTrue((Boolean) inscripcionAntes.get("pagado"));
 		revertirDuranteEntrega(cobroConv, () -> peticion(put("/api/convocatorias/alumno/" + ins)
-				.contentType(MediaType.APPLICATION_JSON).content("{\"cuantiaExamen\":30.0,\"pagado\":false}"),
+				.contentType(MediaType.APPLICATION_JSON).content("{\"cuantiaExamen\":20.0,\"pagado\":false}"),
 				s.tGestor));
 		assertEquals(inscripcionAntes, jdbc.queryForMap("SELECT * FROM alumno_convocatoria WHERE id = ?", ins));
 		assertEquals(cargoConvAntes, jdbc.queryForMap("SELECT * FROM producto_alumno WHERE id = ?", cargoConv));

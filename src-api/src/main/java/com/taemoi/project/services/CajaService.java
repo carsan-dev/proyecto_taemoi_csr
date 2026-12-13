@@ -80,7 +80,8 @@ import jakarta.persistence.PersistenceContext;
  * SELECT ... FOR UPDATE en orden de id ANTES de validarlos; anular una entrega bloquea la entrega y después sus cobros
  * (en orden de id); la reversión de un cobro (PUT del cargo, convocatoria, deshacer del profesor) bloquea el cargo y
  * después el cobro ({@link CobroService#anular}). Estas vías no bloquean un cobro y después un cargo o una entrega.
- * Excepción: borrar un alumno o una convocatoria anula los cobros de sus cargos con un UPDATE masivo
+ * Borrar una convocatoria bloquea antes todos sus cargos, por id. Excepción: borrar un alumno anula los cobros de sus
+ * cargos con un UPDATE masivo
  * ({@link CobroService#alBorrarCargos}) ANTES de borrar los cargos (cobro → cargo); su cruce con una reversión puede
  * producir un interbloqueo que InnoDB detecta: la víctima recibe 409 (concurrencia) y su transacción se deshace entera.
  * {@code @Version} en las tres entidades como red de seguridad. Pieza 6c-3: aceptar una solicitud bloquea antes la fila

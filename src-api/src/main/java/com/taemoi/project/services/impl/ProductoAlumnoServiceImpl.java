@@ -136,6 +136,10 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	@Autowired
 	private com.taemoi.project.repositories.UsuarioRepository usuarioRepository;
 
+	/** Relectura de la inscripción a la convocatoria tras bloquearla. */
+	@jakarta.persistence.PersistenceContext
+	private jakarta.persistence.EntityManager em;
+
 	/** Pieza 6c-5: si el cargo es el de un encargo en curso (guardas de cancelar y borrar). Solo lectura. */
 	@Autowired
 	private com.taemoi.project.repositories.SolicitudRepository solicitudRepository;
@@ -516,7 +520,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	@Override
 	public ProductoAlumnoDTO actualizarProductoAlumno(Long id, ProductoAlumnoDTO detallesDTO) {
 		// Pieza 6b-1: el cargo se bloquea y se relee, se cambia, se guarda y se registra o anula su cobro en una sola
-		// transacción. Lo demás (convocatoria, derecho a examen, promoción de grado) sigue fuera, como antes.
+		// transacción, con su copia en la inscripción a la convocatoria. Lo demás (derecho a examen, promoción de grado)
+		// sigue fuera, como antes.
 		CargoActualizado cambio = cobros.enTransaccion(() -> aplicarCambiosAlCargo(id, detallesDTO));
 		aplicarEfectosDelCambioDePago(cambio);
 		return convertirADTO(cambio.cargo());
@@ -539,7 +544,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	@Override
 	public Cobro cobrarEnEfectivoComoProfesor(Long cargoId) {
 		CobroDelProfesor resultado = cobros.enTransaccion(() -> {
-			ProductoAlumno cargo = cobros.bloquearCargo(cargoId)
+			ProductoAlumno cargo = bloquearCargoEInscripcion(cargoId)
 					.orElseThrow(() -> new ProductoNoEncontradoException("ProductoAlumno no encontrado"));
 			if (cargo.estaCancelado()) {
 				throw new IllegalStateException(CobroService.CARGO_CANCELADO);
@@ -602,7 +607,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			throw new IllegalStateException(COBRO_NO_ACTIVO);
 		}
 		CargoActualizado cambio = cobros.enTransaccion(() -> {
-			ProductoAlumno cargo = cobros.bloquearCargo(cargoId)
+			ProductoAlumno cargo = bloquearCargoEInscripcion(cargoId)
 					.orElseThrow(() -> new IllegalStateException(COBRO_NO_ACTIVO));
 			Cobro cobro = cobros.bloquearCobro(cobroId)
 					.orElseThrow(() -> new NoSuchElementException("Cobro no encontrado."));
@@ -724,7 +729,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	public com.taemoi.project.services.EjecucionSolicitud revertirPorSolicitud(Long cargoId, Long cobroId,
 			long solicitudId, String motivo) {
 		exigirTransaccionEnCurso();
-		ProductoAlumno cargo = cargoId == null ? null : cobros.bloquearCargo(cargoId).orElse(null);
+		ProductoAlumno cargo = cargoId == null ? null : bloquearCargoEInscripcion(cargoId).orElse(null);
 		if (cargo == null) {
 			return com.taemoi.project.services.EjecucionSolicitud
 					.noAplica(com.taemoi.project.services.EjecucionSolicitud.CARGO_NO_EXISTE);
@@ -776,7 +781,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			String motivoSolicitud) {
 		exigirTransaccionEnCurso();
 		boolean noHuboVenta = motivo == com.taemoi.project.dtos.request.CajaRequests.MotivoDeshacer.NO_HUBO_VENTA;
-		ProductoAlumno cargo = cargoId == null ? null : cobros.bloquearCargo(cargoId).orElse(null);
+		ProductoAlumno cargo = cargoId == null ? null : bloquearCargoEInscripcion(cargoId).orElse(null);
 		if (cargo == null) {
 			return com.taemoi.project.services.EjecucionSolicitud
 					.noAplica(com.taemoi.project.services.EjecucionSolicitud.CARGO_NO_EXISTE);
@@ -941,9 +946,9 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	}
 
 	/**
-	 * Fuera de la transacción del cobro, como antes de la 6b-1: sincroniza la inscripción a la convocatoria (cuantía y
-	 * pagado), el derecho a examen del alumno y, si pasa a pagado, promueve el grado que concede el producto. Común al
-	 * PUT del cargo y a las rutas del profesor (pieza 6b-2).
+	 * Fuera de la transacción del cobro, como antes de la 6b-1: sincroniza el derecho a examen del alumno y, si pasa a
+	 * pagado, promueve el grado que concede el producto. Común al PUT del cargo y a las rutas del profesor (pieza 6b-2).
+	 * La inscripción a la convocatoria se copia dentro ({@link #copiarALaInscripcion}).
 	 *
 	 * <p>Desde la 6b-2 el derecho a examen SOLO lo tocan los cargos de examen ({@link #daDerechoAExamen}): antes, cobrar
 	 * o revertir cualquier cargo lo ponía a {@code esExamen && pagado}, así que pagar una mensualidad quitaba el derecho
@@ -952,13 +957,6 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	private void aplicarEfectosDelCambioDePago(CargoActualizado cambio) {
 		ProductoAlumno updatedProductoAlumno = cambio.cargo();
 		boolean pagadoAntes = cambio.pagadoAntes();
-
-		alumnoConvocatoriaRepository.findByProductoAlumnoId(updatedProductoAlumno.getId())
-				.ifPresent(ac -> {
-					ac.setCuantiaExamen(updatedProductoAlumno.getPrecio());
-					ac.setPagado(updatedProductoAlumno.getPagado());
-					alumnoConvocatoriaRepository.save(ac);
-				});
 
 		// Pieza 6b-2 (decisión del propietario, cambio DELIBERADO del comportamiento anterior, también en el PUT de
 		// Moiskimdo): solo un cargo de examen (daDerechoAExamen) fija alumno.tiene_derecho_examen (= pagado). Cobrar o
@@ -976,6 +974,34 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		}
 	}
 
+	/**
+	 * Dentro de la transacción: bloquea y relee el cargo y, si es el de un examen, su inscripción a la convocatoria. Orden
+	 * cargo → inscripción → cobro, el del PUT de la inscripción ({@code ConvocatoriaServiceImpl}). Vacío si el cargo no
+	 * existe. Con el cargo bloqueado, ninguna otra operación cambia esa inscripción.
+	 */
+	private java.util.Optional<ProductoAlumno> bloquearCargoEInscripcion(Long cargoId) {
+		java.util.Optional<ProductoAlumno> cargo = cobros.bloquearCargo(cargoId);
+		if (cargo.isPresent()) {
+			alumnoConvocatoriaRepository.findByProductoAlumnoId(cargoId)
+					.filter(inscripcion -> alumnoConvocatoriaRepository.bloquearPorId(inscripcion.getId()).isPresent())
+					.ifPresent(inscripcion -> em.refresh(inscripcion));
+		}
+		return cargo;
+	}
+
+	/**
+	 * Copia el precio y el pago del cargo a su inscripción, en la transacción que los cambia y con las dos filas ya
+	 * bloqueadas ({@link #bloquearCargoEInscripcion}). Fuera de ella, un cobro desde la convocatoria podía entrar entre el
+	 * cambio y la copia, y la copia lo pisaba: cargo cobrado a un importe e inscripción sin pagar con otro.
+	 */
+	private void copiarALaInscripcion(ProductoAlumno cargo) {
+		alumnoConvocatoriaRepository.findByProductoAlumnoId(cargo.getId()).ifPresent(inscripcion -> {
+			inscripcion.setCuantiaExamen(cargo.getPrecio());
+			inscripcion.setPagado(cargo.getPagado());
+			alumnoConvocatoriaRepository.save(inscripcion);
+		});
+	}
+
 	/** El cargo guardado y si estaba pagado antes del cambio (leído con la fila bloqueada). */
 	private record CargoActualizado(ProductoAlumno cargo, boolean pagadoAntes) {
 	}
@@ -986,7 +1012,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	 * entrega de caja). Se puede repetir: vuelve a leerlo todo.
 	 */
 	private CargoActualizado aplicarCambiosAlCargo(Long id, ProductoAlumnoDTO detallesDTO) {
-		ProductoAlumno productoAlumno = cobros.bloquearCargo(id)
+		ProductoAlumno productoAlumno = bloquearCargoEInscripcion(id)
 				.orElseThrow(() -> new ProductoNoEncontradoException("ProductoAlumno no encontrado"));
 		// Pieza 9-5: otra vez con la fila bloqueada: un cambio de sede pudo mover el cargo mientras se esperaba.
 		gestionPorSede.exigirSedePropia(productoAlumno.getSedeId());
@@ -994,7 +1020,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	}
 
 	/**
-	 * Las reglas del PUT del cargo sobre un cargo YA bloqueado y releído (pieza 6b-2: común con las rutas del profesor).
+	 * Las reglas del PUT del cargo sobre un cargo YA bloqueado y releído, y su inscripción
+	 * ({@link #bloquearCargoEInscripcion}; pieza 6b-2: común con las rutas del profesor).
 	 * Con origen {@link OrigenCobro#PROFESOR} (solo las rutas del profesor, que ya comprobaron su permiso y lo que
 	 * cambian) no se aplican las restricciones del responsable de sede ni la de revertir solo con ROLE_ADMIN: el
 	 * profesor solo cobra un cargo pendiente o deshace su propio cobro.
@@ -1065,6 +1092,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		}
 
 		ProductoAlumno updatedProductoAlumno = productoAlumnoRepository.save(productoAlumno);
+		copiarALaInscripcion(updatedProductoAlumno);
 		String motivo = detallesDTO.getMotivoCambio() != null && !detallesDTO.getMotivoCambio().isBlank()
 				? detallesDTO.getMotivoCambio()
 				: MOTIVO_REVERSION;

@@ -466,8 +466,9 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
   /**
    * Los alumnos del bloque abierto y, después, los aptos de su disciplina (`seleccionarConvocatoria` y `filtrarAlumnos`
    * de hoy). `silencioso` (tras una escritura) relee sin esqueleto y con la lista abierta (hoy se cerraba el bloque).
+   * `alTerminar` se llama con la respuesta, bien o mal, salvo que otra lectura o el cierre del bloque la cancelen.
    */
-  leerBloque(silencioso = true): void {
+  leerBloque(silencioso = true, alTerminar?: () => void): void {
     const c = this.abierta;
     if (!c) {
       return;
@@ -487,11 +488,13 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
           this.cifras.set(c.id, { estado: 'listo', cifras: cifrasDe(this.alumnos) });
           this.estadoAlumnos = 'listo';
           this.cdr.markForCheck();
+          alTerminar?.();
           this.leerAptos();
         },
         error: () => {
           this.estadoAlumnos = 'error';
           this.cdr.markForCheck();
+          alTerminar?.();
         },
       });
   }
@@ -554,15 +557,15 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
     return this.enProceso.has(a.id);
   }
 
-  /** Conmutador Pagado | Pendiente: la MISMA llamada que la casilla de hoy (`{cuantiaExamen, pagado}`). */
+  /** Conmutador Pagado | Pendiente: solo cambia el pago. */
   marcarPago(a: AlumnoConvocatoria, pagado: boolean): void {
     if (this.ocupado(a) || a.pagado === pagado) {
       return;
     }
-    this.guardarAlumno(a, { cuantiaExamen: a.cuantiaExamen, pagado });
+    this.guardarAlumno(a, { pagado });
   }
 
-  /** Cuantía: al cambiar el campo, el mismo PUT de hoy; lo que no es un número no se envía y el campo vuelve atrás. */
+  /** Cuantía: al cambiar el campo, solo cambia la cuantía; lo que no es un número no se envía y el campo vuelve atrás. */
   cambiarCuantia(a: AlumnoConvocatoria, evento: Event): void {
     const campo = evento.target as HTMLInputElement;
     const texto = campo.value;
@@ -575,27 +578,39 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
       campo.value = cuantiaParaCampo(a.cuantiaExamen);
       return;
     }
-    this.guardarAlumno(a, { cuantiaExamen: valor, pagado: a.pagado });
+    this.guardarAlumno(a, { cuantiaExamen: valor }, campo);
   }
 
-  /** `actualizarAlumnoConvocatoria` de hoy: aviso y relectura; un error dice el del servidor y vuelve a lo guardado. */
-  private guardarAlumno(a: AlumnoConvocatoria, cuerpo: { cuantiaExamen: number | null; pagado: boolean }): void {
+  /**
+   * Aviso y relectura; un error dice el del servidor y vuelve a lo guardado. La fila solo tiene lo leído de la API y lo
+   * que ella ya confirmó, nunca lo que está por confirmar: va en `antes`, y la API cambia solo lo que la persona cambió,
+   * aunque otra haya tocado el resto mientras tanto.
+   */
+  private guardarAlumno(
+    a: AlumnoConvocatoria,
+    cambio: Partial<Pick<AlumnoConvocatoria, 'cuantiaExamen' | 'pagado'>>,
+    campoCuantia?: HTMLInputElement
+  ): void {
+    const antes = { cuantiaExamen: a.cuantiaExamen, pagado: a.pagado };
     this.enProceso.add(a.id);
     this.errorFila.delete(a.id);
     this.endpoints
-      .actualizarAlumnoConvocatoria(a.id, cuerpo, true)
+      .actualizarAlumnoConvocatoria(a.id, { ...antes, ...cambio, antes }, true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
           this.enProceso.delete(a.id);
-          // Lo guardado pasa a ser lo que hay hasta que llegue la relectura: el siguiente envío parte de ahí.
-          a.cuantiaExamen = cuerpo.cuantiaExamen;
-          a.pagado = cuerpo.pagado;
+          // Solo lo cambiado está confirmado; lo demás pudo cambiarlo otra persona y lo dirá la relectura.
+          Object.assign(a, cambio);
           this.avisos.exito('Datos del alumno actualizados correctamente.');
           this.leerBloque();
         },
         error: (e) => {
           this.enProceso.delete(a.id);
+          if (campoCuantia) {
+            // El campo conserva lo escrito si la relectura trae la misma cuantía: parecería guardada (o cobrada).
+            campoCuantia.value = cuantiaParaCampo(a.cuantiaExamen);
+          }
           if (e?.status === 403) {
             // Cargo de otra sede: lo dice la fila y no cambia nada (ni aviso ni relectura); el pago queda como estaba.
             this.errorFila.set(a.id, mensajeDeError(e) ?? 'No tienes permiso para cambiar este pago.');
@@ -608,7 +623,10 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** La cruz: confirmación destructiva y el `DELETE /alumnos/{convocatoria}/alumno/{alumno}` de hoy. */
+  /**
+   * La cruz: confirmación destructiva y el `DELETE /alumnos/{convocatoria}/alumno/{alumno}` de hoy. Si se rechaza, aviso
+   * con el mensaje del servidor y relectura, como `guardarAlumno`: otra persona pudo quitarlo o cobrarle mientras tanto.
+   */
   async quitar(a: AlumnoConvocatoria): Promise<void> {
     const c = this.abierta;
     if (!c || this.ocupado(a)) {
@@ -628,7 +646,7 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
     }
     this.enProceso.add(a.id);
     this.endpoints
-      .eliminarAlumnoDeConvocatoria(a.alumnoId, c.id)
+      .eliminarAlumnoDeConvocatoria(a.alumnoId, c.id, true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
@@ -639,8 +657,26 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
         error: (e) => {
           this.enProceso.delete(a.id);
           this.avisos.error(mensajeDeError(e) ?? 'No se pudo eliminar al alumno.');
+          this.leerBloque(true, () => this.recuperarFoco(a.id));
         },
       });
+  }
+
+  /**
+   * La cruz pierde el foco al deshabilitarse durante el envío, o desaparece con su fila. Si nadie lo tiene, vuelve a la
+   * cruz o, sin fila, a la cabecera del bloque, sin desplazar la página.
+   */
+  private recuperarFoco(inscripcionId: number): void {
+    this.cdr.detectChanges();
+    const activo = document.activeElement;
+    if (activo && activo !== document.body) {
+      return;
+    }
+    const raiz = this.host.nativeElement;
+    const destino =
+      raiz.querySelector<HTMLElement>(`[data-inscrito="${inscripcionId}"] .convocatorias__quitar`) ??
+      raiz.querySelector<HTMLElement>('.convocatorias__abrir[aria-expanded="true"]');
+    destino?.focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------------ agregar alumno

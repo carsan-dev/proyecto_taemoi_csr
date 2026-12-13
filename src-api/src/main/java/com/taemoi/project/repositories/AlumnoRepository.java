@@ -317,6 +317,15 @@ public interface AlumnoRepository
 	@Query("UPDATE Alumno a SET a.sedePrincipalId = :sedeId WHERE a.id = :alumnoId")
 	int asignarSedePrincipal(@Param("alumnoId") Long alumnoId, @Param("sedeId") Long sedeId);
 
+	/**
+	 * Quita el derecho a examen a los alumnos indicados de la escuela activa. Solo escribe esa columna: ni valida la ficha
+	 * ni pisa lo que otra persona haya guardado en ella. Devuelve las filas encontradas.
+	 */
+	@Transactional
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE Alumno a SET a.tieneDerechoExamen = FALSE WHERE a.id IN :ids")
+	int quitarDerechoExamen(@Param("ids") Collection<Long> ids);
+
 	/** Pieza 9-1: la sede del alumno y si está anonimizado, leídos con la fila ya bloqueada. */
 	interface EstadoSedeAlumno {
 		Long getSedePrincipalId();
