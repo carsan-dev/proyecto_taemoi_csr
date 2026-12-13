@@ -604,10 +604,14 @@ export class AuthenticationService {
     return null;
   }
 
-  // Verificar el estado de autenticación al cargar el servicio
+  // Verificar el estado de autenticación al cargar el servicio. Es una comprobación de fondo: si falla (p. ej. 502 con
+  // el servidor caído) se sigue como sin sesión, sin el aviso global.
   verificarEstadoAutenticacion() {
     this.http
-      .get<boolean>(`${this.urlBase}/auth-status`, { withCredentials: true })
+      .get<boolean>(`${this.urlBase}/auth-status`, {
+        withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
+      })
       .pipe(
         tap((isAuthenticated) => {
           if (isAuthenticated) {

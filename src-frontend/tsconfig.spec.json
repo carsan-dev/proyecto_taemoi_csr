@@ -364,6 +364,7 @@
     "src/app/servicios/authentication/sesion-responsable.spec.ts",
     "src/app/panel-nuevo/navegacion/menu-panel.responsable.spec.ts",
     "src/app/servicios/authentication/authentication.roles-reintento.spec.ts",
+    "src/app/servicios/authentication/authentication.estado-sesion.spec.ts",
     "src/app/servicios/authentication/permisos-sesion.service.spec.ts",
     "src/app/servicios/authentication/authentication.plataforma.spec.ts",
     "src/app/panel-nuevo/mi-caja/mi-caja-reglas.spec.ts",
