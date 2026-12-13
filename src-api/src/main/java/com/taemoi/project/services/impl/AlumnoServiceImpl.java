@@ -2549,6 +2549,8 @@ public class AlumnoServiceImpl implements AlumnoService {
 		return convertirAAlumnoConvocatoriaDTO(alumnoConvocatoria);
 	}
 
+	private static final String NO_INSCRITO_EN_CONVOCATORIA = "El alumno no está inscrito en esta convocatoria";
+
 	/**
 	 * Pieza 6c-1, decisión 186: con el examen pagado → 409 {@link com.taemoi.project.services.CobroService#EXAMEN_PAGADO_REVIERTE_ANTES}
 	 * sin cambiar nada (también si el cobro ya va en una entrega o si se pagó antes de la 6b-1, sin fila cobro). «Pagado»:
@@ -2559,45 +2561,57 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * <p>Pieza 6c-6 (D6c-15): con el examen pagado y DEVUELTO (su cobro ACTIVO tiene una DEVOLUCION ACTIVA, bloqueada tras
 	 * el cargo), la inscripción se borra y el cargo se DESVINCULA, no se borra: el cargo, su cobro y la devolución quedan
 	 * en el historial (153). Sin dinero que mover.
+	 *
+	 * <p>Orden de bloqueo: cargo → inscripción → cobro, el del PUT de la inscripción. Solo termina bien si la fila de la
+	 * inscripción se borró ({@link #borrarInscripcion}); si no, se deshace todo.
 	 */
 	@Override
 	@Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public void eliminarAlumnoDeConvocatoria(Long alumnoId, Long convocatoriaId) {
 		AlumnoConvocatoria alumnoConvocatoria = alumnoConvocatoriaRepository
 				.findByConvocatoriaIdAndAlumnoId(convocatoriaId, alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("El alumno no está inscrito en esta convocatoria"));
+				.orElseThrow(() -> new IllegalArgumentException(NO_INSCRITO_EN_CONVOCATORIA));
+		Long inscripcionId = alumnoConvocatoria.getId();
 
 		ProductoAlumno productoAlumno = alumnoConvocatoria.getProductoAlumno();
 		if (productoAlumno != null) {
 			// Orden de bloqueo de siempre: primero el cargo. Si desapareció mientras se esperaba (otra petición sacó al
 			// alumno o lo borró), 400 «no inscrito», como el PUT de la inscripción: nada se decide con el pago desfasado.
 			productoAlumno = cobros.bloquearCargo(productoAlumno.getId())
-					.orElseThrow(() -> new IllegalArgumentException("El alumno no está inscrito en esta convocatoria"));
+					.orElseThrow(() -> new IllegalArgumentException(NO_INSCRITO_EN_CONVOCATORIA));
 			// Pieza 9-5: la ruta mira al alumno, pero el cargo puede seguir en su sede antigua (369): el responsable solo
 			// lo borra o lo desvincula si es de sus sedes.
 			gestionPorSede.exigirSedePropia(productoAlumno.getSedeId());
 		}
+		boolean inscripcionPagada = alumnoConvocatoriaRepository.bloquearYLeerPagado(inscripcionId)
+				.orElseThrow(() -> new IllegalArgumentException(NO_INSCRITO_EN_CONVOCATORIA));
 		boolean examenPagado = productoAlumno != null ? Boolean.TRUE.equals(productoAlumno.getPagado())
-				: Boolean.TRUE.equals(alumnoConvocatoria.getPagado());
+				: inscripcionPagada;
 		if (examenPagado) {
 			if (productoAlumno != null && cobros.bloquearDevolucionDeCargo(productoAlumno.getId()).isPresent()) {
-				alumnoConvocatoria.setProductoAlumno(null);
-				alumnoConvocatoriaRepository.save(alumnoConvocatoria);
-				alumnoConvocatoriaRepository.delete(alumnoConvocatoria);
+				borrarInscripcion(inscripcionId);
 				return;
 			}
 			throw new IllegalStateException(com.taemoi.project.services.CobroService.EXAMEN_PAGADO_REVIERTE_ANTES);
 		}
 
-		if (productoAlumno != null) {
+		Long cargoId = productoAlumno == null ? null : productoAlumno.getId();
+		if (cargoId != null) {
 			// Pieza 6b-1: su cobro ACTIVO se anula («cargo borrado») en esta transacción, antes de borrar el cargo.
-			cobros.alBorrarCargos(List.of(productoAlumno.getId()));
-			alumnoConvocatoria.setProductoAlumno(null);
-			alumnoConvocatoriaRepository.save(alumnoConvocatoria);
-			productoAlumnoRepository.delete(productoAlumno);
+			cobros.alBorrarCargos(List.of(cargoId));
 		}
+		// La inscripción apunta al cargo: primero ella. Deja la sesión vacía, así que el cargo se borra por su id.
+		borrarInscripcion(inscripcionId);
+		if (cargoId != null) {
+			productoAlumnoRepository.deleteById(cargoId);
+		}
+	}
 
-		alumnoConvocatoriaRepository.delete(alumnoConvocatoria);
+	/** Borra la fila de la inscripción, ya bloqueada; si no había ninguna que borrar, 400 y no se cambia nada. */
+	private void borrarInscripcion(Long inscripcionId) {
+		if (alumnoConvocatoriaRepository.borrarPorId(inscripcionId) != 1) {
+			throw new IllegalArgumentException(NO_INSCRITO_EN_CONVOCATORIA);
+		}
 	}
 
 	@Override

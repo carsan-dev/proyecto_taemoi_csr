@@ -649,7 +649,7 @@ class BloqueosCargoCobradoIntegrationTest extends MySqlIntegrationTest {
 		return cargo;
 	}
 
-	/** Inscripción a una convocatoria nueva con su cargo de derecho a examen pendiente (como al apuntarlo). */
+	/** Inscripción a una convocatoria nueva con su cargo de derecho a examen pendiente y su disciplina (como al apuntarlo). */
 	private long inscripcionConCargo(long alumno) {
 		long convocatoria = convocatoriaNueva();
 		jdbc.update("""
@@ -661,8 +661,9 @@ class BloqueosCargoCobradoIntegrationTest extends MySqlIntegrationTest {
 				e.org);
 		jdbc.update("""
 				INSERT INTO alumno_convocatoria (cuantia_examen, pagado, alumno_id, convocatoria_id, grado_actual,
-				  grado_siguiente, organizacion_id, producto_alumno_id) VALUES (20, 0, ?, ?, NULL, NULL, ?, ?)""",
-				alumno, convocatoria, e.org, cargo);
+				  grado_siguiente, organizacion_id, producto_alumno_id, alumno_deporte_id) VALUES (20, 0, ?, ?, NULL, NULL,
+				  ?, ?, (SELECT id FROM alumno_deporte WHERE alumno_id = ? AND disciplina_id = ?))""",
+				alumno, convocatoria, e.org, cargo, alumno, e.disciplina);
 		return inscripcionDe(alumno, convocatoria);
 	}
 

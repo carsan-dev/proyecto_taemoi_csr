@@ -482,10 +482,13 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 		return jdbc.queryForObject("SELECT MAX(id) FROM producto_alumno WHERE organizacion_id = ?", Long.class, e.org);
 	}
 
+	/** Con la disciplina del alumno, si la tiene, como el alta real: sin ella no se carga ninguna colección que la propague. */
 	private Examen inscribir(long convocatoria, long alumno, long cargo) {
 		jdbc.update("""
 				INSERT INTO alumno_convocatoria (cuantia_examen, pagado, alumno_id, convocatoria_id, organizacion_id,
-				  producto_alumno_id) VALUES (20, 0, ?, ?, ?, ?)""", alumno, convocatoria, e.org, cargo);
+				  producto_alumno_id, alumno_deporte_id) VALUES (20, 0, ?, ?, ?, ?,
+				  (SELECT id FROM alumno_deporte WHERE alumno_id = ? AND disciplina_id = ?))""", alumno, convocatoria,
+				e.org, cargo, alumno, e.disciplina);
 		return new Examen(convocatoria, jdbc.queryForObject(
 				"SELECT id FROM alumno_convocatoria WHERE producto_alumno_id = ?", Long.class, cargo), cargo);
 	}
