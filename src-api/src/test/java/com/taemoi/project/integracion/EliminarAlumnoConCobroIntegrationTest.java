@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.util.List;
 import java.util.Map;
@@ -11,7 +12,9 @@ import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.taemoi.project.services.impl.AlumnoServiceImpl;
@@ -57,6 +60,76 @@ class EliminarAlumnoConCobroIntegrationTest extends CrucesDeDinero {
 		assertEquals(409, r.getResponse().getStatus());
 		assertTrue(cuerpo(r).contains(AlumnoServiceImpl.ALUMNO_CON_PAGOS));
 		assertEquals(antes, todoLoDe(alumno));
+	}
+
+	// ================================================================== cargos a los que solo se llega por la disciplina
+
+	enum Pago {
+		/** Pagado con su cobro ACTIVO. */
+		CON_COBRO,
+		/** Pagado antes de que existieran los cobros: sin fila de cobro. */
+		SIN_COBRO,
+		/** Cobrado y revertido: sin pagar, con su cobro ANULADO. */
+		REVERTIDO
+	}
+
+	/**
+	 * Inscripción antigua sin {@code alumno_id}, con un cargo que no apunta ni al alumno ni a su disciplina: se borra con él
+	 * (se llega por la disciplina de la inscripción), así que su pago cuenta como cualquier otro.
+	 */
+	@ParameterizedTest
+	@EnumSource(Pago.class)
+	void examenAntiguoConUnPago_409_yNadaCambia(Pago pago) throws Exception {
+		Alumno alumno = alumno();
+		Examen examen = examenSoloPorLaDisciplina(alumno);
+		switch (pago) {
+		case CON_COBRO -> assertEquals(200, estado(pagar(examen.cargo())));
+		case SIN_COBRO -> jdbc.update("UPDATE producto_alumno SET pagado = 1 WHERE id = ?", examen.cargo());
+		case REVERTIDO -> {
+			assertEquals(200, estado(pagar(examen.cargo())));
+			assertEquals(200, estado(put("/api/productos-alumno/" + examen.cargo()).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"pagado\":false}")));
+		}
+		}
+		assertEquals(switch (pago) {
+		case CON_COBRO -> List.of("ACTIVO");
+		case SIN_COBRO -> List.of();
+		case REVERTIDO -> List.of("ANULADO");
+		}, cobrosDelCargo(examen));
+		List<Object> antes = todoLoDelExamen(alumno, examen);
+
+		MvcResult r = peticion(eliminar(alumno));
+
+		assertEquals(409, r.getResponse().getStatus());
+		assertTrue(cuerpo(r).contains(AlumnoServiceImpl.ALUMNO_CON_PAGOS));
+		assertEquals(antes, todoLoDelExamen(alumno, examen));
+	}
+
+	@Test
+	void examenAntiguoSinPagar_200_yNoDejaNada() throws Exception {
+		Alumno alumno = alumno();
+		Examen examen = examenSoloPorLaDisciplina(alumno);
+		assertEquals(200, estado(eliminar(alumno)));
+		assertTrue(eliminadoSinCobros(alumno), todoLoDe(alumno).toString());
+		assertFalse(existe("alumno_convocatoria", examen.inscripcion()));
+		assertFalse(existe("producto_alumno", examen.cargo()));
+	}
+
+	@Test
+	void cruce_cobrarUnExamenAntiguo_yEliminarAlAlumno() throws Exception {
+		repetir("cobro de un examen antiguo, antes que eliminar al alumno", () -> {
+			Alumno alumno = alumno();
+			Examen examen = examenSoloPorLaDisciplina(alumno);
+			// El cobro ya tiene el cargo y espera a su inscripción.
+			try (Cruce cruce = new Cruce("alumno_convocatoria", examen.inscripcion())) {
+				Future<Integer> cobro = cruce.lanzar(pagar(examen.cargo()));
+				Future<Integer> eliminacion = cruce.lanzar(eliminar(alumno));
+				cruce.soltar();
+				List<Integer> estados = List.of(resultado(cobro), resultado(eliminacion));
+				return cruce.resultado(estados.equals(List.of(200, 409)) && existe("alumno", alumno.id())
+						&& dinero(examen.cargo()).equals("pagado"), estados, dinero(examen.cargo()));
+			}
+		});
 	}
 
 	// ================================================================== mientras se cobra
@@ -202,6 +275,24 @@ class EliminarAlumnoConCobroIntegrationTest extends CrucesDeDinero {
 	}
 
 	// ------------------------------------------------------------------ utilidades
+
+	private Examen examenSoloPorLaDisciplina(Alumno alumno) throws Exception {
+		Examen examen = examen(alumno);
+		jdbc.update("UPDATE alumno_convocatoria SET alumno_id = NULL WHERE id = ?", examen.inscripcion());
+		jdbc.update("UPDATE producto_alumno SET alumno_id = NULL, alumno_deporte_id = NULL WHERE id = ?", examen.cargo());
+		return examen;
+	}
+
+	private List<String> cobrosDelCargo(Examen examen) {
+		return jdbc.queryForList("SELECT estado FROM cobro WHERE producto_alumno_id = ? ORDER BY id", String.class,
+				examen.cargo());
+	}
+
+	private List<Object> todoLoDelExamen(Alumno alumno, Examen examen) {
+		return List.of(todoLoDe(alumno), fila("alumno_convocatoria", examen.inscripcion()),
+				fila("producto_alumno", examen.cargo()),
+				jdbc.queryForList("SELECT * FROM cobro WHERE producto_alumno_id = ? ORDER BY id", examen.cargo()));
+	}
 
 	private boolean eliminadoSinCobros(Alumno alumno) {
 		return todoLoDe(alumno).values().stream().allMatch(List.of()::equals);

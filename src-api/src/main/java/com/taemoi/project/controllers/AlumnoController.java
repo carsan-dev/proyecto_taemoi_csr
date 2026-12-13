@@ -998,13 +998,18 @@ public class AlumnoController {
 
 			return ResponseEntity.ok(alumnoConvocatoriaDTO);
 		} catch (IllegalStateException e) {
-			// Ya está inscrito. Como texto, igual que los demás errores de esta ruta.
-			return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+			// Ya está inscrito.
+			return conflictoAlInscribir(e.getMessage());
 		} catch (ConcurrencyFailureException e) {
-			return ResponseEntity.status(HttpStatus.CONFLICT).body(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
+			return conflictoAlInscribir(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
 		}
+	}
+
+	/** 409 en JSON: la ficha lee {@code message} y el aviso general del panel, {@code mensaje}. Los 400 siguen en texto. */
+	private static ResponseEntity<Map<String, String>> conflictoAlInscribir(String mensaje) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", mensaje, "message", mensaje));
 	}
 
 	@DeleteMapping("/{convocatoriaId}/alumno/{alumnoId}")
@@ -1295,7 +1300,7 @@ public class AlumnoController {
 
 	/**
 	 * Elimina una disciplina del alumno. Los errores van como texto, sin JSON: el panel pide la respuesta como texto y su
-	 * diálogo pinta el cuerpo tal cual. 409: tiene un examen pagado, o alguien cambió algo a la vez.
+	 * diálogo pinta el cuerpo tal cual. 409: tiene un examen pagado, o alguien cambió algo a la vez; no se ha eliminado.
 	 */
 	@DeleteMapping("/{id}/deportes/{deporte}")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoEnSede(#id,'EDITAR')")
@@ -1303,8 +1308,6 @@ public class AlumnoController {
 		try {
 			String deporteEnum = catalogoDisciplinas.validarCodigo(deporte);
 			alumnoService.removerDeporteDeAlumno(id, deporteEnum);
-			preinscripcionService.promocionarTodas();
-			return ResponseEntity.noContent().build();
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
 		} catch (IllegalStateException e) {
@@ -1317,6 +1320,14 @@ public class AlumnoController {
 			logger.error("Error al remover deporte del alumno", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al remover deporte");
 		}
+		// La disciplina ya está eliminada y confirmada: si la promoción falla, no se puede responder que no se eliminó. La
+		// siguiente promoción que se haga en la escuela recorre la lista de espera entera.
+		try {
+			preinscripcionService.promocionarTodas();
+		} catch (RuntimeException e) {
+			logger.error("Disciplina eliminada, pero no se pudo promocionar la lista de espera: alumnoId={}", id, e);
+		}
+		return ResponseEntity.noContent().build();
 	}
 
 	/**
