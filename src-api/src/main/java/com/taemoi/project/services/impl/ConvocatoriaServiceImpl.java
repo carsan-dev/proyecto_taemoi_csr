@@ -76,6 +76,9 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	private static final String CUANTIA_CAMBIADA_POR_OTRA_PERSONA = "Otra persona ha cambiado la cuantía de este examen "
 			+ "mientras lo tenías abierto. No se ha guardado nada: revisa la cuantía y vuelve a intentarlo.";
 
+	private static final String PAGADO_POR_OTRA_PERSONA = "Otra persona ha marcado este examen como pagado mientras lo "
+			+ "tenías abierto. No se ha cambiado la cuantía.";
+
 	@Override
 	public ConvocatoriaDTO crearConvocatoria(ConvocatoriaDTO convocatoriaDTO) {
 		Convocatoria convocatoria = new Convocatoria();
@@ -375,6 +378,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		boolean pagado = cambiaPago ? peticion.getPagado() : pagadoActual;
 		Double cuantia = cambiaCuantia ? peticion.getCuantiaExamen() : cuantiaActual;
 
+		exigirPagoVisto(peticion, cuantiaActual, pagadoActual);
 		exigirCuantiaVista(peticion, cuantiaActual, pagadoActual);
 		if (!cambiaPago && !cambiaCuantia) {
 			return inscripcion;
@@ -425,6 +429,19 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	}
 
 	/**
+	 * 409 de edición simultánea si la persona cambia la cuantía de un examen que leyó sin pagar ({@code antes}) y ahora está
+	 * pagado. No dice que revierta el cobro, como el aviso de siempre ({@link CobroService#CUANTIA_EXAMEN_PAGADO}): es el
+	 * cobro correcto de otra persona. Si además otra persona cambió la cuantía, manda este aviso y no el de
+	 * {@link #exigirCuantiaVista}: volver a intentarlo no puede salir bien. Si pide la cuantía que ya hay, no hay conflicto.
+	 */
+	private static void exigirPagoVisto(AlumnoConvocatoriaDTO peticion, Double cuantiaActual, boolean pagadoActual) {
+		if (peticion.getAntes() != null && !peticion.getAntes().getPagado() && pagadoActual && cambiaLaCuantia(peticion)
+				&& !mismaCuantia(peticion.getCuantiaExamen(), cuantiaActual)) {
+			throw new EdicionSimultaneaException(PAGADO_POR_OTRA_PERSONA, List.of("pagado"));
+		}
+	}
+
+	/**
 	 * 409 de edición simultánea si otra persona cambió la cuantía que esta pantalla leyó ({@code antes}; sin él, nada que
 	 * comparar) y guardar sería peligroso:
 	 * <ul>
@@ -433,7 +450,8 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	 * <li>la persona quita un pago que sigue vivo: la cuantía de un examen pagado no se puede cambiar, así que ese cobro es
 	 * otro, posterior al que vio.</li>
 	 * </ul>
-	 * El pago no puede dar conflicto por sí solo: solo tiene dos valores, y si cambió ya es el que la persona pide.
+	 * El pago no puede dar conflicto por sí solo: solo tiene dos valores, y si cambió ya es el que la persona pide. Con un
+	 * cambio de cuantía sí, y va antes: {@link #exigirPagoVisto}.
 	 */
 	private static void exigirCuantiaVista(AlumnoConvocatoriaDTO peticion, Double cuantiaActual, boolean pagadoActual) {
 		if (peticion.getAntes() == null || mismaCuantia(cuantiaActual, peticion.getAntes().getCuantiaExamen())) {

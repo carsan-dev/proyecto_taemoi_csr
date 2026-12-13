@@ -103,11 +103,52 @@ class ConvocatoriaLoLeidoIntegrationTest extends MySqlIntegrationTest {
 		Foto conElCobroDeAna = foto(inscripcion);
 		assertEquals("ACTIVO", conElCobroDeAna.cobros().get(0).get("estado"));
 
-		MvcResult r = peticion(cambiar(inscripcion, pantallaDeBerta, 25.0, pantallaDeBerta.pagado()), berta);
-		assertEquals(409, r.getResponse().getStatus(), r.getResponse().getContentAsString());
-		assertEquals(CobroService.CUANTIA_EXAMEN_PAGADO, cuerpo(r).get("mensaje").asText());
+		assertPagadoPorOtraPersona(
+				peticion(cambiar(inscripcion, pantallaDeBerta, 25.0, pantallaDeBerta.pagado()), berta));
 		assertEquals(conElCobroDeAna, foto(inscripcion), "el cobro, el cargo y la inscripción quedan intactos");
 		assertEquals(new Leido(20.0, true), leer(inscripcion, berta), "al releer, Berta ve el pago de Ana");
+	}
+
+	/** También si quien cambia la cuantía cobra a la vez: el examen ya lo cobró otra persona, a otro importe. */
+	@Test
+	void cobrarConOtraCuantia_unExamenQueOtraPersonaYaCobro_409_diceQueYaEstaPagado() throws Exception {
+		long inscripcion = inscripcionConCargo(e.aA);
+		assertEquals(200, estado(cambiar(inscripcion, new Leido(20.0, false), 20.0, true), ana));
+		Foto antes = foto(inscripcion);
+		assertPagadoPorOtraPersona(peticion(cambiar(inscripcion, new Leido(20.0, false), 25.0, true), berta));
+		assertEquals(antes, foto(inscripcion));
+	}
+
+	/**
+	 * Otra persona cambió la cuantía y además la cobró: se dice que está pagado. «Revisa la cuantía y vuelve a
+	 * intentarlo» llevaría al aviso de revertir el cobro.
+	 */
+	@Test
+	void otraPersonaCambioLaCuantiaYLaCobro_409_diceQueYaEstaPagado() throws Exception {
+		long inscripcion = inscripcionConCargo(e.aA);
+		assertEquals(200, estado(cambiar(inscripcion, new Leido(20.0, false), 30.0, true), ana));
+		Foto antes = foto(inscripcion);
+		for (boolean pagado : List.of(false, true)) {
+			assertPagadoPorOtraPersona(peticion(cambiar(inscripcion, new Leido(20.0, false), 25.0, pagado), berta));
+			assertEquals(antes, foto(inscripcion));
+		}
+		// Pedía justo la cuantía que ya hay: no es un conflicto.
+		assertEquals(200, estado(cambiar(inscripcion, new Leido(20.0, false), 30.0, false), berta));
+		assertEquals(antes, foto(inscripcion));
+	}
+
+	/** Quien ya lo veía pagado, y la pantalla que no dice lo que leyó, reciben el aviso de siempre. */
+	@Test
+	void cambiarLaCuantiaDeUnExamenQueYaSeVeiaPagado_409_conElAvisoDeSiempre() throws Exception {
+		long inscripcion = inscripcionConCargo(e.aA);
+		assertEquals(200, estado(cambiar(inscripcion, new Leido(20.0, false), 20.0, true), ana));
+		Foto antes = foto(inscripcion);
+		for (Leido leido : java.util.Arrays.asList(new Leido(20.0, true), null)) {
+			MvcResult r = peticion(cambiar(inscripcion, leido, 25.0, true), berta);
+			assertEquals(409, r.getResponse().getStatus());
+			assertEquals(json.readTree("{\"mensaje\":\"" + CobroService.CUANTIA_EXAMEN_PAGADO + "\"}"), cuerpo(r));
+			assertEquals(antes, foto(inscripcion));
+		}
 	}
 
 	@Test
@@ -406,8 +447,7 @@ class ConvocatoriaLoLeidoIntegrationTest extends MySqlIntegrationTest {
 
 		String conLoLeido = mensajeDe409(cambiar(inscripcion, new Leido(20.0, true), 20.0, false));
 		assertEquals(mensajeDe409(cambiar(inscripcion, null, 20.0, false)), conLoLeido, "el mismo aviso que siempre");
-		assertEquals(CobroService.CUANTIA_EXAMEN_PAGADO,
-				mensajeDe409(cambiar(inscripcion, new Leido(20.0, false), 25.0, false)));
+		assertPagadoPorOtraPersona(peticion(cambiar(inscripcion, new Leido(20.0, false), 25.0, false), ana));
 		assertEquals(antes, foto(inscripcion));
 	}
 
@@ -424,8 +464,7 @@ class ConvocatoriaLoLeidoIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(200, estado(cambiar(inscripcion, null, 20.0, true), ana));
 		assertEquals(pagada, filaInscripcion(inscripcion), "sin lo leído tampoco se mueve la fecha");
 		// Pantalla vieja que cambia la cuantía: ni quita el pago ni cambia la cuantía de un examen pagado.
-		assertEquals(CobroService.CUANTIA_EXAMEN_PAGADO,
-				mensajeDe409(cambiar(inscripcion, new Leido(20.0, false), 25.0, false)));
+		assertPagadoPorOtraPersona(peticion(cambiar(inscripcion, new Leido(20.0, false), 25.0, false), ana));
 		assertEquals(CobroService.QUITAR_EL_PAGO_ANTES, mensajeDe409(cambiar(inscripcion, null, 25.0, false)));
 		assertEquals(CobroService.QUITAR_EL_PAGO_ANTES,
 				mensajeDe409(cambiar(inscripcion, new Leido(20.0, true), 25.0, false)));
@@ -566,6 +605,13 @@ class ConvocatoriaLoLeidoIntegrationTest extends MySqlIntegrationTest {
 		String mensaje = cuerpo.path("mensaje").asText();
 		assertFalse(mensaje.isBlank());
 		assertFalse(mensaje.matches(".*\\d.*"), "sin valores en el mensaje: " + mensaje);
+	}
+
+	private void assertPagadoPorOtraPersona(MvcResult r) throws Exception {
+		assertEquals(409, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+		assertEquals(json.readTree("""
+				{"codigo":"EDICION_SIMULTANEA","campos":["pagado"],"mensaje":"Otra persona ha marcado este examen como \
+				pagado mientras lo tenías abierto. No se ha cambiado la cuantía."}"""), cuerpo(r));
 	}
 
 	private String mensajeDe409(MockHttpServletRequestBuilder peticion) throws Exception {
