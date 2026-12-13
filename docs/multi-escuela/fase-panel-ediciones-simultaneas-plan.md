@@ -219,7 +219,19 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 - `@DynamicUpdate` en `ProductoAlumno` y `AlumnoConvocatoria`.
 - Queda para la pieza 3: anonimizar bloquea al revés (alumno → cargos). Si coincide con eliminar al mismo alumno, quien elimina recibe un 409 y el alumno queda anonimizado, sin nada a medias; antes se eliminaba.
 
-**2b, pendiente.** Todo lo de la lista siguiente que no está marcado como 2a.
+**2b, hecha el 13/12/2026.** Sin migración. Todo lo de la lista siguiente que no está marcado como 2a.
+
+- **Escribir en la ficha.** Cada operación empieza bloqueando al alumno, releyéndolo y comprobando que no está anonimizado (`FichaBloqueada`). Si alguien lo eliminó anonimizando justo antes, 409 «Este alumno está eliminado (anonimizado) y no se puede modificar.» y no vuelve ningún dato ni vínculo. También al añadir, editar o borrar un tutor, al añadir una disciplina y al entrar una familia con Google por primera vez (la cuenta tampoco se crea).
+- **Editar sigue pisando otros campos.** El servidor ya no mezcla su propia copia vieja, pero el PUT envía la ficha entera: si se abrió antes de que otra persona guardara, vuelve a escribir los datos viejos. Por ejemplo, editar una ficha abierta antes de la baja deja la fecha de baja vacía con el alumno inactivo (6 de 20 cruces). Se resuelve en la pieza 4, enviando lo leído.
+- **Disciplinas y alumno.** Baja, alta, activar una disciplina y finalizar una preinscripción bloquean antes las disciplinas del alumno, el orden de la 2a.
+- **Baja y alta.** Enteras o nada. La promoción de la lista de espera sigue yendo después, aparte.
+- **Foto.** Se procesa antes de bloquear. Si la edición se rechaza, se borra el fichero nuevo.
+- **Derecho a examen.** Una sentencia escribe solo esa columna y solo si el alumno no está anonimizado. Cobrar y revertir el examen de un anonimizado sigue funcionando y no toca su ficha.
+- **Racha.** Solo se guarda la fecha, en su propia transacción: la cuenta no queda bloqueada mientras salen los demás correos (pendiente 357).
+- **Releer sin bloquear de más.** Releer al alumno bloqueaba también sus disciplinas y filas del catálogo (disciplinas y categorías). Ya no; afecta también a guardar la salud y a anonimizar.
+- **Releer con filas borradas por otra persona.** Releer la ficha vuelve a leer en cascada su foto, sus documentos, sus disciplinas y las inscripciones de estas. Si otra persona borraba una inscripción mientras tanto, baja, alta, activar y finalizar daban 500. Ahora todo eso sale de la sesión antes de releer y se carga de cero; la ficha sigue siendo la misma instancia.
+- Queda para la pieza 3: anonimizar debe bloquear **cargos → disciplinas → alumno**. Hoy bloquea al alumno primero, así que si coincide con una baja, un alta, activar una disciplina o finalizar su preinscripción, una de las dos recibe un 409 y no queda nada a medias.
+- Queda para la pieza 3: añadir a un grupo bloquea alumno → turnos y finalizar una preinscripción, turnos → alumno. Ya pasaba antes de la 2b: una de las dos recibe un 409.
 
 - `@DynamicUpdate` en las seis entidades de §4 (dos, en la 2a).
 - Bloquear, releer y comprobar que no está anonimizado en las escrituras que cambian columnas de `Alumno`: `AlumnoServiceImpl:816, 980, 995, 1081, 2113, 2139, 3021`, `AlumnoDeporteServiceImpl:300`, `ConsentimientoService:126`, `DniCompartidoService:196-203` y `PreinscripcionService:186`.
@@ -237,11 +249,13 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 
 ### Pieza 3. Orden de bloqueos y test (solo API)
 
-- Orden único: **cargos (por id ascendente) → alumno**. Es el de cambio de sede y el del cobro; solo cambia anonimizar.
-- Anonimizar: leer los ids de los cargos sin pagar, bloquearlos, bloquear al alumno y volver a leer la lista. Si apareció un cargo nuevo, deshacer y responder 409.
+- Orden único: **cargos (por id ascendente) → disciplinas (por id ascendente) → alumno**. Es el de cambio de sede, el del cobro y, desde la pieza 2, el de baja, alta, activar una disciplina y finalizar una preinscripción; solo cambia anonimizar.
+- Anonimizar: leer los ids de los cargos sin pagar, bloquearlos, bloquear sus disciplinas, bloquear al alumno y volver a leer la lista. Si apareció un cargo nuevo, deshacer y responder 409.
 - `ProductoAlumnoRepository.bloquearPorIdsEnOrden`, con 2 o más cargos, bloquea el índice de organización antes que la clave primaria, y se cruza con quitar a un alumno (204/409, sin datos a medias). Bloquear por clave primaria: uno a uno o forzando el índice.
 - Corregir el test intermitente con `performance_schema.data_lock_waits`, como `RallasIntegrationTest`.
-- Tests: anonimizar contra cambio de sede y contra cobro, en los dos órdenes de llegada, sin interbloqueo.
+- Tests: anonimizar contra cambio de sede, contra cobro y contra baja, en los dos órdenes de llegada, sin interbloqueo.
+- Anonimizar bloquea al alumno y luego sus disciplinas, en `AlumnoServiceImpl` (dos sitios). Choca con baja, activar y finalizar: una de las dos da 409 (medido 15 de 15). Bloquear antes las disciplinas.
+- `OAuth2UserServiceImpl` vincula a los hijos activos y luego a los inactivos: ordenar por id.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
 
@@ -249,6 +263,7 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 - Panel: enviar lo leído en los tres envíos de la ficha (`:1032`, `:1542`, `:4919`) y en salud. Lo leído y lo nuevo se construyen con **la misma función**, para que el formato de fechas no invente cambios.
 - Panel: enseñar el mensaje del servidor. Hoy `:4929-4931` muestra siempre «Error al actualizar la información».
 - Panel: lo mismo con el motivo del 409, que hoy se cambia por un texto genérico al inscribir desde Convocatorias (`convocatorias.component.ts:762`) y al eliminar a un alumno (`ficha-alumno-base.ts:2766`: lee `message` y la API manda `mensaje`).
+- API: al cambiar la foto, la anterior se borra del disco antes de confirmar. Si luego falla, la ficha queda como estaba pero sin fichero, y el nuevo queda huérfano. Borrar la anterior solo después de confirmar, y la nueva si no se confirma.
 - Tests de la API: casos B y C; campos distintos → se guardan ambos; mismo campo → 409 y nada guardado; permiso de imagen sin tocar → ningún consentimiento nuevo; email sin tocar → la cuenta no cambia; petición sin lo leído → como hoy.
 - Tests del panel: cambiar la foto no marca ningún campo como cambiado; con 409, lo escrito sigue ahí.
 - Si el diff pasa de lo revisable, dos PR: ficha con foto, y salud.
@@ -292,6 +307,13 @@ Sería `ADD COLUMN version BIGINT NOT NULL DEFAULT 0` en cada tabla. Producción
 5. **El contenido de la web pierde lo escrito al recargar tras un conflicto. ¿Se cambia ahora?**
    - **Recomendado: más adelante.** A favor: avisa y lo edita poca gente. En contra: ahí se puede repetir trabajo.
    - Ahora. A favor: mismo trato en todo el panel. En contra: es el editor más complejo.
+
+### Más adelante
+
+- Añadir 200 alumnos a un grupo pasa de 0,3 s a unos 4 s (bloquea las fichas una a una; con 20, 0,5 s).
+- Dar de baja y añadir después una disciplina deja al alumno inactivo con una disciplina activa (ya pasaba).
+- Quitar la foto a un alumno sin foto da 500 (ya pasaba).
+- Un segundo responsable legal deja a los dos marcados (ya pasaba).
 
 ## 7. Riesgos
 

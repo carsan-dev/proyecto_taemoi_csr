@@ -36,6 +36,7 @@ import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoCategoriasService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
 import com.taemoi.project.services.CobroService;
+import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.PlazoGrado;
 import com.taemoi.project.services.ProgresionGradosService;
 import com.taemoi.project.services.TarifasService;
@@ -93,11 +94,10 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	}
 
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AlumnoDeporte agregarDeporteAAlumno(Long alumnoId, String deporte, String gradoInicial, Date fechaAlta,
 			Date fechaAltaInicial, Date fechaGrado) {
-		// Verificar que el alumno existe
-		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado con ID: " + alumnoId));
+		Alumno alumno = bloquearAlumno(alumnoId);
 
 		// Verificar que no tenga ya ese deporte activo
 		Optional<AlumnoDeporte> existente = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte);
@@ -136,17 +136,34 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		return alumnoDeporteRepository.save(alumnoDeporte);
 	}
 
+	/** La ficha, para añadirle una disciplina: si la eliminaron anonimizando, 409 y no vuelve a tener ninguna activa. */
+	private Alumno bloquearAlumno(Long alumnoId) {
+		return FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
+				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado con ID: " + alumnoId));
+	}
+
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AlumnoDeporte agregarDeporteAAlumnoCompleto(Long alumnoId, String deporte, String gradoInicial,
 			Date fechaAlta, Date fechaAltaInicial, Date fechaGrado, String codigoTarifa, Double cuantiaTarifa,
 			String rolFamiliar, String grupoFamiliar, String categoria, Boolean competidor,
 			Date fechaAltaCompeticion, Date fechaAltaCompetidorInicial, Double peso,
 			Date fechaPeso, Boolean tieneLicencia, Integer numeroLicencia, Date fechaLicencia) {
+		return agregarDeporteAAlumnoCompleto(bloquearAlumno(alumnoId), deporte, gradoInicial, fechaAlta, fechaAltaInicial,
+				fechaGrado, codigoTarifa, cuantiaTarifa, rolFamiliar, grupoFamiliar, categoria, competidor,
+				fechaAltaCompeticion, fechaAltaCompetidorInicial, peso, fechaPeso, tieneLicencia, numeroLicencia,
+				fechaLicencia);
+	}
+
+	@Override
+	public AlumnoDeporte agregarDeporteAAlumnoCompleto(Alumno alumno, String deporte, String gradoInicial,
+			Date fechaAlta, Date fechaAltaInicial, Date fechaGrado, String codigoTarifa, Double cuantiaTarifa,
+			String rolFamiliar, String grupoFamiliar, String categoria, Boolean competidor,
+			Date fechaAltaCompeticion, Date fechaAltaCompetidorInicial, Double peso,
+			Date fechaPeso, Boolean tieneLicencia, Integer numeroLicencia, Date fechaLicencia) {
+		Long alumnoId = alumno.getId();
 		// Decisión 297 (ronda 3): la cuantía pasa tal cual al precio de las mensualidades; 2 decimales como mucho (400).
 		ImporteCargo.exigirPrecioValido(cuantiaTarifa);
-		// Verificar que el alumno existe
-		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado con ID: " + alumnoId));
 
 		// Verificar que no tenga ya ese deporte activo
 		Optional<AlumnoDeporte> existente = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte);
@@ -286,7 +303,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	}
 
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void activarDeporteDeAlumno(Long alumnoId, String deporte) {
+		Optional<Alumno> ficha = FichaBloqueada.paraEditarConDisciplinas(alumnoRepository, alumnoId);
 		// Buscar el AlumnoDeporte
 		AlumnoDeporte alumnoDeporte = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte)
 				.orElseThrow(() -> new IllegalArgumentException(
@@ -308,7 +327,7 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		alumnoDeporteRepository.save(alumnoDeporte);
 
 		// También actualizar el alumno para mantener consistencia
-		Alumno alumno = alumnoRepository.findById(alumnoId)
+		Alumno alumno = ficha
 				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado: " + alumnoId));
 		alumno.setActivo(true);
 		alumno.setFechaBaja(null);

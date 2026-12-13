@@ -292,7 +292,7 @@ class ProductoAlumnoServiceImplTest {
 		detalles.setPagado(true);
 		productoAlumnoService.asignarProductoAAlumnoDeporte(10L, 20L, "KICKBOXING", detalles);
 		ProductoAlumno cargo = cargoGuardado();
-		assertEquals(Boolean.TRUE, cargo.getAlumno().getTieneDerechoExamen());
+		verify(alumnoRepository).fijarDerechoExamen(10L, true);
 		assertNotNull(cargo.getFechaPago());
 		verify(cobros).registrar(any(), any(), any(),
 				org.mockito.ArgumentMatchers.eq(com.taemoi.project.entities.OrigenCobro.TESORERIA));
@@ -397,7 +397,7 @@ class ProductoAlumnoServiceImplTest {
 				.asignarProductoAAlumnoDeporte(10L, 20L, "KICKBOXING", detalles).getConcepto());
 		ProductoAlumno cargo = cargoGuardado();
 		assertEquals("KICKBOXING", cargo.getAlumnoDeporte().getDeporte());
-		assertEquals(Boolean.FALSE, cargo.getAlumno().getTieneDerechoExamen());
+		verify(alumnoRepository, never()).fijarDerechoExamen(any(), org.mockito.ArgumentMatchers.anyBoolean());
 	}
 
 	/** D6-17 y D6-23 (entrega 6-3): la masiva salta a los alumnos de sedes inactivas y dice cuántos. */
@@ -487,6 +487,7 @@ class ProductoAlumnoServiceImplTest {
 		verify(productoAlumnoRepository).save(any(ProductoAlumno.class));
 		// Pieza 6b-2 (decisión del propietario): un cargo que no es de examen no toca el derecho a examen del alumno.
 		verify(alumnoRepository, never()).save(any(Alumno.class));
+		verify(alumnoRepository, never()).fijarDerechoExamen(any(), org.mockito.ArgumentMatchers.anyBoolean());
 	}
 
 	@Test

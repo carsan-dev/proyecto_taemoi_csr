@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
+import com.taemoi.project.services.FichaBloqueadaDePrueba;
 import com.taemoi.project.acceso.GestionPorSede;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.entities.Alumno;
@@ -66,9 +68,6 @@ class AlumnoServiceImplFotoTest {
 
 	@Test
 	void fotoNuevaNoValidaNoBorraLaAnterior() throws Exception {
-		Imagen anterior = new Imagen("vieja.webp", "image/webp", "/imagenes/org-1/alumnos/vieja.webp",
-				"org-1/alumnos/vieja.webp");
-		Alumno alumno = alumnoConFoto(anterior);
 		MockMultipartFile heic = new MockMultipartFile("file", "IMG_0001.HEIC", "image/heic", new byte[] { 1, 2 });
 		when(imagenService.guardarImagen(heic))
 				.thenThrow(new IllegalArgumentException(DocumentoSecurityUtils.MENSAJE_HEIC));
@@ -79,7 +78,8 @@ class AlumnoServiceImplFotoTest {
 		assertEquals(DocumentoSecurityUtils.MENSAJE_HEIC, error.getMessage());
 		verify(imagenService, never()).eliminarImagenDeSistema(any());
 		verify(imagenRepository, never()).delete(any());
-		assertSame(anterior, alumno.getFotoAlumno());
+		// La foto se procesa antes de bloquear la ficha: si no vale, la ficha ni se lee.
+		verifyNoInteractions(alumnoRepository);
 	}
 
 	@Test
@@ -95,8 +95,9 @@ class AlumnoServiceImplFotoTest {
 
 		alumnoService.actualizarAlumno(ALUMNO_ID, new AlumnoDTO(), new Date(), jpg);
 
-		InOrder orden = inOrder(imagenService, imagenRepository);
+		InOrder orden = inOrder(imagenService, alumnoRepository, imagenRepository);
 		orden.verify(imagenService).guardarImagen(jpg);
+		orden.verify(alumnoRepository).bloquearEstadoDeSede(ALUMNO_ID);
 		orden.verify(imagenService).eliminarImagenDeSistema(anterior);
 		orden.verify(imagenRepository).delete(anterior);
 		assertSame(nueva, alumno.getFotoAlumno());
@@ -154,7 +155,7 @@ class AlumnoServiceImplFotoTest {
 		alumno.setId(ALUMNO_ID);
 		alumno.setNombre("Prueba");
 		alumno.setFotoAlumno(foto);
-		when(alumnoRepository.findById(ALUMNO_ID)).thenReturn(Optional.of(alumno));
+		FichaBloqueadaDePrueba.es(alumnoRepository, ALUMNO_ID, alumno);
 		return alumno;
 	}
 }

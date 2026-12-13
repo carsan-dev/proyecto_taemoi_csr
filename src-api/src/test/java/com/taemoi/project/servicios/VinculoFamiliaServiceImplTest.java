@@ -12,7 +12,9 @@ import static org.mockito.Mockito.when;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,9 @@ import com.taemoi.project.entities.OrigenUsuarioAlumno;
 import com.taemoi.project.entities.RelacionUsuarioAlumno;
 import com.taemoi.project.entities.Usuario;
 import com.taemoi.project.entities.UsuarioAlumno;
+import com.taemoi.project.exceptions.alumno.AlumnoAnonimizadoException;
 import com.taemoi.project.organizacion.TenantContext;
+import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.UsuarioAlumnoRepository;
 import com.taemoi.project.services.impl.VinculoFamiliaServiceImpl;
 
@@ -35,7 +39,8 @@ import com.taemoi.project.services.impl.VinculoFamiliaServiceImpl;
 class VinculoFamiliaServiceImplTest {
 
 	private final UsuarioAlumnoRepository vinculos = mock(UsuarioAlumnoRepository.class);
-	private final VinculoFamiliaServiceImpl servicio = new VinculoFamiliaServiceImpl(vinculos);
+	private final AlumnoRepository alumnos = mock(AlumnoRepository.class);
+	private final VinculoFamiliaServiceImpl servicio = new VinculoFamiliaServiceImpl(vinculos, alumnos);
 
 	@AfterEach
 	void limpiar() {
@@ -56,6 +61,19 @@ class VinculoFamiliaServiceImplTest {
 		assertEquals(2L, fila.getValue().getOrganizacionId());
 		assertEquals(OrigenUsuarioAlumno.REGISTRO, fila.getValue().getOrigen());
 		assertEquals(RelacionUsuarioAlumno.TUTOR, fila.getValue().getRelacion());
+	}
+
+	@Test
+	void siEliminaronAlAlumnoAnonimizandoNoEscribeNada() {
+		TenantContext.set(2L);
+		AlumnoRepository.EstadoSedeAlumno estado = mock(AlumnoRepository.EstadoSedeAlumno.class);
+		when(estado.getAnonimizadoEn()).thenReturn(LocalDateTime.now());
+		when(alumnos.bloquearEstadoDeSede(5L)).thenReturn(Optional.of(estado));
+
+		assertThrows(AlumnoAnonimizadoException.class,
+				() -> servicio.vincularAlta(cuenta(9L), alumno(5L, 2L, LocalDate.now().minusYears(10))));
+
+		verify(vinculos, never()).save(any());
 	}
 
 	// ------------------------------------------------------------------ pieza E10-2: lecturas

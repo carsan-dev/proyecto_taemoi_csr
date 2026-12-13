@@ -64,6 +64,7 @@ import com.taemoi.project.dtos.response.RetoDiarioRankingSemanalResponse;
 import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.entities.Documento;
 import com.taemoi.project.entities.Imagen;
+import com.taemoi.project.exceptions.alumno.AlumnoAnonimizadoException;
 import com.taemoi.project.exceptions.alumno.AlumnoDuplicadoException;
 import com.taemoi.project.exceptions.ArchivoNoValidoException;
 import com.taemoi.project.exceptions.alumno.AlumnoNoEncontradoException;
@@ -602,6 +603,9 @@ public class AlumnoController {
         } catch (IllegalArgumentException e) {
             // Otro argumento inválido: el mismo 400 con «mensaje», sin el aviso de archivo rechazado.
             return ResponseEntity.badRequest().body(Map.of("mensaje", motivo(e)));
+        } catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+            // El 409 con su motivo lo da GlobalExceptionHandler.
+            throw e;
         } catch (Exception e) {
             // Sin el mensaje: puede llevar la ruta y el nombre del fichero.
             logger.error("Error al subir documento de alumno: alumnoId={} ext={} contentType={} causa={}", alumnoId,
@@ -731,6 +735,9 @@ public class AlumnoController {
 		try {
 			alumnoService.eliminarImagenAlumno(id);
 			return ResponseEntity.ok().build();
+		} catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+			// El 409 con su motivo lo da GlobalExceptionHandler.
+			throw e;
 		} catch (Exception e) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 					.body("Error al eliminar la imagen del alumno.");
@@ -748,6 +755,9 @@ public class AlumnoController {
             return new ResponseEntity<>(HttpStatus.OK);
         } catch (DocumentoReferenciadoException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", e.getMessage()));
+        } catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+            // El 409 con su motivo lo da GlobalExceptionHandler.
+            throw e;
         } catch (Exception e) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
@@ -1213,6 +1223,9 @@ public class AlumnoController {
 			return ResponseEntity.ok(dto);
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		} catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+			// El 409 con su motivo lo da GlobalExceptionHandler.
+			throw e;
 		} catch (Exception e) {
 			logger.error("Error al agregar deporte al alumno", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al agregar deporte");
@@ -1254,6 +1267,9 @@ public class AlumnoController {
 			return ResponseEntity.ok().body("Deporte activado correctamente");
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		} catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+			// El 409 con su motivo lo da GlobalExceptionHandler.
+			throw e;
 		} catch (Exception e) {
 			logger.error("Error al activar deporte del alumno", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al activar deporte");
@@ -2053,6 +2069,9 @@ public class AlumnoController {
 			return ResponseEntity.badRequest().body("Formato de fecha inválido. Use YYYY-MM-DD");
 		} catch (com.taemoi.project.exceptions.alumno.AlumnoNoEncontradoException e) {
 			return ResponseEntity.notFound().build();
+		} catch (AlumnoAnonimizadoException | ConcurrencyFailureException e) {
+			// El 409 con su motivo lo da GlobalExceptionHandler.
+			throw e;
 		} catch (Exception e) {
 			logger.error("Error al actualizar fecha de alta inicial", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al actualizar fecha de alta inicial");

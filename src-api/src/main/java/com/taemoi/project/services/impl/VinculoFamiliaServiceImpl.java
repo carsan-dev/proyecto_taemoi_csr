@@ -16,7 +16,9 @@ import com.taemoi.project.entities.RelacionUsuarioAlumno;
 import com.taemoi.project.entities.Usuario;
 import com.taemoi.project.entities.UsuarioAlumno;
 import com.taemoi.project.organizacion.TenantContext;
+import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.UsuarioAlumnoRepository;
+import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.VinculoFamiliaService;
 import com.taemoi.project.utils.EmailUtils;
 
@@ -27,9 +29,11 @@ public class VinculoFamiliaServiceImpl implements VinculoFamiliaService {
 	private static final ZoneId ZONA = ZoneId.of("Europe/Madrid");
 
 	private final UsuarioAlumnoRepository vinculos;
+	private final AlumnoRepository alumnos;
 
-	public VinculoFamiliaServiceImpl(UsuarioAlumnoRepository vinculos) {
+	public VinculoFamiliaServiceImpl(UsuarioAlumnoRepository vinculos, AlumnoRepository alumnos) {
 		this.vinculos = vinculos;
+		this.alumnos = alumnos;
 	}
 
 	@Override
@@ -46,6 +50,7 @@ public class VinculoFamiliaServiceImpl implements VinculoFamiliaService {
 			throw new IllegalStateException("El alumno " + alumno.getId() + " no es de la escuela de la sesión ("
 					+ sesion + "): no se vincula.");
 		}
+		FichaBloqueada.bloquearSinReleer(alumnos, alumno.getId());
 		if (vinculos.existsById(new UsuarioAlumno.Clave(usuario.getId(), alumno.getId()))) {
 			return false;
 		}

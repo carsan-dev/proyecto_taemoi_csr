@@ -5,6 +5,7 @@ import java.util.NoSuchElementException;
 
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.taemoi.project.dtos.request.TutorRequest;
@@ -72,13 +73,21 @@ public class TutorService {
 		return tutores.findByAlumnoIdOrderByOrdenAscIdAsc(alumnoId).stream().map(TutorDTO::de).toList();
 	}
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public TutorDTO crear(Long alumnoId, TutorRequest datos) {
-		Alumno alumno = buscarAlumno(alumnoId);
+		return crear(bloquearAlumno(alumnoId), datos);
+	}
+
+	/**
+	 * {@link #crear(Long, TutorRequest)} para quien ya bloqueó la ficha ({@link FichaBloqueada}) o la acaba de crear en esta
+	 * transacción: no se vuelve a leer.
+	 */
+	@Transactional
+	public TutorDTO crear(Alumno alumno, TutorRequest datos) {
 		Tutor tutor = new Tutor(alumno);
 		aplicar(tutor, datos);
 		tutor.setResponsableLegal(Boolean.TRUE.equals(datos.responsableLegal()));
-		tutor.setOrden(datos.orden() != null ? datos.orden() : tutores.maxOrden(alumnoId) + 1);
+		tutor.setOrden(datos.orden() != null ? datos.orden() : tutores.maxOrden(alumno.getId()) + 1);
 		tutor = tutores.saveAndFlush(tutor);
 		anadirEnMemoria(alumno, tutor);
 		if (tutor.isResponsableLegal()) {
@@ -87,9 +96,9 @@ public class TutorService {
 		return TutorDTO.de(tutor);
 	}
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public TutorDTO actualizar(Long alumnoId, Long tutorId, TutorRequest datos) {
-		Alumno alumno = buscarAlumno(alumnoId);
+		Alumno alumno = bloquearAlumno(alumnoId);
 		Tutor tutor = buscarTutor(alumnoId, tutorId);
 		aplicar(tutor, datos);
 		if (datos.responsableLegal() != null) {
@@ -105,21 +114,20 @@ public class TutorService {
 		return TutorDTO.de(tutor);
 	}
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void eliminar(Long alumnoId, Long tutorId) {
-		Alumno alumno = buscarAlumno(alumnoId);
+		Alumno alumno = bloquearAlumno(alumnoId);
 		Tutor tutor = buscarTutor(alumnoId, tutorId);
 		borrar(alumno, tutor);
 	}
 
 	/**
 	 * Pone {@code nif} a un tutor existente (y opcionalmente lo marca responsable legal) sin tocar el
-	 * resto de sus datos.
+	 * resto de sus datos. Quien llama ya bloqueó la ficha ({@link FichaBloqueada}): aquí no se vuelve a leer.
 	 */
 	@Transactional
-	public TutorDTO asignarNif(Long alumnoId, Long tutorId, String nif, boolean marcarResponsable) {
-		Alumno alumno = buscarAlumno(alumnoId);
-		Tutor tutor = buscarTutor(alumnoId, tutorId);
+	public TutorDTO asignarNif(Alumno alumno, Long tutorId, String nif, boolean marcarResponsable) {
+		Tutor tutor = buscarTutor(alumno.getId(), tutorId);
 		tutor.setNif(NifUtils.normalizeForStorage(nif));
 		if (marcarResponsable) {
 			tutor.setResponsableLegal(true);
@@ -133,7 +141,8 @@ public class TutorService {
 
 	/**
 	 * Aplica al primer tutor responsable legal lo que la ficha del alumno envía como
-	 * {@code responsableLegalNombre/Nif} (alta, edición o preinscripción). El alumno debe estar guardado.
+	 * {@code responsableLegalNombre/Nif} (alta, edición o preinscripción). El alumno debe estar guardado y
+	 * ser el de esta transacción, recién creado o ya bloqueado ({@link FichaBloqueada}): aquí no se vuelve a leer.
 	 * <ul>
 	 * <li>Con nombre: si no hay responsable legal se crea un tutor TUTOR_LEGAL; si lo hay, se le pone el
 	 * nombre (salvo que sea el mismo nombre completo, para conservar el reparto nombre/apellidos) y el
@@ -243,8 +252,16 @@ public class TutorService {
 	}
 
 	private Alumno buscarAlumno(Long alumnoId) {
-		return alumnos.buscarPorIdEnOrganizacionActiva(alumnoId)
-				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado."));
+		return alumnos.buscarPorIdEnOrganizacionActiva(alumnoId).orElseThrow(TutorService::noEncontrado);
+	}
+
+	/** La ficha, para escribir: si la eliminaron anonimizando, 409 y no se le añade ni se le cambia nadie. */
+	private Alumno bloquearAlumno(Long alumnoId) {
+		return FichaBloqueada.paraEditar(alumnos, alumnoId).orElseThrow(TutorService::noEncontrado);
+	}
+
+	private static AlumnoNoEncontradoException noEncontrado() {
+		return new AlumnoNoEncontradoException("Alumno no encontrado.");
 	}
 
 	private Tutor buscarTutor(Long alumnoId, Long tutorId) {

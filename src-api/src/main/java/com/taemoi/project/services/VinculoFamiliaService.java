@@ -22,6 +22,8 @@ public interface VinculoFamiliaService {
 	 * <p>No comprueba el email: quien llama solo pasa alumnos de la escuela con el email de la cuenta.
 	 *
 	 * @return {@code true} si se ha escrito la fila; {@code false} si ya existía.
+	 * @throws com.taemoi.project.exceptions.alumno.AlumnoAnonimizadoException si lo eliminaron anonimizando mientras tanto:
+	 *         la cuenta tampoco se crea (la transacción es la de quien llama).
 	 * @throws IllegalStateException si el alumno no es de la escuela de la sesión ({@code TenantContext}) o no
 	 *         hay ninguna fijada: nunca se mezclan escuelas.
 	 * @throws IllegalArgumentException si la cuenta o el alumno no tienen id.

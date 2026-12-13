@@ -31,6 +31,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.taemoi.project.services.FichaBloqueadaDePrueba;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.dtos.response.AlumnoConGruposDTO;
@@ -252,7 +253,7 @@ public class AlumnoServiceImplTest {
 		alumno.setRachaRetoDiario(2);
 		alumno.setFechaRetoDiarioCompletado(java.sql.Date.valueOf(LocalDate.now(RETO_DIARIO_ZONE_ID).minusDays(1)));
 
-		when(alumnoRepository.findById(1L)).thenReturn(Optional.of(alumno));
+		FichaBloqueadaDePrueba.es(alumnoRepository, 1L, alumno);
 		when(alumnoRepository.save(any(Alumno.class))).thenAnswer(invocation -> invocation.getArgument(0));
 		when(alumnoRetoDiarioLogRepository.existsByAlumnoIdAndFechaCompletado(any(Long.class), any(LocalDate.class)))
 				.thenReturn(false);
@@ -270,7 +271,7 @@ public class AlumnoServiceImplTest {
 		alumno.setRachaRetoDiario(3);
 		alumno.setFechaRetoDiarioCompletado(java.sql.Date.valueOf(LocalDate.now(RETO_DIARIO_ZONE_ID)));
 
-		when(alumnoRepository.findById(1L)).thenReturn(Optional.of(alumno));
+		FichaBloqueadaDePrueba.es(alumnoRepository, 1L, alumno);
 		when(alumnoRepository.save(any(Alumno.class))).thenAnswer(invocation -> invocation.getArgument(0));
 		when(alumnoRetoDiarioLogRepository.existsByAlumnoIdAndFechaCompletado(any(Long.class), any(LocalDate.class)))
 				.thenReturn(true);
