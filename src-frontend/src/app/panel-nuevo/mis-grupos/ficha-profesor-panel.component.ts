@@ -124,6 +124,9 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
   /** Emite cada vez que cambian las rallas desde la hoja (y el apto, si llega), para que la lista de al lado se ponga al día. */
   @Output() readonly rallasCambiadas = new EventEmitter<{ alumnoId: number; deporte: string; medias: number; apto?: boolean }>();
 
+  /** Emite tras guardar una fecha de grado, con el apto que deja: cambia el tiempo en el grado de la lista de al lado. */
+  @Output() readonly fechaGradoCambiada = new EventEmitter<{ alumnoId: number; deporte: string; apto: boolean }>();
+
   readonly fechaCorta = fechaCorta;
   readonly mediasVisibles = mediasVisibles;
   readonly textoCuentaRallas = textoCuentaRallas;
@@ -510,6 +513,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
       return;
     }
     edicion.guardando = true;
+    const alumnoId = this.alumnoId;
     edicion.error = null;
     this.profesor
       .actualizarFechaGrado(this.alumnoId, d.deporte, edicion.valor)
@@ -521,6 +525,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
         next: (actualizado) => {
           this.reemplazarDeporte(actualizado);
           this.ediciones.delete(d.deporte);
+          this.fechaGradoCambiada.emit({ alumnoId, deporte: actualizado.deporte, apto: actualizado.apto });
         },
         error: (e) => (edicion.error = mensajeDelServidor(e, 'No se ha podido guardar la fecha.')),
       });

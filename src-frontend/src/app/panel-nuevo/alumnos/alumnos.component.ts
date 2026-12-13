@@ -40,7 +40,9 @@ import { HerramientaPanelComponent } from './herramientas/herramienta-panel.comp
 import { InformePdfPanelService } from './herramientas/informe-pdf-panel.service';
 import { CargoPendiente, PendienteAlumno, PendientesAlumnoService } from './pendientes-alumno.service';
 import { CinturonComponent } from '../cinturon/cinturon.component';
-import { MEDIAS_COMPLETAS, mediasVisibles, textoApto, textoListo, textoOcultoRallas } from '../cinturon/rallas-textos';
+import { mediasVisibles, textoOcultoRallas } from '../cinturon/rallas-textos';
+import { RequisitosGradoComponent } from '../cinturon/requisitos-grado.component';
+import { RequisitosGrado, requisitosGrado } from '../cinturon/requisitos-grado';
 
 /** Clave de localStorage de «Filas | Tarjetas». */
 export const CLAVE_VISTA = 'panelAlumnosVista';
@@ -81,21 +83,6 @@ interface DeporteFila {
   antiguedad: string;
   /** Solo en las disciplinas con grados, como hoy; «N/A» si no hay. */
   categoria: string | null;
-}
-
-/**
- * «Tiempo» y «Apto/Apta» (o «Listo/Lista» con las 10 medias sin apto) bajo el grado, en la card del listado (D1 de
- * `boceto-cumple-tiempo-tarjetas.html`). La línea solo sale con al menos uno cumplido.
- */
-interface RequisitosGrado {
-  tiempo: boolean;
-  /** `si`: apto; `lista`: 10 medias sin apto; `no`: pendiente. */
-  examen: 'si' | 'lista' | 'no';
-  textoExamen: string;
-  /** Tiempo y apto: el grado pasa a peso 600. */
-  completos: boolean;
-  /** Para el lector: «Para pasar de grado: tiempo cumplido; apta para examen.». */
-  textoOculto: string;
 }
 
 interface FilaAlumno {
@@ -145,6 +132,7 @@ const OPCIONES_HERRAMIENTAS: ReadonlyArray<{ seccion: SeccionHerramientas; etiqu
   standalone: true,
   imports: [
     CinturonComponent,
+    RequisitosGradoComponent,
     RouterLink,
     GenerarInformePanelComponent,
     VisorPdfComponent,
@@ -761,30 +749,6 @@ export class AlumnosComponent implements OnInit, OnDestroy {
     const i = this.catalogo.disciplinasActivas().findIndex((d) => d.codigo === codigo);
     return i >= 0 && i < 4 ? `alumnos__disc--${i + 1}` : 'alumnos__disc--otra';
   }
-}
-
-/** D1: null sin ningún requisito cumplido (ni «Listo»); sin línea se lee «aún nada». */
-function requisitosGrado(tiempo: boolean, apto: boolean, medias: number | null, genero: string | null): RequisitosGrado | null {
-  const lista = !apto && medias === MEDIAS_COMPLETAS;
-  if (!tiempo && !apto && !lista) {
-    return null;
-  }
-  const examen = apto ? 'si' : lista ? 'lista' : 'no';
-  const listo = textoListo(genero);
-  const textoExamen = examen === 'lista' ? listo.split(' ')[0] : mayuscula(textoApto(genero));
-  const sentidoExamen =
-    examen === 'si' ? `${textoApto(genero)} para examen` : examen === 'lista' ? `${listo.toLowerCase()}, sin apto` : 'sin apto';
-  return {
-    tiempo,
-    examen,
-    textoExamen,
-    completos: tiempo && apto,
-    textoOculto: `Para pasar de grado: ${tiempo ? 'tiempo cumplido' : 'tiempo sin cumplir'}; ${sentidoExamen}.`,
-  };
-}
-
-function mayuscula(texto: string): string {
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function leerVista(): Vista {

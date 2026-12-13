@@ -1262,7 +1262,7 @@ describe('AlumnosComponent (8b-3a, listado de alumnos C)', () => {
     }
 
     function oculto(): string {
-      return (requisitos()!.querySelector('.alumnos__oculto')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      return (requisitos()!.querySelector('.oculto')?.textContent ?? '').replace(/\s+/g, ' ').trim();
     }
 
     it('sin tiempo, sin apto y sin «Listo» no hay línea; el grado sigue en peso normal', () => {
@@ -1279,9 +1279,9 @@ describe('AlumnosComponent (8b-3a, listado de alumnos C)', () => {
 
     it('tiempo cumplido y apto pendiente: «Tiempo» marcado y «Apto» hueco', () => {
       conRequisitos({ cumpleTiempo: true, aptoParaExamen: false });
-      expect(req('tiempo').classList).toContain('alumnos__req--si');
+      expect(req('tiempo').classList).toContain('req--si');
       expect(req('tiempo').textContent!.trim()).toBe('Tiempo');
-      expect(req('examen').classList).toContain('alumnos__req--no');
+      expect(req('examen').classList).toContain('req--no');
       expect(req('examen').textContent!.trim()).toBe('Apto');
       expect(req('tiempo').getAttribute('aria-hidden')).toBe('true');
       expect(req('examen').getAttribute('aria-hidden')).toBe('true');
@@ -1291,16 +1291,16 @@ describe('AlumnosComponent (8b-3a, listado de alumnos C)', () => {
 
     it('apto sin las 10 medias también se ve (antes solo con 10); tiempo pendiente', () => {
       conRequisitos({ cumpleTiempo: false, aptoParaExamen: true, aplicaRallas: true, mediasRallas: 4 });
-      expect(req('tiempo').classList).toContain('alumnos__req--no');
-      expect(req('examen').classList).toContain('alumnos__req--si');
+      expect(req('tiempo').classList).toContain('req--no');
+      expect(req('examen').classList).toContain('req--si');
       expect(req('examen').textContent!.trim()).toBe('Apto');
       expect(oculto()).toBe('Para pasar de grado: tiempo sin cumplir; apto para examen.');
     });
 
     it('tiempo y apto cumplidos: las dos marcas y el grado en peso 600', () => {
       conRequisitos({ cumpleTiempo: true, aptoParaExamen: true, aplicaRallas: true, mediasRallas: 10 });
-      expect(req('tiempo').classList).toContain('alumnos__req--si');
-      expect(req('examen').classList).toContain('alumnos__req--si');
+      expect(req('tiempo').classList).toContain('req--si');
+      expect(req('examen').classList).toContain('req--si');
       const grado = el().querySelector<HTMLElement>('.alumnos__grado--listo')!;
       expect(grado).not.toBeNull();
       expect(getComputedStyle(grado).fontWeight).toBe('600');
@@ -1309,9 +1309,9 @@ describe('AlumnosComponent (8b-3a, listado de alumnos C)', () => {
 
     it('10 medias sin apto: «Listo» con el aro de acento en el hueco del apto', () => {
       conRequisitos({ cumpleTiempo: false, aptoParaExamen: false, aplicaRallas: true, mediasRallas: 10 });
-      expect(req('examen').classList).toContain('alumnos__req--lista');
+      expect(req('examen').classList).toContain('req--lista');
       expect(req('examen').textContent!.trim()).toBe('Listo');
-      expect(req('tiempo').classList).toContain('alumnos__req--no');
+      expect(req('tiempo').classList).toContain('req--no');
       expect(oculto()).toBe('Para pasar de grado: tiempo sin cumplir; listo para examen, sin apto.');
       expect(el().querySelector('.alumnos__grado--listo')).toBeNull();
     });
