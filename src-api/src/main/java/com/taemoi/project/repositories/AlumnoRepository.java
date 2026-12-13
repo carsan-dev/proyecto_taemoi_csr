@@ -382,14 +382,6 @@ public interface AlumnoRepository
 		Boolean getActivo();
 	}
 
-	/**
-	 * Bloquea (SELECT ... FOR UPDATE) los alumnos indicados de la escuela activa, en orden de id
-	 * ascendente para que dos bloqueos concurrentes no se crucen.
-	 */
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT a FROM Alumno a WHERE a.id IN :ids ORDER BY a.id")
-	List<Alumno> bloquearPorIdsEnOrganizacionActiva(@Param("ids") Collection<Long> ids);
-
 	@Query("SELECT a FROM Alumno a WHERE a.grupos IS EMPTY")
 	List<Alumno> findAlumnosSinGrupo();
 

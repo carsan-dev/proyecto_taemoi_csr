@@ -167,7 +167,9 @@ class AforoPreinscripcionesIntegrationTest extends MySqlIntegrationTest {
 			Map.entry("public_turnos_kb", 3), Map.entry("turnos_dto", 3), Map.entry("turnos_dto_anonimo", 3),
 			// Escrituras, absolutas: medido tras R2-P3 + margen para lo que dejen otras clases en la organización 1 (en
 			// 9ef8e11c: cancelar 52, cambiar turnos 56, baja 45, límite 3/4/5: 40/48/57, y crecían con la escuela).
-			Map.entry("cancelar", 30), Map.entry("cambiar_turnos", 34), Map.entry("baja_alumno", 28),
+			// Ediciones simultáneas 2b: la baja pasa de 26 a 32 medidas (límite 28 → 34) porque bloquea y relee cada disciplina
+			// del alumno y su ficha antes de escribir. Todas por clave primaria; no crecen con la escuela.
+			Map.entry("cancelar", 30), Map.entry("cambiar_turnos", 34), Map.entry("baja_alumno", 34),
 			Map.entry("limite_3", 15), Map.entry("limite_4", 28), Map.entry("limite_5", 38));
 
 	@Autowired MockMvc mvc;

@@ -5,6 +5,8 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -24,7 +26,9 @@ import jakarta.persistence.Transient;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/** {@code @DynamicUpdate}: como en {@link Alumno}, guardar solo escribe las columnas que cambió quien guarda. */
 @Entity
+@DynamicUpdate
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Evento extends EntidadOrganizacion {
 	@Id

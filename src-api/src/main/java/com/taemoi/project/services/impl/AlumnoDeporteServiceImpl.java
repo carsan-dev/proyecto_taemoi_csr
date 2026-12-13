@@ -36,6 +36,7 @@ import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoCategoriasService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
 import com.taemoi.project.services.CobroService;
+import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.PlazoGrado;
 import com.taemoi.project.services.ProgresionGradosService;
 import com.taemoi.project.services.TarifasService;
@@ -286,7 +287,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	}
 
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void activarDeporteDeAlumno(Long alumnoId, String deporte) {
+		Optional<Alumno> ficha = FichaBloqueada.paraEditarConDisciplinas(alumnoRepository, alumnoId);
 		// Buscar el AlumnoDeporte
 		AlumnoDeporte alumnoDeporte = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte)
 				.orElseThrow(() -> new IllegalArgumentException(
@@ -308,7 +311,7 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		alumnoDeporteRepository.save(alumnoDeporte);
 
 		// También actualizar el alumno para mantener consistencia
-		Alumno alumno = alumnoRepository.findById(alumnoId)
+		Alumno alumno = ficha
 				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado: " + alumnoId));
 		alumno.setActivo(true);
 		alumno.setFechaBaja(null);

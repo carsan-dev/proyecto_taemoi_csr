@@ -29,6 +29,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.lang.NonNull;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -84,6 +85,7 @@ import com.taemoi.project.services.MembresiaService;
 import com.taemoi.project.services.TutorService;
 import com.taemoi.project.services.ConsentimientoService;
 import com.taemoi.project.services.EstadoAlumnos;
+import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.AlumnoService;
 import com.taemoi.project.services.DocumentoService;
 import com.taemoi.project.services.ImagenService;
@@ -785,9 +787,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Documento agregarDocumentoAAlumno(Long alumnoId, MultipartFile archivo) {
-        Alumno alumno = alumnoRepository.findById(alumnoId)
+        Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
                 .orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + alumnoId));
 
         try {
@@ -811,10 +813,37 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * @throws RuntimeException Si no se encuentra el alumno con el ID especificado.
 	 */
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Alumno actualizarAlumno(@NonNull Long id, AlumnoDTO alumnoActualizado, Date nuevaFechaNacimiento,
 			MultipartFile nuevaImagen) {
-		Optional<Alumno> optionalAlumno = alumnoRepository.findById(id);
+		// Antes de bloquear la ficha: procesar una imagen tarda. Si no vale (HEIC, no es una imagen), no se cambia nada.
+		Imagen fotoNueva = guardarFotoNueva(nuevaImagen);
+		try {
+			return actualizarFicha(id, alumnoActualizado, nuevaFechaNacimiento, nuevaImagen, fotoNueva);
+		} catch (RuntimeException e) {
+			// No se guardó la ficha: se deshace la foto nueva para no dejarla huérfana.
+			if (fotoNueva != null) {
+				descartarImagenNueva(fotoNueva, e);
+			}
+			throw e;
+		}
+	}
+
+	/** La foto que llega con la ficha, ya guardada; nulo si no llega ninguna o se pide quitar la que hay ({@code null}). */
+	private Imagen guardarFotoNueva(MultipartFile foto) {
+		if (foto == null || foto.isEmpty() || "null".equals(foto.getOriginalFilename())) {
+			return null;
+		}
+		try {
+			return imagenService.guardarImagen(foto);
+		} catch (IOException e) {
+			throw new RuntimeException("Error al procesar la imagen", e);
+		}
+	}
+
+	private Alumno actualizarFicha(Long id, AlumnoDTO alumnoActualizado, Date nuevaFechaNacimiento,
+			MultipartFile nuevaImagen, Imagen fotoNueva) {
+		Optional<Alumno> optionalAlumno = FichaBloqueada.paraEditar(alumnoRepository, id);
 		if (optionalAlumno.isPresent()) {
 			Alumno alumnoExistente = optionalAlumno.get();
 
@@ -918,38 +947,15 @@ public class AlumnoServiceImpl implements AlumnoService {
 			}
 
 			// Manejo de la imagen del alumno
-			try {
-				if (nuevaImagen != null && "null".equals(nuevaImagen.getOriginalFilename())) {
-					// Si la imagen enviada es 'null', eliminar la imagen existente
-					Imagen imagenAnterior = alumnoExistente.getFotoAlumno();
-					if (imagenAnterior != null) {
-						// Eliminar la imagen del sistema de archivos y de la base de datos
-						imagenService.eliminarImagenDeSistema(imagenAnterior);
-						imagenRepository.delete(imagenAnterior);
-						alumnoExistente.setFotoAlumno(null); // Remover referencia de la imagen
-					}
-				} else if (nuevaImagen != null && !nuevaImagen.isEmpty()) {
-					// Primero se guarda la nueva: si no vale (HEIC, no es una imagen), el alumno conserva la anterior.
-					Imagen nuevaImagenGuardada = imagenService.guardarImagen(nuevaImagen);
-
-					// Reemplazar la imagen existente
-					Imagen imagenAnterior = alumnoExistente.getFotoAlumno();
-					if (imagenAnterior != null) {
-						try {
-							// Eliminar la imagen anterior
-							imagenService.eliminarImagenDeSistema(imagenAnterior);
-							imagenRepository.delete(imagenAnterior);
-						} catch (RuntimeException e) {
-							// No se pudo quitar la anterior: se deshace la nueva para no dejarla huérfana.
-							descartarImagenNueva(nuevaImagenGuardada, e);
-							throw e;
-						}
-					}
-
-					alumnoExistente.setFotoAlumno(nuevaImagenGuardada);
+			if (fotoNueva != null || (nuevaImagen != null && "null".equals(nuevaImagen.getOriginalFilename()))) {
+				// Llega una foto nueva, o 'null' para quitar la que hay
+				Imagen imagenAnterior = alumnoExistente.getFotoAlumno();
+				if (imagenAnterior != null) {
+					// Eliminar la imagen del sistema de archivos y de la base de datos
+					imagenService.eliminarImagenDeSistema(imagenAnterior);
+					imagenRepository.delete(imagenAnterior);
 				}
-			} catch (IOException e) {
-				throw new RuntimeException("Error al procesar la imagen", e);
+				alumnoExistente.setFotoAlumno(fotoNueva);
 			}
 
 			// Guardar los cambios en el alumno en la base de datos
@@ -976,9 +982,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Alumno actualizarObservaciones(@NonNull Long id, String observaciones) {
-		Alumno alumno = alumnoRepository.findById(id)
+		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, id)
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + id));
 		alumno.setObservaciones(observaciones);
 		return alumnoRepository.save(alumno);
@@ -992,8 +998,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 *                          o si el alumno no tiene una imagen asociada.
 	 */
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void eliminarImagenAlumno(@NonNull Long id) {
-		Optional<Alumno> optionalAlumno = alumnoRepository.findById(id);
+		Optional<Alumno> optionalAlumno = FichaBloqueada.paraEditar(alumnoRepository, id);
 		if (optionalAlumno.isPresent()) {
 			Alumno alumno = optionalAlumno.get();
 			Imagen imagen = alumno.getFotoAlumno();
@@ -1013,16 +1020,16 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 	
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void eliminarDocumentoDeAlumno(Long alumnoId, Long documentoId) {
+        Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
+                .orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + alumnoId));
         Documento documento = obtenerDocumentoDeAlumno(alumnoId, documentoId);
-        Alumno alumno = documento.getAlumno();
 
+        // Primero fuera de su lista: si siguiera en ella, Hibernate cancelaría el borrado al guardar al alumno.
+        alumno.getDocumentos().remove(documento);
         documentoService.eliminarDocumento(documento);
-
-        if (alumno != null) {
-            alumno.getDocumentos().remove(documento);
-            alumnoRepository.save(alumno);
-        }
+        alumnoRepository.save(alumno);
     }
 
 	@Override
@@ -1077,9 +1084,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public RetoDiarioEstadoDTO completarRetoDiario(Long alumnoId) {
-		Alumno alumno = alumnoRepository.findById(alumnoId)
+		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + alumnoId));
 
 		LocalDate hoy = LocalDate.now(RETO_DIARIO_ZONE_ID);
@@ -2149,9 +2156,11 @@ public class AlumnoServiceImpl implements AlumnoService {
 		}).orElse(false);
 	}
 
+	/** Todo en una transacción: si algo falla, ni el alumno ni ninguna de sus disciplinas cambian. */
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Alumno darDeBajaAlumno(@NonNull Long id) {
-		Optional<Alumno> optionalAlumno = alumnoRepository.findById(id);
+		Optional<Alumno> optionalAlumno = FichaBloqueada.paraEditarConDisciplinas(alumnoRepository, id);
 		if (optionalAlumno.isPresent()) {
 			Alumno alumno = optionalAlumno.get();
 			Date fechaBajaHoy = new Date();
@@ -2175,15 +2184,14 @@ public class AlumnoServiceImpl implements AlumnoService {
 		}
 	}
 
+	/** Todo en una transacción, como la baja. 8b-3l bis (decisión 287): eliminar anonimizando es irreversible (409). */
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Alumno darDeAltaAlumno(@NonNull Long id) {
-		Optional<Alumno> optionalAlumno = alumnoRepository.findById(id);
+		Optional<Alumno> optionalAlumno = FichaBloqueada.paraEditarConDisciplinas(alumnoRepository, id,
+				ALUMNO_ANONIMIZADO_SIN_ALTA);
 		if (optionalAlumno.isPresent()) {
 			Alumno alumno = optionalAlumno.get();
-			// 8b-3l bis (decisión 287): eliminar anonimizando es irreversible.
-			if (alumno.getAnonimizadoEn() != null) {
-				throw new IllegalStateException(ALUMNO_ANONIMIZADO_SIN_ALTA);
-			}
 			Date fechaAltaHoy = new Date();
 
 			// Activar automáticamente el primer deporte inactivo (si existe)
@@ -2239,9 +2247,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void asignarAlumnoATurno(Long alumnoId, Long turnoId) {
-		Alumno alumno = alumnoRepository.findById(alumnoId)
+		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
 				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
 
 		Turno turno = turnoRepository.findById(turnoId)
@@ -2269,8 +2277,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void removerAlumnoDeTurno(Long alumnoId, Long turnoId) {
-		Alumno alumno = alumnoRepository.findById(alumnoId)
+		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, alumnoId)
 				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
 
 		Turno turno = turnoRepository.findById(turnoId)
@@ -3083,9 +3092,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Alumno actualizarFechaAltaInicial(@NonNull Long id, Date nuevaFechaAltaInicial) {
-		Alumno alumno = alumnoRepository.findById(id)
+		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, id)
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + id));
 
 		// Validación opcional: advertir si fecha es posterior a la fecha de alta de algún deporte

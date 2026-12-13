@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.taemoi.project.cifrado.CifradorDatos;
@@ -113,7 +115,7 @@ public class DniCompartidoService {
 		return grupos;
 	}
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public DniCompartidoResultadoDTO aplicar(AplicarDniCompartidoRequest datos) {
 		String nif = leerReferencia(datos.grupo());
 		String enmascarado = enmascarar(nif);
@@ -122,7 +124,8 @@ public class DniCompartidoService {
 		// 1. Bloqueo de los miembros (orden de id ascendente) antes de leer nada más: dos peticiones
 		// simultáneas sobre el mismo grupo se serializan y la segunda ve lo que hizo la primera.
 		Set<Long> pedidos = new TreeSet<>(datos.alumnoIds());
-		List<Alumno> bloqueados = alumnos.bloquearPorIdsEnOrganizacionActiva(pedidos);
+		List<Alumno> bloqueados = pedidos.stream().map(id -> FichaBloqueada.paraEditar(alumnos, id))
+				.flatMap(Optional::stream).toList();
 		if (bloqueados.size() != pedidos.size()) {
 			throw grupoCambiado();
 		}

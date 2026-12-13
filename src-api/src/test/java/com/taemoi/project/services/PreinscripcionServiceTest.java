@@ -227,7 +227,7 @@ class PreinscripcionServiceTest {
 		AlumnoDeporte deporte = deporte(existente, true);
 		deporte.setTarifa(infantilDelServicio());
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
 
 		// La misma tarifa; INFANTIL cuesta 28: 32 es personalizada.
@@ -243,7 +243,7 @@ class PreinscripcionServiceTest {
 		deporte.setTarifa(infantilDelServicio());
 		deporte.setCuantiaPersonalizada(true);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
 
 		service.finalizar("PRE-1", request(3L, Set.of(),
@@ -484,7 +484,7 @@ class PreinscripcionServiceTest {
 		existente.addTurno(previo);
 		AlumnoDeporte deporte = deporte(existente, true);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
 
 		service.finalizar("PRE-1", request(3L,
@@ -547,7 +547,7 @@ class PreinscripcionServiceTest {
 		existente.setEmail("ana@example.com");
 		AlumnoDeporte deporte = deporte(existente, true);
 		lenient().when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		lenient().when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name()))
 				.thenReturn(Optional.of(deporte));
 		return existente;
@@ -558,7 +558,7 @@ class PreinscripcionServiceTest {
 		Alumno existente = alumnoExistente(true);
 		existente.setEmail("ficha@example.com");
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		FinalizarPreinscripcionRequest solicitud = new FinalizarPreinscripcionRequest(
 				FinalizarPreinscripcionRequest.AccionAlumno.VINCULAR_EXISTENTE, 3L, Set.of(), null,
 				null, datosTarifaExistente());
@@ -578,7 +578,7 @@ class PreinscripcionServiceTest {
 		existente.setEmail("ficha@example.com");
 		AlumnoDeporte deporte = deporte(existente, true);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
 		FinalizarPreinscripcionRequest solicitud = new FinalizarPreinscripcionRequest(
 				FinalizarPreinscripcionRequest.AccionAlumno.VINCULAR_EXISTENTE, 3L, Set.of(), null,
@@ -621,7 +621,7 @@ class PreinscripcionServiceTest {
 		deporte.setFechaAltaInicial(altaInicialDeporte);
 		deporte.setFechaBaja(new Date());
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
 		when(alumnoDeportes.countByAlumnoIdAndActivoTrue(3L)).thenReturn(0L);
 
@@ -644,7 +644,7 @@ class PreinscripcionServiceTest {
 		existente.addTurno(lunes);
 		AlumnoDeporte deporte = deporte(existente, false);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte));
 		when(alumnoDeportes.countByAlumnoIdAndActivoTrue(3L)).thenReturn(0L);
 		clearInvocations(grupoPersistido);
@@ -660,7 +660,7 @@ class PreinscripcionServiceTest {
 	void rechazaAlumnoCuyoDniNoCoincide() {
 		Alumno equivocado = alumnoExistente(true);
 		equivocado.setNif("87654321X");
-		when(alumnos.findById(3L)).thenReturn(Optional.of(equivocado));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, equivocado);
 
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
 				() -> service.finalizar("PRE-1", requestSinDatos(3L, Set.of())));
@@ -674,7 +674,7 @@ class PreinscripcionServiceTest {
 	void exigeDatosAdministrativosCuandoElDeporteEsNuevo() {
 		Alumno existente = alumnoExistente(true);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.empty());
 
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
@@ -704,7 +704,7 @@ class PreinscripcionServiceTest {
 	void vinculaFichaSinNifYPermiteIncorporarElDniConfirmado() {
 		Alumno existente = alumnoExistente(true);
 		existente.setNif(null);
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.empty());
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte(existente, true)));
 
@@ -723,7 +723,7 @@ class PreinscripcionServiceTest {
 		padre.setNombre("Padre");
 		padre.setNif("12345678-z");
 		existente.getTutores().add(padre);
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.empty());
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte(existente, true)));
 
@@ -742,7 +742,7 @@ class PreinscripcionServiceTest {
 		soloNif.setNif("12345678Z");
 		soloNif.setResponsableLegal(true);
 		existente.getTutores().add(soloNif);
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.empty());
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte(existente, true)));
 
@@ -765,7 +765,7 @@ class PreinscripcionServiceTest {
 		soloNif.setResponsableLegal(true);
 		existente.getTutores().add(madre);
 		existente.getTutores().add(soloNif);
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.empty());
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name())).thenReturn(Optional.of(deporte(existente, true)));
 
@@ -782,7 +782,7 @@ class PreinscripcionServiceTest {
 		existente.setTelefono2("699887766");
 		preinscripcion.setTelefono2(null);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name()))
 				.thenReturn(Optional.of(deporte(existente, true)));
 
@@ -836,7 +836,7 @@ class PreinscripcionServiceTest {
 		Alumno existente = alumnoExistente(true);
 		existente.setTieneDiscapacidad(discapacidad);
 		when(alumnos.findByNif("12345678Z")).thenReturn(Optional.of(existente));
-		when(alumnos.findById(3L)).thenReturn(Optional.of(existente));
+		FichaBloqueadaDePrueba.es(alumnos, 3L, existente);
 		when(alumnoDeportes.findByAlumnoIdAndDeporte(3L, Deporte.TAEKWONDO.name()))
 				.thenReturn(Optional.of(deporte(existente, true)));
 		return existente;
