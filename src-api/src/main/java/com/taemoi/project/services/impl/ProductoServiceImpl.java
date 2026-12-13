@@ -15,13 +15,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.query.EscapeCharacter;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.criteria.Predicate;
 
 import com.taemoi.project.entities.Producto;
-import com.taemoi.project.entities.ProductoAlumno;
 import com.taemoi.project.entities.TipoProducto;
 import com.taemoi.project.repositories.ProductoAlumnoRepository;
 import com.taemoi.project.repositories.ProductoRepository;
@@ -204,17 +204,17 @@ public class ProductoServiceImpl implements ProductoService {
 		}
 	}
 
+	/**
+	 * Borra el producto del catálogo. Sus cargos se conservan (son el historial de pagos), sin producto: una sentencia quita
+	 * solo esa referencia, así que no pisa un cobro hecho a la vez. Antes se bloquean, uno a uno y por id como en las demás
+	 * operaciones: quien borra uno de ellos lo bloquea primero a él y después su entrada del índice de producto, y la
+	 * sentencia sola iría al revés.
+	 */
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void eliminarProducto(Long id) {
-		// Desvincular todos los ProductoAlumno asociados antes de eliminar
-		// Esto mantiene el historial de pagos pero sin referencia al producto eliminado
-		List<ProductoAlumno> productosAlumno = productoAlumnoRepository.findByProductoId(id);
-		for (ProductoAlumno pa : productosAlumno) {
-			pa.setProducto(null);
-			productoAlumnoRepository.save(pa);
-		}
-
+		productoAlumnoRepository.idsDeProducto(id).forEach(productoAlumnoRepository::bloquearPorId);
+		productoAlumnoRepository.desvincularDeProducto(id);
 		productoRepository.deleteById(id);
 	}
 }

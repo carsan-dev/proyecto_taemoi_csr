@@ -667,7 +667,17 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 	@Query("DELETE FROM ProductoAlumno pa WHERE pa.id = :id")
 	int borrarPorId(@Param("id") Long id);
 
-	List<ProductoAlumno> findByProductoId(Long productoId);
+	/** Ids de los cargos de ese producto, ascendentes y sin cargar las entidades. */
+	@Query("SELECT pa.id FROM ProductoAlumno pa WHERE pa.producto.id = :productoId ORDER BY pa.id")
+	List<Long> idsDeProducto(@Param("productoId") Long productoId);
+
+	/**
+	 * Los cargos de ese producto dejan de apuntar a él; el resto del cargo no se escribe. Quien la llama ya los tiene
+	 * bloqueados. Vacía la sesión.
+	 */
+	@org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE ProductoAlumno pa SET pa.producto = NULL WHERE pa.producto.id = :productoId")
+	int desvincularDeProducto(@Param("productoId") Long productoId);
 
 	boolean existsByProductoId(Long productoId);
 
