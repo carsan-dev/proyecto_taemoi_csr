@@ -466,8 +466,9 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
   /**
    * Los alumnos del bloque abierto y, después, los aptos de su disciplina (`seleccionarConvocatoria` y `filtrarAlumnos`
    * de hoy). `silencioso` (tras una escritura) relee sin esqueleto y con la lista abierta (hoy se cerraba el bloque).
+   * `alTerminar` se llama con la respuesta, bien o mal, salvo que otra lectura o el cierre del bloque la cancelen.
    */
-  leerBloque(silencioso = true): void {
+  leerBloque(silencioso = true, alTerminar?: () => void): void {
     const c = this.abierta;
     if (!c) {
       return;
@@ -487,11 +488,13 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
           this.cifras.set(c.id, { estado: 'listo', cifras: cifrasDe(this.alumnos) });
           this.estadoAlumnos = 'listo';
           this.cdr.markForCheck();
+          alTerminar?.();
           this.leerAptos();
         },
         error: () => {
           this.estadoAlumnos = 'error';
           this.cdr.markForCheck();
+          alTerminar?.();
         },
       });
   }
@@ -620,7 +623,10 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** La cruz: confirmación destructiva y el `DELETE /alumnos/{convocatoria}/alumno/{alumno}` de hoy. */
+  /**
+   * La cruz: confirmación destructiva y el `DELETE /alumnos/{convocatoria}/alumno/{alumno}` de hoy. Si se rechaza, aviso
+   * con el mensaje del servidor y relectura, como `guardarAlumno`: otra persona pudo quitarlo o cobrarle mientras tanto.
+   */
   async quitar(a: AlumnoConvocatoria): Promise<void> {
     const c = this.abierta;
     if (!c || this.ocupado(a)) {
@@ -640,7 +646,7 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
     }
     this.enProceso.add(a.id);
     this.endpoints
-      .eliminarAlumnoDeConvocatoria(a.alumnoId, c.id)
+      .eliminarAlumnoDeConvocatoria(a.alumnoId, c.id, true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
@@ -651,8 +657,26 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
         error: (e) => {
           this.enProceso.delete(a.id);
           this.avisos.error(mensajeDeError(e) ?? 'No se pudo eliminar al alumno.');
+          this.leerBloque(true, () => this.recuperarFoco(a.id));
         },
       });
+  }
+
+  /**
+   * La cruz pierde el foco al deshabilitarse durante el envío, o desaparece con su fila. Si nadie lo tiene, vuelve a la
+   * cruz o, sin fila, a la cabecera del bloque, sin desplazar la página.
+   */
+  private recuperarFoco(inscripcionId: number): void {
+    this.cdr.detectChanges();
+    const activo = document.activeElement;
+    if (activo && activo !== document.body) {
+      return;
+    }
+    const raiz = this.host.nativeElement;
+    const destino =
+      raiz.querySelector<HTMLElement>(`[data-inscrito="${inscripcionId}"] .convocatorias__quitar`) ??
+      raiz.querySelector<HTMLElement>('.convocatorias__abrir[aria-expanded="true"]');
+    destino?.focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------------ agregar alumno

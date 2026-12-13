@@ -444,12 +444,16 @@ export class EndpointsService {
 
   eliminarAlumnoDeConvocatoria(
     alumnoId: number,
-    convocatoriaId: number
+    convocatoriaId: number,
+    errorLocal = false
   ): Observable<any> {
     return this.http
       .delete<any>(
         `${this.urlBase}/alumnos/${convocatoriaId}/alumno/${alumnoId}`,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          ...(errorLocal ? { context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) } : {}),
+        }
       )
       .pipe(catchError(this.manejarError));
   }

@@ -738,7 +738,8 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
   });
 
   describe('dos personas con la misma convocatoria abierta', () => {
-    const MENSAJE = 'El examen está pagado: no se puede cambiar la cuantía. Revierte el cobro antes.';
+    const MENSAJE =
+      'Otra persona ha marcado este examen como pagado mientras lo tenías abierto. No se ha cambiado la cuantía.';
     const campoCuantia = (id: number) => filaAlumno(id).querySelector<HTMLInputElement>('.convocatorias__cuantia input')!;
     function escribirCuantia(id: number, valor: string): void {
       campoCuantia(id).value = valor;
@@ -753,7 +754,7 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
       escribirCuantia(2, '35');
       const r = http.expectOne(`${API}/convocatorias/alumno/2`);
       expect(r.request.body).toEqual({ cuantiaExamen: 35, pagado: false, antes: { cuantiaExamen: 30, pagado: false } });
-      r.flush({ mensaje: MENSAJE }, { status: 409, statusText: 'Conflict' });
+      r.flush({ mensaje: MENSAJE, codigo: 'EDICION_SIMULTANEA', campos: ['pagado'] }, { status: 409, statusText: 'Conflict' });
       pintar();
       expect(avisos()).toEqual([{ tipo: 'error', texto: MENSAJE }]);
       responderRelectura(11, [PAGADO, { ...PENDIENTE, pagado: true }]);
@@ -851,6 +852,78 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
     await esperar();
     expect(avisos()).toEqual([{ tipo: 'otro', texto: 'El alumno ha sido eliminado de la convocatoria.' }]);
     responderRelectura(11, [PAGADO]);
+  });
+
+  describe('quitar rechazado por el servidor', () => {
+    const CRUZ = 'Quitar a Ana2 Ficticia Ruiz de la convocatoria';
+
+    /** Pulsa la cruz del inscrito 2 y confirma; devuelve el `DELETE`, sin responder. */
+    async function quitar(): Promise<TestRequest> {
+      cargar();
+      abrir();
+      const cruz = botonEn(filaAlumno(2), CRUZ);
+      cruz.focus();
+      cruz.click();
+      pintar();
+      botonEn(dialogo()!, 'Sí, eliminar').click();
+      await esperar();
+      const r = http.expectOne(`${API}/alumnos/11/alumno/102`);
+      expect(r.request.method).toBe('DELETE');
+      // El error lo dice la pantalla: el interceptor no abre su diálogo, que se llevaría el foco.
+      expect(r.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      // El navegador quita el foco a un botón deshabilitado al pintar; aquí no se espera a que pinte.
+      expect(cruz.disabled).toBeTrue();
+      cruz.blur();
+      return r;
+    }
+
+    it('400, otra persona ya lo quitó: el mensaje del servidor, la fila desaparece y el foco va a la cabecera del bloque, que sigue abierto', async () => {
+      const mensaje = 'El alumno no está inscrito en esta convocatoria';
+      const r = await quitar();
+      r.flush({ mensaje }, { status: 400, statusText: 'Bad Request' });
+      pintar();
+      responderRelectura(11, [PAGADO]);
+      pintar();
+      expect(filaAlumno(2)).toBeNull();
+      expect(filaAlumno(1)).not.toBeNull();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: mensaje }]);
+      expect(cabecera(11).getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(cabecera(11));
+    });
+
+    it('409, otra persona ya lo cobró: el mensaje del servidor y la fila sigue, ya pagada, con el foco en su cruz', async () => {
+      const mensaje = 'El examen está pagado: haz la devolución o revierte el cobro antes';
+      const r = await quitar();
+      r.flush({ mensaje }, { status: 409, statusText: 'Conflict' });
+      pintar();
+      responderRelectura(11, [PAGADO, { ...PENDIENTE, pagado: true }]);
+      pintar();
+      expect(botonEn(filaAlumno(2), 'Pagado').getAttribute('aria-pressed')).toBe('true');
+      expect(avisos()).toEqual([{ tipo: 'error', texto: mensaje }]);
+      expect(botonEn(filaAlumno(2), CRUZ).disabled).toBeFalse();
+      expect(document.activeElement).toBe(botonEn(filaAlumno(2), CRUZ));
+    });
+
+    it('sin respuesta: el aviso de hoy y relectura; si tampoco responde, el error de la lista con el bloque abierto', async () => {
+      const r = await quitar();
+      r.error(new ProgressEvent('error'));
+      pintar();
+      http.expectOne(`${API}/convocatorias/11/alumnos`).error(new ProgressEvent('error'));
+      pintar();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo eliminar al alumno.' }]);
+      expect(bloque(11).querySelector('pn-bloque-error')).not.toBeNull();
+      expect(document.activeElement).toBe(cabecera(11));
+    });
+
+    it('si la persona ya está en otro control, la relectura no le quita el foco', async () => {
+      const r = await quitar();
+      const otro = filaAlumno(1).querySelector<HTMLInputElement>('.convocatorias__cuantia input')!;
+      otro.focus();
+      r.flush({ mensaje: 'No' }, { status: 400, statusText: 'Bad Request' });
+      pintar();
+      responderRelectura(11, [PAGADO]);
+      expect(document.activeElement).toBe(otro);
+    });
   });
 
   it('agregar: «Agregar alumno» deshabilitado sin elegir; el desplegable con los aptos y su grado', () => {
