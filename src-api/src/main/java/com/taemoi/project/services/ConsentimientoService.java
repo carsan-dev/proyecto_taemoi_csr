@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.taemoi.project.dtos.request.ConsentimientoRequest;
@@ -53,9 +54,10 @@ public class ConsentimientoService {
 		return consentimientos.findByAlumnoIdOrderByIdDesc(alumnoId).stream().map(ConsentimientoDTO::de).toList();
 	}
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ConsentimientoDTO registrar(Long alumnoId, ConsentimientoRequest datos) {
-		Alumno alumno = buscarAlumno(alumnoId);
+		Alumno alumno = FichaBloqueada.paraEditar(alumnos, alumnoId)
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado."));
 		if (datos.tipo() == null || datos.otorgado() == null) {
 			throw new IllegalArgumentException("Tipo y otorgado son obligatorios.");
 		}
@@ -118,8 +120,11 @@ public class ConsentimientoService {
 		consentimientos.saveAndFlush(c);
 	}
 
-	/** {@code autorizacion_web} = el último {@code USO_IMAGEN} registrado; sin ninguno, no se toca. */
-	public void sincronizarAutorizacionWeb(Alumno alumno) {
+	/**
+	 * {@code autorizacion_web} = el último {@code USO_IMAGEN} registrado; sin ninguno, no se toca. Con la ficha ya bloqueada
+	 * por quien llama ({@link FichaBloqueada}).
+	 */
+	private void sincronizarAutorizacionWeb(Alumno alumno) {
 		consentimientos.findFirstByAlumnoIdAndTipoOrderByIdDesc(alumno.getId(), TipoConsentimiento.USO_IMAGEN)
 				.ifPresent(vigente -> {
 					alumno.setAutorizacionWeb(vigente.isOtorgado());

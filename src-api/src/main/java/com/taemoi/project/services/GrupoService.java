@@ -25,6 +25,9 @@ public interface GrupoService {
 
 	Optional<GrupoConAlumnosDTO> obtenerGrupoConAlumnosPorId(@NonNull Long id);
 
+	/** Si es un grupo de la escuela activa, sin cargarlo ni cargar sus alumnos. */
+	boolean existeGrupo(@NonNull Long id);
+
 	GrupoConAlumnosDTO crearGrupo(@Valid GrupoConAlumnosDTO grupoDTO);
 
 	GrupoConAlumnosDTO actualizarGrupo(@Valid @NonNull Long id, GrupoConAlumnosDTO grupoDTO);

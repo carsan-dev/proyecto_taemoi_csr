@@ -485,9 +485,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 		ProductoAlumno savedProductoAlumno = guardarCargoNuevo(productoAlumno, detallesDTO.getMetodoPago(), origen);
 		if (Boolean.TRUE.equals(savedProductoAlumno.getPagado()) && daDerechoAExamen(savedProductoAlumno)) {
-			Alumno a = savedProductoAlumno.getAlumno();
-			a.setTieneDerechoExamen(true);
-			alumnoRepository.save(a);
+			alumnoRepository.fijarDerechoExamen(savedProductoAlumno.getAlumno().getId(), true);
 		}
 		return savedProductoAlumno;
 	}
@@ -965,8 +963,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		// inscripción). Sin alumno resoluble no hay a quién darle o quitarle el derecho: no se toca a nadie.
 		Alumno alumno = updatedProductoAlumno.alumnoEfectivo();
 		if (alumno != null && daDerechoAExamen(updatedProductoAlumno)) {
-			alumno.setTieneDerechoExamen(Boolean.TRUE.equals(updatedProductoAlumno.getPagado()));
-			alumnoRepository.save(alumno);
+			alumnoRepository.fijarDerechoExamen(alumno.getId(), Boolean.TRUE.equals(updatedProductoAlumno.getPagado()));
 		}
 
 		if (Boolean.TRUE.equals(updatedProductoAlumno.getPagado()) && !pagadoAntes) {
@@ -1283,8 +1280,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		// Pieza 6b-2d: alumno resuelto como en la tesorería; sin alumno resoluble no se toca a nadie (el cargo ya se borró).
 		Alumno alumno = pa.alumnoEfectivo();
 		if (alumno != null && daDerechoAExamen(pa)) {
-			alumno.setTieneDerechoExamen(false);
-			alumnoRepository.save(alumno);
+			alumnoRepository.fijarDerechoExamen(alumno.getId(), false);
 		}
 	}
 

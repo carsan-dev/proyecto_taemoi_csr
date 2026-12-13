@@ -201,8 +201,8 @@ public class GrupoController {
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.grupoEnSede(#grupoId,'EDITAR') and @acceso.alumnoEnSede(#alumnoId,'LEER')")
 	public ResponseEntity<?> agregarAlumnoAGrupo(@PathVariable @NonNull Long grupoId,
 			@PathVariable @NonNull Long alumnoId) {
-		Optional<GrupoConAlumnosDTO> grupoOptional = grupoService.obtenerGrupoConAlumnosPorId(grupoId);
-		if (grupoOptional.isPresent()) {
+		// Sin cargar sus alumnos: la lista se lee después de bloquear la ficha, no antes.
+		if (grupoService.existeGrupo(grupoId)) {
 			grupoService.agregarAlumnoAGrupo(grupoId, alumnoId);
 			return ResponseEntity.ok().build();
 		} else {
@@ -222,8 +222,8 @@ public class GrupoController {
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.grupoEnSede(#grupoId,'EDITAR')")
 	public ResponseEntity<?> agregarAlumnosAGrupo(@PathVariable @NonNull Long grupoId,
 			@RequestBody List<Long> alumnosIds) {
-		Optional<GrupoConAlumnosDTO> grupoOptional = grupoService.obtenerGrupoConAlumnosPorId(grupoId);
-		if (grupoOptional.isPresent()) {
+		// Sin cargar sus alumnos: la lista se lee después de bloquear la ficha, no antes.
+		if (grupoService.existeGrupo(grupoId)) {
 			grupoService.agregarAlumnosAGrupo(grupoId, alumnosIds);
 			return ResponseEntity.ok().build();
 		} else {

@@ -292,8 +292,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 
 	        Alumno alumno = alumnoDeporte.getAlumno();
 	        if (alumno != null) {
-	        	alumno.setTieneDerechoExamen(false);
-	        	alumnoRepository.save(alumno);
+	        	alumnoRepository.fijarDerechoExamen(alumno.getId(), false);
 	        }
 	    }
 	}
@@ -487,8 +486,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		}
 
 		if (alumno != null) {
-			alumno.setTieneDerechoExamen(alumnoConvocatoria.getPagado());
-			alumnoRepository.save(alumno);
+			alumnoRepository.fijarDerechoExamen(alumno.getId(), Boolean.TRUE.equals(alumnoConvocatoria.getPagado()));
 		}
 	}
 

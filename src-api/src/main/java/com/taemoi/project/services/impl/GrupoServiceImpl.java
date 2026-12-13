@@ -43,6 +43,7 @@ import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.PreinscripcionRepository;
 import com.taemoi.project.repositories.SedeRepository;
 import com.taemoi.project.repositories.TurnoRepository;
+import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.TiposGrupoService;
 import com.taemoi.project.utils.OrdenAlfabetico;
@@ -169,6 +170,11 @@ public class GrupoServiceImpl implements GrupoService {
 		return grupoOptional.map(this::convertirEntidadADTO);
 	}
 
+	@Override
+	public boolean existeGrupo(@NonNull Long id) {
+		return grupoRepository.existsById(id);
+	}
+
 	/**
 	 * Crea un nuevo grupo.
 	 *
@@ -279,13 +285,14 @@ public class GrupoServiceImpl implements GrupoService {
 	 * @param alumnoId El ID del alumno.
 	 * @throws GrupoNoEncontradoException Si el grupo o el alumno no existen.
 	 */
-	@Transactional
+	@org.springframework.transaction.annotation.Transactional(
+			isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	@Override
 	public void agregarAlumnoAGrupo(@NonNull Long grupoId, @NonNull Long alumnoId) {
+		// Bloquear y releer al alumno
+		Optional<Alumno> alumnoOptional = FichaBloqueada.paraEditar(alumnoRepository, alumnoId);
 		// Buscar el grupo por su ID
 		Optional<Grupo> grupoOptional = grupoRepository.findById(grupoId);
-		// Buscar el alumno por su ID
-		Optional<Alumno> alumnoOptional = alumnoRepository.findById(alumnoId);
 
 		if (grupoOptional.isPresent() && alumnoOptional.isPresent()) {
 			Grupo grupo = grupoOptional.get();
@@ -319,7 +326,8 @@ public class GrupoServiceImpl implements GrupoService {
 	}
 
 	@Override
-	@Transactional
+	@org.springframework.transaction.annotation.Transactional(
+			isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public void agregarAlumnosAGrupo(@NonNull Long grupoId, @NonNull List<Long> alumnosIds) {
 		// D6-6: el responsable solo añade alumnos que ya están en su alcance (403 si alguno no).
 		gestionPorSede.exigirAlumnosEnAlcance(alumnosIds);
@@ -327,9 +335,10 @@ public class GrupoServiceImpl implements GrupoService {
 
 		if (grupoOptional.isPresent()) {
 			Grupo grupo = grupoOptional.get();
-			List<Alumno> alumnos = alumnoRepository.findAllById(alumnosIds);
-			// 8b-3l bis (decisión 287): un alumno eliminado anonimizando no se añade (409 antes de escribir nada).
-			alumnos.forEach(Alumno::exigirNoAnonimizado);
+			// Bloqueados por id ascendente, para que dos peticiones con los mismos alumnos no se crucen. 8b-3l bis
+			// (decisión 287): un alumno eliminado anonimizando no se añade (409 antes de escribir nada).
+			List<Alumno> alumnos = alumnosIds.stream().filter(Objects::nonNull).distinct().sorted()
+					.map(id -> FichaBloqueada.paraEditar(alumnoRepository, id)).flatMap(Optional::stream).toList();
 
 			for (Alumno alumno : alumnos) {
 				// Añadir alumno al grupo si no está ya en el grupo
@@ -418,10 +427,11 @@ public class GrupoServiceImpl implements GrupoService {
 	}
 
 	@Override
-	@Transactional
+	@org.springframework.transaction.annotation.Transactional(
+			isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public void eliminarAlumnoDeGrupo(@NonNull Long grupoId, @NonNull Long alumnoId) {
+		Optional<Alumno> alumnoOptional = FichaBloqueada.paraEditar(alumnoRepository, alumnoId);
 		Optional<Grupo> grupoOptional = grupoRepository.findById(grupoId);
-		Optional<Alumno> alumnoOptional = alumnoRepository.findById(alumnoId);
 
 		if (grupoOptional.isPresent() && alumnoOptional.isPresent()) {
 			Grupo grupo = grupoOptional.get();

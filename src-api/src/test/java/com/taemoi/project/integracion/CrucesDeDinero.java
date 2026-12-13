@@ -350,7 +350,12 @@ abstract class CrucesDeDinero extends MySqlIntegrationTest {
 
 		/** Lanza la petición y vuelve cuando ella y las anteriores están esperando un bloqueo (o alguna ya terminó). */
 		Future<Integer> lanzar(MockHttpServletRequestBuilder peticion) throws Exception {
-			Future<Integer> lanzada = hilos.submit(() -> estado(peticion));
+			return lanzar(() -> estado(peticion));
+		}
+
+		/** Como {@link #lanzar(MockHttpServletRequestBuilder)}, con una operación que no es una petición. */
+		Future<Integer> lanzar(Callable<Integer> operacion) throws Exception {
+			Future<Integer> lanzada = hilos.submit(operacion);
 			lanzadas.add(lanzada);
 			if (seCruzaron) {
 				try {
@@ -360,6 +365,11 @@ abstract class CrucesDeDinero extends MySqlIntegrationTest {
 				}
 			}
 			return lanzada;
+		}
+
+		/** La lanza sin comprobar que se quede esperando. */
+		Future<Integer> lanzarSinEsperar(MockHttpServletRequestBuilder peticion) {
+			return hilos.submit(() -> estado(peticion));
 		}
 
 		void soltar() throws SQLException {
@@ -405,14 +415,22 @@ abstract class CrucesDeDinero extends MySqlIntegrationTest {
 
 	/** Todas a la vez, sin forzar ningún orden; los estados, en el orden de las peticiones. */
 	List<Integer> aLaVez(MockHttpServletRequestBuilder... peticiones) throws Exception {
-		ExecutorService hilos = Executors.newFixedThreadPool(peticiones.length);
-		CyclicBarrier salida = new CyclicBarrier(peticiones.length);
+		List<Callable<Integer>> operaciones = new ArrayList<>();
+		for (MockHttpServletRequestBuilder peticion : peticiones) {
+			operaciones.add(() -> estado(peticion));
+		}
+		return aLaVez(operaciones);
+	}
+
+	List<Integer> aLaVez(List<Callable<Integer>> operaciones) throws Exception {
+		ExecutorService hilos = Executors.newFixedThreadPool(operaciones.size());
+		CyclicBarrier salida = new CyclicBarrier(operaciones.size());
 		try {
 			List<Future<Integer>> futuros = new ArrayList<>();
-			for (MockHttpServletRequestBuilder peticion : peticiones) {
+			for (Callable<Integer> operacion : operaciones) {
 				futuros.add(hilos.submit(() -> {
 					salida.await(10, TimeUnit.SECONDS);
-					return estado(peticion);
+					return operacion.call();
 				}));
 			}
 			List<Integer> estados = new ArrayList<>();

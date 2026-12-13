@@ -10,6 +10,7 @@ import java.util.Set;
 
 import org.hibernate.LazyInitializationException;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -39,7 +40,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * {@code @DynamicUpdate}: guardar solo escribe las columnas que cambió quien guarda, no las que otra persona cambió después
+ * de que se leyera.
+ */
 @Entity
+@DynamicUpdate
 public class Alumno extends EntidadOrganizacion {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

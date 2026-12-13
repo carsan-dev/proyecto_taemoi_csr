@@ -35,6 +35,7 @@ import com.taemoi.project.entities.OrigenDato;
 import com.taemoi.project.entities.RelacionFirmante;
 import com.taemoi.project.entities.Tarifa;
 import com.taemoi.project.entities.TipoConsentimiento;
+import com.taemoi.project.exceptions.alumno.AlumnoAnonimizadoException;
 import com.taemoi.project.exceptions.alumno.AlumnoDuplicadoException;
 import com.taemoi.project.exceptions.alumno.AlumnoNoEncontradoException;
 import com.taemoi.project.exceptions.alumno.DatosAlumnoInvalidosException;
@@ -408,7 +409,7 @@ public class ImportacionAlumnosService {
 			alumnoDeportes.establecerDeportePrincipal(creado.getId(), d.disciplina());
 
 			if (d.tutorNombre() != null) {
-				tutores.crear(creado.getId(), new TutorRequest(d.tutorNombre(), null, d.tutorNif(), d.tutorParentesco(),
+				tutores.crear(creado, new TutorRequest(d.tutorNombre(), null, d.tutorNif(), d.tutorParentesco(),
 						null, null, d.menor(), null));
 			}
 			if (d.usoImagen() != DatosAlumno.UsoImagen.SIN_REGISTRAR) {
@@ -426,8 +427,8 @@ public class ImportacionAlumnosService {
 				}
 			}
 			return true;
-		} catch (AccessDeniedException | ConcurrencyFailureException e) {
-			// 403 y 409 de siempre (bloqueo agotado, interbloqueo): no son un problema de la fila.
+		} catch (AccessDeniedException | ConcurrencyFailureException | AlumnoAnonimizadoException e) {
+			// 403 y 409 de siempre (bloqueo agotado, interbloqueo, alumno eliminado mientras tanto): no son de la fila.
 			throw e;
 		} catch (RuntimeException e) {
 			if (!esDeNegocio(e)) {

@@ -319,12 +319,24 @@ public interface AlumnoRepository
 
 	/**
 	 * Quita el derecho a examen a los alumnos indicados de la escuela activa. Solo escribe esa columna: ni valida la ficha
-	 * ni pisa lo que otra persona haya guardado en ella. Devuelve las filas encontradas.
+	 * ni pisa lo que otra persona haya guardado en ella, ni toca a los eliminados anonimizando. Devuelve las filas
+	 * encontradas.
 	 */
 	@Transactional
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
-	@Query("UPDATE Alumno a SET a.tieneDerechoExamen = FALSE WHERE a.id IN :ids")
+	@Query("UPDATE Alumno a SET a.tieneDerechoExamen = FALSE WHERE a.id IN :ids AND a.anonimizadoEn IS NULL")
 	int quitarDerechoExamen(@Param("ids") Collection<Long> ids);
+
+	/**
+	 * Da o quita el derecho a examen: solo escribe esa columna y solo si el alumno no está eliminado anonimizando, así que
+	 * cobrar o revertir su examen no toca su ficha. No devuelve el recuento a propósito: 0 filas no es un error (está
+	 * anonimizado o, con {@code useAffectedRows=true}, ya tenía ese valor). La ficha que la sesión tuviera cargada conserva
+	 * el valor anterior: quien la responda después tiene que releerla.
+	 */
+	@Transactional
+	@Modifying
+	@Query("UPDATE Alumno a SET a.tieneDerechoExamen = :derecho WHERE a.id = :id AND a.anonimizadoEn IS NULL")
+	void fijarDerechoExamen(@Param("id") Long id, @Param("derecho") boolean derecho);
 
 	/** Pieza 9-1: la sede del alumno y si está anonimizado, leídos con la fila ya bloqueada. */
 	interface EstadoSedeAlumno {
@@ -369,14 +381,6 @@ public interface AlumnoRepository
 
 		Boolean getActivo();
 	}
-
-	/**
-	 * Bloquea (SELECT ... FOR UPDATE) los alumnos indicados de la escuela activa, en orden de id
-	 * ascendente para que dos bloqueos concurrentes no se crucen.
-	 */
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT a FROM Alumno a WHERE a.id IN :ids ORDER BY a.id")
-	List<Alumno> bloquearPorIdsEnOrganizacionActiva(@Param("ids") Collection<Long> ids);
 
 	@Query("SELECT a FROM Alumno a WHERE a.grupos IS EMPTY")
 	List<Alumno> findAlumnosSinGrupo();

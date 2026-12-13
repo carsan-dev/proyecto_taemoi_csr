@@ -14,8 +14,20 @@ public interface AlumnoBloqueoRepository {
 	 * releerla, escribir en ella reescribiría todas las columnas con lo que había entonces ({@code Alumno} no tiene
 	 * versión). Vacío si no es de la escuela activa.
 	 *
-	 * <p>El refresco va en cascada a la foto y a los documentos cargados: por eso se comprueba antes
-	 * {@code anonimizadoEn} con el estado bloqueado, porque la anonimización borra esas filas.
+	 * <p>Lee lo último confirmado si la transacción es READ COMMITTED o si el bloqueo fue su primera lectura.
+	 *
+	 * <p>La instancia de {@code Alumno} es la que la sesión ya tuviera. Su foto, sus documentos, sus disciplinas y las
+	 * inscripciones de estas se cargan de nuevo: las instancias anteriores quedan fuera de la sesión y guardarlas no tiene
+	 * efecto. Los cambios pendientes de la transacción se guardan antes de releer.
+	 *
+	 * <p>Antes de llamarlo, la sesión no puede tener cargada {@code Convocatoria.alumnosConvocatoria}: esa lista guarda en
+	 * cascada y seguiría apuntando a inscripciones que aquí salen de la sesión, así que el guardado fallaría.
 	 */
 	Optional<Alumno> releerBloqueado(Long id);
+
+	/**
+	 * Dentro de una transacción y ANTES de bloquear al alumno: bloquea sus disciplinas, activas o no, por id ascendente, sin
+	 * cargarlas. Las relee después {@link #releerBloqueado}.
+	 */
+	void bloquearDisciplinas(Long alumnoId);
 }

@@ -137,8 +137,7 @@ public class RecordatorioRachaServiceImpl implements RecordatorioRachaService {
 				String htmlContent = construirHtmlRecordatorio(usuario, alumnosEnRiesgo, ventanaHoras, marca);
 				EmailService.enviar(emailService, usuario.getEmail(), asunto, htmlContent, marca.remitente());
 
-				usuario.setUltimoRecordatorioRachaReset(objetivoReset);
-				usuarioRepository.save(usuario);
+				usuarioRepository.guardarRecordatorioRacha(usuario.getId(), objetivoReset);
 				enviados++;
 			} catch (Exception e) {
 				errores++;

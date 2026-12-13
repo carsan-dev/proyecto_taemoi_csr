@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.taemoi.project.services.FichaBloqueadaDePrueba;
 import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.entities.Evento;
 import com.taemoi.project.entities.Imagen;
@@ -78,7 +79,7 @@ class BorradoConImagenFueraDeCarpetaTest {
 		Alumno alumno = new Alumno();
 		alumno.setId(41L);
 		alumno.setFotoAlumno(imagen);
-		when(alumnoRepository.findById(41L)).thenReturn(Optional.of(alumno));
+		FichaBloqueadaDePrueba.es(alumnoRepository, 41L, alumno);
 
 		assertDoesNotThrow(() -> alumnoService.eliminarImagenAlumno(41L));
 

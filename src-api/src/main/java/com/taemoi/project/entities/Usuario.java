@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Locale;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.security.core.GrantedAuthority;
@@ -25,7 +26,9 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/** {@code @DynamicUpdate}: como en {@link Alumno}, guardar solo escribe las columnas que cambió quien guarda. */
 @Entity
+@DynamicUpdate
 public class Usuario implements UserDetails {
 
     @Serial
