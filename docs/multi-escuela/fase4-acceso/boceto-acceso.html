@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boceto · Fase 3 · Pantallas de acceso (comunes a todas las escuelas)</title>
+<style>
+/* Fuentes de la web (copias de src-frontend/src/assets/fonts/escaparate en ./fuentes), como fase3-bloque1.html. */
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: swap; src: url('fuentes/bricolage-grotesque-latin-ext-800-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: swap; src: url('fuentes/bricolage-grotesque-latin-800-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('fuentes/figtree-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('fuentes/figtree-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Gochi Hand'; font-style: normal; font-weight: 400; font-display: swap; src: url('fuentes/gochi-hand-latin-400-normal.woff2') format('woff2'); }
+
+/* Tokens de fase3-bloque1.html. La marca de la escuela entra solo por --marca y --marca-texto (tema.primario y
+   tema.sobrePrimario de GET /api/publico/escuela); el script las cambia con el selector «Marca:». */
+:root {
+  --marca: #1f5fbf;
+  --marca-texto: #ffffff;
+  --amarillo: #ffc400;
+  --negro: #121212;
+  --papel: #f3f2ee;
+  --f-cuerpo: 'Figtree', system-ui, sans-serif;
+  --f-titulo: 'Bricolage Grotesque', sans-serif;
+  --f-mano: 'Gochi Hand', cursive;
+  --libre: #17663a;  --libre-fondo: #e2f3e7;
+  --lleno: #a50d25;  --lleno-fondo: #fde4e8;
+  --tinta-2: #4a4f57; /* secundario sobre blanco y papel: 8,2:1 */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+::selection { background: var(--amarillo); color: var(--negro); }
+a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--amarillo); outline-offset: 3px; }
+
+body {
+  margin: 0; background: var(--marca); color: var(--marca-texto);
+  font-family: var(--f-cuerpo); font-size: 1.0625rem; line-height: 1.55; overflow-x: clip;
+  transition: background-color 0.2s ease-out;
+}
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.icono { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ───────── Barra del boceto (no es diseño de la web) ───────── */
+.boceto {
+  background: #e9e9e4; color: #222; font: 500 0.875rem/1.3 system-ui, sans-serif;
+  border-bottom: 1px solid #bdbdb5; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+}
+.boceto strong { font-weight: 700; }
+.boceto [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; }
+.boceto [role=tab] { font: inherit; padding: 6px 10px; border: 1px solid #999; background: #fff; color: #222; border-radius: 6px; cursor: pointer; min-height: 32px; }
+.boceto [role=tab][aria-selected=true] { background: #222; color: #fff; border-color: #222; }
+.boceto select { font: inherit; padding: 4px 6px; min-height: 32px; }
+.boceto .ayuda-boceto { color: #555; }
+.boceto a:focus-visible, .boceto button:focus-visible, .boceto select:focus-visible { outline-color: #1f5fbf; }
+.aviso-boceto {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60;
+  background: #222; color: #fff; font: 500 0.875rem/1.3 system-ui, sans-serif; padding: 10px 14px; border-radius: 8px;
+  max-width: calc(100% - 32px);
+}
+
+/* Notas del boceto al final (tampoco son diseño de la web). */
+.notas-boceto {
+  padding: 20px 18px 40px; background: #e9e9e4; color: #222; border-top: 1px solid #bdbdb5;
+  font: 400 0.9375rem/1.5 system-ui, sans-serif;
+}
+.notas-boceto > div { max-width: 960px; margin: 0 auto; }
+.notas-boceto h2 { font: 700 1.0625rem/1.3 system-ui, sans-serif; }
+.notas-boceto h2 + h3 { margin-top: 10px; }
+.notas-boceto h3 { font: 700 0.9375rem/1.3 system-ui, sans-serif; margin-top: 18px; }
+.notas-boceto ul { list-style: disc; padding-left: 1.25em; margin-top: 8px; }
+.notas-boceto li + li { margin-top: 4px; }
+.notas-boceto code { font-size: 0.875rem; background: #fff; padding: 0 3px; border-radius: 3px; }
+.notas-boceto .separa { margin-top: 28px; padding-top: 18px; border-top: 1px solid #bdbdb5; }
+.notas-boceto a:focus-visible { outline-color: #1f5fbf; }
+.pendiente { display: block; width: fit-content; max-width: 100%; margin-top: 8px; padding: 2px 8px; border: 2px dashed #b3001b; background: #fff; color: #b3001b; font: 700 0.875rem/1.4 system-ui, sans-serif; }
+
+/* ───────── Página de acceso: color de la escuela, marca arriba, una hoja en el centro, pie mínimo ───────── */
+.acceso {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.arriba { width: 100%; max-width: 1120px; display: flex; }
+/* «Volver» de W-U (volver-acceso.component.ts): mismo sitio y misma regla; aquí con los colores de la marca. */
+.volver {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px;
+  border: 2px solid color-mix(in srgb, var(--marca-texto) 55%, transparent); border-radius: 999px;
+  color: var(--marca-texto); font-weight: 700; font-size: 1rem; line-height: 1; text-decoration: none;
+  transition: background-color 0.14s, border-color 0.14s;
+}
+.volver:hover { background: color-mix(in srgb, var(--marca-texto) 12%, transparent); border-color: var(--marca-texto); }
+.volver .icono { width: 20px; height: 20px; }
+
+/* Escudo (o monograma) + nombre, como la cabecera de la web (variante A de fase2-logo.html), centrado. */
+.marca-escuela { margin-top: 10px; }
+.marca-escuela-enlace {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 2px 6px;
+  color: var(--marca-texto); text-decoration: none; border-radius: 12px;
+  font-family: var(--f-titulo); font-weight: 800; font-size: 1.375rem; letter-spacing: -0.02em; line-height: 1.1;
+}
+a.marca-escuela-enlace:hover .nombre-escuela { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.marca-escuela .escudo { width: 48px; height: 48px; flex: none; }
+.monograma {
+  display: inline-grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%;
+  background: var(--marca-texto); color: var(--marca);
+  font-family: var(--f-titulo); font-weight: 800; font-size: 1.25rem; letter-spacing: -0.03em; line-height: 1;
+}
+.monograma.tres { font-size: 1rem; }
+.nombre-escuela { text-wrap: balance; }
+
+.centro { width: 100%; max-width: 480px; margin: 22px 0 0; }
+
+/* ───────── La hoja clavada (fase3-bloque1.html) ───────── */
+.hoja {
+  position: relative; background: #fff; color: var(--negro); padding: 30px 18px 26px;
+  box-shadow: 0 10px 24px rgba(8,26,64,0.38), 0 2px 4px rgba(8,26,64,0.25);
+  caret-color: var(--marca);
+}
+.chincheta {
+  position: absolute; top: -9px; width: 20px; height: 20px; border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle at 35% 32%, #ffd29a 0 18%, #f5921e 42%, #b96209 100%); box-shadow: 0 3px 5px rgba(0,0,0,0.35);
+}
+.chincheta.i { left: 22px; } .chincheta.d { right: 22px; }
+.hoja h1 { font-family: var(--f-titulo); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; font-size: clamp(1.75rem, 7vw, 2.25rem); text-wrap: balance; }
+.hoja h1:focus, .resultado:focus { outline: none; }
+.hoja .sub { margin-top: 6px; color: var(--tinta-2); max-width: 42ch; }
+.hoja .meta { margin-top: 2px; color: var(--tinta-2); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.hoja .saludo { margin-top: 8px; font-size: 1.1875rem; font-weight: 700; color: var(--negro); }
+.hoja a:focus-visible, .hoja button:focus-visible { outline-color: var(--marca); }
+@media (min-width: 760px) { .hoja { padding: 40px 36px 34px; } }
+
+/* Entrar / Crear cuenta: dos pestañas claras arriba de la hoja (hoy, el conmutador de vista-login.component.html:74). */
+.conmutador { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 24px; border-radius: 16px; background: var(--papel); }
+.conmutador button {
+  min-height: 48px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: var(--negro);
+  font: 700 1.0625rem/1.2 var(--f-cuerpo); cursor: pointer; transition: background-color 0.14s, color 0.14s;
+}
+.conmutador button:hover { background: #e7e6e1; }
+.conmutador button[aria-selected=true] { background: var(--negro); color: #fff; }
+.conmutador button:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+
+/* ───────── Botones de las hojas (negro y contorno) ───────── */
+.boton-negro, .boton-contorno {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 22px;
+  border-radius: 14px; font: 700 1.0625rem/1.2 var(--f-cuerpo); text-decoration: none; cursor: pointer;
+  transition: background-color 0.14s, color 0.14s, transform 0.14s ease-out;
+}
+.boton-negro { background: var(--negro); color: #fff; border: 2px solid var(--negro); }
+.boton-negro:hover { background: #2c2c2c; }
+.boton-contorno { background: #fff; color: var(--negro); border: 2px solid var(--negro); }
+.boton-contorno:hover { background: var(--papel); }
+.boton-negro:active, .boton-contorno:active { transform: translateY(1px) scale(0.98); }
+.boton-negro[disabled] { cursor: progress; background: #2c2c2c; }
+.boton-negro[disabled]:active { transform: none; }
+.ancho { width: 100%; }
+.boton-negro .icono, .boton-contorno .icono { width: 22px; height: 22px; }
+.boton-contorno .google { width: 20px; height: 20px; flex: none; }
+.giro { flex: none; width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%; animation: girar 0.8s linear infinite; }
+.giro.oscuro { border-color: rgba(18,18,18,0.2); border-top-color: var(--negro); }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ───────── Formulario (estilo aprobado de fase2-bloque4.html, preinscripción variante A) ───────── */
+.formulario { display: grid; gap: 20px; margin-top: 22px; }
+.campo { display: grid; gap: 6px; align-content: start; }
+.campo label { font-weight: 700; padding: 0; }
+.campo input[type=email], .campo input[type=password], .campo input[type=text], .campo input[type=date] {
+  width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--negro); border-radius: 12px; background: #fff;
+  color: var(--negro); font: 400 1.0625rem/1.4 var(--f-cuerpo);
+}
+.campo input[type=date] { appearance: none; -webkit-appearance: none; display: block; }
+.campo input:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+.campo input[readonly] { background: var(--papel); }
+.campo [aria-invalid=true] { border-color: var(--lleno); }
+.campo .ayuda { color: var(--tinta-2); font-size: 0.9375rem; }
+.error { display: flex; gap: 6px; align-items: center; color: var(--lleno); font-weight: 700; font-size: 0.9375rem; }
+.error .icono { width: 18px; height: 18px; }
+
+/* Contraseña con «Mostrar/Ocultar» dentro del campo, a la derecha (44 px de alto). */
+.clave { position: relative; }
+.clave:not(.sin-boton) input { padding-right: 116px !important; }
+.mostrar {
+  position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: 9px; background: var(--papel); color: var(--negro); font: 700 0.9375rem/1 var(--f-cuerpo); cursor: pointer;
+}
+.mostrar:hover { background: #e7e6e1; }
+.mostrar .icono { width: 18px; height: 18px; }
+.mostrar:focus-visible { outline: 3px solid var(--marca); outline-offset: 1px; }
+
+/* Requisitos de la contraseña: siempre visibles bajo el campo y se marcan al escribir. */
+.requisitos { display: grid; gap: 2px; margin-top: 2px; font-size: 0.9375rem; }
+.requisitos li { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--tinta-2); }
+.requisitos li .icono { width: 18px; height: 18px; }
+.requisitos li.ok { color: var(--libre); font-weight: 700; }
+.requisitos li.mal { color: var(--lleno); font-weight: 700; }
+.coincide { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--tinta-2); }
+.coincide.ok { color: var(--libre); font-weight: 700; }
+.coincide .icono { width: 18px; height: 18px; }
+
+.olvido { display: inline-flex; align-items: center; min-height: 44px; margin-top: -10px; width: fit-content; font-weight: 700; color: var(--negro); }
+.recordar label { display: flex; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; margin-top: -6px; }
+.recordar input { width: 24px; height: 24px; margin: 0; accent-color: var(--negro); flex: none; cursor: pointer; }
+.recordar input:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+.separador { display: flex; align-items: center; gap: 12px; color: var(--tinta-2); font-weight: 700; font-size: 0.9375rem; margin: -4px 0; }
+.separador::before, .separador::after { content: ''; flex: 1; height: 2px; background: var(--papel); }
+.nota { display: flex; gap: 10px; align-items: flex-start; color: var(--tinta-2); font-size: 0.9375rem; margin-top: -8px; }
+.nota .icono { width: 18px; height: 18px; margin-top: 2px; color: var(--negro); }
+.nota strong { color: var(--negro); }
+
+/* Mensajes del servidor: arriba del formulario, dentro de la hoja (estado-envio de fase2-bloque4). */
+.estado-envio { padding: 14px 16px; border-radius: 12px; color: var(--negro); }
+.estado-envio.mal { background: var(--lleno-fondo); border: 2px solid var(--lleno); }
+.estado-envio.mal p:first-child { color: var(--lleno); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.estado-envio p + p { margin-top: 4px; }
+.estado-envio .icono { width: 20px; height: 20px; }
+.comprobando { display: flex; gap: 10px; align-items: center; margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--papel); font-weight: 600; }
+
+/* ───────── Pantallas de resultado: icono dibujado, título, una frase y UN botón ───────── */
+.resultado { text-align: left; }
+.sello { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--papel); color: var(--negro); }
+.sello .icono { width: 34px; height: 34px; stroke-width: 1.9; }
+.sello.bien { background: var(--libre-fondo); color: var(--libre); }
+.sello.mal { background: var(--lleno-fondo); color: var(--lleno); }
+.sello { vertical-align: middle; }
+.hecho { display: inline-block; vertical-align: middle; margin: 0 0 0 12px; font-family: var(--f-mano); font-size: 1.75rem; line-height: 1; color: var(--marca); transform: rotate(-3deg); }
+.resultado h1 { margin-top: 14px; }
+.resultado .texto { margin-top: 10px; max-width: 42ch; }
+.resultado .texto strong { overflow-wrap: anywhere; }
+.resultado .boton-negro { margin-top: 24px; }
+
+/* ───────── Debajo de la hoja y pie ───────── */
+.secundarios { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin-top: 18px; }
+.secundarios a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--marca-texto); }
+.pie-acceso { margin-top: auto; padding-top: 36px; width: 100%; max-width: 1120px; }
+.pie-acceso ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; font-size: 0.9375rem; }
+.pie-acceso a, .pie-acceso button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--marca-texto); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
+}
+.pie-acceso button:focus-visible { outline: 3px solid var(--amarillo); outline-offset: 3px; }
+
+@media (min-width: 760px) {
+  .acceso { padding: 20px 32px 16px; }
+  .marca-escuela { margin-top: 18px; }
+  .marca-escuela-enlace { font-size: 1.625rem; gap: 14px; }
+  .marca-escuela .escudo, .monograma { width: 64px; height: 64px; }
+  .monograma { font-size: 1.5rem; } .monograma.tres { font-size: 1.25rem; }
+  .centro { max-width: 500px; margin-top: 32px; }
+  .secundarios { margin-top: 22px; }
+}
+
+/* Movimiento imprescindible: la hoja cambia de contenido con una entrada corta. El fino va en la pasada de la fase. */
+.aparece { animation: aparece 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Barra del boceto: no forma parte de la web. -->
+<div class="boceto" aria-label="Controles del boceto">
+  <strong>Boceto · fase 3 · Acceso (común a todas las escuelas)</strong>
+  <div role="tablist" aria-label="Pantalla">
+    <button role="tab" type="button" data-tab="entrar">Iniciar sesión</button>
+    <button role="tab" type="button" data-tab="crear-cuenta">Crear cuenta</button>
+    <button role="tab" type="button" data-tab="recuperar">Recuperar</button>
+    <button role="tab" type="button" data-tab="restablecer">Restablecer</button>
+    <button role="tab" type="button" data-tab="crear-contrasena">Crear contraseña</button>
+    <button role="tab" type="button" data-tab="confirmar">Confirmar registro</button>
+  </div>
+  <label>Estado:
+    <select id="estado-boceto"></select>
+  </label>
+  <label>Marca:
+    <select id="marca-boceto">
+      <option value="moiskimdo">Moi's Kim Do (moiskimdo.es)</option>
+      <option value="sierrasur">Taekwondo Sierra Sur (plantilla)</option>
+      <option value="ninguna">Sin marca (plataforma Taemoi)</option>
+    </select>
+  </label>
+  <span class="ayuda-boceto">Responsive real: estrecha la ventana para ver el móvil (390 px). Los formularios funcionan: escribe y pulsa.</span>
+</div>
+<p class="aviso-boceto" id="aviso-boceto" role="status" hidden></p>
+
+<div class="acceso">
+  <div class="arriba">
+    <a class="volver" href="#" data-ruta="«Volver»: la página anterior si es pública y no es del acceso; si no, la portada (W-U)">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver
+    </a>
+  </div>
+  <header class="marca-escuela" id="marca-escuela"></header>
+  <main class="centro">
+    <section class="hoja" id="hoja" aria-labelledby="h1-acceso">
+      <span class="chincheta i" aria-hidden="true"></span><span class="chincheta d" aria-hidden="true"></span>
+      <div id="hoja-contenido"></div>
+    </section>
+    <nav class="secundarios" id="secundarios" aria-label="Otras opciones"></nav>
+  </main>
+  <footer class="pie-acceso">
+    <ul>
+      <li><a href="#" data-ruta="/politica-privacidad">Privacidad</a></li>
+      <li><a href="#" data-ruta="/politica-cookies">Cookies</a></li>
+      <li><a href="#" data-ruta="/aviso-legal">Aviso legal</a></li>
+      <li><button type="button" data-ruta="(abre el aviso de cookies)">Configurar cookies</button></li>
+    </ul>
+  </footer>
+</div>
+
+<aside class="notas-boceto" aria-labelledby="notas-titulo">
+  <div>
+    <h2 id="notas-titulo">Notas del boceto · <span id="notas-pantalla"></span></h2>
+    <div id="notas-pagina"></div>
+
+    <div class="separa">
+      <h2>Notas comunes a las seis pantallas</h2>
+      <h3>Qué está decidido (roadmap)</h3>
+      <ul>
+        <li><strong>F4-D (07/11/2026):</strong> el login es común a todas las escuelas y solo cambia la marca (logo, o nombre si no hay logo). Rediseño del login al acabar la fase 4: este boceto.</li>
+        <li><strong>W-Q (04/12):</strong> las pantallas de acceso (login, recuperar, restablecer y crear contraseña, confirmar registro) quedan fuera de la web de Moiskimdo porque son comunes; se rediseñan en F4-D.</li>
+        <li><strong>W-U (05/12):</strong> acceso sin cabecera ni pie globales y con «Volver» arriba a la izquierda (página anterior si es pública y no es del acceso; si no, portada). Rama <code>fix/acceso-sin-cabecera</code>, PR #295. El boceto conserva «Volver» en el mismo sitio.</li>
+        <li><strong>Decisión 60:</strong> mensaje para quien solo es responsable de sede o profesor sin acceso: «Tu rol en esta escuela todavía no tiene acceso a la aplicación.» (se ve en «Crear contraseña», estado «Creada, pero sin acceso»).</li>
+      </ul>
+      <h3>Marca por dominio (qué da hoy MarcaEscuelaLoginService)</h3>
+      <ul>
+        <li><code>GET /api/publico/escuela</code> según el Host da solo: <code>nombre</code>, <code>logo</code> (<code>SUBIDO</code>, <code>LEGADO</code> o <code>NINGUNO</code>), <code>logoVersion</code> y <code>tema</code> con <code>primario</code> y <code>sobrePrimario</code> (#RRGGBB, texto ≥4,5:1 sobre el primario) — <code>vista-login/marca-escuela-login.service.ts:9-21</code>.</li>
+        <li>Qué se pinta (<code>marcaDe</code>, :62-72): <code>SUBIDO</code> → su logo (<code>/api/publico/escuela/logo?v=…</code>); <code>NINGUNO</code> con nombre → monograma con hasta tres iniciales («Taekwondo Sierra Sur» → «TSS», :79-89); cualquier otra cosa → <code>LEGADO</code>, el SVG de siempre (el escudo de Moiskimdo).</li>
+        <li>Si la respuesta falla o tarda más de 3 s, también <code>LEGADO</code> (<code>vista-login.component.ts:14-15, 156-173</code>). Si el logo subido no carga, nombre en texto, nunca el de Moiskimdo (:144-150).</li>
+        <li>El color solo se aplica con <code>SUBIDO</code> o <code>NINGUNO</code> (<code>colorMarca</code>, :122-127); con <code>LEGADO</code>, el degradado de siempre.</li>
+        <li>En el boceto: <code>--marca</code> = <code>tema.primario</code>, <code>--marca-texto</code> = <code>tema.sobrePrimario</code>, logo y nombre. Nada más depende de la escuela: botones, campos y avisos son negro sobre blanco en las tres marcas. Las chinchetas son las mismas en todas.</li>
+      </ul>
+      <h3>Contraste (calculado, WCAG 2.x)</h3>
+      <ul>
+        <li>Moi's Kim Do <code>#1f5fbf</code>: texto blanco 6,09:1; foco amarillo #ffc400 3,81:1 (≥3:1 para el foco).</li>
+        <li>Taekwondo Sierra Sur <code>#a3172d</code> (color de ejemplo): texto blanco 7,73:1; foco amarillo 4,84:1.</li>
+        <li>Sin marca <code>#25282d</code>: texto blanco 14,79:1; foco amarillo 9,26:1.</li>
+        <li>Dentro de la hoja: <code>--marca</code> como anillo de foco y «¡Hecho!» sobre blanco (6,09 / 7,73 / 14,79:1); secundario #4a4f57 8,24:1; error #a50d25 sobre #fde4e8 6,50:1; correcto #17663a 7,00:1.</li>
+        <li>El servidor ya garantiza ≥4,5:1 entre <code>primario</code> y <code>sobrePrimario</code>: el diseño no puede bajar de ahí en ninguna escuela.</li>
+      </ul>
+      <h3>Qué se quita respecto a hoy (las seis pantallas)</h3>
+      <ul>
+        <li>El panel izquierdo del login: «BIENVENIDO», «Inicia sesión en tu cuenta», el escudo con candado y «Acceso seguro / Gestión completa / Actualizaciones en tiempo real» (<code>vista-login.component.html:6-42</code>).</li>
+        <li>Los avisos emergentes (SweetAlert y toasts) de error y de éxito: todo va dentro de la hoja. Desaparece «Inicio de sesión exitoso / ¡Bienvenido/a…!» al entrar (como en el bloque 1 del área).</li>
+        <li>Los iconos dentro de los campos (sobre, candado, calendario) y la tarjeta gris de hoy.</li>
+        <li>«Volver al login», «Ir al login» y «Volver al inicio» al pie de cada tarjeta: los sustituyen «Volver» (W-U) y los enlaces bajo la hoja.</li>
+      </ul>
+      <h3>Pendientes del propietario (comunes)</h3>
+      <p class="pendiente">[sin marca: hoy, con LEGADO, sin respuesta o si tarda más de 3 s, CUALQUIER dominio enseña el escudo de Moiskimdo. ¿Qué logo y qué color lleva la plataforma? El boceto pone «Taemoi» con monograma «T» sobre #25282d]</p>
+      <p class="pendiente">[Moiskimdo tiene logo LEGADO y el color solo se aplica con SUBIDO o NINGUNO: para verla en azul #1f5fbf hay que darle tema o tratar LEGADO como Moiskimdo]</p>
+      <p class="pendiente">[dos salidas a la web: el escudo con el nombre y «Volver» (que puede acabar en la portada). ¿Se quedan las dos?]</p>
+      <p class="pendiente">[Maki: no sale en estas pantallas porque son de todas las escuelas. ¿La quieres solo en el dominio de Moiskimdo (por ejemplo, en «¡Hecho!»)?]</p>
+      <p class="pendiente">[enlaces legales del pie: en otra escuela y sin marca, ¿son los de esa escuela o los de la plataforma?]</p>
+      <p class="pendiente">[duración de los enlaces: el código usa 1 hora por defecto (app.auth.reset-token-hours y app.auth.registro-token-hours); confirmar el valor de producción antes de escribir «1 hora» en pantalla]</p>
+      <h3>Qué cambió por la skill impeccable</h3>
+      <ul>
+        <li>Una sola composición para las seis pantallas y las tres marcas: la escuela solo entra por dos variables, el logo y el nombre; nada exclusivo de Moiskimdo (ni Maki) en la composición.</li>
+        <li>Errores con el problema y la salida («Revisa los dos y vuelve a intentarlo»), sin decir cuál de los dos datos falla; controles que dicen su acción («Enviar enlace», «Guardar contraseña», «Pedir un enlace nuevo»).</li>
+        <li>Superficies del navegador tematizadas: anillo de foco con el color de la marca dentro de la hoja y amarillo sobre el color, cursor de texto del color de la marca, selección amarilla, subrayado con separación.</li>
+        <li>Contraste medido en las tres marcas (arriba) y objetivos táctiles ≥44 px (campos y botones de 52 px).</li>
+        <li>Un solo momento de movimiento (la hoja aparece al cambiar de contenido, 240 ms) que se apaga con movimiento reducido; sin aviso flotante.</li>
+      </ul>
+    </div>
+  </div>
+</aside>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (id) => document.getElementById(id);
+
+  const ICO = {
+    flecha: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    entrar: '<path d="M14 4h5v16h-5"/><path d="M10 8l4 4-4 4M14 12H4"/>',
+    ojo: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    ojoNo: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.6 7.6A16 16 0 0 0 2.5 12S6 18 12 18a9 9 0 0 0 4.3-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    error: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
+    tic: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    punto: '<circle cx="12" cy="12" r="7"/>',
+    equis: '<path d="m7 7 10 10M17 7 7 17"/>',
+    sobre: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+    candadoOk: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="m9.5 15.5 2 2 3.5-3.5"/>',
+    personaOk: '<circle cx="10" cy="8" r="3.8"/><path d="M3.5 20c.8-3.6 3.4-5.6 6.5-5.6 1.4 0 2.7.4 3.8 1.2"/><path d="m15 18 2 2 4-4"/>',
+    reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    sinRed: '<path d="M3 3l18 18"/><path d="M8.5 16.4a5 5 0 0 1 5.6-.9M5 12.9a10 10 0 0 1 4.6-2.6M14.6 10.4a10 10 0 0 1 4.4 2.5M2 9.3a15 15 0 0 1 4.3-2.8M10.6 5.1A15 15 0 0 1 22 9.3"/><path d="M12 20h.01"/>',
+    reintentar: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/>',
+    candado: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+    persona: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    guardar: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  };
+  const svg = (k, extra = '') => `<svg class="icono${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
+  const GOOGLE = '<svg class="google" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.8 3.6-4.9 6.7-4.9z"/></svg>';
+
+  // ── Aviso del boceto (enlaces a otras rutas de la app) ──
+  const aviso = el('aviso-boceto'); let reloj;
+  function avisar(t) { aviso.textContent = t; aviso.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => (aviso.hidden = true), 2800); }
+
+  // ═════════════════ Marcas ═════════════════
+  const MARCAS = {
+    moiskimdo: { nombre: "Moi's Kim Do", color: '#1f5fbf', texto: '#ffffff', logo: 'escudo', web: true },
+    sierrasur: { nombre: 'Taekwondo Sierra Sur', color: '#a3172d', texto: '#ffffff', logo: 'iniciales', iniciales: 'TSS', web: true },
+    ninguna: { nombre: 'Taemoi', color: '#25282d', texto: '#ffffff', logo: 'iniciales', iniciales: 'T', web: false },
+  };
+  let marca = 'moiskimdo';
+  function aplicarMarca(m) {
+    marca = MARCAS[m] ? m : 'moiskimdo';
+    const d = MARCAS[marca];
+    document.documentElement.style.setProperty('--marca', d.color);
+    document.documentElement.style.setProperty('--marca-texto', d.texto);
+    const logo = d.logo === 'escudo'
+      ? '<img class="escudo" src="img/logo-moiskimdo-160.webp" alt="" width="64" height="64">'
+      : `<span class="monograma${d.iniciales.length > 2 ? ' tres' : ''}" aria-hidden="true">${d.iniciales}</span>`;
+    const interior = `${logo}<span class="nombre-escuela">${d.nombre}</span>`;
+    el('marca-escuela').innerHTML = d.web
+      ? `<a class="marca-escuela-enlace" href="#" data-ruta="/ (web pública de ${d.nombre})">${interior}</a>`
+      : `<span class="marca-escuela-enlace">${interior}</span>`;
+    el('marca-boceto').value = marca;
+  }
+
+  // ═════════════════ Piezas del formulario ═════════════════
+  const EJ = { correo: 'ana.garcia@gmail.com', clave: 'Taekwondo2027', nombre: 'Ana' };
+  const REGLAS = [
+    ['largo', 'Mínimo 8 caracteres', (v) => v.length >= 8],
+    ['mayuscula', 'Al menos 1 mayúscula', (v) => /[A-Z]/.test(v)],
+    ['minuscula', 'Al menos 1 minúscula', (v) => /[a-z]/.test(v)],
+    ['numero', 'Al menos 1 número', (v) => /\d/.test(v)],
+  ];
+  const cumple = (v) => REGLAS.every(([, , f]) => f(v));
+  const CORREO_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const MSG = {
+    correoVacio: 'Escribe tu correo.',
+    correoMal: 'Revisa el correo: tiene que ser como nombre@ejemplo.com.',
+    claveVacia: 'Escribe tu contraseña.',
+    fecha: 'Elige la fecha de nacimiento del alumno.',
+    claveNuevaVacia: 'Escribe una contraseña.',
+    reglas: 'A la contraseña le falta algo de la lista.',
+    repiteVacia: 'Repite la contraseña.',
+    noCoinciden: 'Las dos contraseñas no son iguales.',
+  };
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+  const errorP = (id, msg) => `<p class="error" id="e-${id}"${msg ? '' : ' hidden'}>${svg('error')}<span>${msg || ''}</span></p>`;
+  const avisoServidor = ([t, x]) => `<div class="estado-envio mal" role="alert"><p>${svg('error')}<span>${t}</span></p><p>${x}</p></div>`;
+  const cabeza = (t, sub) => `<h1 id="h1-acceso" tabindex="-1">${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}`;
+
+  function campo({ id, etiqueta, tipo, auto, valor = '', error = '', ayuda = '', extra = '' }) {
+    const desc = [ayuda ? `a-${id}` : '', `e-${id}`].filter(Boolean).join(' ');
+    return `<div class="campo">
+      <label for="${id}">${etiqueta}</label>
+      <input type="${tipo}" id="${id}" name="${id}" autocomplete="${auto}" value="${esc(valor)}" aria-describedby="${desc}"${error ? ' aria-invalid="true"' : ''}${extra}>
+      ${ayuda ? `<p class="ayuda" id="a-${id}">${ayuda}</p>` : ''}
+      ${errorP(id, error)}
+    </div>`;
+  }
+  function listaReglas(id, v, marcarFallos) {
+    return `<p class="ayuda" id="a-${id}">La contraseña necesita:</p>
+      <ul class="requisitos" id="r-${id}">${REGLAS.map(([k, t, f]) => fila(f(v), marcarFallos, t, k)).join('')}</ul>`;
+  }
+  function fila(ok, marcarFallos, t, k) {
+    const cls = ok ? 'ok' : marcarFallos ? 'mal' : '';
+    return `<li class="${cls}" data-regla="${k}">${svg(ok ? 'tic' : marcarFallos ? 'equis' : 'punto')}<span>${t}</span><span class="vh">${ok ? ' (cumplido)' : ' (falta)'}</span></li>`;
+  }
+  // Contraseña: «Mostrar/Ocultar» en el primer campo (controla también el de repetir); requisitos y «Coinciden» debajo.
+  function campoClave({ id, etiqueta, auto, valor = '', error = '', controla = '', reglas = false, marcarFallos = false, repiteDe = '', otroValor = '', extra = '' }) {
+    const desc = [reglas ? `a-${id} r-${id}` : '', repiteDe ? `c-${id}` : '', `e-${id}`].filter(Boolean).join(' ');
+    const boton = controla
+      ? `<button type="button" class="mostrar" data-controla="${controla}" aria-pressed="false" aria-label="Mostrar la contraseña">${svg('ojo')}<span aria-hidden="true">Mostrar</span></button>` : '';
+    let coincide = '';
+    if (repiteDe) {
+      const ok = valor.length > 0 && valor === otroValor;
+      coincide = `<p class="coincide${ok ? ' ok' : ''}" id="c-${id}" data-de="${repiteDe}"${valor && !error ? '' : ' hidden'}>${svg(ok ? 'tic' : 'punto')}<span>${ok ? 'Coinciden' : 'Todavía no coinciden'}</span></p>`;
+    }
+    return `<div class="campo">
+      <label for="${id}">${etiqueta}</label>
+      <div class="clave${controla ? '' : ' sin-boton'}">
+        <input type="password" id="${id}" name="${id}" autocomplete="${auto}" value="${esc(valor)}" aria-describedby="${desc}"${error ? ' aria-invalid="true"' : ''}${reglas ? ` data-reglas="${id}"` : ''}${extra}>
+        ${boton}
+      </div>
+      ${reglas ? listaReglas(id, valor, marcarFallos) : ''}
+      ${coincide}
+      ${errorP(id, error)}
+    </div>`;
+  }
+  function botonEnviar(texto, icono, enviando, textoEnviando) {
+    return enviando
+      ? `<button type="submit" class="boton-negro ancho" disabled aria-busy="true"><span class="giro" aria-hidden="true"></span>${textoEnviando}</button>`
+      : `<button type="submit" class="boton-negro ancho">${svg(icono)}${texto}</button>`;
+  }
+  function resultado({ tono = '', icono, hecho = false, titulo, texto, boton }) {
+    const destino = boton.ir ? ` data-ir="${boton.ir}"` : boton.accion ? ` data-accion="${boton.accion}"` : ` data-ruta="${boton.ruta}"`;
+    return `<div class="resultado">
+      <span class="sello ${tono}">${svg(icono)}</span>
+      ${hecho ? '<p class="hecho" aria-hidden="true">¡Hecho!</p>' : ''}
+      <h1 id="h1-acceso" tabindex="-1">${titulo}</h1>
+      <p class="texto">${texto}</p>
+      <button type="button" class="boton-negro ancho"${destino}>${svg(boton.icono || 'flecha')}${boton.texto}</button>
+    </div>`;
+  }
+  const conmutador = (activa) => `<div class="conmutador" role="tablist" aria-label="Entrar o crear cuenta">
+      <button type="button" role="tab" aria-selected="${activa === 'entrar'}" data-ir="entrar"${activa === 'entrar' ? '' : ' tabindex="-1"'}>Entrar</button>
+      <button type="button" role="tab" aria-selected="${activa === 'crear-cuenta'}" data-ir="crear-cuenta"${activa === 'crear-cuenta' ? '' : ' tabindex="-1"'}>Crear cuenta</button>
+    </div>`;
+  const nombreEscuela = () => MARCAS[marca].nombre;
+
+  // ═════════════════ Pantallas ═════════════════
+  // Cada una devuelve { html, sec } (sec: enlaces bajo la hoja).
+  const PANTALLAS = {
+    entrar(est) {
+      const AVISOS = {
+        credenciales: ['El correo o la contraseña no son correctos.', 'Revisa los dos y vuelve a intentarlo.'],
+        bloqueada: ['Cuenta bloqueada durante 15 minutos.', 'Ha habido 5 intentos fallidos seguidos. Espera 15 minutos y vuelve a intentarlo.'],
+        demasiados: ['Demasiados intentos.', 'Espera un minuto y vuelve a intentarlo.'],
+        inactiva: ['Esta cuenta no tiene alumnos activos.', 'No hay alumnos activos asociados a esta cuenta. Si crees que es un error, habla con la escuela.'],
+        google: ['No se ha podido entrar con Google.', 'No hay ningún alumno con el correo de esa cuenta de Google.'],
+        fallo: ['No hemos podido conectar.', 'Comprueba tu conexión y vuelve a intentarlo.'],
+      };
+      const relleno = est !== 'vacio';
+      const correo = est === 'errores' ? 'ana.garcia@gmail' : relleno && est !== 'google' ? EJ.correo : '';
+      const clave = est === 'errores' || est === 'google' || !relleno ? '' : EJ.clave;
+      const html = conmutador('entrar') + cabeza('Entra en tu cuenta', 'Con tu correo y tu contraseña.') +
+        `<form class="formulario" data-form="entrar" novalidate>
+          ${AVISOS[est] ? avisoServidor(AVISOS[est]) : ''}
+          ${campo({ id: 'correo', etiqueta: 'Correo electrónico', tipo: 'email', auto: 'username', valor: correo, error: est === 'errores' ? MSG.correoMal : '', extra: ' inputmode="email" spellcheck="false"' })}
+          ${campoClave({ id: 'clave', etiqueta: 'Contraseña', auto: 'current-password', valor: clave, error: est === 'errores' ? MSG.claveVacia : '', controla: 'clave' })}
+          <a class="olvido" href="#recuperar" data-ir="recuperar">¿Has olvidado tu contraseña?</a>
+          <div class="recordar"><label><input type="checkbox" name="recordarme"${relleno && est !== 'errores' ? ' checked' : ''}><span>Recordarme 30 días</span></label></div>
+          ${botonEnviar('Entrar', 'entrar', est === 'enviando', 'Entrando…')}
+          <p class="separador">o</p>
+          <button type="button" class="boton-contorno ancho" data-ruta="/oauth2/authorization/google (va a Google y vuelve)">${GOOGLE}Continuar con Google</button>
+          <p class="nota">${svg('info')}<span><strong>Solo alumnos inscritos:</strong> entra con Google usando el correo registrado en tu ficha.</span></p>
+        </form>`;
+      return { html, sec: [] };
+    },
+
+    'crear-cuenta'(est) {
+      if (est === 'enviado') {
+        return { html: resultado({ tono: 'bien', icono: 'sobre', titulo: 'Revisa tu correo',
+          texto: `Te hemos enviado un enlace a <strong>${EJ.correo}</strong> para activar la cuenta. Ábrelo antes de 1 hora. Si no lo ves, mira en el correo no deseado.`,
+          boton: { texto: 'Entendido', ir: 'entrar', icono: 'tic' } }), sec: [] };
+      }
+      const AVISOS = {
+        rechazado: ['No podemos crear la cuenta con esos datos.', 'La fecha de nacimiento no coincide.'],
+        fallo: ['No hemos podido crear la cuenta.', 'Comprueba tu conexión y vuelve a intentarlo. Tus datos siguen aquí.'],
+      };
+      const vacio = est === 'vacio';
+      const errores = est === 'errores';
+      const clave = vacio ? '' : est === 'escribiendo' ? 'Taekwondo' : errores ? 'taekwondo' : EJ.clave;
+      const repite = vacio || est === 'escribiendo' ? '' : errores ? 'taekwondo1' : EJ.clave;
+      const html = conmutador('crear-cuenta') +
+        cabeza('Crea tu cuenta', 'Con el correo y la fecha de nacimiento que tiene la escuela en la ficha del alumno.') +
+        `<form class="formulario" data-form="crear-cuenta" novalidate>
+          ${AVISOS[est] ? avisoServidor(AVISOS[est]) : ''}
+          ${campo({ id: 'r-correo', etiqueta: 'Correo electrónico', tipo: 'email', auto: 'username', valor: vacio ? '' : EJ.correo, extra: ' inputmode="email" spellcheck="false"' })}
+          ${campo({ id: 'r-fecha', etiqueta: 'Fecha de nacimiento', tipo: 'date', auto: 'bday', valor: vacio || errores ? '' : '2015-03-14', ayuda: 'La del alumno, como está en su ficha.', error: errores ? MSG.fecha : '' })}
+          ${campoClave({ id: 'r-clave', etiqueta: 'Contraseña', auto: 'new-password', valor: clave, error: errores ? MSG.reglas : '', controla: 'r-clave r-repite', reglas: true, marcarFallos: errores })}
+          ${campoClave({ id: 'r-repite', etiqueta: 'Repite la contraseña', auto: 'new-password', valor: repite, error: errores ? MSG.noCoinciden : '', repiteDe: 'r-clave', otroValor: clave })}
+          <p class="nota">${svg('info')}<span><strong>Solo alumnos:</strong> usa el mismo correo y la misma fecha de nacimiento que hay en la ficha.</span></p>
+          ${botonEnviar('Crear cuenta', 'persona', est === 'enviando', 'Enviando…')}
+        </form>`;
+      return { html, sec: [] };
+    },
+
+    recuperar(est) {
+      if (est === 'enviado') {
+        return { html: resultado({ tono: 'bien', icono: 'sobre', titulo: 'Te hemos enviado un correo',
+          texto: `Si hay una cuenta con <strong>${EJ.correo}</strong>, te llegará un enlace para crear una contraseña nueva. Caduca en 1 hora. Si no lo ves, mira en el correo no deseado.`,
+          boton: { texto: 'Iniciar sesión', ir: 'entrar', icono: 'entrar' } }), sec: [] };
+      }
+      const html = cabeza('¿Has olvidado tu contraseña?', 'Escribe tu correo y te enviamos un enlace para crear una nueva.') +
+        `<form class="formulario" data-form="recuperar" novalidate>
+          ${est === 'fallo' ? avisoServidor(['No hemos podido enviar el correo.', 'Comprueba tu conexión y vuelve a intentarlo.']) : ''}
+          ${campo({ id: 'p-correo', etiqueta: 'Correo electrónico', tipo: 'email', auto: 'username', valor: est === 'vacio' || est === 'errores' ? '' : EJ.correo, error: est === 'errores' ? MSG.correoVacio : '', extra: ' inputmode="email" spellcheck="false"' })}
+          ${botonEnviar('Enviar enlace', 'sobre', est === 'enviando', 'Enviando…')}
+          <p class="nota">${svg('info')}<span>Si entras con Google, también puedes usar este enlace para tener contraseña. Podrás seguir entrando con Google.</span></p>
+        </form>`;
+      return { html, sec: [['Volver a iniciar sesión', 'entrar']] };
+    },
+
+    restablecer(est) {
+      if (est === 'hecho') {
+        return { html: resultado({ tono: 'bien', icono: 'candadoOk', hecho: true, titulo: 'Contraseña cambiada',
+          texto: 'Ya puedes entrar con tu contraseña nueva.', boton: { texto: 'Iniciar sesión', ir: 'entrar', icono: 'entrar' } }), sec: [] };
+      }
+      if (est === 'caducado') {
+        return { html: resultado({ tono: 'mal', icono: 'reloj', titulo: 'Este enlace ha caducado',
+          texto: 'Los enlaces para cambiar la contraseña duran 1 hora y solo sirven una vez. Pide uno nuevo y ábrelo en cuanto te llegue.',
+          boton: { texto: 'Pedir un enlace nuevo', ir: 'recuperar', icono: 'sobre' } }), sec: [['Volver a iniciar sesión', 'entrar']] };
+      }
+      const html = cabeza('Nueva contraseña', 'Elige una contraseña nueva para tu cuenta.') + formClave('restablecer', est, 'Guardar contraseña', 'guardar', 'Guardando…',
+        ['No se ha podido cambiar la contraseña.', 'Comprueba tu conexión y vuelve a intentarlo.']);
+      return { html, sec: [['Volver a iniciar sesión', 'entrar']] };
+    },
+
+    'crear-contrasena'(est) {
+      const cab = `<h1 id="h1-acceso" tabindex="-1">Crea tu contraseña</h1>`;
+      if (est === 'cargando') {
+        return { html: cab + `<p class="comprobando" role="status"><span class="giro oscuro" aria-hidden="true"></span>Comprobando el enlace…</p>`, sec: [] };
+      }
+      if (est === 'caducado') {
+        return { html: resultado({ tono: 'mal', icono: 'reloj', titulo: 'Este enlace ha caducado',
+          texto: 'El enlace ha caducado o ya se usó. Pide a la escuela que te lo reenvíe. Si ya creaste tu contraseña, entra con ella.',
+          boton: { texto: 'Iniciar sesión', ir: 'entrar', icono: 'entrar' } }), sec: [] };
+      }
+      if (est === 'sin-comprobar') {
+        return { html: resultado({ tono: 'mal', icono: 'sinRed', titulo: 'No hemos podido comprobar el enlace',
+          texto: 'Comprueba tu conexión y vuelve a intentarlo.', boton: { texto: 'Volver a intentarlo', accion: 'comprobar', icono: 'reintentar' } }), sec: [['Ir a iniciar sesión', 'entrar']] };
+      }
+      if (est === 'sin-sesion') {
+        return { html: resultado({ tono: '', icono: 'candado', titulo: 'Tu contraseña está creada',
+          texto: 'Pero todavía no puedes entrar: tu rol en esta escuela todavía no tiene acceso a la aplicación.',
+          boton: { texto: 'Iniciar sesión', ir: 'entrar', icono: 'entrar' } }), sec: [] };
+      }
+      const html = cab + `<p class="saludo">Hola, ${EJ.nombre}.</p><p class="meta">${EJ.correo} · ${nombreEscuela()}</p>` +
+        formClave('crear-contrasena', est, 'Crear contraseña y entrar', 'entrar', 'Creando…',
+          ['No se ha podido crear la contraseña.', 'Inténtalo de nuevo.']);
+      return { html, sec: [['Ir a iniciar sesión', 'entrar']] };
+    },
+
+    confirmar(est) {
+      const cab = `<h1 id="h1-acceso" tabindex="-1">Confirmar registro</h1>`;
+      if (est === 'cargando') {
+        return { html: cab + `<p class="comprobando" role="status"><span class="giro oscuro" aria-hidden="true"></span>Estamos confirmando tu cuenta…</p>`, sec: [] };
+      }
+      if (est === 'hecho') {
+        return { html: resultado({ tono: 'bien', icono: 'personaOk', hecho: true, titulo: 'Cuenta confirmada',
+          texto: 'Tu cuenta ya está activa. Entra con tu correo y la contraseña que elegiste.', boton: { texto: 'Iniciar sesión', ir: 'entrar', icono: 'entrar' } }), sec: [] };
+      }
+      if (est === 'ya-activa') {
+        return { html: resultado({ tono: '', icono: 'persona', titulo: 'Ya tienes una cuenta',
+          texto: 'Ya existe una cuenta con ese correo. Entra con tu contraseña o con Google.', boton: { texto: 'Iniciar sesión', ir: 'entrar', icono: 'entrar' } }), sec: [['¿Has olvidado tu contraseña?', 'recuperar']] };
+      }
+      if (est === 'caducado') {
+        return { html: resultado({ tono: 'mal', icono: 'reloj', titulo: 'Este enlace ha caducado',
+          texto: 'Los enlaces para activar la cuenta duran 1 hora. Vuelve a crear la cuenta y te enviaremos otro.',
+          boton: { texto: 'Crear la cuenta otra vez', ir: 'crear-cuenta', icono: 'persona' } }), sec: [['Ir a iniciar sesión', 'entrar']] };
+      }
+      return { html: resultado({ tono: 'mal', icono: 'sinRed', titulo: 'No hemos podido confirmar tu cuenta',
+        texto: 'Comprueba tu conexión y vuelve a intentarlo.', boton: { texto: 'Volver a intentarlo', accion: 'confirmar', icono: 'reintentar' } }), sec: [['Ir a iniciar sesión', 'entrar']] };
+    },
+  };
+
+  // Formulario de contraseña nueva (restablecer y crear contraseña: mismas reglas y mismos campos).
+  function formClave(pag, est, texto, icono, textoEnviando, fallo) {
+    const errores = est === 'errores';
+    const clave = est === 'vacio' ? '' : est === 'escribiendo' ? 'Taekwondo' : errores ? 'taekwondo' : EJ.clave;
+    const repite = est === 'vacio' || est === 'escribiendo' ? '' : errores ? 'taekwondo1' : EJ.clave;
+    return `<form class="formulario" data-form="${pag}" novalidate>
+      ${est === 'fallo' ? avisoServidor(fallo) : ''}
+      ${campoClave({ id: 'n-clave', etiqueta: 'Contraseña nueva', auto: 'new-password', valor: clave, error: errores ? MSG.reglas : '', controla: 'n-clave n-repite', reglas: true, marcarFallos: errores })}
+      ${campoClave({ id: 'n-repite', etiqueta: 'Repítela', auto: 'new-password', valor: repite, error: errores ? MSG.noCoinciden : '', repiteDe: 'n-clave', otroValor: clave })}
+      ${botonEnviar(texto, icono, est === 'enviando', textoEnviando)}
+    </form>`;
+  }
+
+  // ═════════════════ Comportamiento ═════════════════
+  const contenido = el('hoja-contenido');
+  const hoja = el('hoja');
+
+  function animar(n) { n.classList.remove('aparece'); void n.offsetWidth; n.classList.add('aparece'); }
+
+  function actualizarReglas(input) {
+    const ul = el('r-' + input.id); if (!ul) return;
+    const v = input.value;
+    ul.innerHTML = REGLAS.map(([k, t, f]) => fila(f(v), false, t, k)).join('');
+  }
+  function actualizarCoincide(repite) {
+    const p = $(`.coincide[data-de]`, repite.closest('.campo')); if (!p) return;
+    const otro = el(p.dataset.de).value;
+    const ok = repite.value.length > 0 && repite.value === otro;
+    p.hidden = repite.value.length === 0;
+    p.classList.toggle('ok', ok);
+    p.innerHTML = `${svg(ok ? 'tic' : 'punto')}<span>${ok ? 'Coinciden' : 'Todavía no coinciden'}</span>`;
+  }
+  function limpiarError(input) {
+    input.removeAttribute('aria-invalid');
+    const e = el('e-' + input.id); if (e) e.hidden = true;
+    const ul = el('r-' + input.id); if (ul) actualizarReglas(input);
+  }
+
+  contenido.addEventListener('input', (e) => {
+    const i = e.target; if (!(i instanceof HTMLInputElement)) return;
+    if (i.getAttribute('aria-invalid') === 'true') limpiarError(i);
+    if (i.dataset.reglas) {
+      actualizarReglas(i);
+      const rep = $('.coincide[data-de="' + i.id + '"]');
+      if (rep) actualizarCoincide(rep.closest('.campo').querySelector('input'));
+    }
+    if (i.closest('.campo') && $('.coincide', i.closest('.campo'))) actualizarCoincide(i);
+  });
+
+  contenido.addEventListener('click', (e) => {
+    const b = e.target.closest('.mostrar'); if (!b) return;
+    const ver = b.getAttribute('aria-pressed') !== 'true';
+    b.dataset.controla.split(' ').forEach((id) => { const i = el(id); if (i) i.type = ver ? 'text' : 'password'; });
+    b.setAttribute('aria-pressed', String(ver));
+    b.setAttribute('aria-label', ver ? 'Ocultar la contraseña' : 'Mostrar la contraseña');
+    b.innerHTML = `${svg(ver ? 'ojoNo' : 'ojo')}<span aria-hidden="true">${ver ? 'Ocultar' : 'Mostrar'}</span>`;
+  });
+
+  // Validación al pulsar (mismas reglas que hoy; los mensajes son nuevos y van bajo cada campo).
+  const VALIDAR = {
+    entrar: (v) => ({ correo: !v.correo ? MSG.correoVacio : !CORREO_OK.test(v.correo) ? MSG.correoMal : '', clave: v.clave ? '' : MSG.claveVacia }),
+    'crear-cuenta': (v) => ({
+      'r-correo': !v['r-correo'] ? MSG.correoVacio : !CORREO_OK.test(v['r-correo']) ? MSG.correoMal : '',
+      'r-fecha': v['r-fecha'] ? '' : MSG.fecha,
+      'r-clave': !v['r-clave'] ? MSG.claveNuevaVacia : !cumple(v['r-clave']) ? MSG.reglas : '',
+      'r-repite': !v['r-repite'] ? MSG.repiteVacia : v['r-repite'] !== v['r-clave'] ? MSG.noCoinciden : '',
+    }),
+    recuperar: (v) => ({ 'p-correo': !v['p-correo'] ? MSG.correoVacio : !CORREO_OK.test(v['p-correo']) ? MSG.correoMal : '' }),
+    restablecer: (v) => validarNueva(v),
+    'crear-contrasena': (v) => validarNueva(v),
+  };
+  function validarNueva(v) {
+    return {
+      'n-clave': !v['n-clave'] ? MSG.claveNuevaVacia : !cumple(v['n-clave']) ? MSG.reglas : '',
+      'n-repite': !v['n-repite'] ? MSG.repiteVacia : v['n-repite'] !== v['n-clave'] ? MSG.noCoinciden : '',
+    };
+  }
+  // Tras «enviando», el resultado de éxito de cada pantalla.
+  const EXITO = { entrar: null, 'crear-cuenta': 'enviado', recuperar: 'enviado', restablecer: 'hecho', 'crear-contrasena': null };
+  let espera;
+
+  contenido.addEventListener('submit', (e) => {
+    const f = e.target.closest('form[data-form]'); if (!f) return;
+    e.preventDefault();
+    const pag = f.dataset.form;
+    const valores = Object.fromEntries($$('input[id]', f).map((i) => [i.id, i.value.trim()]));
+    const errores = VALIDAR[pag](valores);
+    let primero = null;
+    for (const [id, msg] of Object.entries(errores)) {
+      const i = el(id), p = el('e-' + id);
+      if (msg) {
+        i.setAttribute('aria-invalid', 'true'); p.hidden = false; $('span', p).textContent = msg;
+        if (id === 'r-clave' || id === 'n-clave') el('r-' + id).innerHTML = REGLAS.map(([k, t, fn]) => fila(fn(i.value), true, t, k)).join('');
+        const c = $('.coincide', i.closest('.campo')); if (c) c.hidden = true;
+        primero = primero || i;
+      } else { i.removeAttribute('aria-invalid'); p.hidden = true; }
+    }
+    if (primero) { primero.focus(); return; }
+    // Válido: «enviando» con el botón ocupado y, al poco, el resultado.
+    const b = $('button[type=submit]', f);
+    b.disabled = true; b.setAttribute('aria-busy', 'true');
+    const TXT = { entrar: 'Entrando…', 'crear-cuenta': 'Enviando…', recuperar: 'Enviando…', restablecer: 'Guardando…', 'crear-contrasena': 'Creando…' };
+    b.innerHTML = `<span class="giro" aria-hidden="true"></span>${TXT[pag]}`;
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      if (EXITO[pag]) { location.hash = `${pag}&estado=${EXITO[pag]}&marca=${marca}`; return; }
+      avisar(pag === 'entrar' ? 'En la app: entra en su área o en el panel según su rol (sin aviso de bienvenida)' : 'En la app: «Contraseña creada» y entra en su área');
+      abrir(actual, sel.value);
+    }, 1400);
+  });
+
+  // Botones y enlaces dentro de la hoja y debajo: navegación entre pestañas del boceto y acciones de reintento.
+  document.addEventListener('click', (e) => {
+    const ir = e.target.closest('[data-ir]');
+    if (ir) { e.preventDefault(); location.hash = `${ir.dataset.ir}&estado=${ESTADOS[ir.dataset.ir][0][0]}&marca=${marca}`; return; }
+    const acc = e.target.closest('[data-accion]');
+    if (acc) {
+      const pag = actual, fin = acc.dataset.accion === 'comprobar' ? 'vacio' : 'hecho';
+      pintar(pag, 'cargando'); sel.value = 'cargando';
+      clearTimeout(espera); espera = setTimeout(() => { pintar(pag, fin); sel.value = fin; escribirHash(); }, 1200);
+      return;
+    }
+    const r = e.target.closest('[data-ruta]'); if (!r) return;
+    e.preventDefault(); avisar('En la app: ' + r.dataset.ruta);
+  });
+  // Flechas entre las dos pestañas Entrar / Crear cuenta.
+  contenido.addEventListener('keydown', (e) => {
+    if (!e.target.matches('.conmutador [role=tab]') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    location.hash = `${actual === 'entrar' ? 'crear-cuenta' : 'entrar'}&estado=vacio&marca=${marca}`;
+    requestAnimationFrame(() => $('.conmutador [aria-selected=true]')?.focus());
+  });
+
+  // ═════════════════ Notas por pantalla ═════════════════
+  const NOTAS = {
+    entrar: {
+      hoy: [
+        'Ruta <code>/login</code> (<code>app.routes.ts:255</code>, en diferido). Plantilla <code>vista-login/vista-login.component.html</code>: correo (:112-123), contraseña con ojo (:127-148), «Recordarme 30 días» (:151-159), «¿Has olvidado tu contraseña?» → <code>/recuperar-contrasena</code> (:161-163), «Iniciar sesión» (:166-171), «O», «Continuar con Google» (:179-184) y «Sólo alumnos inscritos: inicia sesión con Google usando el correo registrado en tu ficha.» (:187-190).',
+        'Validación: solo <code>required</code> del navegador, sin mensajes propios; no hay estado «enviando» en el login (<code>vista-login.component.ts:250-275</code>).',
+        'Errores (<code>obtenerErrorLogin</code>, :361-409), hoy en SweetAlert: 401/404 «Credenciales incorrectas · El correo o la contraseña no son correctos.»; 403 «Cuenta inactiva» (sin alumnos activos) o «Acceso denegado» con el mensaje del servidor; 429 «Demasiados intentos · Espera un minuto y vuelve a intentarlo.»; 0 «Error de conexion · No hemos podido conectar con el servidor.»',
+        'Bloqueo: 5 intentos fallidos por correo → 15 minutos (<code>LoginAttemptServiceImpl.java:12-13</code>); responde 423 «Cuenta bloqueada temporalmente.» (<code>AuthenticationController.java:169-171</code>) y hoy sale con el título genérico «No se pudo iniciar sesion».',
+        '403 del servidor, tres textos: «No hay alumnos activos asociados a esta cuenta.», «El usuario no tiene acceso a ninguna escuela.», «Tu rol en esta escuela todavía no tiene acceso a la aplicación.» (<code>AuthenticationServiceImpl.java:42-48</code>). El boceto enseña el primero; los otros dos van en el mismo sitio.',
+        'Google con error: vuelve a <code>/login?error=no_alumno_found&amp;message=…</code> u <code>oauth_error</code> (<code>OAuth2AuthenticationSuccessHandler.java:130-139</code>) y hoy sale en SweetAlert.',
+        'No existe «cuenta sin confirmar»: la cuenta no se crea hasta abrir el enlace del correo (<code>RegistroServiceImpl</code>), así que no hay ese estado.',
+      ],
+      textos: [
+        'Pestañas «Entrar» / «Crear cuenta». Título «Entra en tu cuenta» y «Con tu correo y tu contraseña.»',
+        'Botón «Entrar» (enviando: «Entrando…»). «Mostrar» / «Ocultar». «Solo alumnos inscritos: entra con Google usando el correo registrado en tu ficha.»',
+        'Errores de campo: «Escribe tu correo.», «Revisa el correo: tiene que ser como nombre@ejemplo.com.», «Escribe tu contraseña.»',
+        'Arriba del formulario: «El correo o la contraseña no son correctos. Revisa los dos y vuelve a intentarlo.» · «Cuenta bloqueada durante 15 minutos. Ha habido 5 intentos fallidos seguidos…» · «Demasiados intentos. Espera un minuto…» · «Esta cuenta no tiene alumnos activos…» · «No se ha podido entrar con Google.» + mensaje del servidor (el del boceto es de ejemplo) · «No hemos podido conectar. Comprueba tu conexión y vuelve a intentarlo.»',
+      ],
+      pendientes: [
+        '[bloqueo: ¿decir «5 intentos» y «15 minutos»? Son los valores del código; hoy solo se dice «Cuenta bloqueada temporalmente.»]',
+        '[al entrar hoy sale «Inicio de sesión exitoso · ¡Bienvenido/a, …!» y, si ya hay sesión, «Ya estás logueado»: el boceto los quita y entra directamente]',
+      ],
+    },
+    'crear-cuenta': {
+      hoy: [
+        'Es la misma pantalla <code>/login</code> con el conmutador en «Crear cuenta» (<code>vista-login.component.html:74-99</code>); también se abre con <code>/login?modo=registro&amp;email=…</code> (<code>vista-login.component.ts:56-61</code>).',
+        'Campos (:210-316): correo, fecha de nacimiento, contraseña con ojo, «Requisitos de contraseña» plegable (Mínimo 8 caracteres, Al menos 1 mayúscula, Al menos 1 minúscula, Al menos 1 número, Coinciden), «Confirmar contraseña» con otro ojo y «Solo alumnos: Usa el mismo correo y fecha de nacimiento registrados en tu ficha.» Botón «Solicitar registro» deshabilitado hasta que todo vale; «Enviando...».',
+        'Reglas (:200-240) iguales que en el servidor (<code>RegistroSolicitudRequest.java:16-19</code>: mínimo 8, mayúscula, minúscula y número).',
+        'Éxito: toast «Si el email existe, enviaremos un enlace de verificacion.» y vuelve a «Iniciar sesión» (:301-308). Rechazo 400 con el mensaje del servidor en un toast: «No se encontraron alumnos con ese email.», «La fecha de nacimiento no coincide.», «Ya existe una cuenta con este email. Inicia sesión con Google o recupera el acceso para establecer una contraseña.», «Ya existe una cuenta con ese email.» (<code>RegistroServiceImpl.java:83-104</code>).',
+      ],
+      textos: [
+        '«Crea tu cuenta» y «Con el correo y la fecha de nacimiento que tiene la escuela en la ficha del alumno.» Ayuda de la fecha: «La del alumno, como está en su ficha.»',
+        '«La contraseña necesita:» + los cuatro requisitos de hoy, siempre visibles y marcados al escribir; «Coinciden» / «Todavía no coinciden» bajo «Repite la contraseña» (hoy «Confirmar contraseña»).',
+        'Botón «Crear cuenta» (hoy «Solicitar registro»); enviando «Enviando…». Errores de campo: «Elige la fecha de nacimiento del alumno.», «Escribe una contraseña.», «A la contraseña le falta algo de la lista.», «Repite la contraseña.», «Las dos contraseñas no son iguales.»',
+        'Resultado «Revisa tu correo»: «Te hemos enviado un enlace a … para activar la cuenta. Ábrelo antes de 1 hora. Si no lo ves, mira en el correo no deseado.» Botón «Entendido» (vuelve a «Entrar»).',
+      ],
+      pendientes: [
+        '[el servidor dice si el correo no está o si la fecha no coincide, aunque el éxito diga «Si el email existe…». ¿Se mantiene? El boceto enseña el rechazo tal cual llega]',
+        '[hoy hay un ojo en cada campo de contraseña; el boceto deja uno («Mostrar») que enseña las dos, como en restablecer y crear contraseña]',
+        '[«Crear cuenta» en vez de «Solicitar registro», y botón siempre activo con errores al pulsar en vez de deshabilitado: confirmar]',
+      ],
+    },
+    recuperar: {
+      hoy: [
+        'Ruta <code>/recuperar-contrasena</code> (<code>app.routes.ts:284</code>). <code>recuperar-contrasena.component.html</code>: «Restablecer contraseña», «Introduce tu correo electrónico y te enviaremos un enlace para cambiarla.», correo (:9-17), «Enviar enlace» / «Enviando...» (:18-20), nota de Google (:23-25), «Volver al login» (:27-29).',
+        'Éxito: SweetAlert «Solicitud enviada · Si el correo existe, enviaremos un enlace para cambiar la contraseña.» (<code>recuperar-contrasena.component.ts:30-40</code>). Fallo: toast «No se pudo enviar el correo de recuperación.» (:41-44). Correo vacío: no hace nada.',
+        'El servidor responde siempre 200 y no dice si el correo existe (<code>AuthenticationController.java:198-203</code>).',
+      ],
+      textos: [
+        '«¿Has olvidado tu contraseña?» y «Escribe tu correo y te enviamos un enlace para crear una nueva.» Botón «Enviar enlace» / «Enviando…».',
+        'Nota: «Si entras con Google, también puedes usar este enlace para tener contraseña. Podrás seguir entrando con Google.»',
+        'Resultado «Te hemos enviado un correo»: «Si hay una cuenta con …, te llegará un enlace para crear una contraseña nueva. Caduca en 1 hora. Si no lo ves, mira en el correo no deseado.» Botón «Iniciar sesión».',
+        'Fallo: «No hemos podido enviar el correo. Comprueba tu conexión y vuelve a intentarlo.» Debajo de la hoja: «Volver a iniciar sesión».',
+      ],
+      pendientes: [],
+    },
+    restablecer: {
+      hoy: [
+        'Ruta <code>/reset-password?token=…</code> (<code>app.routes.ts:289</code>); el token sale de la barra al entrar (<code>reset-password.component.ts:31-37</code>).',
+        '<code>reset-password.component.html</code>: «Nueva contraseña», «Introduce y confirma tu nueva contraseña para continuar.», contraseña con ojo (:18-31), «Requisitos:» con los cuatro + «Coinciden» (:33-57), «Confirmar contraseña» (:59-67), «Actualizar contraseña» / «Guardando...» deshabilitado hasta que vale (:69-71), «Volver al login».',
+        'Sin token: «Abre de nuevo el enlace del correo. Si ha caducado, pide otro.» + «Pedir un enlace nuevo» → <code>/recuperar-contrasena</code>, con el formulario debajo (:8-15). Token caducado o usado al guardar: 400 «Token invalido o caducado.» en un toast (<code>PasswordResetServiceImpl.java:93-105</code>).',
+        'Éxito: toast «Contraseña actualizada. Ya puedes iniciar sesión.» y va a <code>/login</code> (<code>reset-password.component.ts:93-104</code>).',
+      ],
+      textos: [
+        '«Nueva contraseña» y «Elige una contraseña nueva para tu cuenta.» Campos «Contraseña nueva» y «Repítela» (los de «Crear contraseña»). Botón «Guardar contraseña» / «Guardando…».',
+        'Resultado «¡Hecho!» + «Contraseña cambiada» + «Ya puedes entrar con tu contraseña nueva.» Botón «Iniciar sesión».',
+        'Caducado (sin token o 400): «Este enlace ha caducado» + «Los enlaces para cambiar la contraseña duran 1 hora y solo sirven una vez. Pide uno nuevo y ábrelo en cuanto te llegue.» Botón «Pedir un enlace nuevo».',
+        'Fallo: «No se ha podido cambiar la contraseña. Comprueba tu conexión y vuelve a intentarlo.»',
+      ],
+      pendientes: [
+        '[sin token hoy se ve el formulario debajo del aviso; el boceto enseña solo «Este enlace ha caducado» con un botón]',
+      ],
+    },
+    'crear-contrasena': {
+      hoy: [
+        'Ruta <code>/crear-contrasena?token=…</code>, enlace de la invitación de miembros (E8-6). <code>crear-contrasena.component.ts:16</code>: estados <code>cargando</code>, <code>listo</code>, <code>caducado</code>, <code>sinComprobar</code>, <code>sinSesion</code>.',
+        '<code>crear-contrasena.component.html</code>: «Crea tu contraseña», «Hola, {nombre}.» y «{email} · {escuela}» (:4-10), «Comprobando el enlace…» (:8-10), «Contraseña nueva» con ojo y aria-pressed (:22-40), «Requisitos:» (:42-66), «Repítela» (:68-76), error de envío en la tarjeta (:78-80), «Crear contraseña y entrar» / «Creando…» (:82-84).',
+        'Caducado o usado (400): «El enlace ha caducado o ya se usó. Pide que te lo reenvíen.» (:14). Sin comprobar (red o 5xx): «No se pudo comprobar el enlace. Inténtalo de nuevo.» + «Reintentar» (:15-17). Creada pero sin sesión (403): mensaje del servidor o «Tu contraseña está creada, pero aún no puedes entrar.» (:139-143). Otro error: «No se ha podido crear la contraseña. Inténtalo de nuevo.» (:145).',
+        'Éxito: toast «Contraseña creada» y entra directamente en su área o panel (:131-135): no hay pantalla de resultado.',
+      ],
+      textos: [
+        'Resultado caducado: «Este enlace ha caducado» + «El enlace ha caducado o ya se usó. Pide a la escuela que te lo reenvíe. Si ya creaste tu contraseña, entra con ella.» Botón «Iniciar sesión».',
+        'Sin comprobar: «No hemos podido comprobar el enlace» + «Comprueba tu conexión y vuelve a intentarlo.» Botón «Volver a intentarlo».',
+        'Sin sesión: «Tu contraseña está creada» + «Pero todavía no puedes entrar: tu rol en esta escuela todavía no tiene acceso a la aplicación.» (decisión 60). Botón «Iniciar sesión».',
+      ],
+      pendientes: [
+        '[«Pide a la escuela que te lo reenvíe»: hoy dice «Pide que te lo reenvíen». ¿Quién reenvía, siempre la escuela?]',
+      ],
+    },
+    confirmar: {
+      hoy: [
+        'Ruta <code>/registro-confirmar?token=…</code>, enlace del correo de «Crear cuenta». <code>registro-confirmar.component.ts:17</code>: estados <code>loading</code>, <code>success</code>, <code>error</code>, <code>invalid</code>. No hay formulario: «vacío» y «errores» no aplican.',
+        '<code>registro-confirmar.component.html</code>: «Confirmar registro», «Estamos confirmando tu cuenta...», «Tu cuenta ya está activa. Puedes iniciar sesión.», «No se pudo confirmar el registro.» + mensaje, y «Ir al login».',
+        'Sin token: «El enlace no es válido o ha caducado.» (:33-37). 400 del servidor: «Token invalido o caducado.», «Ya existe una cuenta con ese email.», «Alumno no encontrado.», «El alumno ya tiene usuario asociado.» (<code>RegistroServiceImpl.java:134-159</code>); hoy, el mensaje en la tarjeta y en un toast.',
+      ],
+      textos: [
+        '«Estamos confirmando tu cuenta…». Resultado «¡Hecho!» + «Cuenta confirmada» + «Tu cuenta ya está activa. Entra con tu correo y la contraseña que elegiste.» Botón «Iniciar sesión».',
+        'Ya activa: «Ya tienes una cuenta» + «Ya existe una cuenta con ese correo. Entra con tu contraseña o con Google.» Botón «Iniciar sesión»; debajo «¿Has olvidado tu contraseña?».',
+        'Caducado: «Este enlace ha caducado» + «Los enlaces para activar la cuenta duran 1 hora. Vuelve a crear la cuenta y te enviaremos otro.» Botón «Crear la cuenta otra vez» (→ <code>/login?modo=registro</code>, que ya existe).',
+        'Fallo: «No hemos podido confirmar tu cuenta» + «Comprueba tu conexión y vuelve a intentarlo.» Botón «Volver a intentarlo».',
+      ],
+      pendientes: [
+        '[«Crear la cuenta otra vez» y «Volver a intentarlo» son nuevos (hoy solo «Ir al login»); usan rutas y llamadas que ya existen]',
+        '[«Alumno no encontrado.» y «El alumno ya tiene usuario asociado.»: ¿van como «Ya tienes una cuenta» o como un aviso propio?]',
+      ],
+    },
+  };
+  function pintarNotas(pag) {
+    const n = NOTAS[pag];
+    el('notas-pantalla').textContent = TITULOS[pag];
+    el('notas-pagina').innerHTML = `
+      <h3>Qué hay hoy (código, worktree web-moiskimdo)</h3><ul>${n.hoy.map((t) => `<li>${t}</li>`).join('')}</ul>
+      <h3>Textos</h3><ul>${n.textos.map((t) => `<li>${t}</li>`).join('')}</ul>
+      <h3>Pendientes del propietario</h3>${n.pendientes.length ? n.pendientes.map((t) => `<p class="pendiente">${t}</p>`).join('') : '<p>Ninguno propio de esta pantalla.</p>'}`;
+  }
+
+  // ═════════════════ Pestañas, estados y marca (hash: #pagina&estado=…&marca=…) ═════════════════
+  const ESTADOS = {
+    entrar: [['vacio', 'Vacío'], ['errores', 'Errores de campo'], ['enviando', 'Enviando'], ['credenciales', 'Credenciales incorrectas'],
+      ['bloqueada', 'Cuenta bloqueada (5 intentos)'], ['demasiados', 'Demasiados intentos (429)'], ['inactiva', 'Sin alumnos activos (403)'],
+      ['google', 'Vuelve de Google con error'], ['fallo', 'Sin conexión o error del servidor']],
+    'crear-cuenta': [['vacio', 'Vacío'], ['escribiendo', 'Escribiendo (requisitos a medias)'], ['errores', 'Errores de campo'], ['enviando', 'Enviando'],
+      ['rechazado', 'Rechazado por el servidor (fecha no coincide)'], ['enviado', 'Resultado: revisa tu correo'], ['fallo', 'Sin conexión o error del servidor']],
+    recuperar: [['vacio', 'Vacío'], ['errores', 'Errores de campo'], ['enviando', 'Enviando'], ['enviado', 'Resultado: correo enviado'], ['fallo', 'Sin conexión o error del servidor']],
+    restablecer: [['vacio', 'Vacío'], ['escribiendo', 'Escribiendo (requisitos a medias)'], ['errores', 'Errores de campo'], ['enviando', 'Enviando'],
+      ['hecho', 'Resultado: contraseña cambiada'], ['caducado', 'Resultado: enlace caducado'], ['fallo', 'Sin conexión o error del servidor']],
+    'crear-contrasena': [['cargando', 'Comprobando el enlace'], ['vacio', 'Vacío'], ['escribiendo', 'Escribiendo (requisitos a medias)'], ['errores', 'Errores de campo'],
+      ['enviando', 'Enviando'], ['caducado', 'Resultado: enlace caducado o usado'], ['sin-comprobar', 'Resultado: no se pudo comprobar'],
+      ['sin-sesion', 'Resultado: creada, pero sin acceso (403)'], ['fallo', 'Error al crear (en la hoja)']],
+    confirmar: [['cargando', 'Confirmando (enviando)'], ['hecho', 'Resultado: cuenta confirmada'], ['ya-activa', 'Resultado: ya existe la cuenta'],
+      ['caducado', 'Resultado: enlace caducado'], ['fallo', 'Sin conexión o error del servidor']],
+  };
+  const TITULOS = { entrar: 'Iniciar sesión', 'crear-cuenta': 'Crear cuenta', recuperar: '¿Has olvidado tu contraseña?', restablecer: 'Nueva contraseña',
+    'crear-contrasena': 'Crea tu contraseña', confirmar: 'Confirmar registro' };
+  const RUTAS = { entrar: '/login', 'crear-cuenta': '/login?modo=registro', recuperar: '/recuperar-contrasena', restablecer: '/reset-password',
+    'crear-contrasena': '/crear-contrasena', confirmar: '/registro-confirmar' };
+  const sel = el('estado-boceto');
+  const selMarca = el('marca-boceto');
+  let actual = null;
+
+  function pintar(pag, est) {
+    const { html, sec } = PANTALLAS[pag](est);
+    contenido.innerHTML = html;
+    el('secundarios').innerHTML = sec.map(([t, ir]) => `<a href="#${ir}" data-ir="${ir}">${t}</a>`).join('');
+    el('secundarios').hidden = sec.length === 0;
+    animar(hoja);
+  }
+  function abrir(pag, estado, m) {
+    if (!ESTADOS[pag]) pag = 'entrar';
+    clearTimeout(espera);
+    if (m) aplicarMarca(m);
+    actual = pag;
+    $$('.boceto [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === pag)));
+    sel.innerHTML = ESTADOS[pag].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+    const est = ESTADOS[pag].some(([v]) => v === estado) ? estado : ESTADOS[pag][0][0];
+    sel.value = est;
+    pintar(pag, est);
+    pintarNotas(pag);
+    document.title = `${TITULOS[pag]} · ${MARCAS[marca].nombre} (boceto ${RUTAS[pag]})`;
+  }
+  function escribirHash() { history.replaceState(null, '', `#${actual}&estado=${sel.value}&marca=${marca}`); }
+  sel.addEventListener('change', () => { clearTimeout(espera); pintar(actual, sel.value); escribirHash(); });
+  selMarca.addEventListener('change', () => { aplicarMarca(selMarca.value); abrir(actual, sel.value); escribirHash(); });
+  function desdeHash() {
+    const [pag, ...resto] = location.hash.slice(1).split('&');
+    const q = Object.fromEntries(resto.map((p) => p.split('=')));
+    abrir(pag, q.estado, q.marca || marca);
+  }
+  window.addEventListener('hashchange', () => {
+    desdeHash(); scrollTo(0, 0);
+    const h1 = el('h1-acceso'); if (h1) h1.focus({ preventScroll: true });
+  });
+  $$('.boceto [role=tab]').forEach((b) => b.addEventListener('click', () => { location.hash = `${b.dataset.tab}&estado=${ESTADOS[b.dataset.tab][0][0]}&marca=${marca}`; }));
+
+  aplicarMarca('moiskimdo');
+  desdeHash();
+})();
+</script>
+</body>
+</html>
