@@ -1,18 +1,30 @@
 package com.taemoi.project.controladores;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -24,13 +36,15 @@ import com.taemoi.project.dtos.response.RetoDiarioRankingGeneralResponse;
 import com.taemoi.project.dtos.response.RetoDiarioRankingMiPosicionResponse;
 import com.taemoi.project.dtos.response.RetoDiarioRankingSemanalResponse;
 import com.taemoi.project.entities.Documento;
+import com.taemoi.project.exceptions.GlobalExceptionHandler;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.GradoRepository;
 import com.taemoi.project.services.AlumnoService;
 import com.taemoi.project.services.CambioSedeAlumnoService;
+import com.taemoi.project.services.PreinscripcionService;
 // import com.taemoi.project.utils.FechaUtils;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 class AlumnoControllerTest {
 
 	@Mock
@@ -38,6 +52,9 @@ class AlumnoControllerTest {
 
 	@Mock
 	private AlumnoService alumnoService;
+
+	@Mock
+	private PreinscripcionService preinscripcionService;
 
 	@Mock
 	private AlumnoRepository alumnoRepository;
@@ -123,6 +140,56 @@ class AlumnoControllerTest {
 	 * 
 	 * assertEquals(HttpStatus.OK, result.getStatusCode()); }
 	 */
+
+	/** La promoción corre con la disciplina ya eliminada y confirmada: si falla, no se responde que no se eliminó. */
+	@ParameterizedTest
+	@MethodSource("fallosDeLaPromocion")
+	void removerDeporte_siFallaLaPromocion_204_yLoRegistra(RuntimeException fallo, CapturedOutput salida) {
+		doThrow(fallo).when(preinscripcionService).promocionarTodas();
+
+		ResponseEntity<?> result = alumnoController.removerDeporteDeAlumno(7L, "TAEKWONDO");
+
+		assertEquals(HttpStatus.NO_CONTENT, result.getStatusCode());
+		assertNull(result.getBody());
+		verify(alumnoService).removerDeporteDeAlumno(7L, "TAEKWONDO");
+		assertTrue(salida.getAll().contains("lista de espera") && salida.getAll().contains(fallo.getMessage()));
+	}
+
+	static Stream<RuntimeException> fallosDeLaPromocion() {
+		return Stream.of(new CannotAcquireLockException("interbloqueo IT"), new IllegalStateException("estado IT"),
+				new IllegalArgumentException("turno IT"));
+	}
+
+	@Test
+	void removerDeporte_siFallaElBorrado_409_comoTexto_ySinPromocionar() {
+		doThrow(new CannotAcquireLockException("interbloqueo IT")).when(alumnoService).removerDeporteDeAlumno(7L,
+				"TAEKWONDO");
+
+		ResponseEntity<?> result = alumnoController.removerDeporteDeAlumno(7L, "TAEKWONDO");
+
+		assertEquals(HttpStatus.CONFLICT, result.getStatusCode());
+		assertEquals(GlobalExceptionHandler.MENSAJE_CONCURRENCIA, result.getBody());
+		verify(preinscripcionService, never()).promocionarTodas();
+	}
+
+	@Test
+	void inscribirEnConvocatoria_409_enJson_yLos400_comoTexto() {
+		when(alumnoService.agregarAlumnoAConvocatoria(7L, 3L, false, false))
+				.thenThrow(new IllegalStateException("Ya está IT"), new CannotAcquireLockException("interbloqueo IT"),
+						new IllegalArgumentException("No apto IT"));
+
+		ResponseEntity<?> yaInscrito = alumnoController.agregarAlumnoAConvocatoria(7L, 3L, null);
+		ResponseEntity<?> concurrencia = alumnoController.agregarAlumnoAConvocatoria(7L, 3L, null);
+		ResponseEntity<?> noApto = alumnoController.agregarAlumnoAConvocatoria(7L, 3L, null);
+
+		assertEquals(HttpStatus.CONFLICT, yaInscrito.getStatusCode());
+		assertEquals(Map.of("mensaje", "Ya está IT", "message", "Ya está IT"), yaInscrito.getBody());
+		assertEquals(HttpStatus.CONFLICT, concurrencia.getStatusCode());
+		assertEquals(Map.of("mensaje", GlobalExceptionHandler.MENSAJE_CONCURRENCIA, "message",
+				GlobalExceptionHandler.MENSAJE_CONCURRENCIA), concurrencia.getBody());
+		assertEquals(HttpStatus.BAD_REQUEST, noApto.getStatusCode());
+		assertEquals("No apto IT", noApto.getBody());
+	}
 
 	@Test
 	void eliminarAlumno_Test() {

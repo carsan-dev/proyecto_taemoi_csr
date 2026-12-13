@@ -203,20 +203,37 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 
 ### Pieza 2. Escrituras internas (solo API)
 
-- `@DynamicUpdate` en las seis entidades de §4.
+Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripciones), y **2b**, la ficha y lo demás.
+
+**2a, hecha el 13/12/2026.** Sin migración. Orden de bloqueos: cargos por id ascendente, uno a uno → inscripciones → disciplinas del alumno → alumno. Con todo bloqueado se vuelve a leer la lista; si apareció algo nuevo, 409 y se deshace.
+
+- **Eliminar una disciplina.** Decisión del propietario (13/12/2026): la misma regla que al quitar a un alumno de una convocatoria, con cada examen de esa disciplina, también los pasados.
+  - Algún examen pagado y no devuelto: 409 y no cambia nada. «Esta disciplina tiene un examen pagado y no se ha eliminado. Puedes desactivarla, o devolver o revertir antes el cobro.»
+  - Sin pagar: se borran la inscripción y su cargo.
+  - Pagado y devuelto: se borra la inscripción y se conservan el cargo, el cobro y la devolución.
+  - Los demás cargos se conservan, pagados o no, y solo dejan de apuntar a la disciplina.
+  - Dos personas a la vez ya no pueden dejar al alumno sin ninguna disciplina.
+- **Eliminar a un alumno.** La regla 287 se comprueba con los cargos ya bloqueados. Si el cobro llega primero, 409 y no se borra nada; si llega después, falla sin dejar nada.
+- **Borrar un producto.** Una sola sentencia quita el producto de sus cargos. Un cobro a la vez conserva el pago.
+- **Inscribir dos veces.** 409 «El alumno ya está inscrito en esta convocatoria.», también con dos peticiones a la vez. Las inscripciones dobles que ya existan se cuentan con `postcheck-inscripciones-dobles.sql`, de solo lectura.
+- `@DynamicUpdate` en `ProductoAlumno` y `AlumnoConvocatoria`.
+- Queda para la pieza 3: anonimizar bloquea al revés (alumno → cargos). Si coincide con eliminar al mismo alumno, quien elimina recibe un 409 y el alumno queda anonimizado, sin nada a medias; antes se eliminaba.
+
+**2b, pendiente.** Todo lo de la lista siguiente que no está marcado como 2a.
+
+- `@DynamicUpdate` en las seis entidades de §4 (dos, en la 2a).
 - Bloquear, releer y comprobar que no está anonimizado en las escrituras que cambian columnas de `Alumno`: `AlumnoServiceImpl:816, 980, 995, 1081, 2113, 2139, 3021`, `AlumnoDeporteServiceImpl:300`, `ConsentimientoService:126`, `DniCompartidoService:196-203` y `PreinscripcionService:186`.
 - Lo mismo en las que solo cambian relaciones: documentos (`AlumnoServiceImpl:789, 1015`), turnos (`:2203-2256`) y grupos (`GrupoServiceImpl:288, 330, 424`). No reescriben la ficha, porque Hibernate solo actualiza la fila si cambia una columna, pero podrían volver a vincular a un alumno recién anonimizado.
 - Derecho a examen (`ConvocatoriaServiceImpl:211, 255, 357`; `ProductoAlumnoServiceImpl:486, 970, 1259`): escribir solo esa columna y solo si no está anonimizado. Cierra la nota del roadmap «cobrar o revertir el examen de un anonimizado vuelve a guardar su ficha».
 - Dar de baja y de alta, cada una en una sola transacción (hoy no lo están: `:2112`, `:2138`).
 - Racha: guardar solo la fecha del recordatorio, con una sentencia propia.
-- Borrar un producto y quitar una disciplina: desvincular los cargos sin reescribir el resto del cargo.
-- **Dos cruces con un cobro, ya presentes en producción** (añadidos por el propietario el 13/12/2026). Se arreglan como el borrado de convocatorias de la pieza 1: bloquear primero los cargos por id ascendente, releerlos y comprobar después.
+- (2a) Borrar un producto y quitar una disciplina: desvincular los cargos sin reescribir el resto del cargo.
+- (2a) **Dos cruces con un cobro, ya presentes en producción** (añadidos por el propietario el 13/12/2026). Se arreglan como el borrado de convocatorias de la pieza 1: bloquear primero los cargos por id ascendente, releerlos y comprobar después.
   - Quitar una disciplina mientras se cobra un cargo suyo: el cargo queda sin pagar con su cobro ACTIVO (40 de 40 cruces forzados). Resultado esperado: el cargo conserva el pago y su cobro.
   - Eliminar a un alumno mientras se le cobra (`AlumnoServiceImpl:1859`): se elimina aunque acabe de pagar y el cobro queda ANULADO, saltándose la regla 287 (con pagos, 409). Además, desde la pieza 1 el cobro recibe a menudo un 409 por interbloqueo. Resultado esperado: si el cobro llega primero, no se elimina (409); si llega después, el cobro falla sin dejar nada.
-- **Quitar una disciplina a un alumno con un examen pagado** borra la inscripción y deja el cargo y su cobro sueltos, sin que coincida nadie más. Qué debe pasar: decidir con el propietario.
-- **Inscribir dos veces al mismo alumno en la misma convocatoria** crea dos filas, y luego quitarlo da 500. Responder 409 al inscribir.
+- (2a) **Quitar una disciplina a un alumno con un examen pagado** borra la inscripción y deja el cargo y su cobro sueltos, sin que coincida nadie más. Decidido el 13/12/2026 (arriba).
+- (2a) **Inscribir dos veces al mismo alumno en la misma convocatoria** crea dos filas, y luego quitarlo da 500. Responder 409 al inscribir.
 - Tests: caso D; anonimizar mientras se da de baja; cambiar el perfil durante el recordatorio; cobrar mientras se borra el producto, se quita la disciplina o se elimina al alumno.
-- Si el diff crece, separar la parte de racha y cargos en otra PR.
 
 ### Pieza 3. Orden de bloqueos y test (solo API)
 
@@ -231,6 +248,7 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 - API: `alumnoLeido` opcional en la ficha y `antes` opcional en salud; comparación por campos y 409 con código.
 - Panel: enviar lo leído en los tres envíos de la ficha (`:1032`, `:1542`, `:4919`) y en salud. Lo leído y lo nuevo se construyen con **la misma función**, para que el formato de fechas no invente cambios.
 - Panel: enseñar el mensaje del servidor. Hoy `:4929-4931` muestra siempre «Error al actualizar la información».
+- Panel: lo mismo con el motivo del 409, que hoy se cambia por un texto genérico al inscribir desde Convocatorias (`convocatorias.component.ts:762`) y al eliminar a un alumno (`ficha-alumno-base.ts:2766`: lee `message` y la API manda `mensaje`).
 - Tests de la API: casos B y C; campos distintos → se guardan ambos; mismo campo → 409 y nada guardado; permiso de imagen sin tocar → ningún consentimiento nuevo; email sin tocar → la cuenta no cambia; petición sin lo leído → como hoy.
 - Tests del panel: cambiar la foto no marca ningún campo como cambiado; con 409, lo escrito sigue ahí.
 - Si el diff pasa de lo revisable, dos PR: ficha con foto, y salud.

@@ -613,8 +613,8 @@ class ResponsableSedePreinscripcionesConvocatoriasIntegrationTest extends MySqlI
 		assertEquals(403, estado(delete("/api/alumnos/" + convocatoria + "/alumno/" + e.aB), tokenA));
 		assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM alumno_convocatoria WHERE id = ?", Integer.class,
 				acB));
-		// Su alumno pasa la autorización (el servicio rechaza apuntarlo por datos de grado: 400, no 403).
-		assertEquals(400, estado(post("/api/alumnos/" + convocatoria + "/alumno/" + e.aA), tokenA));
+		// Su alumno pasa la autorización (el servicio rechaza apuntarlo porque ya está en esta convocatoria: 409, no 403).
+		assertEquals(409, estado(post("/api/alumnos/" + convocatoria + "/alumno/" + e.aA), tokenA));
 		assertEquals(204, estado(delete("/api/alumnos/" + convocatoria + "/alumno/" + e.aInactivoA), tokenA));
 		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM alumno_convocatoria WHERE id = ?", Integer.class,
 				acInactivoA));

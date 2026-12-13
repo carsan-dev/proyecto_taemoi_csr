@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1851,23 +1852,39 @@ public class AlumnoServiceImpl implements AlumnoService {
 	/**
 	 * Elimina un alumno por su ID y elimina su imagen.
 	 *
+	 * <p>Ediciones simultáneas, pieza 2a: lo primero es bloquear sus cargos y lo demás que se borra
+	 * ({@link #bloquearParaEliminar}); la regla de los pagos se comprueba después. Un cobro en marcha tiene bloqueado su
+	 * cargo, así que aquí se le espera y, si termina, hay un pago: 409. El que llega después ya no encuentra el cargo. READ
+	 * COMMITTED: tras esperar un bloqueo se lee lo último confirmado.
+	 *
 	 * @param id El ID del alumno a eliminar.
 	 * @return true si se elimina con éxito, false si el alumno no existe.
 	 */
 	@Override
-	@Transactional
+	@Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public boolean eliminarAlumno(@NonNull Long id) {
+		Set<Long> inscripciones = new TreeSet<>();
+		Set<Long> cargos = new TreeSet<>();
+		if (!bloquearParaEliminar(id, inscripciones, cargos)) {
+			return false;
+		}
+		// Pieza 6c-6: con un encargo suyo con la devolución pendiente, 409 antes de tocar nada (su foto incluida):
+		// borrar el cargo dejaría ese dinero sin camino (alBorrarCargos lo vuelve a comprobar).
+		cobros.exigirSinDevolucionPendiente(id, cargos);
+		// Pieza 8b-3l bis (decisión 287): con algún pago (en cualquier estado), 409 antes de tocar nada: borrarlo haría
+		// desaparecer ese dinero de la tesorería. Se da de baja o se elimina anonimizando. Se miran también los cargos que
+		// se van a borrar: contarPagos no llega al de una inscripción antigua sin alumno_id, y aquí sí (por su disciplina).
+		if (resumenCargosAlumnoService.contarPagos(id) > 0
+				|| !cargos.isEmpty() && productoAlumnoRepository.algunoConPago(cargos)) {
+			throw new IllegalStateException(ALUMNO_CON_PAGOS);
+		}
+		// Pieza 6b-1: antes de borrar sus cargos (los suyos y los de sus convocatorias), en esta misma transacción, sus
+		// cobros ACTIVOS se anulan («cargo borrado»); los ya entregados en caja siguen activos, sin cargo. Se borra por
+		// sentencias y antes de cargar al alumno: no depende de lo que tuviera la sesión, que queda vacía.
+		cobros.alBorrarCargos(cargos);
+		inscripciones.forEach(inscripcion -> exigirBorrada(alumnoConvocatoriaRepository.borrarPorId(inscripcion)));
+		cargos.forEach(cargo -> exigirBorrada(productoAlumnoRepository.borrarPorId(cargo)));
 		return alumnoRepository.findById(id).map(alumno -> {
-			// Pieza 6c-6: con un encargo suyo con la devolución pendiente, 409 antes de tocar nada (su foto incluida):
-			// borrar el cargo dejaría ese dinero sin camino (alBorrarCargos lo vuelve a comprobar).
-			List<Long> cargosDelAlumno = new ArrayList<>();
-			alumno.getProductosAlumno().forEach(pa -> cargosDelAlumno.add(pa.getId()));
-			cobros.exigirSinDevolucionPendiente(alumno.getId(), cargosDelAlumno);
-			// Pieza 8b-3l bis (decisión 287): con algún pago (en cualquier estado), 409 antes de tocar nada: borrarlo haría
-			// desaparecer ese dinero de la tesorería. Se da de baja o se elimina anonimizando.
-			if (resumenCargosAlumnoService.contarPagos(alumno.getId()) > 0) {
-				throw new IllegalStateException(ALUMNO_CON_PAGOS);
-			}
 			// Primero sus datos de personas (V25): consentimientos (pueden apuntar a sus documentos, que se
 			// borran en cascada con el alumno), tutores y salud. Es la supresión completa del alumno.
 			consentimientoRepository.borrarDelAlumno(alumno.getId());
@@ -1900,28 +1917,54 @@ public class AlumnoServiceImpl implements AlumnoService {
 				turnoRepository.save(turno);
 			}
 
-			// Pieza 6b-1: antes de borrar sus cargos (los suyos y los de sus convocatorias), en esta misma transacción,
-			// sus cobros ACTIVOS se anulan («cargo borrado»); los ya entregados en caja siguen activos, sin cargo.
-			List<Long> cargosQueSeBorran = new ArrayList<>();
-			alumno.getProductosAlumno().forEach(pa -> cargosQueSeBorran.add(pa.getId()));
-			alumno.getConvocatorias().stream().map(AlumnoConvocatoria::getProductoAlumno).filter(Objects::nonNull)
-					.forEach(pa -> cargosQueSeBorran.add(pa.getId()));
-			cobros.alBorrarCargos(cargosQueSeBorran);
-
-			for (ProductoAlumno productoAlumno : alumno.getProductosAlumno()) {
-				productoAlumnoRepository.delete(productoAlumno);
-			}
-
-			for (AlumnoConvocatoria alumnoConvocatoria : alumno.getConvocatorias()) {
-				if (alumnoConvocatoria.getProductoAlumno() != null) {
-					productoAlumnoRepository.delete(alumnoConvocatoria.getProductoAlumno());
-				}
-				alumnoConvocatoriaRepository.delete(alumnoConvocatoria);
-			}
-
 			alumnoRepository.delete(alumno);
 			return true;
 		}).orElse(false);
+	}
+
+	/**
+	 * Bloquea lo que se borra con el alumno, en el orden común: sus cargos (uno a uno, por id), sus inscripciones en
+	 * convocatorias, sus disciplinas y, al final, él. Con el alumno y sus disciplinas bloqueados ya no pueden aparecer
+	 * cargos ni inscripciones suyos, así que se vuelve a leer la lista: si hay algo sin bloquear, 409 y no se borra nada.
+	 *
+	 * @param inscripciones donde se dejan los ids de las inscripciones que hay
+	 * @param cargos        donde se dejan los ids de los cargos que hay
+	 * @return {@code false} si el alumno no existe en la escuela activa
+	 */
+	private boolean bloquearParaEliminar(Long id, Set<Long> inscripciones, Set<Long> cargos) {
+		Set<Long> inscripcionesBloqueadas = new TreeSet<>();
+		Set<Long> cargosBloqueados = new TreeSet<>();
+		leerCargosEInscripciones(id, inscripcionesBloqueadas, cargosBloqueados);
+		cargosBloqueados.forEach(productoAlumnoRepository::bloquearPorId);
+		inscripcionesBloqueadas.forEach(alumnoConvocatoriaRepository::bloquearPorId);
+		alumnoDeporteRepository.idsDelAlumno(id).forEach(alumnoDeporteRepository::bloquearYLeerActivo);
+		if (alumnoRepository.bloquearEstadoDeSede(id).isEmpty()) {
+			return false;
+		}
+		leerCargosEInscripciones(id, inscripciones, cargos);
+		if (!inscripcionesBloqueadas.containsAll(inscripciones) || !cargosBloqueados.containsAll(cargos)) {
+			throw new org.springframework.dao.OptimisticLockingFailureException(
+					"El alumno " + id + " cambió mientras se bloqueaban sus cargos");
+		}
+		return true;
+	}
+
+	private void leerCargosEInscripciones(Long alumnoId, Set<Long> inscripciones, Set<Long> cargos) {
+		cargos.addAll(productoAlumnoRepository.idsDelAlumno(alumnoId));
+		alumnoConvocatoriaRepository.delAlumno(alumnoId).forEach(inscripcion -> {
+			inscripciones.add(inscripcion.getId());
+			if (inscripcion.getCargoId() != null) {
+				cargos.add(inscripcion.getCargoId());
+			}
+		});
+	}
+
+	/** Las filas están bloqueadas: si la sentencia no borró la suya, se deshace todo (409). */
+	private static void exigirBorrada(int filas) {
+		if (filas != 1) {
+			throw new org.springframework.dao.OptimisticLockingFailureException(
+					"No se borró una fila bloqueada al eliminar al alumno");
+		}
 	}
 
 	/**
@@ -2488,8 +2531,16 @@ public class AlumnoServiceImpl implements AlumnoService {
 						"Producto no encontrado para el grado: " + gradoSiguiente + " (" + conceptoProducto + ")"));
 	}
 
+	/** 409 al inscribir a un alumno en una convocatoria en la que ya está. */
+	public static final String YA_INSCRITO_EN_CONVOCATORIA = "El alumno ya está inscrito en esta convocatoria.";
+
+	/**
+	 * Inscribe al alumno y crea el cargo del examen. Si ya está inscrito, 409 sin crear nada. Se comprueba con su disciplina
+	 * ya bloqueada, que ordena dos peticiones a la vez, y en READ COMMITTED: la segunda ve la inscripción que la primera
+	 * acaba de confirmar (con REPEATABLE READ vería la foto de antes de esperar y crearía otra).
+	 */
 	@Override
-	@Transactional
+	@Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public AlumnoConvocatoriaDTO agregarAlumnoAConvocatoria(Long alumnoId, Long convocatoriaId, boolean porRecompensa,
 			boolean rojoBordado) {
 		Alumno alumno = alumnoRepository.findById(alumnoId)
@@ -2509,7 +2560,11 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 		// Verify the alumno is eligible for exam in this sport: con la inscripción bloqueada y el apto releído (ver
 		// bloquearYReleerApto). Un alumno por petición: solo se bloquea una inscripción por transacción.
-		if (!bloquearYReleerApto(alumnoDeporte)) {
+		boolean apto = bloquearYReleerApto(alumnoDeporte);
+		if (alumnoConvocatoriaRepository.estaInscrito(convocatoriaId, alumnoId, alumnoDeporte.getId())) {
+			throw new IllegalStateException(YA_INSCRITO_EN_CONVOCATORIA);
+		}
+		if (!apto) {
 			throw new IllegalArgumentException("El alumno no está apto para examen en el deporte " + convocatoria.getDeporte());
 		}
 
