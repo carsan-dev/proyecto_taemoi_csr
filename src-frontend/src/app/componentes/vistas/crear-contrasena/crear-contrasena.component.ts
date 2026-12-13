@@ -5,7 +5,6 @@ import {
   DestroyRef,
   Injector,
   OnDestroy,
-  OnInit,
   afterNextRender,
   inject,
   signal,
@@ -43,7 +42,7 @@ type Estado = 'cargando' | 'formulario' | 'caducado' | 'sinComprobar' | 'sinAcce
   templateUrl: './crear-contrasena.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CrearContrasenaComponent implements OnInit, OnDestroy {
+export class CrearContrasenaComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -61,10 +60,14 @@ export class CrearContrasenaComponent implements OnInit, OnDestroy {
   protected readonly textoFallo = signal('');
   protected readonly textoSinAcceso = signal('');
 
-  ngOnInit(): void {
+  /**
+   * El token sale de la barra en el constructor, antes de que se cree el marco: este pide `/api/publico/escuela` y esa
+   * petición lleva la URL del documento como Referer. Fuera de la barra al momento y también del estado del router: una
+   * navegación cancelada no lo restaura (F2).
+   */
+  constructor() {
     this.meta.updateTag({ name: 'referrer', content: 'no-referrer' });
     this.token = this.route.snapshot.queryParamMap.get('token')?.trim() ?? '';
-    // Fuera de la barra al momento y también del estado del router: una navegación cancelada no lo restaura (F2).
     this.location.replaceState(RUTA);
     void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     if (this.token) {

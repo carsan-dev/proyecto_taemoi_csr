@@ -23,6 +23,8 @@ export class PantallaAcceso<T> {
   readonly fixture: ComponentFixture<T>;
   readonly navigate: jasmine.Spy;
   readonly replaceState: jasmine.Spy;
+  /** Cuántas veces se había llamado a `replaceState` cuando el marco pidió la marca (-1 si no la pidió). */
+  private replaceAntesDeLaMarca = -1;
   readonly route = {
     snapshot: { queryParamMap: convertToParamMap(this.token === null ? {} : { token: this.token }) },
   };
@@ -34,7 +36,15 @@ export class PantallaAcceso<T> {
         provideRouter([]),
         { provide: AuthenticationService, useValue: auth },
         { provide: ActivatedRoute, useValue: this.route },
-        { provide: MarcaEscuelaLoginService, useValue: { escuela: () => NEVER } },
+        {
+          provide: MarcaEscuelaLoginService,
+          useValue: {
+            escuela: () => {
+              this.replaceAntesDeLaMarca = this.replaceState.calls.count();
+              return NEVER;
+            },
+          },
+        },
       ],
     });
     this.navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -108,6 +118,8 @@ export class PantallaAcceso<T> {
   /** El token sale de la barra y del estado del router nada más abrir la página. */
   esperarTokenFuera(ruta: string): void {
     expect(this.replaceState).toHaveBeenCalledWith(ruta);
+    // La petición de la marca lleva la URL del documento como Referer: el token tiene que estar fuera ya entonces.
+    expect(this.replaceAntesDeLaMarca).withContext('token fuera de la barra antes de pedir la marca').toBeGreaterThan(0);
     expect(this.navigate).toHaveBeenCalledWith(
       [],
       jasmine.objectContaining({ relativeTo: this.route, queryParams: {}, replaceUrl: true })

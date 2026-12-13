@@ -1,5 +1,5 @@
 import { DOCUMENT, Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
@@ -30,7 +30,7 @@ const RECHAZOS: readonly [RegExp, string][] = [
   templateUrl: './registro-confirmar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RegistroConfirmarComponent implements OnInit {
+export class RegistroConfirmarComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthenticationService);
@@ -43,10 +43,13 @@ export class RegistroConfirmarComponent implements OnInit {
   protected readonly estado = signal<Estado>('confirmando');
   protected readonly motivo = signal('');
 
-  ngOnInit(): void {
+  /**
+   * El token sale de la barra en el constructor, antes de que se cree el marco: este pide `/api/publico/escuela` y esa
+   * petición lleva la URL del documento como Referer. Fuera de la barra al momento y también del estado del router,
+   * como en «Nueva contraseña»: los eventos automáticos de la analítica toman la URL del documento.
+   */
+  constructor() {
     this.token = this.route.snapshot.queryParamMap.get('token')?.trim() ?? '';
-    // Fuera de la barra al momento y también del estado del router, como en «Nueva contraseña»: los eventos
-    // automáticos de la analítica toman la URL del documento.
     this.location.replaceState(RUTA);
     void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     if (this.token) {

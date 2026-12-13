@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
@@ -24,7 +24,7 @@ const RUTA = '/reset-password';
   templateUrl: './reset-password.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ResetPasswordComponent implements OnInit {
+export class ResetPasswordComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthenticationService);
@@ -36,10 +36,14 @@ export class ResetPasswordComponent implements OnInit {
   protected readonly guardando = signal(false);
   protected readonly aviso = signal<AvisoAcceso | null>(null);
 
-  ngOnInit(): void {
+  /**
+   * El token sale de la barra en el constructor, antes de que se cree el marco: este pide `/api/publico/escuela` y esa
+   * petición lleva la URL del documento como Referer. Se hace fuera de la barra al momento y también del estado del
+   * router, como en «Crea tu contraseña»: los eventos automáticos de la analítica (formularios, scroll) toman la URL del
+   * documento.
+   */
+  constructor() {
     this.token = this.route.snapshot.queryParamMap.get('token')?.trim() ?? '';
-    // Fuera de la barra al momento y también del estado del router, como en «Crea tu contraseña»: los eventos
-    // automáticos de la analítica (formularios, scroll) toman la URL del documento.
     this.location.replaceState(RUTA);
     void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     if (!this.token) {
