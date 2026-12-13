@@ -2,6 +2,8 @@ package com.taemoi.project.entities;
 
 import java.util.Date;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -14,6 +16,7 @@ import jakarta.persistence.TemporalType;
 import jakarta.validation.constraints.NotNull;
 
 @Entity
+@DynamicUpdate
 public class AlumnoConvocatoria extends EntidadOrganizacion {
 
 	@Id
