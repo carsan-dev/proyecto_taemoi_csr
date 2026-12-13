@@ -33,7 +33,7 @@ describe('ResetPasswordComponent', () => {
   function esperarCaducado(): void {
     expect(pantalla.titulo).toBe('Este enlace ha caducado');
     expect(pantalla.texto).toBe(
-      'Los enlaces para cambiar la contraseña caducan pronto y solo sirven una vez. Pide uno nuevo y ábrelo en cuanto te llegue.'
+      'Los enlaces para cambiar la contraseña caducan pronto y solo sirven una vez. Si ya la cambiaste, entra con ella. Si no, pide uno nuevo y ábrelo en cuanto te llegue.'
     );
     expect(pantalla.focoEnTitulo).toBeTrue();
     expect(pantalla.hoja.querySelector('form')).withContext('sin formulario debajo').toBeNull();
@@ -80,7 +80,7 @@ describe('ResetPasswordComponent', () => {
 
   it('errores de campo al pulsar, foco en el primero y nada se envía', () => {
     montar();
-    expect(pantalla.boton.disabled).toBeFalse();
+    expect(pantalla.boton.getAttribute('aria-disabled')).toBeNull();
     pantalla.enviar();
     expect(pantalla.error('n-clave')).toBe('Escribe una contraseña.');
     expect(pantalla.error('n-repite')).toBe('Repite la contraseña.');
@@ -105,7 +105,7 @@ describe('ResetPasswordComponent', () => {
     guardar();
     pantalla.enviar();
     expect(resetear).toHaveBeenCalledTimes(1);
-    expect(pantalla.boton.disabled).toBeTrue();
+    expect(pantalla.boton.getAttribute('aria-disabled')).toBe('true');
     expect(pantalla.textoBoton).toBe('Guardando…');
 
     respuesta.next();
