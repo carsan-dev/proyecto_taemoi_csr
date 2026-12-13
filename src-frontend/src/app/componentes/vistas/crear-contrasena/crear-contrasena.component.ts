@@ -1,32 +1,47 @@
-import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
-import { CommonModule, Location } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
-import { FormsModule } from '@angular/forms';
-import { Meta } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { DOCUMENT, Location } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Meta } from '@angular/platform-browser';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthenticationService, DatosInvitacion } from '../../../servicios/authentication/authentication.service';
-import { mensajeDeError } from '../../../servicios/endpoints/caja.service';
-import { showSuccessToast } from '../../../utils/toast.util';
-import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
+import type { AvisoAcceso } from '../../generales/acceso/acceso-aviso.component';
+import { AccesoMarcoComponent } from '../../generales/acceso/acceso-marco.component';
+import { AccesoNuevaContrasenaComponent } from '../../generales/acceso/acceso-nueva-contrasena.component';
+import { AccesoResultadoComponent } from '../../generales/acceso/acceso-resultado.component';
+import {
+  ErrorHttp,
+  avisoNuevaContrasena,
+  esEnlaceCaducado,
+  mensajeServidor,
+  textoReintentar,
+} from '../../generales/acceso/avisos-acceso';
 
 const RUTA = '/crear-contrasena';
-const ENLACE_NO_VALE = 'El enlace ha caducado o ya se usó. Pide que te lo reenvíen.';
 
-type Estado = 'cargando' | 'listo' | 'caducado' | 'sinComprobar' | 'sinSesion';
+type Estado = 'cargando' | 'formulario' | 'caducado' | 'sinComprobar' | 'sinAcceso';
 
 /**
- * «Crea tu contraseña» (pieza E8-6, D8-13): la página del enlace de invitación. Reutiliza los estilos y las reglas
- * de contraseña de «Nueva contraseña» (reset-password). El token sale de la barra en cuanto se lee y, mientras dura la
- * página, el navegador no manda la URL como referrer (revisión F6).
+ * «Crea tu contraseña» (pieza E8-6, D8-13): la página del enlace de invitación, común a todas las escuelas (boceto
+ * `fase4-acceso/boceto-acceso.html`). El token sale de la barra en cuanto se lee y, mientras dura la página, el
+ * navegador no manda la URL como referrer (revisión F6). Al crearla se entra directo, sin aviso.
  */
 @Component({
   selector: 'app-crear-contrasena',
   standalone: true,
-  imports: [CommonModule, FormsModule, VolverAccesoComponent],
+  imports: [RouterLink, AccesoMarcoComponent, AccesoNuevaContrasenaComponent, AccesoResultadoComponent],
   templateUrl: './crear-contrasena.component.html',
-  styleUrls: ['../reset-password/reset-password.component.scss', './crear-contrasena.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CrearContrasenaComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
@@ -35,121 +50,96 @@ export class CrearContrasenaComponent implements OnInit, OnDestroy {
   private readonly meta = inject(Meta);
   private readonly auth = inject(AuthenticationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly documento = inject(DOCUMENT);
 
-  private token: string | null = null;
-  readonly enlaceNoVale = ENLACE_NO_VALE;
-  estado: Estado = 'cargando';
-  datos: DatosInvitacion | null = null;
-  mensajeSinSesion = '';
-  errorEnvio: string | null = null;
-  nuevaContrasena = '';
-  confirmarContrasena = '';
-  enviando = false;
-  mostrarContrasena = false;
+  private token = '';
+  protected readonly estado = signal<Estado>('cargando');
+  protected readonly datos = signal<DatosInvitacion | null>(null);
+  protected readonly creando = signal(false);
+  protected readonly aviso = signal<AvisoAcceso | null>(null);
+  protected readonly textoFallo = signal('');
+  protected readonly textoSinAcceso = signal('');
 
   ngOnInit(): void {
     this.meta.updateTag({ name: 'referrer', content: 'no-referrer' });
-    this.token = this.route.snapshot.queryParamMap.get('token');
+    this.token = this.route.snapshot.queryParamMap.get('token')?.trim() ?? '';
     // Fuera de la barra al momento y también del estado del router: una navegación cancelada no lo restaura (F2).
     this.location.replaceState(RUTA);
-    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
-    if (!this.token) {
-      this.estado = 'caducado';
-      return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    if (this.token) {
+      this.comprobarEnlace();
+    } else {
+      this.estado.set('caducado');
     }
-    this.comprobarEnlace();
-  }
-
-  /** Solo un 400 dice que el enlace no vale; un corte de red o un 5xx se puede reintentar (F4). */
-  comprobarEnlace(): void {
-    if (!this.token) {
-      return;
-    }
-    this.estado = 'cargando';
-    this.auth
-      .datosInvitacion(this.token)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (datos) => {
-          this.datos = datos;
-          this.estado = 'listo';
-        },
-        error: (error: unknown) =>
-          (this.estado = error instanceof HttpErrorResponse && error.status === 400 ? 'caducado' : 'sinComprobar'),
-      });
   }
 
   ngOnDestroy(): void {
     this.meta.removeTag("name='referrer'");
   }
 
-  get tipoContrasena(): string {
-    return this.mostrarContrasena ? 'text' : 'password';
+  protected reintentar(): void {
+    this.comprobarEnlace();
+    // El botón pulsado desaparece: el foco pasa al título mientras se comprueba.
+    afterNextRender(() => this.documento.getElementById('h1-acceso')?.focus(), { injector: this.injector });
   }
 
-  get tieneMinimo(): boolean {
-    return this.nuevaContrasena.length >= 8;
-  }
-
-  get tieneMayuscula(): boolean {
-    return /[A-Z]/.test(this.nuevaContrasena);
-  }
-
-  get tieneMinuscula(): boolean {
-    return /[a-z]/.test(this.nuevaContrasena);
-  }
-
-  get tieneNumero(): boolean {
-    return /\d/.test(this.nuevaContrasena);
-  }
-
-  get contrasenaValida(): boolean {
-    return this.tieneMinimo && this.tieneMayuscula && this.tieneMinuscula && this.tieneNumero;
-  }
-
-  get contrasenasCoinciden(): boolean {
-    return this.nuevaContrasena.length > 0 && this.nuevaContrasena === this.confirmarContrasena;
-  }
-
-  get puedeEnviar(): boolean {
-    return this.estado === 'listo' && !this.enviando && this.contrasenaValida && this.contrasenasCoinciden;
-  }
-
-  toggleMostrarContrasena(): void {
-    this.mostrarContrasena = !this.mostrarContrasena;
-  }
-
-  crearContrasena(): void {
-    if (!this.puedeEnviar || !this.token || !this.datos) {
-      return;
-    }
-    this.enviando = true;
-    this.errorEnvio = null;
+  /** Solo un 400 dice que el enlace no vale; un corte de red, un 429 o un 5xx se puede reintentar (F4). */
+  private comprobarEnlace(): void {
+    this.estado.set('cargando');
     this.auth
-      .aceptarInvitacion(this.token, this.nuevaContrasena, this.datos.email)
+      .datosInvitacion(this.token)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (roles) => {
-          this.enviando = false;
-          showSuccessToast('Contraseña creada');
-          this.auth.resolverRutaInicio(roles).subscribe((ruta) => this.router.navigate([ruta]));
+        next: (datos) => {
+          this.datos.set(datos);
+          this.estado.set('formulario');
         },
-        error: (error: unknown) => {
-          this.enviando = false;
-          const status = error instanceof HttpErrorResponse ? error.status : 0;
-          if (status === 400) {
-            this.estado = 'caducado';
-          } else if (status === 403) {
-            this.mensajeSinSesion = mensajeDeError(error) ?? 'Tu contraseña está creada, pero aún no puedes entrar.';
-            this.estado = 'sinSesion';
+        error: (error: ErrorHttp | null) => {
+          this.textoFallo.set(textoReintentar(error));
+          this.estado.set(error?.status === 400 ? 'caducado' : 'sinComprobar');
+        },
+      });
+  }
+
+  protected crear(contrasena: string, email: string): void {
+    this.creando.set(true);
+    this.auth
+      .aceptarInvitacion(this.token, contrasena, email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (roles) => this.entrar(roles),
+        error: (error: ErrorHttp | null) => {
+          this.creando.set(false);
+          if (esEnlaceCaducado(error)) {
+            this.estado.set('caducado');
+          } else if (error?.status === 403) {
+            // La contraseña ya está guardada: el servidor solo no abre la sesión, y dice por qué.
+            this.sinAcceso(`Pero todavía no puedes entrar. ${mensajeServidor(error) || 'Habla con la escuela.'}`);
           } else {
-            this.errorEnvio = mensajeDeError(error) ?? 'No se ha podido crear la contraseña. Inténtalo de nuevo.';
+            this.aviso.set(avisoNuevaContrasena(error, 'No se ha podido crear la contraseña.', 'Inténtalo de nuevo.'));
           }
         },
       });
   }
 
-  irAlLogin(): void {
-    this.router.navigate(['/login']);
+  /** El botón sigue ocupado hasta salir de la página: el enlace ya se ha usado y no se puede enviar otra vez. */
+  private entrar(roles: string[]): void {
+    this.auth
+      .resolverRutaInicio(roles)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ruta) => void this.router.navigate([ruta]),
+        error: () => this.sinAcceso('Ya puedes entrar con ella.'),
+      });
+  }
+
+  private sinAcceso(texto: string): void {
+    this.textoSinAcceso.set(texto);
+    this.estado.set('sinAcceso');
+  }
+
+  protected irAlLogin(): void {
+    void this.router.navigate(['/login']);
   }
 }

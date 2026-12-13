@@ -288,6 +288,8 @@
     "src/app/utils/analitica.util.spec.ts",
     "src/app/componentes/vistas/reset-password/reset-password.component.spec.ts",
     "src/app/componentes/vistas/registro-confirmar/registro-confirmar.token.spec.ts",
+    "src/app/componentes/vistas/registro-confirmar/registro-confirmar.component.spec.ts",
+    "src/app/componentes/vistas/recuperar-contrasena/recuperar-contrasena.component.spec.ts",
     "src/app/guards/role.guard.spec.ts",
     "src/app/guards/admin-only.guard.spec.ts",
     "src/app/guards/sin-legado-taemoi.guard.spec.ts",

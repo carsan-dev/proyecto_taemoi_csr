@@ -7,6 +7,8 @@ import { Injector, afterNextRender } from '@angular/core';
 
 /** Duración del enlace de los correos. No se dice en horas: el valor de producción no está confirmado. */
 export const CADUCIDAD_ENLACE = 'Ábrelo cuanto antes: caduca pronto.';
+/** La misma idea en «Este enlace ha caducado»: «Los enlaces para… caducan pronto y solo sirven una vez.» */
+export const CADUCAN_PRONTO = 'caducan pronto y solo sirven una vez.';
 
 /** Las mismas reglas que el servidor (`RegistroSolicitudRequest`, `PasswordResetUpdateRequest`). */
 export const REGLAS_CONTRASENA: readonly { texto: string; cumple: (valor: string) => boolean }[] = [
@@ -16,12 +18,14 @@ export const REGLAS_CONTRASENA: readonly { texto: string; cumple: (valor: string
   { texto: 'Al menos 1 número', cumple: (v) => /\d/.test(v) },
 ];
 
+export const CORREO_MAL_ESCRITO = 'Revisa el correo: tiene que ser como nombre@ejemplo.com.';
+
 export function errorCorreo(valor: string): string {
   const correo = valor.trim();
   if (!correo) {
     return 'Escribe tu correo.';
   }
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? '' : 'Revisa el correo: tiene que ser como nombre@ejemplo.com.';
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? '' : CORREO_MAL_ESCRITO;
 }
 
 export function errorContrasenaNueva(valor: string): string {

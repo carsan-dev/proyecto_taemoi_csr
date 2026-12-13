@@ -1,111 +1,68 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule, Location } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
-import { showErrorToast, showSuccessToast } from '../../../utils/toast.util';
-import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
+import type { AvisoAcceso } from '../../generales/acceso/acceso-aviso.component';
+import { AccesoMarcoComponent } from '../../generales/acceso/acceso-marco.component';
+import { AccesoNuevaContrasenaComponent } from '../../generales/acceso/acceso-nueva-contrasena.component';
+import { AccesoResultadoComponent } from '../../generales/acceso/acceso-resultado.component';
+import { CADUCAN_PRONTO } from '../../generales/acceso/acceso-validacion';
+import { ErrorHttp, SIN_CONEXION, avisoNuevaContrasena, esEnlaceCaducado } from '../../generales/acceso/avisos-acceso';
 
 const RUTA = '/reset-password';
 
+/**
+ * `/reset-password?token=…`, el enlace del correo de «¿Has olvidado tu contraseña?», común a todas las escuelas (boceto
+ * `fase4-acceso/boceto-acceso.html`). Sin token (también al recargar) o con uno que ya no vale, solo «Este enlace ha
+ * caducado».
+ */
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, FormsModule, VolverAccesoComponent],
+  imports: [RouterLink, AccesoMarcoComponent, AccesoNuevaContrasenaComponent, AccesoResultadoComponent],
   templateUrl: './reset-password.component.html',
-  styleUrls: ['./reset-password.component.scss']
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResetPasswordComponent implements OnInit {
-  token: string | null = null;
-  nuevaContrasena: string = '';
-  confirmarContrasena: string = '';
-  enviando: boolean = false;
-  mostrarContrasena: boolean = false;
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthenticationService);
+  private readonly location = inject(Location);
 
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly router: Router,
-    private readonly authService: AuthenticationService,
-    private readonly location: Location
-  ) {}
+  private token = '';
+  protected readonly caducan = CADUCAN_PRONTO;
+  protected readonly estado = signal<'formulario' | 'caducado' | 'hecho'>('formulario');
+  protected readonly guardando = signal(false);
+  protected readonly aviso = signal<AvisoAcceso | null>(null);
 
   ngOnInit(): void {
-    this.token = this.route.snapshot.queryParamMap.get('token');
+    this.token = this.route.snapshot.queryParamMap.get('token')?.trim() ?? '';
     // Fuera de la barra al momento y también del estado del router, como en «Crea tu contraseña»: los eventos
     // automáticos de la analítica (formularios, scroll) toman la URL del documento.
     this.location.replaceState(RUTA);
-    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
-  }
-
-  get tipoContrasena(): string {
-    return this.mostrarContrasena ? 'text' : 'password';
-  }
-
-  get tieneMinimo(): boolean {
-    return this.nuevaContrasena.length >= 8;
-  }
-
-  get tieneMayuscula(): boolean {
-    return /[A-Z]/.test(this.nuevaContrasena);
-  }
-
-  get tieneMinuscula(): boolean {
-    return /[a-z]/.test(this.nuevaContrasena);
-  }
-
-  get tieneNumero(): boolean {
-    return /\d/.test(this.nuevaContrasena);
-  }
-
-  get contrasenaValida(): boolean {
-    return this.tieneMinimo && this.tieneMayuscula && this.tieneMinuscula && this.tieneNumero;
-  }
-
-  get contrasenasCoinciden(): boolean {
-    return this.nuevaContrasena.length > 0 && this.nuevaContrasena === this.confirmarContrasena;
-  }
-
-  get puedeEnviar(): boolean {
-    return !!this.token && !this.enviando && this.contrasenaValida && this.contrasenasCoinciden;
-  }
-
-  toggleMostrarContrasena(): void {
-    this.mostrarContrasena = !this.mostrarContrasena;
-  }
-
-  actualizarContrasena(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     if (!this.token) {
-      showErrorToast('Token inválido o caducado.');
-      return;
+      this.estado.set('caducado');
     }
-    if (!this.contrasenaValida) {
-      showErrorToast('La contraseña debe tener mayúsculas, minúsculas y números (mínimo 8).');
-      return;
-    }
-    if (this.nuevaContrasena !== this.confirmarContrasena) {
-      showErrorToast('Las contraseñas no coinciden.');
-      return;
-    }
-    if (this.enviando) {
-      return;
-    }
+  }
 
-    this.enviando = true;
-    this.authService.resetearContrasena(this.token, this.nuevaContrasena).subscribe({
-      next: () => {
-        this.enviando = false;
-        showSuccessToast('Contraseña actualizada. Ya puedes iniciar sesión.');
-        this.router.navigate(['/login']);
-      },
-      error: (error) => {
-        this.enviando = false;
-        const mensaje = error?.error?.message || 'No se pudo actualizar la contraseña.';
-        showErrorToast(mensaje);
+  protected guardar(contrasena: string): void {
+    this.guardando.set(true);
+    this.authService.resetearContrasena(this.token, contrasena).subscribe({
+      next: () => this.estado.set('hecho'),
+      error: (error: ErrorHttp | null) => {
+        this.guardando.set(false);
+        if (esEnlaceCaducado(error)) {
+          this.estado.set('caducado');
+        } else {
+          this.aviso.set(avisoNuevaContrasena(error, 'No se ha podido cambiar la contraseña.', SIN_CONEXION));
+        }
       },
     });
   }
 
-  volverAlLogin(): void {
-    this.router.navigate(['/login']);
+  protected ir(ruta: string): void {
+    void this.router.navigate([ruta]);
   }
 }

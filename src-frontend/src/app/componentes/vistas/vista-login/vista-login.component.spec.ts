@@ -383,7 +383,7 @@ describe('VistaLoginComponent', () => {
 });
 
 describe('Acceso: el aviso global de errores no sale', () => {
-  it('ni al entrar (423, 500, 0) ni al crear cuenta (400, 500)', () => {
+  it('ni al entrar, ni al crear o confirmar la cuenta, ni al recuperar, restablecer o crear la contraseña', () => {
     const swal = spyOn(Swal, 'fire').and.resolveTo({} as never);
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()],
@@ -404,6 +404,27 @@ describe('Acceso: el aviso global de errores no sale', () => {
     }
 
     expect(recibidos).toEqual([401, 403, 423, 429, 500, 400, 429, 500]);
+
+    const otras: [string, () => Observable<unknown>][] = [
+      ['password/forgot', () => auth.solicitarResetContrasena(CORREO)],
+      ['password/reset', () => auth.resetearContrasena('tok', CLAVE)],
+      ['register/confirm', () => auth.confirmarRegistro('tok')],
+      ['invitacion/datos', () => auth.datosInvitacion('tok')],
+      ['invitacion/aceptar', () => auth.aceptarInvitacion('tok', CLAVE, CORREO)],
+    ];
+    for (const [ruta, pedir] of otras) {
+      recibidos.length = 0;
+      for (const status of [0, 400, 429, 500, 502, 503]) {
+        pedir().subscribe(observador);
+        const peticion = http.expectOne(`${environment.apiUrl}/auth/${ruta}`);
+        if (status === 0) {
+          peticion.error(new ProgressEvent('error'));
+        } else {
+          peticion.flush(null, { status, statusText: 'Error' });
+        }
+      }
+      expect(recibidos).withContext(ruta).toEqual([0, 400, 429, 500, 502, 503]);
+    }
     expect(swal).not.toHaveBeenCalled();
     http.verify();
   });

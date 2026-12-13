@@ -1,18 +1,5 @@
 import type { AvisoAcceso } from '../../generales/acceso/acceso-aviso.component';
-
-const DEMASIADOS: AvisoAcceso = { titulo: 'Demasiados intentos.', texto: 'Espera un minuto y vuelve a intentarlo.' };
-const SIN_CONEXION = 'Comprueba tu conexión y vuelve a intentarlo.';
-
-interface ErrorHttp {
-  status?: number;
-  error?: { mensaje?: unknown } | string | null;
-}
-
-/** El `mensaje` de nuestra API; nunca un cuerpo de texto o HTML (el de nginx no es para el usuario). */
-function mensajeServidor(error: ErrorHttp | null): string {
-  const cuerpo = error?.error;
-  return cuerpo && typeof cuerpo === 'object' && typeof cuerpo.mensaje === 'string' ? cuerpo.mensaje.trim() : '';
-}
+import { DEMASIADOS, ErrorHttp, SIN_CONEXION, mensajeServidor } from '../../generales/acceso/avisos-acceso';
 
 /** Error de `POST /api/auth/signin` (`AuthenticationController.signin`). */
 export function avisoEntrar(error: ErrorHttp | null): AvisoAcceso {

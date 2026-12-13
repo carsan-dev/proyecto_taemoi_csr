@@ -211,15 +211,25 @@ export class AuthenticationService {
     );
   }
 
+  /** Como en {@link login}, los errores los cuenta la pantalla de acceso. */
   solicitarResetContrasena(email: string): Observable<void> {
     return this.http
-      .post<void>(`${this.urlBase}/password/forgot`, { email }, { withCredentials: true })
+      .post<void>(
+        `${this.urlBase}/password/forgot`,
+        { email },
+        { withCredentials: true, context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }
+      )
       .pipe(catchError(this.manejarError));
   }
 
+  /** Como en {@link login}, los errores (400: enlace caducado o usado) los cuenta la pantalla de acceso. */
   resetearContrasena(token: string, nuevaContrasena: string): Observable<void> {
     return this.http
-      .post<void>(`${this.urlBase}/password/reset`, { token, nuevaContrasena }, { withCredentials: true })
+      .post<void>(
+        `${this.urlBase}/password/reset`,
+        { token, nuevaContrasena },
+        { withCredentials: true, context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }
+      )
       .pipe(catchError(this.manejarError));
   }
 
@@ -233,9 +243,14 @@ export class AuthenticationService {
       .pipe(catchError(this.manejarError));
   }
 
+  /** Como en {@link login}, los errores (el 400 trae el motivo) los cuenta la pantalla de acceso. */
   confirmarRegistro(token: string): Observable<any> {
     return this.http
-      .post<any>(`${this.urlBase}/register/confirm`, { token }, { withCredentials: true })
+      .post<any>(
+        `${this.urlBase}/register/confirm`,
+        { token },
+        { withCredentials: true, context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }
+      )
       .pipe(catchError(this.manejarError));
   }
 

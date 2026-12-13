@@ -99,21 +99,32 @@ app-acceso-marco {
     display: flex;
   }
 
-  // Con `app-volver-acceso` para ganar siempre a los estilos propios del componente, se carguen en el orden que sea.
-  .arriba app-volver-acceso .acceso-volver {
+  .acceso-volver {
+    display: inline-flex;
+    align-items: center;
     gap: 8px;
+    min-height: 44px;
     padding: 0 16px 0 12px;
     border: 2px solid color-mix(in srgb, var(--marca-texto) 55%, transparent);
-    background: none;
+    border-radius: 999px;
     color: var(--marca-texto);
     font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
     transition:
       background-color 0.14s,
       border-color 0.14s;
 
     svg {
+      flex: none;
       width: 20px;
       height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     &:hover {
