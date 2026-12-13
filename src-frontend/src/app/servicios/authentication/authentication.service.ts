@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { LoginInterface } from '../../interfaces/login-interface';
 import { environment } from '../../../environments/environment';
-import { BehaviorSubject, catchError, defer, finalize, map, Observable, of, retry, shareReplay, switchMap, take, tap, throwError, timer } from 'rxjs';
+import { BehaviorSubject, catchError, defer, finalize, filter, map, Observable, of, retry, shareReplay, switchMap, take, tap, throwError, timer } from 'rxjs';
 import { ERROR_HANDLED_LOCALLY } from '../../core/http-context';
 import { Capacidad, PermisosSesionService } from './permisos-sesion.service';
 import { sesionCerrada } from './sesion-cerrada';
@@ -106,6 +106,8 @@ export class AuthenticationService {
   private rolesCargados: boolean = false;
   /** Petición de /roles en curso: la comparten quienes la piden a la vez (login, cabecera, guards). */
   private rolesPeticion$: Observable<string[]> | null = null;
+  /** Pantallas escuchando {@link rolesDeSesionAbierta}: mientras haya alguna, /roles agotado no abre el aviso global. */
+  private esperasSinAviso = 0;
   private alumnosAsociadosCache: any[] | null = null;
   private alumnosAsociadosRequest$: Observable<any[]> | null = null;
   private sondeoPlataforma$: Observable<boolean> | null = null;
@@ -334,7 +336,8 @@ export class AuthenticationService {
     const peticion$: Observable<string[]> = defer(() => {
       intento++;
       // Los intentos que aún pueden reintentarse no abren el aviso global: si fallan todos, avisa solo el último.
-      const context = intento <= REINTENTOS_ROLES ? new HttpContext().set(ERROR_HANDLED_LOCALLY, true) : undefined;
+      const sinAviso = intento <= REINTENTOS_ROLES || this.esperasSinAviso > 0;
+      const context = sinAviso ? new HttpContext().set(ERROR_HANDLED_LOCALLY, true) : undefined;
       return this.http.get<string[]>(`${this.urlBase}/roles`, { withCredentials: true, context });
     })
       .pipe(
@@ -369,6 +372,23 @@ export class AuthenticationService {
       );
     this.rolesPeticion$ = peticion$;
     return peticion$;
+  }
+
+  /**
+   * Los roles de la sesión ya abierta, una sola vez: en el acto si está confirmada, o cuando la confirme `auth-status`
+   * (carga directa de `/login`). Sin sesión no emite. Mientras alguien escucha, si `/auth/roles` falla no sale el aviso
+   * global: quien espera aquí se queda como está. Tras enviar un login hay que dejar de escuchar: también lo confirma.
+   */
+  rolesDeSesionAbierta(): Observable<string[]> {
+    return defer(() => {
+      this.esperasSinAviso++;
+      return this.usuarioLogueadoCambio.pipe(
+        filter((logueado) => logueado),
+        take(1),
+        switchMap(() => this.resolverRolesDisponibles()),
+        finalize(() => this.esperasSinAviso--)
+      );
+    });
   }
 
   getRoles(): Observable<string[]> {

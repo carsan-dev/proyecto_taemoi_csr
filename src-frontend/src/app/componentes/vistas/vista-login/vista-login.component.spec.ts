@@ -1,8 +1,12 @@
+import { Component } from '@angular/core';
+import { Location } from '@angular/common';
+import { provideLocationMocks, SpyLocation } from '@angular/common/testing';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Params, Router, provideRouter } from '@angular/router';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ActivatedRoute, NavigationStart, Params, Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { NEVER, Observable, ReplaySubject, Subject, of, throwError } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { environment } from '../../../../environments/environment';
@@ -19,10 +23,7 @@ const ERROR_CREDENCIALES = 'El correo o la contraseña no son correctos.';
 describe('VistaLoginComponent', () => {
   let fixture: ComponentFixture<VistaLoginComponent>;
   let auth: {
-    comprobarLogueado: jasmine.Spy;
-    rolesEstanCargados: jasmine.Spy;
-    getRolesActuales: jasmine.Spy;
-    obtenerRoles: jasmine.Spy;
+    rolesDeSesionAbierta: jasmine.Spy;
     login: jasmine.Spy;
     obtenerNombreUsuario: jasmine.Spy;
     resolverRutaInicio: jasmine.Spy;
@@ -35,10 +36,8 @@ describe('VistaLoginComponent', () => {
   beforeEach(() => {
     swal = spyOn(Swal, 'fire').and.resolveTo({} as never);
     auth = {
-      comprobarLogueado: jasmine.createSpy().and.returnValue(false),
-      rolesEstanCargados: jasmine.createSpy().and.returnValue(true),
-      getRolesActuales: jasmine.createSpy().and.returnValue(['ROLE_ADMIN']),
-      obtenerRoles: jasmine.createSpy().and.returnValue(of(['ROLE_USER'])),
+      // Sin sesión abierta no emite nunca. Con ella: describe «con la sesión ya abierta», con el servicio real.
+      rolesDeSesionAbierta: jasmine.createSpy().and.returnValue(NEVER),
       login: jasmine.createSpy().and.returnValue(of(['ROLE_ADMIN'])),
       // Nunca llega un nombre: entrar no puede depender de él.
       obtenerNombreUsuario: jasmine.createSpy().and.returnValue(of(null)),
@@ -294,24 +293,6 @@ describe('VistaLoginComponent', () => {
       await esperarNavegacion();
       expect(navigate).toHaveBeenCalledOnceWith(['/adminpage']);
     });
-
-    it('volver a /login con la sesión abierta va directo, sin nombre ni «Tras entrar»', () => {
-      auth.comprobarLogueado.and.returnValue(true);
-      montar();
-
-      expect(navigate).toHaveBeenCalledOnceWith(['/adminpage']);
-      expect(auth.obtenerRoles).not.toHaveBeenCalled();
-      expect(selector.destinoTrasEntrar).not.toHaveBeenCalled();
-    });
-
-    it('con la sesión abierta y los roles sin cargar, los pide antes', () => {
-      auth.comprobarLogueado.and.returnValue(true);
-      auth.rolesEstanCargados.and.returnValue(false);
-      montar();
-
-      expect(auth.obtenerRoles).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledOnceWith(['/userpage']);
-    });
   });
 
   describe('crear cuenta', () => {
@@ -445,5 +426,257 @@ describe('Acceso: el aviso global de errores no sale', () => {
     }
     expect(swal).not.toHaveBeenCalled();
     http.verify();
+  });
+});
+
+@Component({ template: 'pantalla' })
+class PantallaComponent {}
+
+/** Con el servicio de sesión, el interceptor de errores y el router reales: aquí importa el orden de las respuestas. */
+describe('VistaLoginComponent: con la sesión ya abierta', () => {
+  const API = `${environment.apiUrl}/auth`;
+  let http: HttpTestingController;
+  let router: Router;
+  let swal: jasmine.Spy;
+  let harness: RouterTestingHarness;
+  let selector: { destinoTrasEntrar: jasmine.Spy };
+  let pasoLento: ReplaySubject<boolean>;
+  /** Navegaciones empezadas desde que se abrió /login. */
+  let navegaciones: string[];
+
+  beforeEach(() => {
+    swal = spyOn(Swal, 'fire').and.resolveTo({} as never);
+    localStorage.removeItem('taemoi_vista_preferida');
+    pasoLento = new ReplaySubject<boolean>(1);
+    navegaciones = [];
+    selector = { destinoTrasEntrar: jasmine.createSpy().and.returnValue(of('/elegir-escuela')) };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: '', pathMatch: 'full', component: PantallaComponent },
+          { path: 'login', component: VistaLoginComponent },
+          { path: 'lenta', component: PantallaComponent, canActivate: [() => pasoLento] },
+          { path: 'destino-lento', component: PantallaComponent, canActivate: [() => pasoLento] },
+          { path: '**', component: PantallaComponent },
+        ]),
+        provideLocationMocks(),
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        { provide: SelectorEscuelaService, useValue: selector },
+        { provide: MarcaEscuelaLoginService, useValue: { escuela: () => NEVER } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => {
+    expect(swal).withContext('ningún aviso emergente').not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  /** Carga directa: el servicio de sesión se crea con la pantalla y `auth-status` sigue en vuelo. */
+  async function abrir(url = '/login'): Promise<void> {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    router.events.subscribe((e) => {
+      if (e instanceof NavigationStart) {
+        navegaciones.push(e.url);
+      }
+    });
+  }
+  const estadoSesion = (abierta: boolean) => http.expectOne(`${API}/auth-status`).flush(abierta);
+  function confirmarSesion(): void {
+    estadoSesion(true);
+    http.expectOne(`${API}/user`).flush({ email: CORREO });
+  }
+  const responderRoles = (roles: string[]) => http.expectOne(`${API}/roles`).flush(roles);
+  const asentar = () => new Promise((resolver) => setTimeout(resolver, 30));
+  const formulario = (): HTMLFormElement => harness.routeNativeElement!.querySelector('form')!;
+  const enviarLogin = () => rellenar([['correo', CORREO], ['clave', CLAVE]]);
+  /** Rellena el formulario a la vista y lo envía. */
+  function rellenar(campos: [string, string][]): void {
+    for (const [id, valor] of campos) {
+      const campo = harness.routeNativeElement!.querySelector<HTMLInputElement>(`#${id}`)!;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    harness.detectChanges();
+    formulario().dispatchEvent(new Event('submit', { cancelable: true }));
+    harness.detectChanges();
+  }
+  async function esperarNavegaciones(total: number): Promise<void> {
+    for (let i = 0; i < 100 && navegaciones.length < total; i++) {
+      await new Promise((resolver) => setTimeout(resolver, 10));
+    }
+    await asentar();
+  }
+
+  it('confirmada antes de entrar en /login: va directo a su sitio', async () => {
+    TestBed.inject(AuthenticationService);
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    await abrir('/');
+    await router.navigateByUrl('/login');
+    harness.detectChanges();
+    await asentar();
+
+    expect(router.url).toBe('/adminpage');
+    expect(navegaciones).toEqual(['/login', '/adminpage']);
+    expect(selector.destinoTrasEntrar).not.toHaveBeenCalled();
+  });
+
+  it('confirmada antes, con los roles aún en vuelo: espera a los roles', async () => {
+    TestBed.inject(AuthenticationService);
+    confirmarSesion();
+    await abrir();
+    expect(router.url).toBe('/login');
+    responderRoles(['ROLE_USER']);
+    await asentar();
+
+    expect(router.url).toBe('/userpage');
+    expect(navegaciones).toEqual(['/userpage']);
+  });
+
+  it('se confirma después (carga directa): redirige una sola vez y quita /login del historial', async () => {
+    await abrir();
+    expect(formulario()).not.toBeNull();
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    await asentar();
+
+    expect(router.url).toBe('/adminpage');
+    expect(navegaciones).toEqual(['/adminpage']);
+    expect((TestBed.inject(Location) as unknown as SpyLocation).urlChanges.at(-1)).toBe('replace: /adminpage');
+    expect(selector.destinoTrasEntrar).not.toHaveBeenCalled();
+  });
+
+  it('sin sesión: no hace nada', async () => {
+    await abrir();
+    estadoSesion(false);
+    await asentar();
+
+    expect(router.url).toBe('/login');
+    expect(navegaciones).toEqual([]);
+  });
+
+  it('con un login ya enviado, la confirmación tardía no redirige: solo el login, con su destino', async () => {
+    await abrir();
+    enviarLogin();
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    await asentar();
+    expect(navegaciones).toEqual([]);
+
+    http.expectOne(`${API}/signin`).flush({ token: 't' });
+    responderRoles(['ROLE_ADMIN']);
+    await esperarNavegaciones(1);
+    expect(navegaciones).toEqual(['/elegir-escuela']);
+    expect(selector.destinoTrasEntrar).toHaveBeenCalledOnceWith('/adminpage');
+  });
+
+  it('un login enviado mientras se piden los roles de la sesión anterior gana a esa respuesta', async () => {
+    await abrir();
+    confirmarSesion();
+    const rolesDeAntes = http.expectOne(`${API}/roles`);
+    enviarLogin();
+    rolesDeAntes.flush(['ROLE_ADMIN']);
+    await asentar();
+    expect(navegaciones).toEqual([]);
+
+    http.expectOne(`${API}/signin`).flush({ token: 't' });
+    responderRoles(['ROLE_USER']);
+    await esperarNavegaciones(1);
+    expect(navegaciones).toEqual(['/elegir-escuela']);
+    expect(selector.destinoTrasEntrar).toHaveBeenCalledOnceWith('/userpage');
+  });
+
+  it('con «Crear cuenta» ya enviado, la confirmación tardía no se lleva «Revisa tu correo»', async () => {
+    await abrir('/login?modo=registro');
+    rellenar([['r-correo', CORREO], ['r-fecha', '2015-03-14'], ['r-clave', CLAVE], ['r-repite', CLAVE]]);
+    http.expectOne(`${API}/register/request`).flush({});
+    confirmarSesion();
+    responderRoles(['ROLE_USER']);
+    await asentar();
+    harness.detectChanges();
+
+    expect(navegaciones).toEqual([]);
+    expect(harness.routeNativeElement!.querySelector('h1')!.textContent).toBe('Revisa tu correo');
+  });
+
+  it('con la redirección en marcha, enviar el formulario no abre otro login', async () => {
+    await abrir();
+    spyOn(TestBed.inject(AuthenticationService), 'resolverRutaInicio').and.returnValue(of('/destino-lento'));
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    enviarLogin();
+    http.expectNone(`${API}/signin`);
+    pasoLento.next(true);
+    pasoLento.complete();
+    await asentar();
+
+    expect(router.url).toBe('/destino-lento');
+    expect(navegaciones).toEqual(['/destino-lento']);
+  });
+
+  it('si se va a otra ruta antes de la respuesta, no se lo lleva de allí', async () => {
+    await abrir();
+    await router.navigateByUrl('/otra');
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    await asentar();
+
+    expect(router.url).toBe('/otra');
+    expect(navegaciones).toEqual(['/otra']);
+  });
+
+  it('si la respuesta llega mientras carga la otra ruta, tampoco', async () => {
+    await abrir();
+    const salida = router.navigateByUrl('/lenta');
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    pasoLento.next(true);
+    pasoLento.complete();
+    await salida;
+    await asentar();
+
+    expect(router.url).toBe('/lenta');
+    expect(navegaciones).toEqual(['/lenta']);
+  });
+
+  for (const [nombre, roles] of [['sin roles', []], ['con un rol sin pantalla propia', ['ROLE_OTRO']]] as [string, string[]][]) {
+    it(`sesión ${nombre}: se queda en el formulario`, async () => {
+      await abrir();
+      confirmarSesion();
+      responderRoles(roles);
+      await asentar();
+
+      expect(router.url).toBe('/login');
+      expect(navegaciones).toEqual([]);
+    });
+  }
+
+  it('/auth/roles con 502 en todos los intentos: se queda en el formulario, sin aviso ni más peticiones', fakeAsync(() => {
+    void abrir();
+    tick();
+    confirmarSesion();
+    for (const espera of [500, 1000, 2000, 60_000]) {
+      http.expectOne(`${API}/roles`).flush('<html>502</html>', { status: 502, statusText: 'Bad Gateway' });
+      tick(espera);
+    }
+
+    http.expectNone(`${API}/roles`);
+    expect(router.url).toBe('/login');
+    expect(navegaciones).toEqual([]);
+  }));
+
+  it('con «?error=» de Google se queda con su aviso aunque haya otra sesión abierta', async () => {
+    await abrir('/login?error=no_alumno_found');
+    confirmarSesion();
+    responderRoles(['ROLE_ADMIN']);
+    await asentar();
+
+    expect(navegaciones).toEqual([]);
+    expect(harness.routeNativeElement!.querySelector('[role=alert]')!.textContent).toContain('No se ha podido entrar con Google.');
   });
 });

@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, from, of, switchMap } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationStart, Router, RouterLink } from '@angular/router';
+import { Subscription, catchError, filter, from, of, switchMap, take } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
@@ -50,6 +51,12 @@ export class VistaLoginComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly documento = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Espera a que se confirme una sesión ya abierta. Cerrada, ya no redirige. */
+  private esperaSesion = new Subscription();
+  /** La redirección de una sesión ya abierta está en marcha: la pantalla se va. */
+  private redirigiendo = false;
 
   protected readonly caducidad = CADUCIDAD_ENLACE;
   protected readonly modo = signal<Modo>('entrar');
@@ -89,12 +96,9 @@ export class VistaLoginComponent implements OnInit {
       }
     });
 
-    // Con la sesión ya abierta, directo a su sitio.
-    if (this.authService.comprobarLogueado()) {
-      const roles$ = this.authService.rolesEstanCargados()
-        ? of(this.authService.getRolesActuales())
-        : this.authService.obtenerRoles();
-      roles$.subscribe((roles) => this.redirigirSegunRol(roles));
+    // Al volver de Google con un error se queda aquí: redirigir se llevaría el aviso.
+    if (!this.avisoEntrar()) {
+      this.redirigirConSesionAbierta();
     }
   }
 
@@ -132,7 +136,7 @@ export class VistaLoginComponent implements OnInit {
 
   protected login(evento: Event): void {
     evento.preventDefault();
-    if (this.entrando()) {
+    if (this.entrando() || this.redirigiendo) {
       return;
     }
     this.avisoEntrar.set(null);
@@ -147,6 +151,7 @@ export class VistaLoginComponent implements OnInit {
       return;
     }
 
+    this.esperaSesion.unsubscribe();
     this.entrando.set(true);
     this.authService
       .login({ email: this.correo().trim(), contrasena: this.contrasena(), rememberMe: this.recordarme() })
@@ -181,6 +186,7 @@ export class VistaLoginComponent implements OnInit {
       return;
     }
 
+    this.esperaSesion.unsubscribe();
     this.registroEnviando.set(true);
     const email = this.registroCorreo().trim();
     this.authService.solicitarRegistro({ email, fechaNacimiento, contrasena: this.registroContrasena() }).subscribe({
@@ -208,13 +214,40 @@ export class VistaLoginComponent implements OnInit {
 
   protected loginWithGoogle(): void {
     // Redirect to Google OAuth2 authorization endpoint
+    this.esperaSesion.unsubscribe();
     this.setRememberMeCookie();
     const baseUrl = environment.apiUrl.replaceAll('/api', '');
     globalThis.location.href = `${baseUrl}/oauth2/authorization/google`;
   }
 
-  private redirigirSegunRol(roles: string[]) {
-    this.authService.resolverRutaInicio(roles).subscribe((rutaDestino) => this.router.navigate([rutaDestino]));
+  /**
+   * Con la sesión ya abierta, directo a su sitio: en el acto si está confirmada, o cuando responda el servidor (carga
+   * directa por URL o marcador). Deja de esperar si antes se envía un formulario o se empieza a ir a otra página. Si
+   * los roles no llegan o no llevan a ninguna pantalla propia, se queda en el formulario.
+   */
+  private redirigirConSesionAbierta(): void {
+    this.esperaSesion = this.authService
+      .rolesDeSesionAbierta()
+      .pipe(
+        switchMap((roles) => this.authService.resolverRutaInicio(roles)),
+        catchError(() => of('/')),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((rutaDestino) => {
+        if (rutaDestino === '/') {
+          return;
+        }
+        this.redirigiendo = true;
+        // Sin dejar /login detrás: «Atrás» volvería aquí y otra vez al destino.
+        void this.router.navigate([rutaDestino], { replaceUrl: true }).finally(() => (this.redirigiendo = false));
+      });
+    this.router.events
+      .pipe(
+        filter((evento) => evento instanceof NavigationStart),
+        take(1),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.esperaSesion.unsubscribe());
   }
 
   /**

@@ -22,7 +22,7 @@ describe('Pantallas de acceso · «Volver»', () => {
     TestBed.configureTestingModule({
       imports: [componente],
       providers: [
-        { provide: AuthenticationService, useValue: { comprobarLogueado: () => false } },
+        { provide: AuthenticationService, useValue: { rolesDeSesionAbierta: () => NEVER } },
         { provide: Location, useValue: jasmine.createSpyObj<Location>('Location', ['replaceState', 'back']) },
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) }, queryParams: of({}) } },
