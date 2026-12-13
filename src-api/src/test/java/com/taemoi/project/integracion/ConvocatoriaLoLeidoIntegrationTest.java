@@ -602,8 +602,7 @@ class ConvocatoriaLoLeidoIntegrationTest extends MySqlIntegrationTest {
 				bloqueo.executeQuery().close();
 			}
 			Future<Integer> put = hilo.submit(() -> estado(peticion, berta));
-			Thread.sleep(1500);
-			assertFalse(put.isDone(), "el PUT debe esperar al bloqueo de la fila del cargo");
+			EsperaDeBloqueo.deTransacciones(1, put);
 			for (String sentencia : sql) {
 				try (PreparedStatement s = otra.prepareStatement(sentencia)) {
 					s.executeUpdate();
