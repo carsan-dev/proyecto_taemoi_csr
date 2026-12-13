@@ -132,9 +132,19 @@ export class CrearContrasenaComponent implements OnDestroy {
       .resolverRutaInicio(roles)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (ruta) => void this.router.navigate([ruta]),
-        error: () => this.sinAcceso('Ya puedes entrar con ella.'),
+        next: (ruta) =>
+          // Si la navegación se cancela (guard) o falla (el trozo no carga), el botón no se queda en «Creando…».
+          this.router.navigate([ruta]).then(
+            (entro) => (entro ? undefined : this.sinAccesoYaCreada()),
+            () => this.sinAccesoYaCreada()
+          ),
+        error: () => this.sinAccesoYaCreada(),
       });
+  }
+
+  private sinAccesoYaCreada(): void {
+    this.creando.set(false);
+    this.sinAcceso('Ya puedes entrar con ella.');
   }
 
   private sinAcceso(texto: string): void {

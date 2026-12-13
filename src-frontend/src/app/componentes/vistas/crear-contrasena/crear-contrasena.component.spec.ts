@@ -168,6 +168,26 @@ describe('CrearContrasenaComponent', () => {
     esperarAlLogin();
   });
 
+  const navegaciones: [string, () => Promise<boolean>][] = [
+    ['se cancela', () => Promise.resolve(false)],
+    ['falla', () => Promise.reject(new Error('Loading chunk failed'))],
+  ];
+  for (const [nombre, resultado] of navegaciones) {
+    it(`creada, pero la navegación final ${nombre}: suelta el botón y lleva a «Tu contraseña está creada»`, async () => {
+      montar();
+      pantalla.navigate.and.callFake(resultado);
+      crear();
+      expect(pantalla.textoBoton).toBe('Creando…');
+
+      await Promise.resolve();
+      await Promise.resolve();
+      pantalla.pintar();
+      expect(pantalla.titulo).toBe('Tu contraseña está creada');
+      expect(pantalla.texto).toBe('Ya puedes entrar con ella.');
+      esperarAlLogin();
+    });
+  }
+
   it('400 del enlace al aceptar (también si la primera respuesta se perdió): caducado', () => {
     auth.aceptarInvitacion.and.returnValue(falloHttp(0));
     montar();
