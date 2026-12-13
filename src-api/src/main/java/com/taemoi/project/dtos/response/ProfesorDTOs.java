@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taemoi.project.entities.ParentescoTutor;
 import com.taemoi.project.entities.RolAsignacionProfesor;
 
@@ -60,13 +59,12 @@ public final class ProfesorDTOs {
 	 * disciplina del grupo. Rallas hacia el examen (decisión 510), solo lectura: {@code aplicaRallas} si se usan (la
 	 * disciplina las tiene activas, hay grado y no es PUM ni DAN) y {@code mediasRallas} de 0 a 10, o {@code null} si no
 	 * se usan. {@code cumpleTiempo}: ya lleva los meses mínimos en su grado, con la regla del listado de Alumnos
-	 * ({@code AlumnoDeporteService.evaluadorCumpleTiempoEnGrado}); {@code false} si no se puede medir (sin grado…). Solo
-	 * lo rellena la lista del grupo: donde es nulo (Pasar lista) no sale en el JSON.
+	 * ({@code AlumnoDeporteService.evaluadorCumpleTiempoEnGrado}); {@code false} si no se puede medir (sin grado…). Es
+	 * el de hoy, también en la lista de una clase pasada.
 	 */
 	public record DeporteEnLista(String deporte, String deporteNombre, Grado grado,
 			@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate fechaGrado, boolean apto,
-			boolean delGrupo, Integer mediasRallas, boolean aplicaRallas,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean cumpleTiempo) {
+			boolean delGrupo, Integer mediasRallas, boolean aplicaRallas, boolean cumpleTiempo) {
 	}
 
 	/**
@@ -96,13 +94,13 @@ public final class ProfesorDTOs {
 	 * Un deporte activo del alumno en la ficha. {@code deMisGrupos}: la disciplina es la de algún grupo que comparte con
 	 * el profesor (§11, pregunta 2). {@code admitePases}: además la disciplina tiene grados, hay grado actual y siguiente
 	 * grado (el apto va aparte). {@code siguienteGrado} nulo si no lo hay. {@code pideRojoBordado}: el pase pide elegir
-	 * «Rojo» o «Rojo bordado», como en gestión. {@code mediasRallas} y {@code aplicaRallas}: como en
+	 * «Rojo» o «Rojo bordado», como en gestión. {@code mediasRallas}, {@code aplicaRallas} y {@code cumpleTiempo}: como en
 	 * {@link DeporteEnLista}, solo lectura.
 	 */
 	public record DeporteDelAlumno(String deporte, String deporteNombre, Grado grado,
 			@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate fechaGrado, boolean apto,
 			boolean deMisGrupos, boolean admitePases, Grado siguienteGrado, boolean pideRojoBordado,
-			Integer mediasRallas, boolean aplicaRallas) {
+			Integer mediasRallas, boolean aplicaRallas, boolean cumpleTiempo) {
 	}
 
 	/**

@@ -310,6 +310,14 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 			assertFalse(cumpleTiempo(alumnos, sinMeses, "TAEKWONDO"), "grado sin meses definidos: nunca");
 			assertFalse(cumpleTiempo(alumnos, dos, "TAEKWONDO"));
 			assertTrue(cumpleTiempo(alumnos, dos, "KICKBOXING"), "cada disciplina, lo suyo");
+			for (long id : creados) {
+				JsonNode ficha = leer(get("/api/profesor/alumnos/" + id), tProfA, 200);
+				for (JsonNode d : fila(alumnos, "id", id).get("deportes")) {
+					assertEquals(d.get("cumpleTiempo"), fila(ficha.get("deportes"), "deporte", d.get("deporte").asText())
+							.get("cumpleTiempo"), "la ficha, como la lista: " + d);
+				}
+				assertSinSensibles(ficha);
+			}
 			assertSinSensibles(alumnos);
 		} finally {
 			borrarAlumnos(creados);
@@ -423,7 +431,7 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 		}
 		for (JsonNode d : ficha.get("deportes")) {
 			assertEquals(Set.of("deporte", "deporteNombre", "grado", "fechaGrado", "apto", "deMisGrupos", "admitePases",
-					"siguienteGrado", "pideRojoBordado", "mediasRallas", "aplicaRallas"), campos(d));
+					"siguienteGrado", "pideRojoBordado", "mediasRallas", "aplicaRallas", "cumpleTiempo"), campos(d));
 		}
 		assertEquals(Set.of("codigo", "nombre", "color1", "color2"),
 				campos(fila(ficha.get("deportes"), "deporte", "TAEKWONDO").get("grado")));

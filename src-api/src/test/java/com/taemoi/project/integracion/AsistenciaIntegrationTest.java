@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,6 +31,8 @@ import java.util.stream.Collectors;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +59,7 @@ import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.JwtService;
 
+import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
 
 /**
@@ -85,6 +89,7 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 	@Autowired JwtService jwtService;
 	@Autowired UsuarioRepository usuarios;
 	@Autowired GrupoService grupoService;
+	@Autowired EntityManagerFactory emf;
 
 	@MockitoBean JavaMailSender mailSender;
 	@MockitoBean Clock reloj;
@@ -568,13 +573,77 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		for (JsonNode delListado : listado) {
 			JsonNode enLista = buscar(lista.get("alumnos"), delListado.get("id").asLong());
 			for (JsonNode d : delListado.get("deportes")) {
-				assertTrue(d.get("cumpleTiempo").isBoolean(), "solo en el listado: Pasar lista no lo lleva");
-				((com.fasterxml.jackson.databind.node.ObjectNode) d).remove("cumpleTiempo");
+				assertTrue(d.get("cumpleTiempo").isBoolean(), d.toString());
 			}
-			assertEquals(delListado.get("deportes"), enLista.get("deportes"), "misma forma y datos que el listado, sin cumpleTiempo");
+			assertEquals(delListado.get("deportes"), enLista.get("deportes"), "misma forma y datos que el listado");
 		}
 		assertEquals(1, alumno.get("deportes").size());
 		assertTrue(alumno.get("deportes").get(0).get("delGrupo").asBoolean());
+	}
+
+	/**
+	 * «Tiempo» de la hoja de rayas: {@code cumpleTiempo} en las dos rutas, con la regla del listado de Alumnos (meses del
+	 * grado según la edad; el día justo ya cuenta) y medido hoy, también en una clase pasada. Quien ya no está en el
+	 * grupo lo lleva igual; sin inscripción activa no hay disciplina que medir. Ninguna fecha de nacimiento sale.
+	 */
+	@Test
+	void lista_cumpleTiempo_profesorYGestion_tambienEnClasePasada() throws Exception {
+		LocalDate hoy = LocalDate.now();
+		conGradoDeMeses(grado -> {
+			Fijo f = grupoConDosAlumnos(e.sA, profA);
+			long menor = alumnoEnTurno("LISTAMENOR", f.grupo, f.turno);
+			long sinGrado = alumnoEnTurno("LISTASINGRADO", f.grupo, f.turno);
+			long fuera = alumnoEnTurno("LISTAFUERA", f.grupo, f.turno);
+			long sinActiva = alumnoEnTurno("LISTASINACTIVA", f.grupo, f.turno);
+			enGrado(f.a, hoy.minusYears(30), grado, hoy.minusMonths(4));
+			enGrado(f.b, hoy.minusYears(30), grado, hoy.minusMonths(4).plusDays(1));
+			enGrado(menor, hoy.minusYears(8), grado, hoy.minusMonths(2));
+			enGrado(fuera, hoy.minusYears(30), grado, hoy.minusMonths(5));
+			enGrado(sinActiva, hoy.minusYears(30), grado, hoy.minusMonths(5));
+			guardarOk("/api/profesor/grupos/" + f.grupo, f.turno, LUNES, tProfA, fuera, sinActiva);
+			jdbc.update("DELETE FROM alumno_turno WHERE alumno_id = ?", fuera);
+			jdbc.update("DELETE FROM alumno_grupo WHERE alumno_id = ?", fuera);
+			jdbc.update("UPDATE alumno_deporte SET activo = FALSE WHERE alumno_id = ?", sinActiva);
+
+			ahora("2026-11-02T20:30:00");
+			JsonNode delProfesor = leer(get("/api/profesor/grupos/" + f.grupo + "/clases/" + f.turno + "/" + LUNES), tProfA, 200);
+			JsonNode deGestion = leer(get("/api/grupos/" + f.grupo + "/clases/" + f.turno + "/" + LUNES), tGestor, 200);
+			assertEquals(delProfesor.get("alumnos").size(), deGestion.get("alumnos").size());
+			for (JsonNode lista : List.of(delProfesor, deGestion)) {
+				JsonNode alumnos = lista.get("alumnos");
+				assertTrue(cumpleTiempo(alumnos, f.a), "4 meses justos");
+				assertFalse(cumpleTiempo(alumnos, f.b), "le falta un día");
+				assertTrue(cumpleTiempo(alumnos, menor), "menor: 2 meses, no los 4 de adultos");
+				assertFalse(cumpleTiempo(alumnos, sinGrado), "sin grado no se puede medir");
+				assertTrue(cumpleTiempo(alumnos, fuera), "ya no está en el grupo, sigue en la lista guardada");
+				assertEquals(0, buscar(alumnos, sinActiva).get("deportes").size(), "sin inscripción activa");
+				assertFalse(lista.toString().contains("acimiento"), "la fecha de nacimiento no sale");
+				assertFalse(lista.toString().contains(hoy.minusYears(8).toString()), "la fecha de nacimiento no sale");
+			}
+		});
+	}
+
+	/** Sin N+1: con 2 alumnos o con 22 (mismos grados y edades), las mismas sentencias en las dos rutas. */
+	@Test
+	void lista_cumpleTiempo_noAnadeConsultasPorAlumno() throws Exception {
+		LocalDate hoy = LocalDate.now();
+		conGradoDeMeses(grado -> {
+			Fijo f = grupoConDosAlumnos(e.sA, profA);
+			enGrado(f.a, hoy.minusYears(30), grado, hoy.minusMonths(5));
+			enGrado(f.b, hoy.minusYears(8), grado, hoy.minusDays(1));
+			String profesor = "/api/profesor/grupos/" + f.grupo + "/clases/" + f.turno + "/" + LUNES;
+			String gestion = "/api/grupos/" + f.grupo + "/clases/" + f.turno + "/" + LUNES;
+			long profesorConDos = sentencias(profesor, tProfA);
+			long gestionConDos = sentencias(gestion, tGestor);
+			for (int i = 2; i < 22; i++) {
+				enGrado(alumnoEnTurno("LISTAN" + i, f.grupo, f.turno), hoy.minusYears(i % 2 == 0 ? 30 : 8), grado, hoy.minusDays(i));
+			}
+			assertEquals(22, leer(get(profesor), tProfA, 200).get("alumnos").size());
+			long profesorConVeintidos = sentencias(profesor, tProfA);
+			long gestionConVeintidos = sentencias(gestion, tGestor);
+			assertEquals(profesorConDos, profesorConVeintidos, "veinte alumnos más no añaden consultas (profesor)");
+			assertEquals(gestionConDos, gestionConVeintidos, "veinte alumnos más no añaden consultas (gestión)");
+		});
 	}
 
 	@Test
@@ -1861,6 +1930,65 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	/** Activo, con taekwondo activo, en el grupo y en ningún turno. */
+	@FunctionalInterface
+	private interface ConGrado {
+		void hacer(long grado) throws Exception;
+	}
+
+	/** El taekwondo de la escuela, mientras dura {@code prueba}, con un grado de 2 meses (menores) y 4 (adultos). */
+	private void conGradoDeMeses(ConGrado prueba) throws Exception {
+		Long anterior = jdbc.queryForObject("SELECT sistema_grados_id FROM disciplina WHERE id = ?", Long.class, e.disciplina);
+		String nombre = "IT tiempo " + System.nanoTime();
+		jdbc.update("INSERT INTO sistema_grados (organizacion_id, nombre, plantilla_origen) VALUES (?, ?, NULL)", e.org, nombre);
+		long sistema = jdbc.queryForObject("SELECT id FROM sistema_grados WHERE organizacion_id = ? AND nombre = ?", Long.class,
+				e.org, nombre);
+		jdbc.update("""
+				INSERT INTO grado (organizacion_id, sistema_grados_id, codigo, nombre, orden, aplica_a, meses_minimos_menor,
+				  meses_minimos_adulto, deporte_grado_id)
+				VALUES (?, ?, 'AMARILLO', 'Amarillo IT', 1, 'TODOS', 2, 4, (SELECT dg.id FROM deporte_grado dg
+				  JOIN deporte p ON p.id = dg.deporte_id WHERE p.codigo = 'TAEKWONDO' AND dg.codigo = 'AMARILLO'))""",
+				e.org, sistema);
+		long grado = jdbc.queryForObject("SELECT id FROM grado WHERE sistema_grados_id = ?", Long.class, sistema);
+		jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", sistema, e.disciplina);
+		try {
+			prueba.hacer(grado);
+		} finally {
+			jdbc.update("UPDATE alumno_deporte SET grado_id = NULL WHERE grado_id = ?", grado);
+			jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", anterior, e.disciplina);
+			jdbc.update("DELETE FROM grado WHERE id = ?", grado);
+			jdbc.update("DELETE FROM sistema_grados WHERE id = ?", sistema);
+		}
+	}
+
+	private void enGrado(long alumno, LocalDate nacimiento, long grado, LocalDate desde) {
+		jdbc.update("UPDATE alumno SET fecha_nacimiento = ? WHERE id = ?", nacimiento, alumno);
+		jdbc.update("UPDATE alumno_deporte SET grado_id = ?, fecha_grado = ? WHERE alumno_id = ?", grado, desde, alumno);
+	}
+
+	private static boolean cumpleTiempo(JsonNode alumnos, long alumno) {
+		JsonNode valor = buscar(alumnos, alumno).get("deportes").get(0).get("cumpleTiempo");
+		assertTrue(valor != null && valor.isBoolean(), "cumpleTiempo: " + valor);
+		return valor.asBoolean();
+	}
+
+	/** Sentencias preparadas por Hibernate en un GET (la menor de tres, por si salta un job). */
+	private long sentencias(String ruta, String token) throws Exception {
+		Statistics estadisticas = emf.unwrap(SessionFactory.class).getStatistics();
+		boolean antes = estadisticas.isStatisticsEnabled();
+		estadisticas.setStatisticsEnabled(true);
+		try {
+			long menor = Long.MAX_VALUE;
+			for (int i = 0; i < 3; i++) {
+				estadisticas.clear();
+				leer(get(ruta), token, 200);
+				menor = Math.min(menor, estadisticas.getPrepareStatementCount());
+			}
+			return menor;
+		} finally {
+			estadisticas.setStatisticsEnabled(antes);
+		}
+	}
+
 	private long alumno(String nombre, long grupo) {
 		long id = e.alumno(nombre + e.marca, e.sA, true);
 		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", grupo, id);
