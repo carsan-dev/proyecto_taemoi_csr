@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taemoi.project.exceptions.DocumentoReferenciadoException;
+import com.taemoi.project.exceptions.GlobalExceptionHandler;
 import com.taemoi.project.dtos.AlumnoDeporteDTO;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.TurnoDTO;
@@ -1273,6 +1275,10 @@ public class AlumnoController {
 		}
 	}
 
+	/**
+	 * Elimina una disciplina del alumno. Los errores van como texto, sin JSON: el panel pide la respuesta como texto y su
+	 * diálogo pinta el cuerpo tal cual. 409: tiene un examen pagado, o alguien cambió algo a la vez.
+	 */
 	@DeleteMapping("/{id}/deportes/{deporte}")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoEnSede(#id,'EDITAR')")
 	public ResponseEntity<?> removerDeporteDeAlumno(@PathVariable Long id, @PathVariable String deporte) {
@@ -1283,6 +1289,12 @@ public class AlumnoController {
 			return ResponseEntity.noContent().build();
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		} catch (IllegalStateException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+		} catch (ConcurrencyFailureException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
+		} catch (org.springframework.security.access.AccessDeniedException e) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
 		} catch (Exception e) {
 			logger.error("Error al remover deporte del alumno", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al remover deporte");

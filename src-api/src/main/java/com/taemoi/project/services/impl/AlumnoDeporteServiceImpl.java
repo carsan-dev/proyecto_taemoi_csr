@@ -3,14 +3,21 @@ package com.taemoi.project.services.impl;
 
 import java.time.LocalDate;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.taemoi.project.entities.Alumno;
@@ -18,13 +25,17 @@ import com.taemoi.project.entities.AlumnoDeporte;
 import com.taemoi.project.entities.Categoria;
 import com.taemoi.project.entities.Disciplina;
 import com.taemoi.project.entities.Grado;
+import com.taemoi.project.entities.ProductoAlumno;
 import com.taemoi.project.entities.RolFamiliar;
+import com.taemoi.project.repositories.AlumnoConvocatoriaRepository;
+import com.taemoi.project.repositories.AlumnoConvocatoriaRepository.InscripcionConCargo;
 import com.taemoi.project.repositories.AlumnoDeporteRepository;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.CategoriaRepository;
 import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoCategoriasService;
 import com.taemoi.project.services.CatalogoDisciplinasService;
+import com.taemoi.project.services.CobroService;
 import com.taemoi.project.services.PlazoGrado;
 import com.taemoi.project.services.ProgresionGradosService;
 import com.taemoi.project.services.TarifasService;
@@ -309,30 +320,120 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	@Autowired
 	private com.taemoi.project.repositories.ProductoAlumnoRepository productoAlumnoRepository;
 
+	@Autowired
+	private AlumnoConvocatoriaRepository alumnoConvocatoriaRepository;
+
+	@Autowired
+	private CobroService cobros;
+
+	private static final String NO_TIENE_EL_DEPORTE = "El alumno no tiene asignado el deporte: ";
+
+	/** Decisión del propietario del 13/12/2026: 409 al eliminar una disciplina con un examen pagado y no devuelto. */
+	public static final String DISCIPLINA_CON_EXAMEN_PAGADO = "Esta disciplina tiene un examen pagado y no se ha "
+			+ "eliminado. Puedes desactivarla, o devolver o revertir antes el cobro.";
+
+	/**
+	 * Ver la interfaz. Con cada inscripción suya en una convocatoria, también pasada, la regla de quitar al alumno de ella
+	 * ({@code AlumnoServiceImpl#eliminarAlumnoDeConvocatoria}): sin pagar, se borran la inscripción y su cargo; pagada y
+	 * devuelta, se borra la inscripción y se conservan el cargo, su cobro y la devolución; pagada, 409 y no se cambia nada.
+	 * Los demás cargos de la disciplina se conservan, pagados o no: solo dejan de apuntar a ella.
+	 *
+	 * <p>Abre ella la transacción (ni el controlador ni {@code AlumnoServiceImpl} tienen una), en READ COMMITTED: tras
+	 * esperar un bloqueo se lee lo último confirmado. Orden: cargos, uno a uno por id → inscripciones → disciplinas del
+	 * alumno. Con todo bloqueado se vuelve a leer la lista; si apareció algo que no está bloqueado, 409 y se deshace. Las
+	 * disciplinas se bloquean todas, también para que dos peticiones a la vez no quiten las dos últimas, y tener bloqueada
+	 * la que se elimina impide que aparezcan cargos o inscripciones nuevos que apunten a ella.
+	 */
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void removerDeporteDeAlumno(Long alumnoId, String deporte) {
-		// Verificar que el alumno tiene más de un deporte activo
-		long deportesActivos = alumnoDeporteRepository.countByAlumnoIdAndActivoTrue(alumnoId);
-		if (deportesActivos <= 1) {
+		exigirOtroDeporteActivo(alumnoDeporteRepository.countByAlumnoIdAndActivoTrue(alumnoId));
+		AlumnoDeporte alumnoDeporte = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte)
+				.orElseThrow(() -> new IllegalArgumentException(NO_TIENE_EL_DEPORTE + deporte));
+		Long id = alumnoDeporte.getId();
+		Long disciplinaId = alumnoDeporte.getDisciplina().getId();
+
+		List<InscripcionConCargo> leidas = alumnoConvocatoriaRepository.deLaDisciplina(id, alumnoId, disciplinaId);
+		Set<Long> cargosDeExamen = cargosDe(leidas);
+		Set<Long> cargos = new TreeSet<>(cargosDeExamen);
+		cargos.addAll(productoAlumnoRepository.idsDeDisciplina(id));
+		// Un cargo o una inscripción que ya no estén los borró otra petición mientras se esperaba: no hay nada que hacer.
+		Map<Long, ProductoAlumno> examenes = new HashMap<>();
+		for (Long cargo : cargos) {
+			if (cargosDeExamen.contains(cargo)) {
+				cobros.bloquearCargo(cargo).ifPresent(bloqueado -> examenes.put(cargo, bloqueado));
+			} else {
+				productoAlumnoRepository.bloquearPorId(cargo);
+			}
+		}
+		Map<Long, Boolean> pagadas = new HashMap<>();
+		for (InscripcionConCargo inscripcion : leidas) {
+			alumnoConvocatoriaRepository.bloquearYLeerPagado(inscripcion.getId())
+					.ifPresent(pagada -> pagadas.put(inscripcion.getId(), pagada));
+		}
+		exigirOtroDeporteActivo(bloquearDisciplinasYContarActivas(alumnoId, id, deporte));
+
+		List<InscripcionConCargo> inscripciones = alumnoConvocatoriaRepository.deLaDisciplina(id, alumnoId, disciplinaId);
+		if (!inscripciones.stream().allMatch(inscripcion -> pagadas.containsKey(inscripcion.getId()))
+				|| !examenes.keySet().containsAll(cargosDe(inscripciones))
+				|| !cargos.containsAll(productoAlumnoRepository.idsDeDisciplina(id))) {
+			throw new OptimisticLockingFailureException(
+					"La disciplina " + id + " cambió mientras se bloqueaban sus cargos y sus exámenes");
+		}
+
+		Set<Long> cargosQueSeBorran = new TreeSet<>();
+		for (InscripcionConCargo inscripcion : inscripciones) {
+			ProductoAlumno cargo = examenes.get(inscripcion.getCargoId());
+			if (cargo != null) {
+				// Como al quitarlo de la convocatoria: el cargo puede seguir en una sede que no es del responsable.
+				gestionPorSede.exigirSedePropia(cargo.getSedeId());
+			}
+			if (!Boolean.TRUE.equals(cargo != null ? cargo.getPagado() : pagadas.get(inscripcion.getId()))) {
+				if (cargo != null) {
+					cargosQueSeBorran.add(cargo.getId());
+				}
+			} else if (cargo == null || cobros.bloquearDevolucionDeCargo(cargo.getId()).isEmpty()) {
+				throw new IllegalStateException(DISCIPLINA_CON_EXAMEN_PAGADO);
+			}
+		}
+
+		// Todo por sentencias: delete(entidad) se puede cancelar sin avisar según lo que haya cargado la sesión.
+		cobros.alBorrarCargos(cargosQueSeBorran);
+		inscripciones.forEach(inscripcion -> exigirBorrada(alumnoConvocatoriaRepository.borrarPorId(inscripcion.getId())));
+		cargosQueSeBorran.forEach(cargo -> exigirBorrada(productoAlumnoRepository.borrarPorId(cargo)));
+		productoAlumnoRepository.desvincularDeDisciplina(id, alumnoId);
+		exigirBorrada(alumnoDeporteRepository.borrarPorId(id));
+	}
+
+	private static void exigirOtroDeporteActivo(long activos) {
+		if (activos <= 1) {
 			throw new IllegalArgumentException(
 					"No se puede eliminar el último deporte del alumno. Debe practicar al menos un deporte.");
 		}
+	}
 
-		// Buscar el AlumnoDeporte
-		AlumnoDeporte alumnoDeporte = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte)
-				.orElseThrow(() -> new IllegalArgumentException(
-						"El alumno no tiene asignado el deporte: " + deporte));
+	private static Set<Long> cargosDe(List<InscripcionConCargo> inscripciones) {
+		return inscripciones.stream().map(InscripcionConCargo::getCargoId).filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+	}
 
-		// Desasociar los ProductoAlumno antes de eliminar (mantiene los productos pero sin referencia al deporte)
-		java.util.List<com.taemoi.project.entities.ProductoAlumno> productosAsociados =
-				productoAlumnoRepository.findByAlumnoDeporteId(alumnoDeporte.getId());
-		for (com.taemoi.project.entities.ProductoAlumno producto : productosAsociados) {
-			producto.setAlumnoDeporte(null);
-			productoAlumnoRepository.save(producto);
+	/** Bloquea las disciplinas del alumno, por id, y cuenta las activas; si ya no tiene la que se elimina, 400. */
+	private long bloquearDisciplinasYContarActivas(Long alumnoId, Long alumnoDeporteId, String deporte) {
+		Map<Long, Boolean> activas = new HashMap<>();
+		for (Long id : alumnoDeporteRepository.idsDelAlumno(alumnoId)) {
+			alumnoDeporteRepository.bloquearYLeerActivo(id).ifPresent(activa -> activas.put(id, activa));
 		}
+		if (!activas.containsKey(alumnoDeporteId)) {
+			throw new IllegalArgumentException(NO_TIENE_EL_DEPORTE + deporte);
+		}
+		return activas.values().stream().filter(Boolean.TRUE::equals).count();
+	}
 
-		// Eliminar completamente el registro de la base de datos
-		alumnoDeporteRepository.delete(alumnoDeporte);
+	/** Las filas están bloqueadas: si la sentencia no borró la suya, se deshace todo (409). */
+	private static void exigirBorrada(int filas) {
+		if (filas != 1) {
+			throw new OptimisticLockingFailureException("No se borró una fila bloqueada al eliminar la disciplina");
+		}
 	}
 
 	@Override

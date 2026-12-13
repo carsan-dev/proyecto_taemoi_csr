@@ -645,7 +645,27 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 	List<String> findConceptosTesoreriaConPeriodoPotencial(@Param("legado") Boolean legado,
 			@Param("todasLasSedes") Boolean todasLasSedes, @Param("sedes") Collection<Long> sedes);
 
-	List<ProductoAlumno> findByAlumnoDeporteId(Long alumnoDeporteId);
+	/** Ids de los cargos que apuntan a esa disciplina del alumno (no los de sus exámenes), sin cargar las entidades. */
+	@Query("SELECT pa.id FROM ProductoAlumno pa WHERE pa.alumnoDeporte.id = :alumnoDeporteId ORDER BY pa.id")
+	List<Long> idsDeDisciplina(@Param("alumnoDeporteId") Long alumnoDeporteId);
+
+	/**
+	 * Los cargos de esa disciplina del alumno dejan de apuntar a ella; el resto del cargo no se escribe. Un cargo antiguo sin
+	 * {@code alumno_id} llegaba al alumno por la disciplina ({@link ProductoAlumno#alumnoEfectivo}): se le pone el suyo en
+	 * la misma sentencia. Quien la llama ya tiene los cargos bloqueados. Vacía la sesión.
+	 */
+	@org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE ProductoAlumno pa SET pa.alumno.id = COALESCE(pa.alumno.id, :alumnoId), pa.alumnoDeporte = NULL "
+			+ "WHERE pa.alumnoDeporte.id = :alumnoDeporteId")
+	int desvincularDeDisciplina(@Param("alumnoDeporteId") Long alumnoDeporteId, @Param("alumnoId") Long alumnoId);
+
+	/**
+	 * Borra el cargo de la escuela activa con una sentencia y vacía la sesión, para no depender de lo que haya en ella (como
+	 * {@link AlumnoConvocatoriaRepository#borrarPorId}). Devuelve las filas borradas.
+	 */
+	@org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("DELETE FROM ProductoAlumno pa WHERE pa.id = :id")
+	int borrarPorId(@Param("id") Long id);
 
 	List<ProductoAlumno> findByProductoId(Long productoId);
 

@@ -40,6 +40,27 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	@Query("SELECT ad FROM AlumnoDeporte ad WHERE ad.id = :id")
 	Optional<AlumnoDeporte> bloquearPorId(@Param("id") Long id);
 
+	/** Ids de las disciplinas del alumno, activas o no, ascendentes y sin cargar las entidades. */
+	@Query("SELECT ad.id FROM AlumnoDeporte ad WHERE ad.alumno.id = :alumnoId ORDER BY ad.id")
+	List<Long> idsDelAlumno(@Param("alumnoId") Long alumnoId);
+
+	/**
+	 * Bloquea (SELECT ... FOR UPDATE) la fila sin cargar la entidad y devuelve si está activa, leído ya con el bloqueo.
+	 * Solo en transacción. Vacío si no existe en la escuela activa.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ad.activo FROM AlumnoDeporte ad WHERE ad.id = :id")
+	Optional<Boolean> bloquearYLeerActivo(@Param("id") Long id);
+
+	/**
+	 * Borra la disciplina del alumno con una sentencia y vacía la sesión. No actúan los cascade de JPA: quien la llama ya
+	 * ha borrado o desvinculado lo que apunta a ella (inscripciones en convocatorias y cargos). Devuelve las filas
+	 * borradas.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("DELETE FROM AlumnoDeporte ad WHERE ad.id = :id")
+	int borrarPorId(@Param("id") Long id);
+
 	// ------------------------------------------------------------------ rallas hacia el examen (V32_8)
 	// Sentencias atómicas (la columna medias_rallas no se escribe desde la entidad): cada una es UN UPDATE de UNA fila,
 	// con la condición dentro, así que dos pasos a la vez se aplican los dos, uno tras otro (bloqueo de fila de InnoDB),

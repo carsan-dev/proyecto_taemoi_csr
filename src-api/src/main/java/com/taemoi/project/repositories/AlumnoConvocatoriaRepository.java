@@ -44,6 +44,24 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 	@Query("DELETE FROM AlumnoConvocatoria ac WHERE ac.id = :id")
 	int borrarPorId(@Param("id") Long id);
 
+	/** Una inscripción y el cargo de su examen ({@code null} en las más antiguas), sin cargar las entidades. */
+	interface InscripcionConCargo {
+		Long getId();
+
+		Long getCargoId();
+	}
+
+	/**
+	 * Inscripciones del alumno en convocatorias de esa disciplina, por id ascendente: las que apuntan a su disciplina y las
+	 * antiguas que no apuntan a ninguna, por la de la convocatoria. El cargo de un examen no apunta a la disciplina: solo se
+	 * llega a él por aquí.
+	 */
+	@Query("SELECT ac.id AS id, pa.id AS cargoId FROM AlumnoConvocatoria ac LEFT JOIN ac.productoAlumno pa "
+			+ "LEFT JOIN ac.convocatoria c WHERE ac.alumnoDeporte.id = :alumnoDeporteId OR (ac.alumnoDeporte IS NULL "
+			+ "AND ac.alumno.id = :alumnoId AND c.disciplina.id = :disciplinaId) ORDER BY ac.id")
+	List<InscripcionConCargo> deLaDisciplina(@Param("alumnoDeporteId") Long alumnoDeporteId,
+			@Param("alumnoId") Long alumnoId, @Param("disciplinaId") Long disciplinaId);
+
 	/** Ids de los cargos de los inscritos en la convocatoria, ascendentes y sin cargar las entidades. */
 	@Query("SELECT pa.id FROM AlumnoConvocatoria ac JOIN ac.productoAlumno pa WHERE ac.convocatoria.id = :convocatoriaId "
 			+ "ORDER BY pa.id")
