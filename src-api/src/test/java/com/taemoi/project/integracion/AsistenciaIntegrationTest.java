@@ -1929,7 +1929,6 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		return jdbc.queryForObject("SELECT MAX(id) FROM turno WHERE organizacion_id = ?", Long.class, e.org);
 	}
 
-	/** Activo, con taekwondo activo, en el grupo y en ningún turno. */
 	@FunctionalInterface
 	private interface ConGrado {
 		void hacer(long grado) throws Exception;
@@ -1989,6 +1988,7 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		}
 	}
 
+	/** Activo, con taekwondo activo, en el grupo y en ningún turno. */
 	private long alumno(String nombre, long grupo) {
 		long id = e.alumno(nombre + e.marca, e.sA, true);
 		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", grupo, id);
