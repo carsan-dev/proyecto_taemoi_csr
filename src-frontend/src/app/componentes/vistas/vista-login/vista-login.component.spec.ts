@@ -277,6 +277,24 @@ describe('VistaLoginComponent', () => {
       expect(navigate).toHaveBeenCalledOnceWith(['/adminpage']);
     });
 
+    it('si no se sabe el destino (resolverRutaInicio falla), suelta el botón y avisa; se puede reintentar', async () => {
+      auth.resolverRutaInicio.and.returnValue(fallo(500));
+      montar();
+      entrar();
+
+      expect(aviso()).toContain('No hemos podido conectar.');
+      expect(aviso()).toContain('Comprueba tu conexión y vuelve a intentarlo.');
+      expect(boton().disabled).toBeFalse();
+      expect(boton().textContent!.trim()).toBe('Entrar');
+      expect(navigate).not.toHaveBeenCalled();
+
+      auth.resolverRutaInicio.and.returnValue(of('/adminpage'));
+      enviar();
+      expect(aviso()).toBeUndefined();
+      await esperarNavegacion();
+      expect(navigate).toHaveBeenCalledOnceWith(['/adminpage']);
+    });
+
     it('volver a /login con la sesión abierta va directo, sin nombre ni «Tras entrar»', () => {
       auth.comprobarLogueado.and.returnValue(true);
       montar();

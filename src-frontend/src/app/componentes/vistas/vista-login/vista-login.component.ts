@@ -220,7 +220,7 @@ export class VistaLoginComponent implements OnInit {
   /**
    * Tras entrar con contraseña, el selector de escuela (en diferido, fuera del bundle inicial) decide si antes se pasa
    * por «Tras entrar» (dos escuelas o más). Si no se puede cargar o falla, el destino de siempre. El botón sigue ocupado
-   * hasta que acaba la navegación: no se puede enviar dos veces.
+   * hasta que acaba la navegación: no se puede enviar dos veces. Si ni siquiera se sabe el destino, se suelta y avisa.
    */
   private redirigirTrasEntrar(roles: string[]) {
     this.authService
@@ -233,8 +233,14 @@ export class VistaLoginComponent implements OnInit {
           )
         )
       )
-      .subscribe((rutaDestino) => {
-        void this.router.navigate([rutaDestino]).finally(() => this.entrando.set(false));
+      .subscribe({
+        next: (rutaDestino) => {
+          void this.router.navigate([rutaDestino]).finally(() => this.entrando.set(false));
+        },
+        error: () => {
+          this.entrando.set(false);
+          this.avisoEntrar.set(avisoEntrar(null));
+        },
       });
   }
 
