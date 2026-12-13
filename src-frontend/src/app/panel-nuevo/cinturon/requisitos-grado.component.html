@@ -1,0 +1,16 @@
+@let r = requisitos();
+<span class="oculto">{{ r.textoOculto }}</span>
+<span class="req" data-req="tiempo" [class.req--si]="r.tiempo" [class.req--no]="!r.tiempo" aria-hidden="true">
+  <ng-container [ngTemplateOutlet]="marca" [ngTemplateOutletContext]="{ $implicit: r.tiempo ? 'si' : 'no' }" />Tiempo
+</span>
+<span class="req" data-req="examen" [class]="'req--' + r.examen" aria-hidden="true">
+  <ng-container [ngTemplateOutlet]="marca" [ngTemplateOutletContext]="{ $implicit: r.examen }" />{{ r.textoExamen }}
+</span>
+
+<ng-template #marca let-estado>
+  @switch (estado) {
+    @case ('si') {<svg class="marca marca--si" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="8" /><path d="m4.6 8.3 2.3 2.3 4.6-5" /></svg>}
+    @case ('lista') {<svg class="marca marca--lista" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="7.1" /><path d="m4.9 8.3 2.1 2.1 4.1-4.6" /></svg>}
+    @default {<svg class="marca marca--no" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="6.6" /></svg>}
+  }
+</ng-template>

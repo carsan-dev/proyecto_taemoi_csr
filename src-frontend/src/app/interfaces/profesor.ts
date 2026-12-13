@@ -53,6 +53,8 @@ export interface DeporteEnLista extends RallasDeDeporte {
   fechaGrado: string | null;
   apto: boolean;
   delGrupo: boolean;
+  /** Cumple el tiempo mínimo en su grado; solo en la lista del grupo (`GET /profesor/grupos/{id}/alumnos`). */
+  cumpleTiempo?: boolean;
 }
 
 /** ProfesorDTOs.AlumnoDeGrupo */
