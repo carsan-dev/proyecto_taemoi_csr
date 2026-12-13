@@ -56,8 +56,8 @@ import jakarta.persistence.PersistenceContext;
  * por {@link #bloquearCargo}: SELECT ... FOR UPDATE de la fila del cargo y relectura de su estado, así que dos cobros
  * simultáneos del mismo cargo se ordenan y el segundo lo ve pagado. La clave única {@code uk_cobro_activo_por_cargo} es la
  * red de seguridad: si salta, la transacción se repite una vez (y entonces ve el cobro) en lugar de dar un 500. La
- * transacción solo bloquea el cargo y escribe el cargo y el cobro: la promoción de grado y las sincronizaciones con la
- * convocatoria y el alumno se quedan fuera, como antes, así que no se cruza con sus bloqueos.
+ * transacción bloquea y escribe, en este orden, el cargo, su inscripción a la convocatoria (si es un examen) y el cobro:
+ * la promoción de grado y el derecho a examen del alumno se quedan fuera, como antes, así que no se cruza con sus bloqueos.
  */
 @Service
 public class CobroService {

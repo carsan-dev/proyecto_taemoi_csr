@@ -461,7 +461,7 @@ public class SolicitudService {
 	 *
 	 * <p>Red: si la ejecución lanza un error de negocio pese a la revalidación, se deshace todo y, en otra transacción,
 	 * la solicitud (si sigue PENDIENTE) se cierra {@code NO_APLICABLE} con ese mensaje: no se queda pendiente. Los
-	 * efectos de un cambio de pago (convocatoria, derecho a examen) van después de confirmar, como en A1.
+	 * efectos de un cambio de pago (derecho a examen, promoción de grado) van después de confirmar, como en A1.
 	 */
 	public SolicitudDTOs.Solicitud aceptar(Long id) {
 		if (!tieneAutoridad(Roles.ROLE_ADMIN)) {

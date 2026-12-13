@@ -103,7 +103,7 @@ public interface ProductoAlumnoService {
 
 	/**
 	 * Pieza 6c-3: tras confirmar la aceptación, los mismos efectos que A1 y A4 dejan fuera de la transacción del cobro
-	 * (inscripción a la convocatoria, derecho a examen). Sin cargo (tipo 3 o no aplicable), nada.
+	 * (derecho a examen, promoción de grado). Sin cargo (tipo 3 o no aplicable), nada.
 	 */
 	void aplicarEfectosTrasSolicitud(EjecucionSolicitud ejecucion);
 
