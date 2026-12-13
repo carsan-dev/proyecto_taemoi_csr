@@ -248,6 +248,7 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 - API: `alumnoLeido` opcional en la ficha y `antes` opcional en salud; comparación por campos y 409 con código.
 - Panel: enviar lo leído en los tres envíos de la ficha (`:1032`, `:1542`, `:4919`) y en salud. Lo leído y lo nuevo se construyen con **la misma función**, para que el formato de fechas no invente cambios.
 - Panel: enseñar el mensaje del servidor. Hoy `:4929-4931` muestra siempre «Error al actualizar la información».
+- Panel: lo mismo con el motivo del 409, que hoy se cambia por un texto genérico al inscribir desde Convocatorias (`convocatorias.component.ts:762`) y al eliminar a un alumno (`ficha-alumno-base.ts:2766`: lee `message` y la API manda `mensaje`).
 - Tests de la API: casos B y C; campos distintos → se guardan ambos; mismo campo → 409 y nada guardado; permiso de imagen sin tocar → ningún consentimiento nuevo; email sin tocar → la cuenta no cambia; petición sin lo leído → como hoy.
 - Tests del panel: cambiar la foto no marca ningún campo como cambiado; con 409, lo escrito sigue ahí.
 - Si el diff pasa de lo revisable, dos PR: ficha con foto, y salud.
