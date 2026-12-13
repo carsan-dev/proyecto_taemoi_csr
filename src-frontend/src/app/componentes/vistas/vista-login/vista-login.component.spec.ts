@@ -155,7 +155,7 @@ describe('VistaLoginComponent', () => {
   describe('entrar', () => {
     it('con campos vacíos o mal escritos: error bajo cada uno, foco en el primero y no se envía', () => {
       montar();
-      expect(boton().disabled).toBeFalse();
+      expect(boton().getAttribute('aria-disabled')).toBeNull();
       enviar();
 
       expect(errorDe('correo')).toBe('Escribe tu correo.');
@@ -163,7 +163,7 @@ describe('VistaLoginComponent', () => {
       expect(campo('correo').getAttribute('aria-invalid')).toBe('true');
       expect(campo('correo').getAttribute('aria-describedby')).toBe('e-correo');
       expect(document.activeElement).toBe(campo('correo'));
-      expect(boton().disabled).toBeFalse();
+      expect(boton().getAttribute('aria-disabled')).toBeNull();
 
       escribir('correo', 'ana.garcia@gmail');
       expect(errorDe('correo')).withContext('al escribir, el error se quita').toBeUndefined();
@@ -188,12 +188,12 @@ describe('VistaLoginComponent', () => {
       enviar();
 
       expect(auth.login).toHaveBeenCalledOnceWith({ email: CORREO, contrasena: CLAVE, rememberMe: true });
-      expect(boton().disabled).toBeTrue();
+      expect(boton().getAttribute('aria-disabled')).toBe('true');
       expect(boton().textContent!.trim()).toBe('Entrando…');
 
       respuesta.error(new HttpErrorResponse({ status: 401 }));
       fixture.detectChanges();
-      expect(boton().disabled).toBeFalse();
+      expect(boton().getAttribute('aria-disabled')).toBeNull();
       expect(boton().textContent!.trim()).toBe('Entrar');
     });
 
@@ -284,7 +284,7 @@ describe('VistaLoginComponent', () => {
 
       expect(aviso()).toContain('No hemos podido conectar.');
       expect(aviso()).toContain('Comprueba tu conexión y vuelve a intentarlo.');
-      expect(boton().disabled).toBeFalse();
+      expect(boton().getAttribute('aria-disabled')).toBeNull();
       expect(boton().textContent!.trim()).toBe('Entrar');
       expect(navigate).not.toHaveBeenCalled();
 
@@ -357,7 +357,7 @@ describe('VistaLoginComponent', () => {
       enviar();
       enviar();
       expect(auth.solicitarRegistro).toHaveBeenCalledOnceWith({ email: CORREO, fechaNacimiento: '2015-03-14', contrasena: CLAVE });
-      expect(boton().disabled).toBeTrue();
+      expect(boton().getAttribute('aria-disabled')).toBe('true');
       expect(boton().textContent!.trim()).toBe('Enviando…');
 
       respuesta.next({ mensaje: 'Si el email existe, enviaremos un enlace de verificacion.' });
@@ -392,7 +392,7 @@ describe('VistaLoginComponent', () => {
 
         expect(aviso()).toContain(titulo);
         expect(aviso()).toContain(texto);
-        expect(boton().disabled).toBeFalse();
+        expect(boton().getAttribute('aria-disabled')).toBeNull();
         expect(campo('r-fecha').value).toBe('2015-03-14');
         expect(campo('r-clave').value).toBe(CLAVE);
       });

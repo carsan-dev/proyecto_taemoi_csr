@@ -35,7 +35,7 @@ describe('RecuperarContrasenaComponent', () => {
   });
 
   it('vacío o mal escrito: error bajo el campo, con el foco, y no se envía', () => {
-    expect(pantalla.boton.disabled).toBeFalse();
+    expect(pantalla.boton.getAttribute('aria-disabled')).toBeNull();
     pantalla.enviar();
     expect(pantalla.error('p-correo')).toBe('Escribe tu correo.');
     expect(document.activeElement).toBe(pantalla.campo('p-correo'));
@@ -55,7 +55,7 @@ describe('RecuperarContrasenaComponent', () => {
     pantalla.enviar();
     pantalla.enviar();
     expect(solicitar).toHaveBeenCalledOnceWith(CORREO);
-    expect(pantalla.boton.disabled).toBeTrue();
+    expect(pantalla.boton.getAttribute('aria-disabled')).toBe('true');
     expect(pantalla.textoBoton).toBe('Enviando…');
 
     respuesta.next();
@@ -84,7 +84,7 @@ describe('RecuperarContrasenaComponent', () => {
       pantalla.enviar();
       expect(pantalla.aviso).toBe(aviso);
       expect(pantalla.campo('p-correo').value).toBe(CORREO);
-      expect(pantalla.boton.disabled).toBeFalse();
+      expect(pantalla.boton.getAttribute('aria-disabled')).toBeNull();
 
       solicitar.and.returnValue(of(undefined));
       pantalla.enviar();

@@ -132,7 +132,7 @@ describe('CrearContrasenaComponent', () => {
 
   it('contraseñas distintas o débiles: error bajo el campo, con el foco, y no se envía', () => {
     montar();
-    expect(pantalla.boton.disabled).toBeFalse();
+    expect(pantalla.boton.getAttribute('aria-disabled')).toBeNull();
     crear(CLAVE, 'Segura124');
     expect(pantalla.error('n-repite')).toBe('Las dos contraseñas no son iguales.');
     expect(document.activeElement).toBe(pantalla.campo('n-repite'));
@@ -149,14 +149,14 @@ describe('CrearContrasenaComponent', () => {
     crear();
     pantalla.enviar();
     expect(auth.aceptarInvitacion).toHaveBeenCalledOnceWith('tok-123', CLAVE, 'lucia@ejemplo.test');
-    expect(pantalla.boton.disabled).toBeTrue();
+    expect(pantalla.boton.getAttribute('aria-disabled')).toBe('true');
     expect(pantalla.textoBoton).toBe('Creando…');
 
     respuesta.next(['ROLE_PROFESOR']);
     pantalla.pintar();
     expect(auth.resolverRutaInicio).toHaveBeenCalledOnceWith(['ROLE_PROFESOR']);
     expect(pantalla.navigate).toHaveBeenCalledWith(['/mis-grupos']);
-    expect(pantalla.boton.disabled).withContext('ocupado hasta salir: el enlace ya está usado').toBeTrue();
+    expect(pantalla.boton.getAttribute('aria-disabled')).withContext('ocupado hasta salir: el enlace ya está usado').toBe('true');
   });
 
   it('creada, pero sin saber a dónde entrar (falla resolverRutaInicio): lo dice y lleva al login', () => {
@@ -208,7 +208,7 @@ describe('CrearContrasenaComponent', () => {
       crear();
       expect(pantalla.aviso).toBe(aviso);
       expect([pantalla.campo('n-clave').value, pantalla.campo('n-repite').value]).toEqual([CLAVE, CLAVE]);
-      expect(pantalla.boton.disabled).toBeFalse();
+      expect(pantalla.boton.getAttribute('aria-disabled')).toBeNull();
 
       auth.aceptarInvitacion.and.returnValue(of(['ROLE_PROFESOR']));
       pantalla.enviar();

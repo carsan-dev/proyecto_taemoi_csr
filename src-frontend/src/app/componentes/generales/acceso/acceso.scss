@@ -307,11 +307,11 @@ app-acceso-marco {
     color: #fff;
 
     &:hover,
-    &:disabled {
+    &[aria-disabled='true'] {
       background: #2c2c2c;
     }
 
-    &:disabled {
+    &[aria-disabled='true'] {
       cursor: progress;
       transform: none;
     }
