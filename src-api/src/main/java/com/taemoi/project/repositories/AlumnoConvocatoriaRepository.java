@@ -62,6 +62,12 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 	List<InscripcionConCargo> deLaDisciplina(@Param("alumnoDeporteId") Long alumnoDeporteId,
 			@Param("alumnoId") Long alumnoId, @Param("disciplinaId") Long disciplinaId);
 
+	/** Como {@link #deLaDisciplina}, todas las del alumno. */
+	@Query("SELECT ac.id AS id, pa.id AS cargoId FROM AlumnoConvocatoria ac LEFT JOIN ac.productoAlumno pa "
+			+ "WHERE ac.alumno.id = :alumnoId OR ac.alumnoDeporte.id IN (SELECT ad.id FROM AlumnoDeporte ad "
+			+ "WHERE ad.alumno.id = :alumnoId) ORDER BY ac.id")
+	List<InscripcionConCargo> delAlumno(@Param("alumnoId") Long alumnoId);
+
 	/** Ids de los cargos de los inscritos en la convocatoria, ascendentes y sin cargar las entidades. */
 	@Query("SELECT pa.id FROM AlumnoConvocatoria ac JOIN ac.productoAlumno pa WHERE ac.convocatoria.id = :convocatoriaId "
 			+ "ORDER BY pa.id")

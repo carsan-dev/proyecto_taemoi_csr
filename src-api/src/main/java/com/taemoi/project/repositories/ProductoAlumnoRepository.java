@@ -700,6 +700,10 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 	String CARGO_DEL_ALUMNO = "(pa.alumno.id = :alumnoId OR (pa.alumno IS NULL AND pa.alumnoDeporte.id IN "
 			+ "(SELECT ad.id FROM AlumnoDeporte ad WHERE ad.alumno.id = :alumnoId)))";
 
+	/** Ids de los cargos del alumno ({@link #CARGO_DEL_ALUMNO}), ascendentes y sin cargar las entidades. */
+	@Query("SELECT pa.id FROM ProductoAlumno pa WHERE " + CARGO_DEL_ALUMNO + " ORDER BY pa.id")
+	List<Long> idsDelAlumno(@Param("alumnoId") Long alumnoId);
+
 	/**
 	 * Decisión 369: los cargos del alumno que el cambio de sede mueve a {@code :sedeId}: sin cobrar (pagado falso o
 	 * nulo, como en la tesorería), no cancelados y que no estén ya en esa sede. Un cargo sin pagar no debería tener cobro
