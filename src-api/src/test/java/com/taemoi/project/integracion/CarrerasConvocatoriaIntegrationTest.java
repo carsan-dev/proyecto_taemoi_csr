@@ -42,6 +42,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.taemoi.project.organizacion.TenantContext;
+import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.JwtService;
@@ -67,6 +68,7 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 	@Autowired JwtService jwtService;
 	@Autowired UsuarioRepository usuarios;
 	@Autowired GrupoService grupoService;
+	@Autowired AlumnoRepository alumnos;
 
 	@MockitoBean JavaMailSender mailSender;
 
@@ -207,6 +209,80 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 		}
 	}
 
+	// ================================================================== el derecho a examen al borrar la convocatoria
+
+	/** Una ficha heredada que hoy no pasa la validación no impide quitar el derecho, ni a ella ni a los demás. */
+	@Test
+	void borrarConvocatoria_conUnaFichaNoValida_204_yQuitaElDerechoSoloALosInscritos() throws Exception {
+		EscuelaConSedesDePrueba otraEscuela = EscuelaConSedesDePrueba.crear(jdbc, grupoService, usuarios,
+				"it-carreras-otra");
+		long noValido = alumnoConDerecho("NOVALIDO");
+		long valido = alumnoConDerecho("VALIDO");
+		long noInscrito = alumnoConDerecho("NOINSCRITO");
+		jdbc.update("UPDATE alumno SET nif = '123' WHERE id = ?", noValido);
+		jdbc.update("UPDATE alumno SET tiene_derecho_examen = 1 WHERE id = ?", otraEscuela.aA);
+		Examen uno = examen(noValido);
+		Examen otro = inscribir(uno.convocatoria(), valido, cargo(valido));
+		Map<String, Object> fichaNoValida = ficha(noValido);
+		Map<String, Object> fichaValida = ficha(valido);
+		Map<String, Object> fichaNoInscrito = ficha(noInscrito);
+		Map<String, Object> fichaDeOtraEscuela = ficha(otraEscuela.aA);
+
+		assertEquals(204, estado(borrar(uno), ana));
+
+		assertBorrado(uno);
+		assertBorrado(otro);
+		fichaNoValida.put("tiene_derecho_examen", false);
+		fichaValida.put("tiene_derecho_examen", false);
+		assertEquals(fichaNoValida, ficha(noValido));
+		assertEquals(fichaValida, ficha(valido));
+		assertEquals(fichaNoInscrito, ficha(noInscrito));
+		assertEquals(fichaDeOtraEscuela, ficha(otraEscuela.aA));
+
+		// Aunque llegara el id de un alumno de otra escuela, no se cambia.
+		assertEquals(0, TenantContext.calcularCon(e.org,
+				() -> alumnos.quitarDerechoExamen(List.of(otraEscuela.aA))).intValue());
+		assertEquals(fichaDeOtraEscuela, ficha(otraEscuela.aA));
+	}
+
+	/** Otra persona guarda la ficha entre la lectura del alumno y la escritura del derecho: su cambio se conserva. */
+	@Test
+	void borrarConvocatoria_mientrasOtraPersonaGuardaLaFicha_noPisaLoGuardado() throws Exception {
+		long alumno = alumnoConDerecho("FICHA");
+		Examen examen = examen(alumno);
+		Map<String, Object> esperada = ficha(alumno);
+		esperada.put("telefono", "611111111");
+		esperada.put("direccion", "Calle Nueva 2");
+		esperada.put("tiene_derecho_examen", false);
+		try (Cruce cruce = new Cruce()) {
+			cruce.ejecutar("UPDATE alumno SET telefono = '611111111', direccion = 'Calle Nueva 2' WHERE id = " + alumno);
+			Future<Integer> borrado = cruce.lanzar(borrar(examen), ana);
+			EsperaDeBloqueo.deTransacciones(1, borrado);
+			// Espera ya por el derecho, con la convocatoria borrada y confirmada: el alumno se leyó antes.
+			assertBorrado(examen);
+			cruce.soltar();
+			assertEquals(204, resultado(borrado));
+		}
+		assertEquals(esperada, ficha(alumno));
+	}
+
+	/** Si falla quitar el derecho, la convocatoria ya está borrada: no se devuelve un error que invite a repetir. */
+	@Test
+	void borrarConvocatoria_siFallaQuitarElDerecho_204_yLaConvocatoriaSigueBorrada() throws Exception {
+		long alumno = alumnoConDerecho("FALLO");
+		Examen examen = examen(alumno);
+		Map<String, Object> antes = ficha(alumno);
+		try (Cruce cruce = new Cruce()) {
+			cruce.retener("alumno", alumno);
+			Future<Integer> borrado = cruce.lanzar(borrar(examen), ana);
+			EsperaDeBloqueo.deTransacciones(1, borrado);
+			EsperaDeBloqueo.interrumpirLaQueEspera();
+			assertEquals(204, resultado(borrado));
+		}
+		assertBorrado(examen);
+		assertEquals(antes, ficha(alumno));
+	}
+
 	// ================================================================== quitar a un alumno mientras se cobra
 
 	@Test
@@ -295,6 +371,12 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 			}
 		}
 
+		void ejecutar(String cambio) throws SQLException {
+			try (Statement s = otra.createStatement()) {
+				s.executeUpdate(cambio);
+			}
+		}
+
 		Future<Integer> lanzar(MockHttpServletRequestBuilder peticion, String token) {
 			return hilos.submit(() -> estado(peticion, token));
 		}
@@ -368,6 +450,16 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 
 	private boolean existe(String tabla, long id) {
 		return jdbc.queryForObject("SELECT COUNT(*) FROM " + tabla + " WHERE id = ?", Integer.class, id) == 1;
+	}
+
+	private long alumnoConDerecho(String nombre) {
+		long id = e.alumno(nombre + e.marca, e.sA, true);
+		jdbc.update("UPDATE alumno SET tiene_derecho_examen = 1 WHERE id = ?", id);
+		return id;
+	}
+
+	private Map<String, Object> ficha(long alumno) {
+		return jdbc.queryForMap("SELECT * FROM alumno WHERE id = ?", alumno);
 	}
 
 	/** Una convocatoria nueva con el alumno inscrito: 20 €, sin pagar. */

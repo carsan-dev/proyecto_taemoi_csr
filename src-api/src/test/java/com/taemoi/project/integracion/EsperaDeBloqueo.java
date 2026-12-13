@@ -44,4 +44,24 @@ final class EsperaDeBloqueo {
 		}
 		fail("No llegaron a esperar " + cuantas + " transacciones.");
 	}
+
+	/** Interrumpe la sentencia de la única transacción que espera un bloqueo: su petición recibe un error de la base. */
+	static void interrumpirLaQueEspera() throws Exception {
+		try (Connection root = DriverManager.getConnection(MySqlIntegrationTest.MYSQL.getJdbcUrl(), "root",
+				MySqlIntegrationTest.MYSQL.getPassword()); Statement consulta = root.createStatement()) {
+			long conexion;
+			try (ResultSet fila = consulta.executeQuery("""
+					SELECT DISTINCT t.PROCESSLIST_ID FROM performance_schema.data_lock_waits w
+					JOIN performance_schema.threads t ON t.THREAD_ID = w.REQUESTING_THREAD_ID""")) {
+				if (!fila.next()) {
+					fail("No hay ninguna transacción esperando.");
+				}
+				conexion = fila.getLong(1);
+				if (fila.next()) {
+					fail("Hay más de una transacción esperando.");
+				}
+			}
+			consulta.execute("KILL QUERY " + conexion);
+		}
+	}
 }

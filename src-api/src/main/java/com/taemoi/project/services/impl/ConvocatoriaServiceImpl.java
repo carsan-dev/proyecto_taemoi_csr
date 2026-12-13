@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -33,6 +35,8 @@ import com.taemoi.project.utils.ImporteCargo;
 
 @Service
 public class ConvocatoriaServiceImpl implements ConvocatoriaService {
+
+	private static final Logger LOG = LoggerFactory.getLogger(ConvocatoriaServiceImpl.class);
 
 	@Autowired
 	private ConvocatoriaRepository convocatoriaRepository;
@@ -192,14 +196,20 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	/**
 	 * Borra la convocatoria, sus inscripciones y los cargos de esos exámenes, todo en una transacción: o se borra entera o
 	 * no se borra nada. El derecho a examen se quita después, fuera de ella, como en el PUT de la inscripción, para no
-	 * retener a los alumnos con los cargos bloqueados.
+	 * retener a los alumnos con los cargos bloqueados. Si eso falla, la convocatoria ya está borrada: se registra y no se
+	 * devuelve un error, porque repetir la petición ya no la encontraría.
 	 */
 	@Override
 	public void eliminarConvocatoria(Long convocatoriaId) {
-		List<Alumno> alumnos = cobros.enTransaccion(() -> borrarConvocatoria(convocatoriaId));
-		for (Alumno alumno : alumnos) {
-			alumno.setTieneDerechoExamen(false);
-			alumnoRepository.save(alumno);
+		List<Long> alumnoIds = cobros.enTransaccion(() -> borrarConvocatoria(convocatoriaId));
+		if (alumnoIds.isEmpty()) {
+			return;
+		}
+		try {
+			cobros.enTransaccion(() -> alumnoRepository.quitarDerechoExamen(alumnoIds));
+		} catch (RuntimeException error) {
+			LOG.error("Convocatoria {} borrada, pero no se pudo quitar el derecho a examen a los alumnos {}",
+					convocatoriaId, alumnoIds, error);
 		}
 	}
 
@@ -210,9 +220,9 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	 * cargo de un cobro que aún no había confirmado, y ese cobro quedaba ACTIVO y sin cargo. Orden: cargos →
 	 * inscripciones → cobros, el del PUT de la inscripción.
 	 *
-	 * @return los alumnos que estaban inscritos
+	 * @return los ids de los alumnos que estaban inscritos
 	 */
-	private List<Alumno> borrarConvocatoria(Long convocatoriaId) {
+	private List<Long> borrarConvocatoria(Long convocatoriaId) {
 		List<Long> bloqueados = alumnoConvocatoriaRepository.idsDeCargos(convocatoriaId);
 		if (!bloqueados.isEmpty()) {
 			productoAlumnoRepository.bloquearPorIdsEnOrden(bloqueados);
@@ -235,8 +245,8 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		// La convocatoria arrastra sus inscripciones, que apuntan a los cargos: los cargos, después.
 		convocatoriaRepository.delete(convocatoria);
 		cargos.forEach(productoAlumnoRepository::delete);
-		return inscripciones.stream().map(AlumnoConvocatoria::getAlumno).filter(java.util.Objects::nonNull).distinct()
-				.toList();
+		return inscripciones.stream().map(AlumnoConvocatoria::getAlumno).filter(java.util.Objects::nonNull)
+				.map(Alumno::getId).distinct().toList();
 	}
 
 	@Override
