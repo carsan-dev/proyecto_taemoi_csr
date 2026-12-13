@@ -65,6 +65,8 @@ import jakarta.servlet.http.Cookie;
 class QuitarDeConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 
 	private static final String NO_INSCRITO = "El alumno no está inscrito en esta convocatoria";
+	private static final String YA_NO_INSCRITO = "Este alumno ya no está en la convocatoria: otra persona lo ha quitado "
+			+ "mientras la tenías abierta.";
 
 	@Autowired MockMvc mvc;
 	@Autowired ObjectMapper json;
@@ -116,7 +118,9 @@ class QuitarDeConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 		assertNoInscrito(peticion(quitar(examen)));
 		int cobros = cuenta("SELECT COUNT(*) FROM cobro WHERE organizacion_id = ?", e.org);
 		// Antes la fila seguía, sin cargo, y marcarla pagada respondía 200 sin registrar ningún cobro.
-		assertEquals(400, estado(pago(examen, true)));
+		MvcResult pago = peticion(pago(examen, true));
+		assertEquals(400, pago.getResponse().getStatus());
+		assertEquals(YA_NO_INSCRITO, mensaje(pago));
 		assertEquals(cobros, cuenta("SELECT COUNT(*) FROM cobro WHERE organizacion_id = ?", e.org));
 	}
 
@@ -269,6 +273,29 @@ class QuitarDeConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 			hilo.shutdownNow();
 		}
 		assertEquals(true, fila("alumno_convocatoria", examen.inscripcion()).get("pagado"));
+	}
+
+	// ================================================================== cobrar a quien otro está quitando
+
+	/** El PUT ya había leído la inscripción y espera: al cargo si lo tiene; si no, a la propia inscripción. */
+	@Test
+	void cobrar_mientrasOtroLoQuita_400_yDiceQueYaNoEsta() throws Exception {
+		for (Examen examen : List.of(examen("PAGOCRUCE"), examenSinCargo("PAGOCRUCESINCARGO"))) {
+			ExecutorService hilo = Executors.newSingleThreadExecutor();
+			try (Connection otra = dataSource.getConnection(); Statement sql = otra.createStatement()) {
+				otra.setAutoCommit(false);
+				sql.executeUpdate("DELETE FROM alumno_convocatoria WHERE id = " + examen.inscripcion());
+				sql.executeUpdate("DELETE FROM producto_alumno WHERE id = " + examen.cargo());
+				Future<MvcResult> pago = hilo.submit(() -> peticion(pago(examen, true)));
+				EsperaDeBloqueo.deTransacciones(1, pago);
+				otra.commit();
+				MvcResult r = pago.get(60, TimeUnit.SECONDS);
+				assertEquals(400, r.getResponse().getStatus());
+				assertEquals(YA_NO_INSCRITO, mensaje(r));
+			} finally {
+				hilo.shutdownNow();
+			}
+		}
 	}
 
 	// ================================================================== los demás borrados

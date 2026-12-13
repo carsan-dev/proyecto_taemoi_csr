@@ -79,6 +79,10 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	private static final String PAGADO_POR_OTRA_PERSONA = "Otra persona ha marcado este examen como pagado mientras lo "
 			+ "tenías abierto. No se ha cambiado la cuantía.";
 
+	/** La inscripción ya no existe: al empezar el PUT o tras esperar el bloqueo del cargo o de la inscripción. */
+	private static final String YA_NO_INSCRITO = "Este alumno ya no está en la convocatoria: otra persona lo ha quitado "
+			+ "mientras la tenías abierta.";
+
 	@Override
 	public ConvocatoriaDTO crearConvocatoria(ConvocatoriaDTO convocatoriaDTO) {
 		Convocatoria convocatoria = new Convocatoria();
@@ -297,7 +301,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	@Override
 	public void actualizarAlumnoConvocatoria(Long alumnoConvocatoriaId, AlumnoConvocatoriaDTO alumnoConvocatoriaDTO) {
 		AlumnoConvocatoria alumnoConvocatoria = alumnoConvocatoriaRepository.findById(alumnoConvocatoriaId)
-				.orElseThrow(() -> new IllegalArgumentException("AlumnoConvocatoria no encontrado"));
+				.orElseThrow(() -> new IllegalArgumentException(YA_NO_INSCRITO));
 		// Pieza 9-5: la ruta mira al alumno, pero el dinero va por la sede del cargo: tras un cambio de sede el cargo y su
 		// cobro siguen en la antigua (369). El responsable solo marca o desmarca el examen (154) si el cargo es de sus sedes.
 		if (alumnoConvocatoria.getProductoAlumno() != null) {
@@ -364,7 +368,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 			// Pieza 6c-1: si el cargo ya no existe (otra petición sacó al alumno de la convocatoria mientras se esperaba el
 			// bloqueo), 400 como si la inscripción no existiera, sin escribir nada.
 			cargo = cobros.bloquearCargo(cargoId)
-					.orElseThrow(() -> new IllegalArgumentException("AlumnoConvocatoria no encontrado"));
+					.orElseThrow(() -> new IllegalArgumentException(YA_NO_INSCRITO));
 			// Pieza 9-5: otra vez con la fila bloqueada: un cambio de sede pudo mover el cargo mientras se esperaba.
 			gestionPorSede.exigirSedePropia(cargo.getSedeId());
 		}
@@ -497,7 +501,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		AlumnoConvocatoria inscripcion = alumnoConvocatoriaRepository.bloquearPorId(id).isEmpty() ? null
 				: em.find(AlumnoConvocatoria.class, id);
 		if (inscripcion == null) {
-			throw new IllegalArgumentException("AlumnoConvocatoria no encontrado");
+			throw new IllegalArgumentException(YA_NO_INSCRITO);
 		}
 		em.refresh(inscripcion);
 		return inscripcion;
