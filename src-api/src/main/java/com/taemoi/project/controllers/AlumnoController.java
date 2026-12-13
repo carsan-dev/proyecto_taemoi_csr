@@ -988,13 +988,18 @@ public class AlumnoController {
 
 			return ResponseEntity.ok(alumnoConvocatoriaDTO);
 		} catch (IllegalStateException e) {
-			// Ya está inscrito. Como texto, igual que los demás errores de esta ruta.
-			return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+			// Ya está inscrito.
+			return conflictoAlInscribir(e.getMessage());
 		} catch (ConcurrencyFailureException e) {
-			return ResponseEntity.status(HttpStatus.CONFLICT).body(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
+			return conflictoAlInscribir(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
 		}
+	}
+
+	/** 409 en JSON: la ficha lee {@code message} y el aviso general del panel, {@code mensaje}. Los 400 siguen en texto. */
+	private static ResponseEntity<Map<String, String>> conflictoAlInscribir(String mensaje) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", mensaje, "message", mensaje));
 	}
 
 	@DeleteMapping("/{convocatoriaId}/alumno/{alumnoId}")

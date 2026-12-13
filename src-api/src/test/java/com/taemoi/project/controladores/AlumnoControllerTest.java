@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.List;
 import java.util.stream.Stream;
@@ -169,6 +170,25 @@ class AlumnoControllerTest {
 		assertEquals(HttpStatus.CONFLICT, result.getStatusCode());
 		assertEquals(GlobalExceptionHandler.MENSAJE_CONCURRENCIA, result.getBody());
 		verify(preinscripcionService, never()).promocionarTodas();
+	}
+
+	@Test
+	void inscribirEnConvocatoria_409_enJson_yLos400_comoTexto() {
+		when(alumnoService.agregarAlumnoAConvocatoria(7L, 3L, false, false))
+				.thenThrow(new IllegalStateException("Ya está IT"), new CannotAcquireLockException("interbloqueo IT"),
+						new IllegalArgumentException("No apto IT"));
+
+		ResponseEntity<?> yaInscrito = alumnoController.agregarAlumnoAConvocatoria(7L, 3L, null);
+		ResponseEntity<?> concurrencia = alumnoController.agregarAlumnoAConvocatoria(7L, 3L, null);
+		ResponseEntity<?> noApto = alumnoController.agregarAlumnoAConvocatoria(7L, 3L, null);
+
+		assertEquals(HttpStatus.CONFLICT, yaInscrito.getStatusCode());
+		assertEquals(Map.of("mensaje", "Ya está IT", "message", "Ya está IT"), yaInscrito.getBody());
+		assertEquals(HttpStatus.CONFLICT, concurrencia.getStatusCode());
+		assertEquals(Map.of("mensaje", GlobalExceptionHandler.MENSAJE_CONCURRENCIA, "message",
+				GlobalExceptionHandler.MENSAJE_CONCURRENCIA), concurrencia.getBody());
+		assertEquals(HttpStatus.BAD_REQUEST, noApto.getStatusCode());
+		assertEquals("No apto IT", noApto.getBody());
 	}
 
 	@Test

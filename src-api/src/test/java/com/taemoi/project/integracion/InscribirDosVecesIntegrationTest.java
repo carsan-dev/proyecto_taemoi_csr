@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * Inscribir a un alumno en una convocatoria en la que ya está ({@code POST /api/alumnos/{convocatoria}/alumno/{id}}),
  * contra MySQL: 409 y ni una segunda inscripción ni otro cargo (ediciones simultáneas, pieza 2a).
@@ -30,8 +32,9 @@ class InscribirDosVecesIntegrationTest extends CrucesDeDinero {
 			MvcResult r = peticion(post("/api/alumnos/" + examen.convocatoria() + "/alumno/" + alumno.id())
 					.contentType(MediaType.APPLICATION_JSON).content(peticion));
 			assertEquals(409, r.getResponse().getStatus());
-			// El texto, sin JSON alrededor, como los demás errores de esta ruta: el diálogo de la ficha lo pinta tal cual.
-			assertEquals(YA_INSCRITO, cuerpo(r));
+			// En JSON: la ficha lee message y el aviso general, mensaje. Los 400 de esta ruta siguen yendo como texto.
+			assertEquals(Map.of("mensaje", YA_INSCRITO, "message", YA_INSCRITO),
+					new ObjectMapper().readValue(cuerpo(r), Map.class));
 		}
 		assertEquals(antes, todoLoDe(alumno));
 
