@@ -213,6 +213,8 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 - **Dos cruces con un cobro, ya presentes en producción** (añadidos por el propietario el 13/12/2026). Se arreglan como el borrado de convocatorias de la pieza 1: bloquear primero los cargos por id ascendente, releerlos y comprobar después.
   - Quitar una disciplina mientras se cobra un cargo suyo: el cargo queda sin pagar con su cobro ACTIVO (40 de 40 cruces forzados). Resultado esperado: el cargo conserva el pago y su cobro.
   - Eliminar a un alumno mientras se le cobra (`AlumnoServiceImpl:1859`): se elimina aunque acabe de pagar y el cobro queda ANULADO, saltándose la regla 287 (con pagos, 409). Además, desde la pieza 1 el cobro recibe a menudo un 409 por interbloqueo. Resultado esperado: si el cobro llega primero, no se elimina (409); si llega después, el cobro falla sin dejar nada.
+- **Quitar una disciplina a un alumno con un examen pagado** borra la inscripción y deja el cargo y su cobro sueltos, sin que coincida nadie más. Qué debe pasar: decidir con el propietario.
+- **Inscribir dos veces al mismo alumno en la misma convocatoria** crea dos filas, y luego quitarlo da 500. Responder 409 al inscribir.
 - Tests: caso D; anonimizar mientras se da de baja; cambiar el perfil durante el recordatorio; cobrar mientras se borra el producto, se quita la disciplina o se elimina al alumno.
 - Si el diff crece, separar la parte de racha y cargos en otra PR.
 
@@ -220,6 +222,7 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 
 - Orden único: **cargos (por id ascendente) → alumno**. Es el de cambio de sede y el del cobro; solo cambia anonimizar.
 - Anonimizar: leer los ids de los cargos sin pagar, bloquearlos, bloquear al alumno y volver a leer la lista. Si apareció un cargo nuevo, deshacer y responder 409.
+- `ProductoAlumnoRepository.bloquearPorIdsEnOrden`, con 2 o más cargos, bloquea el índice de organización antes que la clave primaria, y se cruza con quitar a un alumno (204/409, sin datos a medias). Bloquear por clave primaria: uno a uno o forzando el índice.
 - Corregir el test intermitente con `performance_schema.data_lock_waits`, como `RallasIntegrationTest`.
 - Tests: anonimizar contra cambio de sede y contra cobro, en los dos órdenes de llegada, sin interbloqueo.
 
