@@ -254,6 +254,8 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 - `ProductoAlumnoRepository.bloquearPorIdsEnOrden`, con 2 o más cargos, bloquea el índice de organización antes que la clave primaria, y se cruza con quitar a un alumno (204/409, sin datos a medias). Bloquear por clave primaria: uno a uno o forzando el índice.
 - Corregir el test intermitente con `performance_schema.data_lock_waits`, como `RallasIntegrationTest`.
 - Tests: anonimizar contra cambio de sede, contra cobro y contra baja, en los dos órdenes de llegada, sin interbloqueo.
+- Anonimizar bloquea al alumno y luego sus disciplinas, en `AlumnoServiceImpl` (dos sitios). Choca con baja, activar y finalizar: una de las dos da 409 (medido 15 de 15). Bloquear antes las disciplinas.
+- `OAuth2UserServiceImpl` vincula a los hijos activos y luego a los inactivos: ordenar por id.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
 
@@ -305,6 +307,13 @@ Sería `ADD COLUMN version BIGINT NOT NULL DEFAULT 0` en cada tabla. Producción
 5. **El contenido de la web pierde lo escrito al recargar tras un conflicto. ¿Se cambia ahora?**
    - **Recomendado: más adelante.** A favor: avisa y lo edita poca gente. En contra: ahí se puede repetir trabajo.
    - Ahora. A favor: mismo trato en todo el panel. En contra: es el editor más complejo.
+
+### Más adelante
+
+- Añadir 200 alumnos a un grupo pasa de 0,3 s a unos 4 s (bloquea las fichas una a una; con 20, 0,5 s).
+- Dar de baja y añadir después una disciplina deja al alumno inactivo con una disciplina activa (ya pasaba).
+- Quitar la foto a un alumno sin foto da 500 (ya pasaba).
+- Un segundo responsable legal deja a los dos marcados (ya pasaba).
 
 ## 7. Riesgos
 

@@ -19,6 +19,9 @@ public interface AlumnoBloqueoRepository {
 	 * <p>La instancia de {@code Alumno} es la que la sesión ya tuviera. Su foto, sus documentos, sus disciplinas y las
 	 * inscripciones de estas se cargan de nuevo: las instancias anteriores quedan fuera de la sesión y guardarlas no tiene
 	 * efecto. Los cambios pendientes de la transacción se guardan antes de releer.
+	 *
+	 * <p>Antes de llamarlo, la sesión no puede tener cargada {@code Convocatoria.alumnosConvocatoria}: esa lista guarda en
+	 * cascada y seguiría apuntando a inscripciones que aquí salen de la sesión, así que el guardado fallaría.
 	 */
 	Optional<Alumno> releerBloqueado(Long id);
 
