@@ -2,6 +2,8 @@ package com.taemoi.project.integracion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -18,34 +20,48 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.taemoi.project.entities.AlumnoDeporte;
 import com.taemoi.project.entities.Evento;
 import com.taemoi.project.entities.Grupo;
 import com.taemoi.project.entities.Usuario;
 import com.taemoi.project.organizacion.TenantContext;
+import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.EventoRepository;
 import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.TarifaRepository;
+import com.taemoi.project.services.FichaBloqueada;
+import com.taemoi.project.services.OAuth2UserService;
+import com.taemoi.project.services.RegistroService;
+
+import jakarta.persistence.EntityManager;
 
 /**
  * Ediciones simultáneas, pieza 2b: las escrituras de la ficha de un alumno no pisan lo que otra persona guarda a la vez ni
@@ -56,10 +72,15 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 
 	private static final String TARIFA = "INFANTIL";
 	private static final Path FICHEROS = directorioTemporal();
+	private static final String DATOS_TUTOR = "{\"nombre\":\"Tutora Ficticia\",\"telefono\":\"600111222\"}";
 
 	@Autowired TarifaRepository tarifas;
 	@Autowired EventoRepository eventos;
 	@Autowired GrupoRepository grupos;
+	@Autowired AlumnoRepository alumnos;
+	@Autowired TransactionTemplate transaccion;
+	@Autowired RegistroService registro;
+	@Autowired OAuth2UserService oauth2;
 	@Autowired ObjectMapper json;
 
 	private long plantilla;
@@ -176,6 +197,116 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 					.content(json.writeValueAsString(Map.of("grupo", referencia, "alumnoIds", List.of(a.id(), hermano),
 							"accion", "SIN_TITULAR", "nombreTutor", "Tutora Ficticia")));
 		});
+	}
+
+	@Test
+	void anonimizarMientrasSeCambianSusTutores() throws Exception {
+		anonimizarAntesQue("añadir un tutor", FichaSinPisarIntegrationTest::anadirTutor);
+		anonimizarDespuesDe("añadir un tutor", FichaSinPisarIntegrationTest::anadirTutor);
+		anonimizarAntesQue("editar un tutor", a -> cuerpoJson(put(rutaDelTutor(a)), DATOS_TUTOR));
+		anonimizarAntesQue("borrar un tutor", a -> delete(rutaDelTutor(a)));
+	}
+
+	@Test
+	void anonimizarMientrasSeAnadeUnaDisciplina() throws Exception {
+		anonimizarAntesQue("añadir una disciplina", this::anadirKickboxing);
+		anonimizarDespuesDe("añadir una disciplina", this::anadirKickboxing);
+	}
+
+	/** La otra petición ya leyó la disciplina activa y espera a escribir en ella: solo cambia lo suyo, no la reactiva. */
+	@Test
+	void anonimizarMientrasSeCambiaElGradoOSeDesactivaUnaDisciplina() throws Exception {
+		for (boolean grado : List.of(true, false)) {
+			cruce("anonimizar, antes que " + (grado ? "cambiar el grado" : "desactivar una disciplina"), () -> {
+				Alumno a = persona();
+				try (Cruce cruce = new Cruce("alumno_deporte", grado ? a.taekwondo() : a.kickboxing())) {
+					Future<Integer> anonimizar = cruce.lanzar(anonimizar(a));
+					Future<Integer> escribir = cruce.lanzar(grado ? cambiarGrado(a) : desactivarKickboxing(a));
+					cruce.soltar();
+					List<Integer> estados = List.of(resultado(anonimizar), resultado(escribir));
+					return cruce.resultado(estados.equals(List.of(200, 200)) && estadoDe(a).equals("anonimizado"), estados,
+							estadoDe(a));
+				}
+			});
+		}
+	}
+
+	@Test
+	void anonimizarYOtraOperacion_aLaVez() throws Exception {
+		Map<String, Operacion> operaciones = new LinkedHashMap<>();
+		operaciones.put("añadir un tutor", FichaSinPisarIntegrationTest::anadirTutor);
+		operaciones.put("editar un tutor", a -> cuerpoJson(put(rutaDelTutor(a)), DATOS_TUTOR));
+		operaciones.put("añadir una disciplina", this::anadirKickboxing);
+		operaciones.put("cambiar el grado", FichaSinPisarIntegrationTest::cambiarGrado);
+		operaciones.put("desactivar una disciplina", FichaSinPisarIntegrationTest::desactivarKickboxing);
+		for (Map.Entry<String, Operacion> operacion : operaciones.entrySet()) {
+			cruce("anonimizar y " + operacion.getKey() + ", a la vez", () -> {
+				Alumno a = persona();
+				MockHttpServletRequestBuilder otra = operacion.getValue().sobre(a);
+				List<Integer> estados = aLaVez(anonimizar(a), otra);
+				return veredicto(estados.get(0) == 200 && sinErrores(estados) && estadoDe(a).equals("anonimizado"), estados,
+						estadoDe(a));
+			});
+		}
+	}
+
+	/** La familia confirma su registro o entra con Google por primera vez: se crea su cuenta y se vincula con la ficha. */
+	@Test
+	void anonimizarMientrasSeVinculaUnaCuentaDeFamilia() throws Exception {
+		for (boolean google : List.of(false, true)) {
+			String alta = google ? "entrar con Google por primera vez" : "confirmar el registro";
+			cruce("anonimizar, antes que " + alta, () -> {
+				Alumno a = persona();
+				Callable<Integer> vincular = vincular(a, google);
+				try (Cruce cruce = new Cruce("alumno", a.id())) {
+					Future<Integer> anonimizar = cruce.lanzar(anonimizar(a));
+					Future<Integer> cuenta = cruce.lanzar(vincular);
+					cruce.soltar();
+					List<Integer> estados = List.of(resultado(anonimizar), resultado(cuenta));
+					return cruce.resultado(estados.equals(List.of(200, 409)) && sinRestosNiCuenta(a), estados, estadoDe(a),
+							"cuentas=" + cuentasDe(a));
+				}
+			});
+			cruce("anonimizar y " + alta + ", a la vez", () -> {
+				Alumno a = persona();
+				List<Integer> estados = aLaVez(List.of(() -> estado(anonimizar(a)), vincular(a, google)));
+				return veredicto(estados.get(0) == 200 && sinErrores(estados) && sinRestosNiCuenta(a), estados, estadoDe(a),
+						"cuentas=" + cuentasDe(a));
+			});
+		}
+	}
+
+	private Callable<Integer> vincular(Alumno a, boolean google) {
+		String token = UUID.randomUUID().toString();
+		if (!google) {
+			jdbc.update("""
+					INSERT INTO registro_pendiente (email, alumno_id, password_hash, token_hash, token_expires_at,
+					  organizacion_id)
+					VALUES (?, ?, 'clave-cifrada-ficticia', SHA2(?, 256), DATE_ADD(NOW(), INTERVAL 1 DAY), ?)""", correo(a), a.id(), token, e.org);
+		}
+		return () -> TenantContext.calcularCon(e.org, () -> {
+			try {
+				if (google) {
+					oauth2.processOAuth2Login(new DefaultOAuth2User(List.of(),
+							Map.of("email", correo(a), "email_verified", true), "email"), "google");
+				} else {
+					registro.confirmarRegistro(token);
+				}
+				return 200;
+			} catch (IllegalStateException | ConcurrencyFailureException conflicto) {
+				return 409;
+			} catch (IllegalArgumentException rechazado) {
+				return 400;
+			}
+		});
+	}
+
+	private boolean sinRestosNiCuenta(Alumno a) {
+		return estadoDe(a).equals("anonimizado") && cuentasDe(a) == 0;
+	}
+
+	private int cuentasDe(Alumno a) {
+		return cuenta("SELECT COUNT(*) FROM usuario WHERE email = ?", correo(a));
 	}
 
 	/** El cobro termina y, antes de que escriba el derecho a examen, se elimina al alumno anonimizando. */
@@ -329,6 +460,74 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 		});
 	}
 
+	// ------------------------------------------------------------------ una inscripción que borra otra persona
+
+	/** La operación espera al alumno con sus disciplinas ya bloqueadas; mientras, otra persona borra su inscripción. */
+	@Test
+	void cambiarLaActividadDespuesDeBorrarSuInscripcion() throws Exception {
+		for (Map.Entry<String, Operacion> cambio : cambiosDeActividad().entrySet()) {
+			for (boolean entera : List.of(true, false)) {
+				cruce(nombreDe(entera) + ", antes que " + cambio.getKey(), () -> {
+					Alumno a = persona();
+					Examen examen = examen(a);
+					MockHttpServletRequestBuilder peticion = cambio.getValue().sobre(a);
+					try (Cruce cruce = new Cruce("alumno", a.id())) {
+						Future<Integer> cambiar = cruce.lanzar(peticion);
+						Future<Integer> borrar = cruce.lanzarSinEsperar(borrarInscripcion(examen, entera));
+						esperarSinInscripcion(examen);
+						cruce.soltar();
+						List<Integer> estados = List.of(resultado(cambiar), resultado(borrar));
+						return cruce.resultado(estados.equals(List.of(200, 204)) && coherente(a), estados, actividad(a));
+					}
+				});
+			}
+		}
+	}
+
+	@Test
+	void cambiarLaActividadYBorrarSuInscripcion_aLaVez() throws Exception {
+		for (Map.Entry<String, Operacion> cambio : cambiosDeActividad().entrySet()) {
+			for (boolean entera : List.of(true, false)) {
+				cruce(nombreDe(entera) + " y " + cambio.getKey() + ", a la vez", () -> {
+					Alumno a = persona();
+					Examen examen = examen(a);
+					MockHttpServletRequestBuilder peticion = cambio.getValue().sobre(a);
+					List<Integer> estados = aLaVez(peticion, borrarInscripcion(examen, entera));
+					return veredicto(estados.equals(List.of(200, 204)) && coherente(a)
+							&& !existe("alumno_convocatoria", examen.inscripcion()), estados, actividad(a));
+				});
+			}
+		}
+	}
+
+	private Map<String, Operacion> cambiosDeActividad() {
+		Map<String, Operacion> cambios = new LinkedHashMap<>();
+		cambios.put("dar de baja", FichaSinPisarIntegrationTest::baja);
+		cambios.put("dar de alta", a -> {
+			deBaja(a);
+			return alta(a);
+		});
+		cambios.put("activar una disciplina", this::activarKickboxing);
+		cambios.put("finalizar su preinscripción", a -> finalizar(a, e.tA));
+		return cambios;
+	}
+
+	private static String nombreDe(boolean entera) {
+		return entera ? "borrar la convocatoria" : "quitar de la convocatoria";
+	}
+
+	private static MockHttpServletRequestBuilder borrarInscripcion(Examen examen, boolean entera) {
+		return entera ? delete("/api/convocatorias/" + examen.convocatoria()) : quitar(examen);
+	}
+
+	private void esperarSinInscripcion(Examen examen) throws InterruptedException {
+		long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (existe("alumno_convocatoria", examen.inscripcion())) {
+			assertTrue(System.nanoTime() < limite, "la inscripción no se borró");
+			Thread.sleep(5);
+		}
+	}
+
 	// ------------------------------------------------------------------ dos personas en la misma ficha
 
 	@Test
@@ -396,6 +595,112 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 		assertEquals("Nota nueva", ficha.get("observaciones"));
 		assertEquals("622222222", ficha.get("telefono2"));
 		assertNull(ficha.get("foto_alumno_id"));
+	}
+
+	/** La sesión lo tiene todo cargado y en la base no ha cambiado nada: releer no borra ni escribe ninguna fila. */
+	@Test
+	void releerConTodoCargado_noBorraNiEscribeNada() throws Exception {
+		Alumno a = conTodo();
+		Map<String, Object> antes = todoConFicheros(a);
+		Statistics estadisticas = emf.unwrap(SessionFactory.class).getStatistics();
+		estadisticas.setStatisticsEnabled(true);
+		try {
+			enSesionDePeticion(sesion -> {
+				com.taemoi.project.entities.Alumno ficha = cargarTodo(sesion, a);
+				estadisticas.clear();
+				com.taemoi.project.entities.Alumno releida = transaccion
+						.execute(t -> FichaBloqueada.paraEditarConDisciplinas(alumnos, a.id()).orElseThrow());
+				assertSame(ficha, releida, "quien ya tenía la ficha en la petición ve la releída");
+				assertEquals(List.of(0L, 0L, 0L, 0L, 0L, 0L),
+						List.of(estadisticas.getEntityInsertCount(), estadisticas.getEntityUpdateCount(),
+								estadisticas.getEntityDeleteCount(), estadisticas.getCollectionUpdateCount(),
+								estadisticas.getCollectionRemoveCount(), estadisticas.getCollectionRecreateCount()));
+				assertEquals("foto, 2 documentos, 2 disciplinas, 2 inscripciones", contenido(releida));
+			});
+		} finally {
+			estadisticas.setStatisticsEnabled(false);
+		}
+		assertEquals(antes, todoConFicheros(a));
+	}
+
+	/** Otra persona borra una fila de cada: la sesión se queda con las que hay, y guardar no borra ninguna más. */
+	@Test
+	void releerConTodoCargado_sueltaSoloLoQueBorroOtraPersona() throws Exception {
+		for (Map.Entry<String, Operacion> operacion : operacionesConLaFicha().entrySet()) {
+			Alumno a = conTodo();
+			MockHttpServletRequestBuilder peticion = operacion.getValue().sobre(a);
+			enSesionDePeticion(sesion -> {
+				com.taemoi.project.entities.Alumno ficha = cargarTodo(sesion, a);
+				jdbc.update("DELETE FROM documento WHERE alumno_id = ? ORDER BY id LIMIT 1", a.id());
+				jdbc.update("DELETE FROM alumno_convocatoria WHERE alumno_id = ? ORDER BY id LIMIT 1", a.id());
+				assertEquals(2, estado(peticion) / 100, operacion.getKey());
+				assertEquals("foto, 1 documentos, 2 disciplinas, 1 inscripciones", contenido(ficha), operacion.getKey());
+			});
+			assertEquals(List.of(1, 2, 1), List.of(filasDe("documento", a), filasDe("alumno_deporte", a),
+					filasDe("alumno_convocatoria", a)), operacion.getKey());
+			assertTrue(existe("imagen", ((Number) fila("alumno", a.id()).get("foto_alumno_id")).longValue()),
+					operacion.getKey());
+		}
+	}
+
+	/** Lo que la propia petición cambió y aún no había guardado (el importador marca la principal) no se pierde al releer. */
+	@Test
+	void releerDespuesDeCambiarUnaDisciplina_noPierdeElCambio() throws Exception {
+		Alumno a = conTodo();
+		enSesionDePeticion(sesion -> {
+			cargarTodo(sesion, a);
+			transaccion.executeWithoutResult(t -> {
+				sesion.find(AlumnoDeporte.class, a.kickboxing()).setNumeroLicencia(77);
+				FichaBloqueada.paraEditar(alumnos, a.id());
+			});
+		});
+		assertEquals(77, fila("alumno_deporte", a.kickboxing()).get("numero_licencia"));
+	}
+
+	private Map<String, Operacion> operacionesConLaFicha() {
+		Map<String, Operacion> operaciones = cambiosDeActividad();
+		operaciones.put("guardar las observaciones", a -> cuerpoJson(put("/api/alumnos/" + a.id() + "/observaciones"),
+				"{\"observaciones\":\"Nota nueva\"}"));
+		operaciones.put("guardar la salud",
+				a -> cuerpoJson(put("/api/alumnos/" + a.id() + "/salud"), "{\"alergias\":\"polen\"}"));
+		operaciones.put("editar la ficha", this::editar);
+		operaciones.put("asignar un turno", a -> asignarTurno(a, e.tA));
+		operaciones.put("añadir un tutor", FichaSinPisarIntegrationTest::anadirTutor);
+		return operaciones;
+	}
+
+	/** Con foto, dos documentos, dos disciplinas y dos inscripciones. */
+	private Alumno conTodo() throws Exception {
+		Alumno a = persona();
+		foto(a);
+		documento(a);
+		documento(a);
+		examen(a);
+		examen(a, "2027-07-01");
+		return a;
+	}
+
+	private static com.taemoi.project.entities.Alumno cargarTodo(EntityManager sesion, Alumno a) {
+		com.taemoi.project.entities.Alumno ficha = sesion.find(com.taemoi.project.entities.Alumno.class, a.id());
+		assertEquals("foto, 2 documentos, 2 disciplinas, 2 inscripciones", contenido(ficha));
+		return ficha;
+	}
+
+	private static String contenido(com.taemoi.project.entities.Alumno ficha) {
+		return (ficha.getFotoAlumno() == null ? "sin foto, " : "foto, ") + ficha.getDocumentos().size() + " documentos, "
+				+ ficha.getDeportes().size() + " disciplinas, "
+				+ ficha.getDeportes().stream().mapToInt(d -> d.getConvocatorias().size()).sum() + " inscripciones";
+	}
+
+	private Map<String, Object> todoConFicheros(Alumno a) {
+		Map<String, Object> todo = todoLoDe(a);
+		todo.put("documento", jdbc.queryForList("SELECT * FROM documento WHERE alumno_id = ? ORDER BY id", a.id()));
+		todo.put("imagen", fila("imagen", ((Number) fila("alumno", a.id()).get("foto_alumno_id")).longValue()));
+		return todo;
+	}
+
+	private int filasDe(String tabla, Alumno a) {
+		return cuenta("SELECT COUNT(*) FROM " + tabla + " WHERE alumno_id = ?", a.id());
 	}
 
 	// ------------------------------------------------------------------ turnos y grupos
@@ -512,8 +817,8 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 				Future<Integer> anonimizar = cruce.lanzar(anonimizar(a));
 				cruce.soltar();
 				List<Integer> estados = List.of(resultado(escribir), resultado(anonimizar));
-				return cruce.resultado(estados.equals(List.of(200, 200)) && estadoDe(a).equals("anonimizado"), estados,
-						estadoDe(a));
+				return cruce.resultado(estados.get(0) / 100 == 2 && estados.get(1) == 200
+						&& estadoDe(a).equals("anonimizado"), estados, estadoDe(a));
 			}
 		});
 	}
@@ -649,6 +954,37 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 				 "fechaAlta":"2020-09-01"}""".formatted(nif(a), correo(a)));
 	}
 
+	private static MockHttpServletRequestBuilder cuerpoJson(MockHttpServletRequestBuilder peticion, String cuerpo) {
+		return peticion.contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+	}
+
+	private static MockHttpServletRequestBuilder anadirTutor(Alumno a) {
+		return cuerpoJson(post("/api/alumnos/" + a.id() + "/tutores"), DATOS_TUTOR);
+	}
+
+	/** Le pone un tutor y devuelve su ruta. */
+	private String rutaDelTutor(Alumno a) {
+		jdbc.update("""
+				INSERT INTO tutor (alumno_id, nombre, parentesco, telefono, responsable_legal, orden, organizacion_id)
+				VALUES (?, 'Tutor Ficticio', 'OTRO', '600111000', 0, 1, ?)""", a.id(), e.org);
+		return "/api/alumnos/" + a.id() + "/tutores/"
+				+ jdbc.queryForObject("SELECT MAX(id) FROM tutor WHERE alumno_id = ?", Long.class, a.id());
+	}
+
+	/** Lo deja sin KICKBOXING y devuelve la petición que se la añade. */
+	private MockHttpServletRequestBuilder anadirKickboxing(Alumno a) {
+		jdbc.update("DELETE FROM alumno_deporte WHERE id = ?", a.kickboxing());
+		return cuerpoJson(post("/api/alumnos/" + a.id() + "/deportes"), "{\"deporte\":\"KICKBOXING\"}");
+	}
+
+	private static MockHttpServletRequestBuilder desactivarKickboxing(Alumno a) {
+		return put("/api/alumnos/" + a.id() + "/deportes/KICKBOXING/desactivar");
+	}
+
+	private static MockHttpServletRequestBuilder cambiarGrado(Alumno a) {
+		return cuerpoJson(put("/api/alumnos/" + a.id() + "/deportes/TAEKWONDO/grado"), "{\"nuevoGrado\":\"ROJO\"}");
+	}
+
 	private static MockHttpServletRequestBuilder subirDocumento(Alumno a) {
 		return multipart("/api/alumnos/" + a.id() + "/documentos")
 				.file(new MockMultipartFile("archivo", "informe.pdf", "application/pdf", "%PDF-1.4".getBytes()));
@@ -728,7 +1064,8 @@ class FichaSinPisarIntegrationTest extends CrucesDeDinero {
 		if (Boolean.TRUE.equals(ficha.get("activo")) || Boolean.TRUE.equals(ficha.get("autorizacion_web"))) {
 			mal.append(" activo o con autorización;");
 		}
-		for (String tabla : List.of("documento", "consentimiento", "tutor", "alumno_grupo", "alumno_turno")) {
+		for (String tabla : List.of("documento", "consentimiento", "tutor", "alumno_grupo", "alumno_turno",
+				"usuario_alumno")) {
 			if (cuenta("SELECT COUNT(*) FROM " + tabla + " WHERE alumno_id = ?", a.id()) > 0) {
 				mal.append(' ').append(tabla).append(';');
 			}
