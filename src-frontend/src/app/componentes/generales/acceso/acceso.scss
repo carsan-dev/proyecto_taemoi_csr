@@ -698,6 +698,52 @@ app-acceso-marco {
     }
   }
 
+  // Portátiles de 768 de alto: la marca sube a la fila de «Volver» y la hoja pierde aire vertical (no los campos, los
+  // botones ni los objetivos, que siguen en ≥44 px). Las pantallas altas y el móvil no cambian.
+  @media (min-width: 760px) and (max-height: 820px) {
+    padding-top: 10px;
+    padding-bottom: 8px;
+
+    // «Volver» (44 px) centrado en la fila de la marca (68 px); el nombre deja libre a cada lado el ancho de «Volver».
+    .arriba {
+      position: relative;
+      z-index: 1;
+      margin-top: 12px;
+      pointer-events: none;
+    }
+
+    .acceso-volver {
+      pointer-events: auto;
+    }
+
+    .marca-escuela {
+      margin-top: -56px;
+      max-width: calc(min(100%, 1120px) - 2 * 140px);
+      align-self: center;
+    }
+
+    .centro {
+      margin-top: 24px;
+    }
+
+    .hoja {
+      padding: 26px 36px 22px;
+    }
+
+    .formulario {
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .secundarios {
+      margin-top: 8px;
+    }
+
+    .pie-acceso {
+      padding-top: 8px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     &,
     *,

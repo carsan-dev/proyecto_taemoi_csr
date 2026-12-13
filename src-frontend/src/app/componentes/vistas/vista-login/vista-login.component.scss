@@ -89,3 +89,10 @@
   width: 20px;
   height: 20px;
 }
+
+// Pantallas bajas de escritorio (ver `generales/acceso/acceso.scss`): menos aire entre las pestañas y el título.
+@media (min-width: 760px) and (max-height: 820px) {
+  .conmutador {
+    margin-bottom: 14px;
+  }
+}
