@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { LoginInterface } from '../../interfaces/login-interface';
 import { environment } from '../../../environments/environment';
-import { BehaviorSubject, catchError, defer, finalize, map, Observable, of, retry, shareReplay, switchMap, take, tap, throwError, timer } from 'rxjs';
+import { BehaviorSubject, catchError, defer, finalize, filter, map, Observable, of, retry, shareReplay, switchMap, take, tap, throwError, timer } from 'rxjs';
 import { ERROR_HANDLED_LOCALLY } from '../../core/http-context';
 import { Capacidad, PermisosSesionService } from './permisos-sesion.service';
 import { sesionCerrada } from './sesion-cerrada';
@@ -106,6 +106,8 @@ export class AuthenticationService {
   private rolesCargados: boolean = false;
   /** Petición de /roles en curso: la comparten quienes la piden a la vez (login, cabecera, guards). */
   private rolesPeticion$: Observable<string[]> | null = null;
+  /** Pantallas escuchando {@link rolesDeSesionAbierta}: mientras haya alguna, /roles agotado no abre el aviso global. */
+  private esperasSinAviso = 0;
   private alumnosAsociadosCache: any[] | null = null;
   private alumnosAsociadosRequest$: Observable<any[]> | null = null;
   private sondeoPlataforma$: Observable<boolean> | null = null;
@@ -150,11 +152,13 @@ export class AuthenticationService {
     return this.usuarioLogueadoSubject.value;
   }
 
+  /** Los errores los cuenta la pantalla de acceso (423 y 5xx abrían además el aviso global). */
   login(credenciales: LoginInterface): Observable<string[]> {
     return this.abrirSesion(
       () =>
         this.http.post<any>(`${this.urlBase}/signin`, credenciales, {
           withCredentials: true,
+          context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
         }),
       credenciales.email
     );
@@ -209,27 +213,46 @@ export class AuthenticationService {
     );
   }
 
+  /** Como en {@link login}, los errores los cuenta la pantalla de acceso. */
   solicitarResetContrasena(email: string): Observable<void> {
     return this.http
-      .post<void>(`${this.urlBase}/password/forgot`, { email }, { withCredentials: true })
+      .post<void>(
+        `${this.urlBase}/password/forgot`,
+        { email },
+        { withCredentials: true, context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }
+      )
       .pipe(catchError(this.manejarError));
   }
 
+  /** Como en {@link login}, los errores (400: enlace caducado o usado) los cuenta la pantalla de acceso. */
   resetearContrasena(token: string, nuevaContrasena: string): Observable<void> {
     return this.http
-      .post<void>(`${this.urlBase}/password/reset`, { token, nuevaContrasena }, { withCredentials: true })
+      .post<void>(
+        `${this.urlBase}/password/reset`,
+        { token, nuevaContrasena },
+        { withCredentials: true, context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }
+      )
       .pipe(catchError(this.manejarError));
   }
 
+  /** Como en {@link login}, los errores (el 400 trae el motivo) los cuenta la pantalla de acceso. */
   solicitarRegistro(payload: { email: string; fechaNacimiento: string; contrasena: string }): Observable<any> {
     return this.http
-      .post<any>(`${this.urlBase}/register/request`, payload, { withCredentials: true })
+      .post<any>(`${this.urlBase}/register/request`, payload, {
+        withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
+      })
       .pipe(catchError(this.manejarError));
   }
 
+  /** Como en {@link login}, los errores (el 400 trae el motivo) los cuenta la pantalla de acceso. */
   confirmarRegistro(token: string): Observable<any> {
     return this.http
-      .post<any>(`${this.urlBase}/register/confirm`, { token }, { withCredentials: true })
+      .post<any>(
+        `${this.urlBase}/register/confirm`,
+        { token },
+        { withCredentials: true, context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }
+      )
       .pipe(catchError(this.manejarError));
   }
 
@@ -313,7 +336,8 @@ export class AuthenticationService {
     const peticion$: Observable<string[]> = defer(() => {
       intento++;
       // Los intentos que aún pueden reintentarse no abren el aviso global: si fallan todos, avisa solo el último.
-      const context = intento <= REINTENTOS_ROLES ? new HttpContext().set(ERROR_HANDLED_LOCALLY, true) : undefined;
+      const sinAviso = intento <= REINTENTOS_ROLES || this.esperasSinAviso > 0;
+      const context = sinAviso ? new HttpContext().set(ERROR_HANDLED_LOCALLY, true) : undefined;
       return this.http.get<string[]>(`${this.urlBase}/roles`, { withCredentials: true, context });
     })
       .pipe(
@@ -348,6 +372,23 @@ export class AuthenticationService {
       );
     this.rolesPeticion$ = peticion$;
     return peticion$;
+  }
+
+  /**
+   * Los roles de la sesión ya abierta, una sola vez: en el acto si está confirmada, o cuando la confirme `auth-status`
+   * (carga directa de `/login`). Sin sesión no emite. Mientras alguien escucha, si `/auth/roles` falla no sale el aviso
+   * global: quien espera aquí se queda como está. Tras enviar un login hay que dejar de escuchar: también lo confirma.
+   */
+  rolesDeSesionAbierta(): Observable<string[]> {
+    return defer(() => {
+      this.esperasSinAviso++;
+      return this.usuarioLogueadoCambio.pipe(
+        filter((logueado) => logueado),
+        take(1),
+        switchMap(() => this.resolverRolesDisponibles()),
+        finalize(() => this.esperasSinAviso--)
+      );
+    });
   }
 
   getRoles(): Observable<string[]> {
@@ -583,10 +624,14 @@ export class AuthenticationService {
     return null;
   }
 
-  // Verificar el estado de autenticación al cargar el servicio
+  // Verificar el estado de autenticación al cargar el servicio. Es una comprobación de fondo: si falla (p. ej. 502 con
+  // el servidor caído) se sigue como sin sesión, sin el aviso global.
   verificarEstadoAutenticacion() {
     this.http
-      .get<boolean>(`${this.urlBase}/auth-status`, { withCredentials: true })
+      .get<boolean>(`${this.urlBase}/auth-status`, {
+        withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
+      })
       .pipe(
         tap((isAuthenticated) => {
           if (isAuthenticated) {

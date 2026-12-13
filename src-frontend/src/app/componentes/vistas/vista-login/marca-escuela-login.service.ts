@@ -20,14 +20,18 @@ export interface EscuelaPublica {
   tema: TemaEscuelaLogin | null;
 }
 
-/** Lo que pinta la zona de marca del login. */
+/**
+ * Lo que pinta la marca de las pantallas de acceso. `legado` es Moiskimdo (la API lo dice expresamente); `neutra`, que
+ * no se sabe la escuela: ni nombre ni logo, nunca los de Moiskimdo.
+ */
 export type MarcaLogin =
   | { tipo: 'pendiente' }
-  | { tipo: 'legado' }
+  | { tipo: 'neutra' }
+  | { tipo: 'legado'; nombre: string }
   | { tipo: 'subido'; nombre: string; url: string; tema: TemaEscuelaLogin | null }
-  | { tipo: 'ninguno'; nombre: string; iniciales: string; tema: TemaEscuelaLogin | null };
+  | { tipo: 'ninguno'; nombre: string; tema: TemaEscuelaLogin | null };
 
-export const MARCA_LEGADO: MarcaLogin = { tipo: 'legado' };
+export const MARCA_NEUTRA: MarcaLogin = { tipo: 'neutra' };
 
 /**
  * Marca de la escuela del Host para el login (fase 4, pieza 5 de `fase4-dominio-plan.md` §4.3). Vive en el chunk
@@ -58,17 +62,20 @@ export class MarcaEscuelaLoginService {
     return this.peticion$;
   }
 
-  /** Qué pinta el login con la respuesta: `LEGADO` o cualquier respuesta rara, el SVG de siempre. */
+  /** Qué pinta el acceso con la respuesta; sin nombre o con una respuesta rara, la marca neutra. */
   marcaDe(escuela: EscuelaPublica | null | undefined): MarcaLogin {
-    const nombre = escuela?.nombre?.trim() ?? '';
+    const nombre = typeof escuela?.nombre === 'string' ? escuela.nombre.trim() : '';
     const tema = escuela?.tema ?? null;
-    if (escuela?.logo === 'SUBIDO' && escuela.logoVersion != null) {
+    if (!escuela || !nombre) {
+      return MARCA_NEUTRA;
+    }
+    if (escuela.logo === 'SUBIDO' && escuela.logoVersion != null) {
       return { tipo: 'subido', nombre, url: `${this.url}/logo?v=${escuela.logoVersion}`, tema };
     }
-    if (escuela?.logo === 'NINGUNO' && nombre) {
-      return { tipo: 'ninguno', nombre, iniciales: inicialesEscuela(nombre), tema };
+    if (escuela.logo === 'NINGUNO') {
+      return { tipo: 'ninguno', nombre, tema };
     }
-    return MARCA_LEGADO;
+    return escuela.logo === 'LEGADO' ? { tipo: 'legado', nombre } : MARCA_NEUTRA;
   }
 }
 

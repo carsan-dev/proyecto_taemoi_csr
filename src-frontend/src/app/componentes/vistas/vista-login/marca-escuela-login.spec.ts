@@ -1,17 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom, lastValueFrom, of } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { NEVER, firstValueFrom, lastValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
-import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
+import { AvisoCookiesService } from '../../../servicios/generales/aviso-cookies.service';
+import { ponerMetaWebPlantilla } from '../../../testing/meta-web-plantilla';
+import { AccesoMarcoComponent, ESPERA_MARCA_MS } from '../../generales/acceso/acceso-marco.component';
 import { EscuelaPublica, MarcaEscuelaLoginService, inicialesEscuela } from './marca-escuela-login.service';
-import { ESPERA_MARCA_MS, VistaLoginComponent } from './vista-login.component';
 
 const URL_ESCUELA = `${environment.apiUrl}/publico/escuela`;
-const SVG_LEGADO = 'assets/media/Logo_escuela.svg';
 const TEMA = { primario: '#0B5CAD', sobrePrimario: '#FFFFFF' };
 
 const SIERRA_SUR_SIN_LOGO: EscuelaPublica = { nombre: 'Taekwondo Sierra Sur', logo: 'NINGUNO', logoVersion: null, tema: TEMA };
@@ -23,133 +23,195 @@ const MOISKIMDO: EscuelaPublica = {
   tema: { primario: '#1B2B2E', sobrePrimario: '#FFFFFF' },
 };
 
-describe('Marca de la escuela en el login (fase 4, pieza 5)', () => {
-  let fixture: ComponentFixture<VistaLoginComponent>;
+describe('Marca de la escuela en el marco de acceso', () => {
+  let fixture: ComponentFixture<AccesoMarcoComponent>;
   let http: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [VistaLoginComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AuthenticationService, useValue: { comprobarLogueado: () => false } },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
-        { provide: ActivatedRoute, useValue: { queryParams: of({}) } },
-      ],
+      imports: [AccesoMarcoComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(VistaLoginComponent);
+    fixture = TestBed.createComponent(AccesoMarcoComponent);
   });
 
   afterEach(() => http.verify());
 
-  const pagina = (): HTMLElement => fixture.nativeElement.querySelector('.login-page');
-  const logoIzquierda = (): HTMLImageElement | null => fixture.nativeElement.querySelector('.login-left img.brand-logo');
-  const filaMovil = (): HTMLElement | null => fixture.nativeElement.querySelector('.marca-movil');
+  const raiz = (): HTMLElement => fixture.nativeElement;
+  const pagina = (): HTMLElement => raiz().querySelector<HTMLElement>('.acceso')!;
+  const enlace = (): HTMLAnchorElement | null => raiz().querySelector<HTMLAnchorElement>('.marca-escuela a');
+  const escudo = (): HTMLImageElement | null => raiz().querySelector<HTMLImageElement>('img');
+  const monograma = (): HTMLElement | null => raiz().querySelector<HTMLElement>('.monograma');
+  const color = (nombre: string): string => pagina().style.getPropertyValue(nombre);
 
-  function responder(escuela: EscuelaPublica): void {
+  function responder(escuela: unknown): void {
     fixture.detectChanges();
     const peticion = http.expectOne(URL_ESCUELA);
     expect(peticion.request.method).toBe('GET');
     expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
-    peticion.flush(escuela);
+    peticion.flush(escuela as EscuelaPublica);
     fixture.detectChanges();
   }
 
-  it('mientras llega la escuela: el hueco del SVG de siempre, oculto, y sin fila móvil', () => {
-    fixture.detectChanges();
+  /** Sin escuela: fondo oscuro, texto blanco y ni nombre, ni logo, ni monograma, ni enlace. */
+  function esperarSinMarca(): void {
+    expect(color('--marca')).toBe('#25282d');
+    expect(color('--marca-texto')).toBe('#ffffff');
+    expect(enlace()).toBeNull();
+    expect(escudo()).toBeNull();
+    expect(monograma()).toBeNull();
+    expect(raiz().textContent).not.toMatch(/Taemoi|Moi|Sierra/i);
+  }
 
-    expect(pagina().getAttribute('data-logo')).toBe('pendiente');
-    expect(logoIzquierda()!.getAttribute('src')).toContain(SVG_LEGADO);
-    expect(getComputedStyle(logoIzquierda()!).visibility).toBe('hidden');
-    expect(filaMovil()).toBeNull();
-    http.expectOne(URL_ESCUELA);
-  });
+  for (const escuela of [SIERRA_SUR_SIN_LOGO, MOISKIMDO]) {
+    it(`mientras llega la escuela (${escuela.logo}): fondo neutro y el hueco reservado; al llegar nada salta`, () => {
+      fixture.detectChanges();
 
-  it('LEGADO (Moiskimdo): el SVG de siempre, visible, con el degradado de siempre y sin fila móvil', () => {
+      expect(pagina().getAttribute('data-marca')).toBe('pendiente');
+      esperarSinMarca();
+      const altoHueco = (): number => raiz().querySelector('.marca-escuela')!.getBoundingClientRect().height;
+      const alto = altoHueco();
+      expect(alto).toBeGreaterThanOrEqual(52);
+
+      http.expectOne(URL_ESCUELA).flush(escuela);
+      fixture.detectChanges();
+      expect(altoHueco()).toBe(alto);
+    });
+  }
+
+  it('LEGADO (Moiskimdo): el escudo de su web, su nombre y su azul, aunque el tema diga otra cosa', () => {
     responder(MOISKIMDO);
 
-    expect(pagina().getAttribute('data-logo')).toBe('legado');
-    expect(logoIzquierda()!.getAttribute('src')).toBe('../../../../assets/media/Logo_escuela.svg');
-    expect(logoIzquierda()!.alt).toBe('Logo de la escuela');
-    expect(getComputedStyle(logoIzquierda()!).visibility).toBe('visible');
-    expect(pagina().style.getPropertyValue('--marca-fondo')).toBe('');
-    expect(fixture.nativeElement.querySelector('.marca-texto')).toBeNull();
-    expect(filaMovil()).toBeNull();
+    expect(pagina().getAttribute('data-marca')).toBe('legado');
+    expect(escudo()!.getAttribute('src')).toBe('assets/media/logo-moiskimdo-80.webp');
+    expect(enlace()!.textContent!.trim()).toBe('Moiskimdo');
+    expect(enlace()!.getAttribute('href')).toBe('/');
+    expect(color('--marca')).toBe('#1f5fbf');
+    expect(color('--marca-texto')).toBe('#ffffff');
   });
 
-  it('SUBIDO: el PNG público con su versión en la URL, sobre el color de la escuela', () => {
+  it('SUBIDO: su logo con la versión en la URL, su nombre y sus colores', () => {
     responder(SIERRA_SUR_CON_LOGO);
 
-    expect(pagina().getAttribute('data-logo')).toBe('subido');
-    expect(logoIzquierda()!.getAttribute('src')).toBe(`${URL_ESCUELA}/logo?v=42`);
-    expect(logoIzquierda()!.alt).toBe('Logo de Taekwondo Sierra Sur');
-    expect(pagina().style.getPropertyValue('--marca-fondo')).toBe('#0B5CAD');
-    expect(pagina().style.getPropertyValue('--marca-sobre')).toBe('#FFFFFF');
-    expect(fixture.nativeElement.querySelector(`img[src*="${SVG_LEGADO}"]`)).toBeNull();
-    expect(filaMovil()!.querySelector('img')!.getAttribute('src')).toBe(`${URL_ESCUELA}/logo?v=42`);
-    expect(filaMovil()!.textContent).toContain('Taekwondo Sierra Sur');
+    expect(pagina().getAttribute('data-marca')).toBe('subido');
+    expect(escudo()!.getAttribute('src')).toBe(`${URL_ESCUELA}/logo?v=42`);
+    expect(escudo()!.alt).withContext('el nombre va al lado').toBe('');
+    expect(enlace()!.textContent!.trim()).toBe('Taekwondo Sierra Sur');
+    expect(color('--marca')).toBe('#0B5CAD');
+    expect(color('--marca-texto')).toBe('#FFFFFF');
   });
 
-  it('SUBIDO que no carga: el nombre en texto, nunca el logo de Moiskimdo', () => {
+  it('SUBIDO que no carga: monograma y nombre, nunca el escudo de Moiskimdo', () => {
     responder(SIERRA_SUR_CON_LOGO);
 
-    logoIzquierda()!.dispatchEvent(new Event('error'));
+    escudo()!.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    expect(pagina().getAttribute('data-logo')).toBe('ninguno');
-    expect(fixture.nativeElement.querySelector('.monograma').textContent.trim()).toBe('TSS');
-    expect(fixture.nativeElement.querySelector(`img[src*="${SVG_LEGADO}"]`)).toBeNull();
+    expect(escudo()).toBeNull();
+    expect(monograma()!.textContent!.trim()).toBe('TSS');
+    expect(enlace()!.textContent).toContain('Taekwondo Sierra Sur');
+    expect(color('--marca')).toBe('#0B5CAD');
   });
 
-  it('NINGUNO: placa con las iniciales y el nombre en texto, sobre el color de la escuela', () => {
+  it('NINGUNO: monograma y nombre sobre el color de la escuela', () => {
     responder(SIERRA_SUR_SIN_LOGO);
 
-    expect(pagina().getAttribute('data-logo')).toBe('ninguno');
-    expect(logoIzquierda()).toBeNull();
-    const monograma: HTMLElement = fixture.nativeElement.querySelector('.login-left .monograma');
-    expect(monograma.textContent!.trim()).toBe('TSS');
-    expect(monograma.getAttribute('aria-hidden')).toBe('true');
-    expect(fixture.nativeElement.querySelector('.login-left .marca-texto-nombre').textContent.trim()).toBe('Taekwondo Sierra Sur');
-    expect(pagina().style.getPropertyValue('--marca-fondo')).toBe('#0B5CAD');
-    expect(filaMovil()!.querySelector('.marca-movil-logo')!.textContent!.trim()).toBe('TSS');
-    expect(filaMovil()!.querySelector('.marca-movil-nombre')!.textContent!.trim()).toBe('Taekwondo Sierra Sur');
+    expect(pagina().getAttribute('data-marca')).toBe('ninguno');
+    expect(escudo()).toBeNull();
+    expect(monograma()!.textContent!.trim()).toBe('TSS');
+    expect(monograma()!.getAttribute('aria-hidden')).toBe('true');
+    expect(raiz().querySelector('.nombre-escuela')!.textContent!.trim()).toBe('Taekwondo Sierra Sur');
+    expect(color('--marca')).toBe('#0B5CAD');
   });
 
-  it('si la petición falla: el SVG de siempre', () => {
+  it('si la petición falla: marca neutra', () => {
     fixture.detectChanges();
     http.expectOne(URL_ESCUELA).flush('error', { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(pagina().getAttribute('data-logo')).toBe('legado');
-    expect(logoIzquierda()!.getAttribute('src')).toContain(SVG_LEGADO);
-    expect(filaMovil()).toBeNull();
+    expect(pagina().getAttribute('data-marca')).toBe('neutra');
+    esperarSinMarca();
   });
 
-  it('si la petición tarda: el SVG de siempre al vencer la espera; una respuesta tardía aún se aplica', fakeAsync(() => {
+  it('si la respuesta es rara: marca neutra', () => {
+    responder({ nombre: 'Taemoi', logo: 'OTRO' });
+
+    expect(pagina().getAttribute('data-marca')).toBe('neutra');
+    esperarSinMarca();
+  });
+
+  it('si la petición tarda: marca neutra al vencer la espera; una respuesta tardía aún se aplica', fakeAsync(() => {
+    // La espera empieza al crear el marco: uno nuevo, dentro del reloj simulado.
+    fixture.destroy();
+    http.match(URL_ESCUELA);
+    fixture = TestBed.createComponent(AccesoMarcoComponent);
     fixture.detectChanges();
     const peticion = http.expectOne(URL_ESCUELA);
 
     tick(ESPERA_MARCA_MS - 1);
     fixture.detectChanges();
-    expect(pagina().getAttribute('data-logo')).toBe('pendiente');
+    expect(pagina().getAttribute('data-marca')).toBe('pendiente');
 
     tick(1);
     fixture.detectChanges();
-    expect(pagina().getAttribute('data-logo')).toBe('legado');
-    expect(getComputedStyle(logoIzquierda()!).visibility).toBe('visible');
+    expect(pagina().getAttribute('data-marca')).toBe('neutra');
+    esperarSinMarca();
 
     peticion.flush(SIERRA_SUR_SIN_LOGO);
     fixture.detectChanges();
-    expect(pagina().getAttribute('data-logo')).toBe('ninguno');
+    expect(pagina().getAttribute('data-marca')).toBe('ninguno');
+    expect(color('--marca')).toBe('#0B5CAD');
   }));
 
-  it('un color que no es #RRGGBB no se escribe', () => {
-    responder({ ...SIERRA_SUR_SIN_LOGO, tema: { primario: 'red;background:url(x)', sobrePrimario: '#FFFFFF' } });
+  for (const tema of [null, { primario: 'red;background:url(x)', sobrePrimario: '#FFFFFF' }, { primario: '#0B5CAD', sobrePrimario: '#FFF' }]) {
+    it(`tema ${JSON.stringify(tema)}: colores neutros con el nombre de la escuela`, () => {
+      responder({ ...SIERRA_SUR_SIN_LOGO, tema });
 
-    expect(pagina().style.getPropertyValue('--marca-fondo')).toBe('');
-    expect(pagina().style.getPropertyValue('--marca-sobre')).toBe('#FFFFFF');
+      expect(color('--marca')).toBe('#25282d');
+      expect(color('--marca-texto')).toBe('#ffffff');
+      expect(enlace()!.textContent).toContain('Taekwondo Sierra Sur');
+    });
+  }
+
+  it('con una marca clara, el foco y la tinta de la hoja se siguen viendo', () => {
+    responder({ ...SIERRA_SUR_SIN_LOGO, tema: { primario: '#FFE000', sobrePrimario: '#1A2230' } });
+
+    expect(color('--marca-foco')).toBe('#1A2230');
+    expect(color('--marca-tinta')).toBe('#121212');
+  });
+
+  it('pie: los tres textos legales y «Configurar cookies», que reabre el aviso', () => {
+    responder(SIERRA_SUR_SIN_LOGO);
+    const reabrir = jasmine.createSpy('reabrir');
+    TestBed.inject(AvisoCookiesService).reabrir$.subscribe(reabrir);
+
+    const enlaces = Array.from(raiz().querySelectorAll<HTMLAnchorElement>('.pie-acceso a'));
+    expect(enlaces.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Privacidad', '/politica-privacidad'],
+      ['Cookies', '/politica-cookies'],
+      ['Aviso legal', '/aviso-legal'],
+    ]);
+    raiz().querySelector<HTMLButtonElement>('.pie-acceso button')!.click();
+    expect(reabrir).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Marco de acceso en la web por plantilla', () => {
+  let quitarMeta: () => void;
+  beforeEach(() => (quitarMeta = ponerMetaWebPlantilla()));
+  afterEach(() => quitarMeta());
+
+  it('sin «Configurar cookies»: ahí el aviso no se abre nunca', () => {
+    TestBed.configureTestingModule({
+      imports: [AccesoMarcoComponent],
+      providers: [provideRouter([]), { provide: MarcaEscuelaLoginService, useValue: { escuela: () => NEVER } }],
+    });
+    const fixture = TestBed.createComponent(AccesoMarcoComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.pie-acceso button')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.pie-acceso a').length).toBe(3);
   });
 });
 
@@ -193,11 +255,14 @@ describe('MarcaEscuelaLoginService', () => {
     expect(await segunda).toEqual(SIERRA_SUR_SIN_LOGO);
   });
 
-  it('respuestas raras: el SVG de siempre', () => {
-    expect(servicio.marcaDe(null).tipo).toBe('legado');
-    expect(servicio.marcaDe({ ...SIERRA_SUR_CON_LOGO, logoVersion: null }).tipo).toBe('legado');
-    expect(servicio.marcaDe({ ...SIERRA_SUR_SIN_LOGO, nombre: '  ' }).tipo).toBe('legado');
-    expect(servicio.marcaDe({ ...MOISKIMDO, logo: 'OTRO' as any }).tipo).toBe('legado');
+  it('LEGADO solo si la API lo dice; sin nombre o con una respuesta rara, la marca neutra', () => {
+    expect(servicio.marcaDe(MOISKIMDO)).toEqual({ tipo: 'legado', nombre: 'Moiskimdo' });
+    expect(servicio.marcaDe(null).tipo).toBe('neutra');
+    expect(servicio.marcaDe({ ...SIERRA_SUR_CON_LOGO, logoVersion: null }).tipo).toBe('neutra');
+    expect(servicio.marcaDe({ ...SIERRA_SUR_SIN_LOGO, nombre: '  ' }).tipo).toBe('neutra');
+    expect(servicio.marcaDe({ ...MOISKIMDO, nombre: '' }).tipo).toBe('neutra');
+    expect(servicio.marcaDe({ ...MOISKIMDO, logo: 'OTRO' as any }).tipo).toBe('neutra');
+    expect(servicio.marcaDe('<html></html>' as any).tipo).toBe('neutra');
   });
 
   it('iniciales: hasta tres, saltando las palabras en minúscula', () => {

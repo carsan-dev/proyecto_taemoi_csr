@@ -1,334 +1,259 @@
-import { Component, Injector, OnDestroy, OnInit, Optional, signal } from '@angular/core';
-import { catchError, from, of, switchMap } from 'rxjs';
-import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
-import { ActivatedRoute, Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { LoginInterface } from '../../../interfaces/login-interface';
-import Swal from 'sweetalert2';
-import { CommonModule } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationStart, Router, RouterLink } from '@angular/router';
+import { Subscription, catchError, filter, from, of, switchMap, take } from 'rxjs';
+
 import { environment } from '../../../../environments/environment';
-import { showErrorToast, showSuccessToast } from '../../../utils/toast.util';
-import { Subscription } from 'rxjs';
-import { MARCA_LEGADO, MarcaEscuelaLoginService, MarcaLogin } from './marca-escuela-login.service';
-import { VolverAccesoComponent } from '../../generales/volver-acceso/volver-acceso.component';
+import { AuthenticationService } from '../../../servicios/authentication/authentication.service';
+import { AccesoAvisoComponent, AvisoAcceso } from '../../generales/acceso/acceso-aviso.component';
+import { AccesoBotonComponent } from '../../generales/acceso/acceso-boton.component';
+import { AccesoCampoComponent } from '../../generales/acceso/acceso-campo.component';
+import { AccesoContrasenaComponent } from '../../generales/acceso/acceso-contrasena.component';
+import { AccesoIconoComponent } from '../../generales/acceso/acceso-icono.component';
+import { AccesoMarcoComponent } from '../../generales/acceso/acceso-marco.component';
+import { AccesoResultadoComponent } from '../../generales/acceso/acceso-resultado.component';
+import {
+  CADUCIDAD_ENLACE,
+  enfocarPrimerError,
+  errorContrasenaNueva,
+  errorCorreo,
+  errorRepetida,
+} from '../../generales/acceso/acceso-validacion';
+import { avisoEntrar, avisoGoogle, avisoRegistro } from './avisos-login';
 
-/** Si la marca de la escuela no llega en este tiempo, el login pinta la de siempre (SVG legado). */
-export const ESPERA_MARCA_MS = 3000;
+type Modo = 'entrar' | 'crear-cuenta';
 
+/**
+ * `/login`, común a todas las escuelas (boceto `fase4-acceso/boceto-acceso.html`): «Entrar» y «Crear cuenta» en dos
+ * pestañas de la misma hoja. La marca la pone `app-acceso-marco`. Todo mensaje va dentro de la hoja.
+ */
 @Component({
   selector: 'app-vista-login',
   standalone: true,
-  imports: [FormsModule, CommonModule, VolverAccesoComponent],
+  imports: [
+    RouterLink,
+    AccesoMarcoComponent,
+    AccesoAvisoComponent,
+    AccesoBotonComponent,
+    AccesoCampoComponent,
+    AccesoContrasenaComponent,
+    AccesoIconoComponent,
+    AccesoResultadoComponent,
+  ],
   templateUrl: './vista-login.component.html',
-  styleUrls: ['./vista-login.component.scss'],
+  styleUrl: './vista-login.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class VistaLoginComponent implements OnInit, OnDestroy {
-  /** Zona de marca (fase 4, pieza 5): mientras llega la escuela del Host, el hueco del logo de siempre, invisible. */
-  readonly marca = signal<MarcaLogin>({ tipo: 'pendiente' });
-  private marcaSuscripcion: Subscription | null = null;
-  private marcaEspera: ReturnType<typeof setTimeout> | null = null;
-  credenciales: LoginInterface = { email: '', contrasena: '', rememberMe: false };
-  passwordFieldType: string = 'password';
-  passwordToggleIcon: string = 'bi bi-eye-fill';
-  nombreUsuario: string | null = '';
-  mostrarRegistro: boolean = false;
-  registro = {
-    email: '',
-    fechaNacimiento: '',
-    contrasena: '',
-    confirmarContrasena: '',
-  };
-  registroEnviando: boolean = false;
-  registroMostrarContrasena: boolean = false;
+export class VistaLoginComponent implements OnInit {
+  private readonly authService = inject(AuthenticationService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly documento = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(
-    private readonly authService: AuthenticationService,
-    private readonly router: Router,
-    private readonly route: ActivatedRoute,
-    private readonly marcaEscuela: MarcaEscuelaLoginService,
-    @Optional() private readonly injector?: Injector
-  ) {}
+  /** Espera a que se confirme una sesión ya abierta. Cerrada, ya no redirige. */
+  private esperaSesion = new Subscription();
+  /** La redirección de una sesión ya abierta está en marcha: la pantalla se va. */
+  private redirigiendo = false;
+
+  protected readonly caducidad = CADUCIDAD_ENLACE;
+  protected readonly modo = signal<Modo>('entrar');
+
+  protected readonly correo = signal('');
+  protected readonly contrasena = signal('');
+  protected readonly recordarme = signal(false);
+  protected readonly errorCorreo = signal('');
+  protected readonly errorContrasena = signal('');
+  protected readonly avisoEntrar = signal<AvisoAcceso | null>(null);
+  protected readonly entrando = signal(false);
+
+  protected readonly registroCorreo = signal('');
+  protected readonly registroFecha = signal('');
+  protected readonly registroContrasena = signal('');
+  protected readonly registroRepetida = signal('');
+  protected readonly registroVisible = signal(false);
+  protected readonly errorRegistroCorreo = signal('');
+  protected readonly errorRegistroFecha = signal('');
+  protected readonly errorRegistroContrasena = signal('');
+  protected readonly errorRegistroRepetida = signal('');
+  protected readonly avisoRegistro = signal<AvisoAcceso | null>(null);
+  protected readonly registroEnviando = signal(false);
+  /** Correo al que se ha enviado el enlace: con él, la hoja es «Revisa tu correo». */
+  protected readonly registroEnviadoA = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.cargarMarca();
-
-    // Check for OAuth2 error parameters
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.subscribe((params) => {
       if (params['modo'] === 'registro') {
-        this.mostrarRegistro = true;
+        this.modo.set('crear-cuenta');
         if (typeof params['email'] === 'string') {
-          this.registro.email = params['email'].trim().toLowerCase();
+          this.registroCorreo.set(params['email'].trim().toLowerCase());
         }
       }
       if (params['error']) {
-        const errorType = params['error'];
-        const errorMessage = params['message'] || 'Error desconocido';
+        this.avisoEntrar.set(avisoGoogle(params['error']));
+      }
+    });
 
-        if (errorType === 'no_alumno_found') {
-          Swal.fire({
-            title: 'No se pudo iniciar sesión',
-            text: errorMessage,
-            icon: 'error',
-            confirmButtonText: 'Entendido'
-          });
-        } else {
-          Swal.fire({
-            title: 'Error de autenticación',
-            text: errorMessage,
-            icon: 'error',
-            confirmButtonText: 'Entendido'
-          });
+    // Al volver de Google con un error se queda aquí: redirigir se llevaría el aviso.
+    if (!this.avisoEntrar()) {
+      this.redirigirConSesionAbierta();
+    }
+  }
+
+  protected cambiarModo(modo: Modo): void {
+    if (modo === this.modo()) {
+      return;
+    }
+    this.modo.set(modo);
+    // Lo escrito se queda; los mensajes del otro formulario, no.
+    this.avisoEntrar.set(null);
+    this.avisoRegistro.set(null);
+  }
+
+  /** Flechas, Inicio y Fin entre las dos pestañas, con el foco en la elegida. */
+  protected alPulsarTecla(evento: KeyboardEvent): void {
+    let modo: Modo;
+    switch (evento.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        modo = this.modo() === 'entrar' ? 'crear-cuenta' : 'entrar';
+        break;
+      case 'Home':
+        modo = 'entrar';
+        break;
+      case 'End':
+        modo = 'crear-cuenta';
+        break;
+      default:
+        return;
+    }
+    evento.preventDefault();
+    this.cambiarModo(modo);
+    this.documento.getElementById(`pestana-${modo}`)?.focus();
+  }
+
+  protected login(evento: Event): void {
+    evento.preventDefault();
+    if (this.entrando() || this.redirigiendo) {
+      return;
+    }
+    this.avisoEntrar.set(null);
+    this.errorCorreo.set(errorCorreo(this.correo()));
+    this.errorContrasena.set(this.contrasena() ? '' : 'Escribe tu contraseña.');
+    if (
+      enfocarPrimerError(this.documento, this.injector, [
+        ['correo', this.errorCorreo()],
+        ['clave', this.errorContrasena()],
+      ])
+    ) {
+      return;
+    }
+
+    this.esperaSesion.unsubscribe();
+    this.entrando.set(true);
+    this.authService
+      .login({ email: this.correo().trim(), contrasena: this.contrasena(), rememberMe: this.recordarme() })
+      .subscribe({
+        next: (roles) => this.redirigirTrasEntrar(roles),
+        error: (error) => {
+          this.entrando.set(false);
+          this.avisoEntrar.set(avisoEntrar(error));
+        },
+      });
+  }
+
+  protected solicitarRegistro(evento: Event): void {
+    evento.preventDefault();
+    if (this.registroEnviando()) {
+      return;
+    }
+    const fechaNacimiento = this.normalizarFechaNacimiento(this.registroFecha());
+    this.avisoRegistro.set(null);
+    this.errorRegistroCorreo.set(errorCorreo(this.registroCorreo()));
+    this.errorRegistroFecha.set(fechaNacimiento ? '' : 'Elige la fecha de nacimiento del alumno.');
+    this.errorRegistroContrasena.set(errorContrasenaNueva(this.registroContrasena()));
+    this.errorRegistroRepetida.set(errorRepetida(this.registroRepetida(), this.registroContrasena()));
+    if (
+      enfocarPrimerError(this.documento, this.injector, [
+        ['r-correo', this.errorRegistroCorreo()],
+        ['r-fecha', this.errorRegistroFecha()],
+        ['r-clave', this.errorRegistroContrasena()],
+        ['r-repite', this.errorRegistroRepetida()],
+      ])
+    ) {
+      return;
+    }
+
+    this.esperaSesion.unsubscribe();
+    this.registroEnviando.set(true);
+    const email = this.registroCorreo().trim();
+    this.authService.solicitarRegistro({ email, fechaNacimiento, contrasena: this.registroContrasena() }).subscribe({
+      next: () => {
+        this.registroEnviando.set(false);
+        this.registroEnviadoA.set(email);
+        for (const campo of [this.registroCorreo, this.registroFecha, this.registroContrasena, this.registroRepetida]) {
+          campo.set('');
         }
-      }
-    });
-
-    // Verificar si el usuario ya está autenticado
-    if (this.authService.comprobarLogueado()) {
-      if (this.authService.rolesEstanCargados()) {
-        const roles = this.authService.getRolesActuales();
-        this.authService.obtenerNombreUsuario().subscribe((nombreUsuario) => {
-          if (nombreUsuario) {  // Evitar mostrar "null"
-            Swal.fire({
-              title: 'Atención',
-              text: `Ya estás logueado, ${nombreUsuario}`,
-              icon: 'warning',
-              timer: 2000,
-            });
-          }
-          this.redirigirSegunRol(roles);
-        });
-      } else {
-        this.authService.obtenerRoles().subscribe((roles) => {
-          this.authService.obtenerNombreUsuario().subscribe((nombreUsuario) => {
-            if (nombreUsuario) {  // Evitar mostrar "null"
-              Swal.fire({
-              title: 'Atención',
-              text: `Ya estás logueado, ${nombreUsuario}`,
-                icon: 'warning',
-                timer: 2000,
-              });
-            }
-            this.redirigirSegunRol(roles);
-          });
-        });
-      }
-    }
-  }
-
-  ngOnDestroy(): void {
-    this.terminarEsperaMarca();
-    this.marcaSuscripcion?.unsubscribe();
-  }
-
-  /** Color de la escuela para su zona de marca (solo `SUBIDO` y `NINGUNO`); null deja el degradado de siempre. */
-  colorMarca(campo: 'primario' | 'sobrePrimario'): string | null {
-    const marca = this.marca();
-    const color = marca.tipo === 'subido' || marca.tipo === 'ninguno' ? marca.tema?.[campo] : null;
-    return color && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : null;
-  }
-
-  nombreEscuela(): string {
-    const marca = this.marca();
-    return marca.tipo === 'subido' || marca.tipo === 'ninguno' ? marca.nombre : '';
-  }
-
-  inicialesEscuela(): string {
-    const marca = this.marca();
-    return marca.tipo === 'ninguno' ? marca.iniciales : '';
-  }
-
-  urlLogoSubido(): string | null {
-    const marca = this.marca();
-    return marca.tipo === 'subido' ? marca.url : null;
-  }
-
-  /** El logo subido no se pudo cargar: el nombre de la escuela en texto, nunca el logo de Moiskimdo. */
-  logoSubidoFallo(): void {
-    const marca = this.marca();
-    if (marca.tipo === 'subido') {
-      this.marca.set(this.marcaEscuela.marcaDe({ nombre: marca.nombre, logo: 'NINGUNO', logoVersion: null, tema: marca.tema }));
-    }
-  }
-
-  /**
-   * Pide la escuela del Host. Si falla o tarda más de {@link ESPERA_MARCA_MS}, la marca de siempre; una respuesta
-   * tardía todavía se aplica.
-   */
-  private cargarMarca(): void {
-    this.marcaEspera = setTimeout(() => {
-      this.marcaEspera = null;
-      if (this.marca().tipo === 'pendiente') {
-        this.marca.set(MARCA_LEGADO);
-      }
-    }, ESPERA_MARCA_MS);
-    this.marcaSuscripcion = this.marcaEscuela.escuela().subscribe({
-      next: (escuela) => {
-        this.terminarEsperaMarca();
-        this.marca.set(this.marcaEscuela.marcaDe(escuela));
-      },
-      error: () => {
-        this.terminarEsperaMarca();
-        this.marca.set(MARCA_LEGADO);
-      },
-    });
-  }
-
-  private terminarEsperaMarca(): void {
-    if (this.marcaEspera !== null) {
-      clearTimeout(this.marcaEspera);
-      this.marcaEspera = null;
-    }
-  }
-
-  togglePasswordVisibility(): void {
-    if (this.passwordFieldType === 'password') {
-      this.passwordFieldType = 'text';
-      this.passwordToggleIcon = 'bi bi-eye-slash-fill';
-    } else {
-      this.passwordFieldType = 'password';
-      this.passwordToggleIcon = 'bi bi-eye-fill';
-    }
-  }
-
-  get registroTipoContrasena(): string {
-    return this.registroMostrarContrasena ? 'text' : 'password';
-  }
-
-  get registroPasswordToggleIcon(): string {
-    return this.registroMostrarContrasena ? 'bi bi-eye-slash-fill' : 'bi bi-eye-fill';
-  }
-
-  get registroTieneMinimo(): boolean {
-    return this.registro.contrasena.length >= 8;
-  }
-
-  get registroTieneMayuscula(): boolean {
-    return /[A-Z]/.test(this.registro.contrasena);
-  }
-
-  get registroTieneMinuscula(): boolean {
-    return /[a-z]/.test(this.registro.contrasena);
-  }
-
-  get registroTieneNumero(): boolean {
-    return /\d/.test(this.registro.contrasena);
-  }
-
-  get registroContrasenaValida(): boolean {
-    return (
-      this.registroTieneMinimo &&
-      this.registroTieneMayuscula &&
-      this.registroTieneMinuscula &&
-      this.registroTieneNumero
-    );
-  }
-
-  get registroContrasenasCoinciden(): boolean {
-    return (
-      this.registro.contrasena.length > 0 &&
-      this.registro.contrasena === this.registro.confirmarContrasena
-    );
-  }
-
-  get registroPuedeEnviar(): boolean {
-    return (
-      !this.registroEnviando &&
-      !!this.registro.email &&
-      !!this.registro.fechaNacimiento &&
-      this.registroContrasenaValida &&
-      this.registroContrasenasCoinciden
-    );
-  }
-
-  toggleRegistroPasswordVisibility(): void {
-    this.registroMostrarContrasena = !this.registroMostrarContrasena;
-  }
-
-  toggleRegistro(): void {
-    this.mostrarRegistro = !this.mostrarRegistro;
-  }
-
-  login() {
-    this.authService.login(this.credenciales).subscribe({
-      next: (roles) => {
-        this.authService.obtenerNombreUsuario().subscribe((nombreUsuario) => {
-          if (nombreUsuario) {  // Asegurarse de que el nombre de usuario no es null
-            Swal.fire({
-              title: 'Inicio de sesión exitoso',
-              text: `¡Bienvenido/a, ${nombreUsuario}!`,
-              icon: 'success',
-              timer: 2000,
-            });
-
-            this.redirigirTrasEntrar(roles);
-          }
-        });
+        this.registroVisible.set(false);
       },
       error: (error) => {
-        const { title, message } = this.obtenerErrorLogin(error);
-        Swal.fire({
-          title,
-          text: message,
-          icon: 'error',
-        });
+        this.registroEnviando.set(false);
+        this.avisoRegistro.set(avisoRegistro(error));
       },
     });
   }
 
-  solicitarRegistro(): void {
-    if (this.registroEnviando) {
-      return;
-    }
-    const fechaNacimiento = this.normalizarFechaNacimiento(this.registro.fechaNacimiento);
-    if (!this.registro.email || !fechaNacimiento) {
-      showErrorToast('Completa el correo y la fecha de nacimiento.');
-      return;
-    }
-    if (!this.registroContrasenaValida) {
-      showErrorToast('La contraseña debe tener mayúsculas, minúsculas y números (mínimo 8).');
-      return;
-    }
-    if (!this.registroContrasenasCoinciden) {
-      showErrorToast('Las contraseñas no coinciden.');
-      return;
-    }
-
-    this.registroEnviando = true;
-    const payload = {
-      email: this.registro.email.trim(),
-      fechaNacimiento,
-      contrasena: this.registro.contrasena,
-    };
-    this.authService.solicitarRegistro(payload).subscribe({
-      next: (response) => {
-        this.registroEnviando = false;
-        const mensaje = response?.mensaje || 'Si el correo existe, enviaremos un enlace de verificación.';
-        showSuccessToast(mensaje);
-        this.registro = { email: '', fechaNacimiento: '', contrasena: '', confirmarContrasena: '' };
-        this.mostrarRegistro = false;
-      },
-      error: (error) => {
-        this.registroEnviando = false;
-        const mensaje = error?.error?.mensaje || 'No se pudo solicitar el registro.';
-        showErrorToast(mensaje);
-      },
-    });
+  /** «Entendido» tras «Revisa tu correo»: a «Entrar», con el foco en su título. */
+  protected cerrarEnviado(): void {
+    this.registroEnviadoA.set(null);
+    this.cambiarModo('entrar');
+    afterNextRender(() => this.documento.getElementById('h1-acceso')?.focus(), { injector: this.injector });
   }
 
-  loginWithGoogle() {
+  protected loginWithGoogle(): void {
     // Redirect to Google OAuth2 authorization endpoint
+    this.esperaSesion.unsubscribe();
     this.setRememberMeCookie();
     const baseUrl = environment.apiUrl.replaceAll('/api', '');
     globalThis.location.href = `${baseUrl}/oauth2/authorization/google`;
   }
 
-  private redirigirSegunRol(roles: string[]) {
-    this.authService.resolverRutaInicio(roles).subscribe((rutaDestino) => this.router.navigate([rutaDestino]));
+  /**
+   * Con la sesión ya abierta, directo a su sitio: en el acto si está confirmada, o cuando responda el servidor (carga
+   * directa por URL o marcador). Deja de esperar si antes se envía un formulario o se empieza a ir a otra página. Si
+   * los roles no llegan o no llevan a ninguna pantalla propia, se queda en el formulario.
+   */
+  private redirigirConSesionAbierta(): void {
+    this.esperaSesion = this.authService
+      .rolesDeSesionAbierta()
+      .pipe(
+        switchMap((roles) => this.authService.resolverRutaInicio(roles)),
+        catchError(() => of('/')),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((rutaDestino) => {
+        if (rutaDestino === '/') {
+          return;
+        }
+        this.redirigiendo = true;
+        // Sin dejar /login detrás: «Atrás» volvería aquí y otra vez al destino.
+        void this.router.navigate([rutaDestino], { replaceUrl: true }).finally(() => (this.redirigiendo = false));
+      });
+    this.router.events
+      .pipe(
+        filter((evento) => evento instanceof NavigationStart),
+        take(1),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.esperaSesion.unsubscribe());
   }
 
   /**
    * Tras entrar con contraseña, el selector de escuela (en diferido, fuera del bundle inicial) decide si antes se pasa
-   * por «Tras entrar» (dos escuelas o más). Si no se puede cargar o falla, el destino de siempre.
+   * por «Tras entrar» (dos escuelas o más). Si no se puede cargar o falla, el destino de siempre. El botón sigue ocupado
+   * hasta que acaba la navegación: no se puede enviar dos veces. Si ni siquiera se sabe el destino, se suelta y avisa.
    */
   private redirigirTrasEntrar(roles: string[]) {
     this.authService
@@ -336,77 +261,33 @@ export class VistaLoginComponent implements OnInit, OnDestroy {
       .pipe(
         switchMap((ruta) =>
           from(import('../../../panel-nuevo/selector-escuela/selector-escuela.service')).pipe(
-            switchMap(({ SelectorEscuelaService }) =>
-              this.injector!.get(SelectorEscuelaService).destinoTrasEntrar(ruta)
-            ),
+            switchMap(({ SelectorEscuelaService }) => this.injector.get(SelectorEscuelaService).destinoTrasEntrar(ruta)),
             catchError(() => of(ruta))
           )
         )
       )
-      .subscribe((rutaDestino) => this.router.navigate([rutaDestino]));
+      .subscribe({
+        next: (rutaDestino) => {
+          void this.router.navigate([rutaDestino]).finally(() => this.entrando.set(false));
+        },
+        error: () => {
+          this.entrando.set(false);
+          this.avisoEntrar.set(avisoEntrar(null));
+        },
+      });
   }
 
   private setRememberMeCookie(): void {
     if (typeof document === 'undefined') {
       return;
     }
-    const maxAge = this.credenciales.rememberMe ? 60 * 5 : 0;
-    const value = this.credenciales.rememberMe ? 'true' : '';
+    const maxAge = this.recordarme() ? 60 * 5 : 0;
+    const value = this.recordarme() ? 'true' : '';
     let cookie = `rememberMe=${value}; path=/; max-age=${maxAge}; SameSite=Lax`;
     if (globalThis.location?.protocol === 'https:') {
       cookie += '; Secure';
     }
     document.cookie = cookie;
-  }
-
-  private obtenerErrorLogin(error: any): { title: string; message: string } {
-    const status = error?.status;
-    const backendMessage =
-      error?.error?.mensaje ||
-      error?.error?.message ||
-      error?.error?.error;
-
-    if (status === 0) {
-      return {
-        title: 'Error de conexion',
-        message: 'No hemos podido conectar con el servidor.',
-      };
-    }
-    if (status === 403) {
-      const normalizedMessage =
-        typeof backendMessage === 'string' ? backendMessage.toLowerCase() : '';
-
-      if (normalizedMessage.includes('alumnos activos')) {
-        return {
-          title: 'Cuenta inactiva',
-          message:
-            backendMessage ||
-            'Tu cuenta no tiene alumnos activos asociados. Contacta con administracion.',
-        };
-      }
-
-      return {
-        title: 'Acceso denegado',
-        message: backendMessage || 'No tienes permisos para iniciar sesion.',
-      };
-    }
-    if (status === 401 || status === 404) {
-      return {
-        title: 'Credenciales incorrectas',
-        message: 'El correo o la contraseña no son correctos.',
-      };
-    }
-    // Límite de intentos de nginx: su cuerpo es HTML, no un mensaje del servidor.
-    if (status === 429) {
-      return {
-        title: 'Demasiados intentos',
-        message: 'Espera un minuto y vuelve a intentarlo.',
-      };
-    }
-    return {
-      title: 'No se pudo iniciar sesion',
-      message: backendMessage || 'Revisa tus datos e intentalo de nuevo.',
-    };
   }
 
   private normalizarFechaNacimiento(valor: string | Date): string {

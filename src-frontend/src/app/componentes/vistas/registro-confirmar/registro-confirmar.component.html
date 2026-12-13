@@ -1,27 +1,81 @@
-<div class="auth-page">
-  <app-volver-acceso></app-volver-acceso>
-  <div class="auth-card">
-    <div class="auth-header">
-      <h1>Confirmar registro</h1>
-      @if (estado === 'loading') {
-        <p>Estamos confirmando tu cuenta...</p>
-      }
-      @if (estado === 'success') {
-        <p>Tu cuenta ya está activa. Puedes iniciar sesión.</p>
-      }
-      @if (estado === 'error' || estado === 'invalid') {
-        <p>No se pudo confirmar el registro.</p>
-      }
-    </div>
-
-    @if (estado === 'error' || estado === 'invalid') {
-      <div class="auth-error">
-        {{ mensajeError }}
-      </div>
+<app-acceso-marco>
+  @switch (estado()) {
+    @case ('confirmando') {
+      <h1 id="h1-acceso" tabindex="-1">Confirmar registro</h1>
+      <p class="comprobando" role="status">
+        <span class="giro oscuro" aria-hidden="true"></span>Estamos confirmando tu cuenta…
+      </p>
     }
-
-    <div class="auth-footer">
-      <button type="button" class="link-button" (click)="volverAlLogin()">Ir al login</button>
-    </div>
-  </div>
-</div>
+    @case ('confirmada') {
+      <app-acceso-resultado
+        tono="bien"
+        icono="personaOk"
+        [hecho]="true"
+        titulo="Cuenta confirmada"
+        boton="Iniciar sesión"
+        iconoBoton="entrar"
+        (pulsado)="irAlLogin()"
+      >
+        Tu cuenta ya está activa. Entra con tu correo y la contraseña que elegiste.
+      </app-acceso-resultado>
+    }
+    @case ('yaExiste') {
+      <app-acceso-resultado
+        icono="persona"
+        titulo="Ya tienes una cuenta"
+        boton="Iniciar sesión"
+        iconoBoton="entrar"
+        (pulsado)="irAlLogin()"
+      >
+        Ya existe una cuenta con ese correo. Entra con tu contraseña o con Google.
+      </app-acceso-resultado>
+    }
+    @case ('caducado') {
+      <app-acceso-resultado
+        tono="mal"
+        icono="reloj"
+        titulo="Este enlace ha caducado"
+        boton="Crear la cuenta otra vez"
+        iconoBoton="persona"
+        (pulsado)="crearOtraVez()"
+      >
+        Los enlaces para activar la cuenta {{ caducan }} Si ya la activaste, entra con tu contraseña. Si no, vuelve a crear la
+        cuenta y te enviaremos otro.
+      </app-acceso-resultado>
+    }
+    @case ('rechazada') {
+      <app-acceso-resultado
+        tono="mal"
+        icono="error"
+        titulo="No podemos activar esta cuenta"
+        boton="Iniciar sesión"
+        iconoBoton="entrar"
+        (pulsado)="irAlLogin()"
+      >
+        {{ motivo() }} Habla con la escuela.
+      </app-acceso-resultado>
+    }
+    @case ('fallo') {
+      <app-acceso-resultado
+        tono="mal"
+        icono="sinRed"
+        titulo="No hemos podido confirmar tu cuenta"
+        boton="Volver a intentarlo"
+        iconoBoton="reintentar"
+        (pulsado)="reintentar()"
+      >
+        {{ motivo() }}
+      </app-acceso-resultado>
+    }
+  }
+  @if (estado() === 'caducado' || estado() === 'fallo') {
+    <nav accesoSecundarios class="secundarios" aria-label="Otras opciones">
+      <a routerLink="/login">Ir a iniciar sesión</a>
+    </nav>
+  }
+  @if (estado() === 'yaExiste') {
+    <nav accesoSecundarios class="secundarios" aria-label="Otras opciones">
+      <a routerLink="/recuperar-contrasena">¿Has olvidado tu contraseña?</a>
+    </nav>
+  }
+</app-acceso-marco>
