@@ -1,5 +1,6 @@
 package com.taemoi.project.repositories;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.taemoi.project.entities.RolMembresia;
 import com.taemoi.project.entities.Usuario;
@@ -84,6 +87,16 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	 */
 	@Query(value = "SELECT u.id FROM usuario u WHERE u.id = :id FOR UPDATE", nativeQuery = true)
 	Optional<Long> bloquearPorId(@Param("id") Long id);
+
+	/**
+	 * Pendiente 357: guarda solo la fecha del último recordatorio de racha, sin tocar lo que la persona haya cambiado en su
+	 * cuenta mientras salía el correo. En su propia transacción: la cuenta no queda bloqueada mientras se envían los demás
+	 * correos, y un fallo posterior no deshace la marca de uno ya enviado.
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	@Modifying
+	@Query("UPDATE Usuario u SET u.ultimoRecordatorioRachaReset = :reset WHERE u.id = :usuarioId")
+	void guardarRecordatorioRacha(@Param("usuarioId") Long usuarioId, @Param("reset") LocalDate reset);
 
 	@Modifying
 	@Query("UPDATE Usuario u SET u.ultimaOrganizacionId = :organizacionId WHERE u.id = :usuarioId")

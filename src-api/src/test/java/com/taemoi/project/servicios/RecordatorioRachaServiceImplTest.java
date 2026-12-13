@@ -90,6 +90,7 @@ class RecordatorioRachaServiceImplTest {
 	void enviarRecordatoriosSiCorresponde_enviaEmailCuandoHayRachaEnRiesgo() {
 		fijarHora("2026-02-17T22:30:00");
 		Usuario usuario = crearUsuario("familia@example.com", true, null);
+		usuario.setId(9L);
 		when(usuarioRepository.findConRecordatorioRachaYMembresiaActiva(ORGANIZACION, RolMembresia.FAMILIA))
 				.thenReturn(List.of(usuario));
 		when(accesoFamilia.alumnosAccesiblesEnOrganizacionActiva(usuario))
@@ -98,7 +99,8 @@ class RecordatorioRachaServiceImplTest {
 		recordatorioRachaService.enviarRecordatoriosSiCorresponde();
 
 		verify(emailService).sendEmail(eq("familia@example.com"), any(String.class), any(String.class));
-		verify(usuarioRepository).save(usuario);
+		verify(usuarioRepository).guardarRecordatorioRacha(usuario.getId(), LocalDate.of(2026, 2, 18));
+		verify(usuarioRepository, never()).save(any(Usuario.class));
 	}
 
 	@Test
@@ -122,6 +124,7 @@ class RecordatorioRachaServiceImplTest {
 
 		verify(emailService, never()).sendEmail(any(), any(), any());
 		verify(usuarioRepository, never()).save(any(Usuario.class));
+		verify(usuarioRepository, never()).guardarRecordatorioRacha(any(), any());
 	}
 
 	@Test
@@ -139,6 +142,7 @@ class RecordatorioRachaServiceImplTest {
 
 		verify(emailService, never()).sendEmail(any(), any(), any());
 		verify(usuarioRepository, never()).save(any(Usuario.class));
+		verify(usuarioRepository, never()).guardarRecordatorioRacha(any(), any());
 	}
 
 	@Test
@@ -152,6 +156,7 @@ class RecordatorioRachaServiceImplTest {
 
 		verify(emailService, never()).sendEmail(any(), any(), any());
 		verify(usuarioRepository, never()).save(any(Usuario.class));
+		verify(usuarioRepository, never()).guardarRecordatorioRacha(any(), any());
 	}
 
 	@Test
@@ -184,6 +189,7 @@ class RecordatorioRachaServiceImplTest {
 		verify(usuarioRepository, never()).findConRecordatorioRachaYMembresiaActiva(any(), any());
 		verify(emailService, never()).sendEmail(any(), any(), any());
 		verify(usuarioRepository, never()).save(any(Usuario.class));
+		verify(usuarioRepository, never()).guardarRecordatorioRacha(any(), any());
 	}
 
 	private void fijarHora(String localDateTimeIso) {
