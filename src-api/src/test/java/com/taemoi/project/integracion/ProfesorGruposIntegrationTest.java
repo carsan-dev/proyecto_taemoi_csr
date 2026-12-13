@@ -258,7 +258,7 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(2, deportes.size(), "taekwondo y kickboxing activos: " + deportes);
 		JsonNode tkd = fila(deportes, "deporte", "TAEKWONDO");
 		assertEquals(Set.of("deporte", "deporteNombre", "grado", "fechaGrado", "apto", "delGrupo", "mediasRallas",
-				"aplicaRallas"), campos(tkd));
+				"aplicaRallas", "cumpleTiempo"), campos(tkd));
 		assertEquals("AMARILLO", tkd.get("grado").get("codigo").asText());
 		assertEquals("Amarillo IT", tkd.get("grado").get("nombre").asText());
 		assertEquals("2026-03-12", tkd.get("fechaGrado").asText());
@@ -273,6 +273,72 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 		// El alumno compartido (gA y gB) sale en el grupo de cada profesor.
 		assertTrue(ids(leer(get("/api/profesor/grupos/" + e.gB + "/alumnos"), tProfB, 200), "id").contains(e.aGrupoA));
 		assertEquals(200, estado(head("/api/profesor/grupos/" + e.gA + "/alumnos"), tProfA));
+	}
+
+	/**
+	 * «Tiempo» de la lista: {@code cumpleTiempo} por disciplina, con la regla del listado de Alumnos (meses del grado
+	 * según la edad; el día justo ya cuenta). Sin grado o sin fecha, {@code false}. Ninguna fecha de nacimiento sale.
+	 */
+	@Test
+	void alumnosDelGrupo_cumpleTiempoPorDisciplina() throws Exception {
+		LocalDate hoy = LocalDate.now();
+		List<Long> creados = new ArrayList<>();
+		long sistema = jdbc.queryForObject("SELECT sistema_grados_id FROM disciplina WHERE id = ?", Long.class,
+				e.disciplina);
+		jdbc.update("UPDATE grado SET meses_minimos_menor = 2, meses_minimos_adulto = 4 WHERE id = ?", gAmarillo);
+		jdbc.update("UPDATE disciplina SET sistema_grados_id = ? WHERE id = ?", sistema, kickboxing);
+		try {
+			long cumple = enGrupoSin(creados, "E71CUMPLE", hoy.minusYears(30), gAmarillo, hoy.minusMonths(4));
+			long noCumple = enGrupoSin(creados, "E71NOCUMPLE", hoy.minusYears(30), gAmarillo,
+					hoy.minusMonths(4).plusDays(1));
+			long menor = enGrupoSin(creados, "E71MENOR", hoy.minusYears(8), gAmarillo, hoy.minusMonths(2));
+			long sinGrado = enGrupoSin(creados, "E71SINGRADO", hoy.minusYears(30), null, null);
+			long sinMeses = enGrupoSin(creados, "E71SINMESES", hoy.minusYears(30), gRojo, hoy.minusYears(5));
+			long dos = enGrupoSin(creados, "E71DOS", hoy.minusYears(30), gAmarillo, hoy.minusDays(3));
+			jdbc.update("""
+					INSERT INTO alumno_deporte (activo, apto_para_examen, alumno_id, competidor, principal, tiene_licencia,
+					  organizacion_id, fecha_alta, fecha_alta_inicial, disciplina_id, grado_id, fecha_grado)
+					VALUES (TRUE, FALSE, ?, 0, 0, 0, ?, '2024-09-01', '2024-09-01', ?, ?, ?)""", dos, e.org, kickboxing,
+					gAmarillo, hoy.minusMonths(5));
+
+			JsonNode alumnos = leer(get("/api/profesor/grupos/" + e.gSin + "/alumnos"), tProfA, 200);
+			assertEquals(new HashSet<>(creados), ids(alumnos, "id"));
+			assertTrue(cumpleTiempo(alumnos, cumple, "TAEKWONDO"), "4 meses justos");
+			assertFalse(cumpleTiempo(alumnos, noCumple, "TAEKWONDO"), "le falta un día");
+			assertTrue(cumpleTiempo(alumnos, menor, "TAEKWONDO"), "menor: 2 meses, no los 4 de adultos");
+			assertFalse(cumpleTiempo(alumnos, sinGrado, "TAEKWONDO"));
+			assertFalse(cumpleTiempo(alumnos, sinMeses, "TAEKWONDO"), "grado sin meses definidos: nunca");
+			assertFalse(cumpleTiempo(alumnos, dos, "TAEKWONDO"));
+			assertTrue(cumpleTiempo(alumnos, dos, "KICKBOXING"), "cada disciplina, lo suyo");
+			assertSinSensibles(alumnos);
+		} finally {
+			borrarAlumnos(creados);
+			jdbc.update("UPDATE disciplina SET sistema_grados_id = NULL WHERE id = ?", kickboxing);
+			jdbc.update("UPDATE grado SET meses_minimos_menor = NULL, meses_minimos_adulto = NULL WHERE id = ?", gAmarillo);
+		}
+	}
+
+	/** Sin N+1: con 2 alumnos o con 22 (mismos grados y edades), las mismas sentencias. */
+	@Test
+	void alumnosDelGrupo_cumpleTiempo_noAnadeConsultasPorAlumno() throws Exception {
+		LocalDate hoy = LocalDate.now();
+		List<Long> creados = new ArrayList<>();
+		String ruta = "/api/profesor/grupos/" + e.gSin + "/alumnos";
+		jdbc.update("UPDATE grado SET meses_minimos_menor = 2, meses_minimos_adulto = 4 WHERE id = ?", gAmarillo);
+		try {
+			enGrupoSin(creados, "E71N0", hoy.minusYears(30), gAmarillo, hoy.minusMonths(5));
+			enGrupoSin(creados, "E71N1", hoy.minusYears(8), gAmarillo, hoy.minusDays(1));
+			long conDos = sentencias(ruta, tProfA);
+			for (int i = 2; i < 22; i++) {
+				enGrupoSin(creados, "E71N" + i, hoy.minusYears(i % 2 == 0 ? 30 : 8), gAmarillo, hoy.minusDays(i));
+			}
+			long conVeintidos = sentencias(ruta, tProfA);
+			assertEquals(22, leer(get(ruta), tProfA, 200).size());
+			assertEquals(conDos, conVeintidos, "veinte alumnos más no añaden consultas");
+		} finally {
+			borrarAlumnos(creados);
+			jdbc.update("UPDATE grado SET meses_minimos_menor = NULL, meses_minimos_adulto = NULL WHERE id = ?", gAmarillo);
+		}
 	}
 
 	@Test
@@ -493,6 +559,31 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 				sistema, codigo);
 	}
 
+	/** Alumno activo de {@code gSin} (grupo vacío de profA) con taekwondo en ese grado desde esa fecha. */
+	private long enGrupoSin(List<Long> creados, String nombre, LocalDate nacimiento, Long grado, LocalDate desde) {
+		long id = e.alumno(nombre + e.marca, e.sA, true);
+		creados.add(id);
+		jdbc.update("UPDATE alumno SET fecha_nacimiento = ? WHERE id = ?", nacimiento, id);
+		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", e.gSin, id);
+		e.taekwondo(id, false);
+		jdbc.update("UPDATE alumno_deporte SET grado_id = ?, fecha_grado = ? WHERE alumno_id = ?", grado, desde, id);
+		return id;
+	}
+
+	private void borrarAlumnos(List<Long> alumnos) {
+		for (Long id : alumnos) {
+			jdbc.update("DELETE FROM alumno_deporte WHERE alumno_id = ?", id);
+			jdbc.update("DELETE FROM alumno_grupo WHERE alumno_id = ?", id);
+			jdbc.update("DELETE FROM alumno WHERE id = ?", id);
+		}
+	}
+
+	private static boolean cumpleTiempo(JsonNode alumnos, long alumno, String disciplina) {
+		JsonNode valor = fila(fila(alumnos, "id", alumno).get("deportes"), "deporte", disciplina).get("cumpleTiempo");
+		assertTrue(valor != null && valor.isBoolean(), "cumpleTiempo: " + valor);
+		return valor.asBoolean();
+	}
+
 	private long soloProfesor(EscuelaConSedesDePrueba x, String nombre) {
 		long id = x.cuenta(usuarios, nombre);
 		membresia(x, id, "PROFESOR");
@@ -544,8 +635,12 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 		return json.readTree(r.getResponse().getContentAsString());
 	}
 
-	/** Sentencias preparadas por Hibernate en {@code GET /api/profesor/grupos} (la menor de tres, por si salta un job). */
 	private long sentencias(String token) throws Exception {
+		return sentencias("/api/profesor/grupos", token);
+	}
+
+	/** Sentencias preparadas por Hibernate en un GET (la menor de tres, por si salta un job). */
+	private long sentencias(String ruta, String token) throws Exception {
 		Statistics estadisticas = emf.unwrap(SessionFactory.class).getStatistics();
 		boolean antes = estadisticas.isStatisticsEnabled();
 		estadisticas.setStatisticsEnabled(true);
@@ -553,7 +648,7 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 			long menor = Long.MAX_VALUE;
 			for (int i = 0; i < 3; i++) {
 				estadisticas.clear();
-				assertEquals(200, estado(get("/api/profesor/grupos"), token));
+				assertEquals(200, estado(get(ruta), token));
 				menor = Math.min(menor, estadisticas.getPrepareStatementCount());
 			}
 			return menor;

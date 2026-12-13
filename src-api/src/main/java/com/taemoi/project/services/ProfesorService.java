@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,8 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.taemoi.project.dtos.response.AlumnoSaludDTO;
 import com.taemoi.project.dtos.response.ProfesorDTOs;
 import com.taemoi.project.dtos.response.TurnoDeGrupoResumenDTO;
+import com.taemoi.project.entities.Alumno;
 import com.taemoi.project.entities.AlumnoDeporte;
 import com.taemoi.project.entities.AsignacionProfesor;
+import com.taemoi.project.entities.Disciplina;
 import com.taemoi.project.entities.Grado;
 import com.taemoi.project.entities.Imagen;
 import com.taemoi.project.entities.ProductoAlumno;
@@ -151,10 +154,12 @@ public class ProfesorService {
 
 	/**
 	 * Alumnos ACTIVOS de un grupo suyo (§5.2), por nombre, apellidos e id (el orden de Pasar lista), cada uno con el id
-	 * de su foto y sus deportes activos (grado con nombre, fecha de grado y apto). Dos consultas, sin N+1. Grupo que no
+	 * de su foto y sus deportes activos (grado con nombre, fecha de grado y apto). Sin N+1. Grupo que no
 	 * es suyo → 403. La condición del {@code LEFT JOIN} solo quita el id de la foto de un anonimizado: no cambia quién
 	 * sale en la lista. Mismo criterio que Grupos en gestión (decisión 310): sale el alumno activo que, si tiene alguna
-	 * inscripción, la tiene activa en la disciplina del grupo (sin ninguna inscripción, sale).
+	 * inscripción, la tiene activa en la disciplina del grupo (sin ninguna inscripción, sale). {@code cumpleTiempo}: un
+	 * evaluador por petición, como el listado de Alumnos (recuerda progresión, meses y edad adulta: las consultas crecen
+	 * con los grados distintos, no con los alumnos); la fecha de nacimiento solo se usa para medir, no sale.
 	 */
 	@Transactional(readOnly = true)
 	public List<ProfesorDTOs.AlumnoDeGrupo> alumnosDelGrupo(Long grupoId) {
@@ -169,8 +174,9 @@ public class ProfesorService {
 		}
 		String disciplina = disciplinaDelGrupo.get(0);
 		Map<Long, ProfesorDTOs.AlumnoDeGrupo> porAlumno = new LinkedHashMap<>();
+		Map<Long, Date> nacimientos = new HashMap<>();
 		for (Object[] f : em.createQuery("""
-				SELECT a.id, a.nombre, a.apellidos, foto.id, a.genero FROM Grupo g JOIN g.alumnos a
+				SELECT a.id, a.nombre, a.apellidos, foto.id, a.genero, a.fechaNacimiento FROM Grupo g JOIN g.alumnos a
 				LEFT JOIN a.fotoAlumno foto ON a.anonimizadoEn IS NULL
 				WHERE g.id = :grupo AND a.activo = TRUE AND (NOT EXISTS (SELECT ad.id FROM AlumnoDeporte ad
 				WHERE ad.alumno = a) OR EXISTS (SELECT ad2.id FROM AlumnoDeporte ad2 WHERE ad2.alumno = a
@@ -179,11 +185,13 @@ public class ProfesorService {
 				.setParameter("grupo", grupoId).getResultList()) {
 			porAlumno.put((Long) f[0], new ProfesorDTOs.AlumnoDeGrupo((Long) f[0], (String) f[1], (String) f[2],
 					(Long) f[3], new ArrayList<>(), genero(f[4])));
+			nacimientos.put((Long) f[0], (Date) f[5]);
 		}
+		Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeportes.evaluadorCumpleTiempoEnGrado();
 		for (FilaDeporte d : deportesActivos(porAlumno.keySet())) {
 			porAlumno.get(d.alumnoId()).deportes().add(new ProfesorDTOs.DeporteEnLista(d.codigo(), d.nombre(),
 					grado(d.grado()), d.fechaGrado(), d.apto(), d.codigo().equals(disciplina), d.mediasRallas(),
-					d.aplicaRallas()));
+					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d, nacimientos.get(d.alumnoId())))));
 		}
 		return porAlumno.values().stream().map(a -> new ProfesorDTOs.AlumnoDeGrupo(a.id(), a.nombre(), a.apellidos(),
 				a.fotoId(), List.copyOf(a.deportes()), a.genero())).toList();
@@ -533,6 +541,23 @@ public class ProfesorService {
 	}
 
 	/**
+	 * Inscripción en memoria (nunca se guarda) con lo que mira {@code evaluadorCumpleTiempoEnGrado}: disciplina, grado,
+	 * fecha de grado y nacimiento. Así la lista sigue leyendo solo las columnas que usa, sin cargar las entidades.
+	 */
+	private static AlumnoDeporte paraMedirTiempo(FilaDeporte d, Date nacimiento) {
+		Disciplina disciplina = new Disciplina();
+		disciplina.setCodigo(d.codigo());
+		Alumno alumno = new Alumno();
+		alumno.setFechaNacimiento(nacimiento);
+		AlumnoDeporte inscripcion = new AlumnoDeporte();
+		inscripcion.setDisciplina(disciplina);
+		inscripcion.setAlumno(alumno);
+		inscripcion.setGrado(d.grado());
+		inscripcion.setFechaGrado(d.fechaGrado() == null ? null : java.sql.Date.valueOf(d.fechaGrado()));
+		return inscripcion;
+	}
+
+	/**
 	 * Siguiente grado como en {@code AlumnoServiceImpl.pasarGradoInterno}: disciplina con grados y grado actual; grupo de
 	 * edad por {@code disciplina.edad_adulto} (año natural). Sin siguiente (último grado o código fuera del sistema de la
 	 * disciplina), {@code null}.
@@ -580,7 +605,7 @@ public class ProfesorService {
 		for (FilaDeporte d : deportesActivos(alumnos)) {
 			porAlumno.computeIfAbsent(d.alumnoId(), k -> new ArrayList<>()).add(new ProfesorDTOs.DeporteEnLista(d.codigo(),
 					d.nombre(), grado(d.grado()), d.fechaGrado(), d.apto(), d.codigo().equals(disciplina), d.mediasRallas(),
-					d.aplicaRallas()));
+					d.aplicaRallas(), null));
 		}
 		return porAlumno;
 	}
