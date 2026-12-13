@@ -195,6 +195,11 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 - Bloquear la inscripción en el `PUT` abrió dos carreras, ya cerradas con un orden común, cargo → inscripción → cobro (`CarrerasConvocatoriaIntegrationTest`):
   - Borrar la convocatoria mientras se cobra dejaba un cobro activo sin cargo. Ahora el borrado va en una sola transacción y bloquea primero todos los cargos, por id.
   - La tesorería copiaba el cargo a la inscripción después de confirmar y pisaba un cobro hecho entre medias. Ahora lo copia en la misma transacción, también al cobrar o deshacer el profesor y al aceptar solicitudes.
+- Si la persona cambia la cuantía de un examen que leyó sin pagar y otra ya lo cobró, el 409 lo dice (`EDICION_SIMULTANEA`, `campos: ["pagado"]`) y no propone revertir ese cobro. Quien ya lo veía pagado recibe el aviso de siempre. Si además cambió la cuantía, manda el aviso del pago: volver a intentarlo no puede salir bien.
+- **Quitar a un inscrito no lo quitaba** (fallo ya presente en producción, arreglado aquí). Respondía 204 y borraba el cargo, pero la inscripción seguía, sin cargo; al marcarla «Pagado» quedaba pagada sin cobro. Pasaba igual con un examen devuelto.
+  - Causa: bloquear el cargo lo relee, y esa relectura carga alumno → disciplinas → convocatorias. `AlumnoDeporte.convocatorias` propaga la persistencia, así que Hibernate cancelaba el borrado de la inscripción al guardar. En la segunda petición ya no había cargo que releer, y sí se borraba. Los tests no lo veían porque creaban la inscripción sin `alumno_deporte_id`, que la aplicación siempre rellena.
+  - Arreglo: borrar la inscripción con una sentencia por id, que no depende de lo que haya en la sesión, y responder 204 solo si se borró la fila (`AlumnoConvocatoriaRepository.borrarPorId`, `QuitarDeConvocatoriaIntegrationTest`).
+  - Lo que haya quedado en producción se cuenta con `postcheck-convocatorias-sin-cobro.sql`, de solo lectura.
 
 ### Pieza 2. Escrituras internas (solo API)
 
@@ -205,7 +210,10 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 - Dar de baja y de alta, cada una en una sola transacción (hoy no lo están: `:2112`, `:2138`).
 - Racha: guardar solo la fecha del recordatorio, con una sentencia propia.
 - Borrar un producto y quitar una disciplina: desvincular los cargos sin reescribir el resto del cargo.
-- Tests: caso D; anonimizar mientras se da de baja; cambiar el perfil durante el recordatorio; cobrar mientras se borra el producto.
+- **Dos cruces con un cobro, ya presentes en producción** (añadidos por el propietario el 13/12/2026). Se arreglan como el borrado de convocatorias de la pieza 1: bloquear primero los cargos por id ascendente, releerlos y comprobar después.
+  - Quitar una disciplina mientras se cobra un cargo suyo: el cargo queda sin pagar con su cobro ACTIVO (40 de 40 cruces forzados). Resultado esperado: el cargo conserva el pago y su cobro.
+  - Eliminar a un alumno mientras se le cobra (`AlumnoServiceImpl:1859`): se elimina aunque acabe de pagar y el cobro queda ANULADO, saltándose la regla 287 (con pagos, 409). Además, desde la pieza 1 el cobro recibe a menudo un 409 por interbloqueo. Resultado esperado: si el cobro llega primero, no se elimina (409); si llega después, el cobro falla sin dejar nada.
+- Tests: caso D; anonimizar mientras se da de baja; cambiar el perfil durante el recordatorio; cobrar mientras se borra el producto, se quita la disciplina o se elimina al alumno.
 - Si el diff crece, separar la parte de racha y cargos en otra PR.
 
 ### Pieza 3. Orden de bloqueos y test (solo API)
