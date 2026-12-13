@@ -987,6 +987,11 @@ public class AlumnoController {
 					convocatoriaId, porRecompensa, rojoBordado);
 
 			return ResponseEntity.ok(alumnoConvocatoriaDTO);
+		} catch (IllegalStateException e) {
+			// Ya está inscrito. Como texto, igual que los demás errores de esta ruta.
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+		} catch (ConcurrencyFailureException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
 		}

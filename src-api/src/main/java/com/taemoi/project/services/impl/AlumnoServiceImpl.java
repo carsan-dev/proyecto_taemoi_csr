@@ -2529,8 +2529,16 @@ public class AlumnoServiceImpl implements AlumnoService {
 						"Producto no encontrado para el grado: " + gradoSiguiente + " (" + conceptoProducto + ")"));
 	}
 
+	/** 409 al inscribir a un alumno en una convocatoria en la que ya está. */
+	public static final String YA_INSCRITO_EN_CONVOCATORIA = "El alumno ya está inscrito en esta convocatoria.";
+
+	/**
+	 * Inscribe al alumno y crea el cargo del examen. Si ya está inscrito, 409 sin crear nada. Se comprueba con su disciplina
+	 * ya bloqueada, que ordena dos peticiones a la vez, y en READ COMMITTED: la segunda ve la inscripción que la primera
+	 * acaba de confirmar (con REPEATABLE READ vería la foto de antes de esperar y crearía otra).
+	 */
 	@Override
-	@Transactional
+	@Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public AlumnoConvocatoriaDTO agregarAlumnoAConvocatoria(Long alumnoId, Long convocatoriaId, boolean porRecompensa,
 			boolean rojoBordado) {
 		Alumno alumno = alumnoRepository.findById(alumnoId)
@@ -2550,7 +2558,11 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 		// Verify the alumno is eligible for exam in this sport: con la inscripción bloqueada y el apto releído (ver
 		// bloquearYReleerApto). Un alumno por petición: solo se bloquea una inscripción por transacción.
-		if (!bloquearYReleerApto(alumnoDeporte)) {
+		boolean apto = bloquearYReleerApto(alumnoDeporte);
+		if (alumnoConvocatoriaRepository.estaInscrito(convocatoriaId, alumnoId, alumnoDeporte.getId())) {
+			throw new IllegalStateException(YA_INSCRITO_EN_CONVOCATORIA);
+		}
+		if (!apto) {
 			throw new IllegalArgumentException("El alumno no está apto para examen en el deporte " + convocatoria.getDeporte());
 		}
 

@@ -20,6 +20,12 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 
 	List<AlumnoConvocatoria> findByAlumnoId(Long alumnoId);
 
+	/** Si el alumno (él o su disciplina) ya tiene alguna inscripción en la convocatoria. */
+	@Query("SELECT COUNT(ac) > 0 FROM AlumnoConvocatoria ac WHERE ac.convocatoria.id = :convocatoriaId "
+			+ "AND (ac.alumno.id = :alumnoId OR ac.alumnoDeporte.id = :alumnoDeporteId)")
+	boolean estaInscrito(@Param("convocatoriaId") Long convocatoriaId, @Param("alumnoId") Long alumnoId,
+			@Param("alumnoDeporteId") Long alumnoDeporteId);
+
 	/**
 	 * Bloquea (SELECT ... FOR UPDATE) la fila de la inscripción de la escuela activa, sin cargar la entidad ni bloquear
 	 * filas de otras tablas. Solo en transacción y, si tiene cargo, DESPUÉS de bloquearlo.
