@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -338,7 +339,7 @@ class ProfesorGradosIntegrationTest extends MySqlIntegrationTest {
 		JsonNode apto = leer(put(base(a, "TAEKWONDO") + "/apto").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"aptoParaExamen\":false}"), tProfA, 200);
 		assertEquals(Set.of("deporte", "deporteNombre", "grado", "fechaGrado", "apto", "deMisGrupos", "admitePases",
-				"siguienteGrado", "pideRojoBordado", "mediasRallas", "aplicaRallas"), campos(apto),
+				"siguienteGrado", "pideRojoBordado", "mediasRallas", "aplicaRallas", "cumpleTiempo"), campos(apto),
 				"el DeporteDelAlumno de la ficha");
 		assertFalse(apto.get("apto").asBoolean());
 		assertEquals("AMARILLO", apto.get("grado").get("codigo").asText());
@@ -372,6 +373,32 @@ class ProfesorGradosIntegrationTest extends MySqlIntegrationTest {
 				.content("{\"aptoParaExamen\":true}"), tProfA, 200);
 		assertTrue(aptoDe(a));
 		assertTrue(((String) accionesDe(a).get(2).get("resumen")).endsWith(" apto=SI"));
+	}
+
+	/** La respuesta de la fecha y la del apto llevan el «Tiempo» ya medido: la ficha no tiene que releer. */
+	@Test
+	void fechaYApto_devuelvenCumpleTiempoActualizado() throws Exception {
+		long a = alumno("E73TIEMPO", e.gA, e.sA, gAmarillo, false);
+		Map<String, Object> meses = jdbc.queryForMap("SELECT meses_minimos_menor, meses_minimos_adulto FROM grado WHERE id = ?",
+				gAmarillo);
+		jdbc.update("UPDATE grado SET meses_minimos_menor = 4, meses_minimos_adulto = 4 WHERE id = ?", gAmarillo);
+		try {
+			LocalDate hoy = LocalDate.now();
+			for (boolean cumple : new boolean[] { false, true, false }) {
+				LocalDate fecha = cumple ? hoy.minusMonths(4) : hoy.minusMonths(4).plusDays(1);
+				JsonNode conFecha = leer(put(base(a, "TAEKWONDO") + "/fecha-grado").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"fechaGrado\":\"" + fecha + "\"}"), tProfA, 200);
+				assertEquals(cumple, conFecha.get("cumpleTiempo").asBoolean(), "desde " + fecha);
+				JsonNode conApto = leer(put(base(a, "TAEKWONDO") + "/apto").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"aptoParaExamen\":true}"), tProfA, 200);
+				assertEquals(cumple, conApto.get("cumpleTiempo").asBoolean(), "el apto no cambia el tiempo");
+				JsonNode ficha = leer(get("/api/profesor/alumnos/" + a), tProfA, 200);
+				assertEquals(cumple, ficha.get("deportes").get(0).get("cumpleTiempo").asBoolean());
+			}
+		} finally {
+			jdbc.update("UPDATE grado SET meses_minimos_menor = ?, meses_minimos_adulto = ? WHERE id = ?",
+					meses.get("meses_minimos_menor"), meses.get("meses_minimos_adulto"), gAmarillo);
+		}
 	}
 
 	@Test

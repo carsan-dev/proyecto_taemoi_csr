@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { RequisitosGradoComponent } from './requisitos-grado.component';
-import { etiquetaApto, requisitosGrado } from './requisitos-grado';
+import { etiquetaApto, requisitosGrado, requisitosHoja } from './requisitos-grado';
 
 describe('requisitosGrado (Alumnos y «Mis grupos»)', () => {
   it('sin tiempo, sin apto y sin todas las rayas, nada', () => {
@@ -28,7 +28,30 @@ describe('requisitosGrado (Alumnos y «Mis grupos»)', () => {
   });
 });
 
+describe('requisitosHoja (hoja de rayas)', () => {
+  it('siempre hay línea y nunca es «Listo/Lista»; sin el dato del tiempo, solo el apto', () => {
+    expect(requisitosHoja(false, false, 'FEMENINO')).toEqual({
+      tiempo: false, examen: 'no', textoExamen: 'Apta', completos: false, textoOculto: 'Para pasar de grado: tiempo sin cumplir; sin apto.',
+    });
+    expect(requisitosHoja(true, true, null)).toEqual({
+      tiempo: true, examen: 'si', textoExamen: 'Apto', completos: true, textoOculto: 'Para pasar de grado: tiempo cumplido; apto para examen.',
+    });
+    expect(requisitosHoja(undefined, true, 'FEMENINO')).toEqual({
+      tiempo: null, examen: 'si', textoExamen: 'Apta', completos: false, textoOculto: 'Para pasar de grado: apta para examen.',
+    });
+  });
+});
+
 describe('RequisitosGradoComponent', () => {
+  it('sin el dato del tiempo no pinta «Tiempo»; en Alumnos y Mis grupos la marca sigue a 12 px', () => {
+    const fixture = TestBed.createComponent(RequisitosGradoComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('requisitos', requisitosHoja(null, false, null));
+    fixture.detectChanges();
+    expect(Array.from(el.querySelectorAll('[data-req]')).map((r) => r.textContent!.trim())).toEqual(['Apto']);
+    expect(getComputedStyle(el.querySelector('svg')!).width).toBe('12px');
+  });
+
   it('pinta cada marca y solo el texto oculto llega al lector', () => {
     const fixture = TestBed.createComponent(RequisitosGradoComponent);
     const el = fixture.nativeElement as HTMLElement;

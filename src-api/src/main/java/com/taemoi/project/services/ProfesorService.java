@@ -174,9 +174,8 @@ public class ProfesorService {
 		}
 		String disciplina = disciplinaDelGrupo.get(0);
 		Map<Long, ProfesorDTOs.AlumnoDeGrupo> porAlumno = new LinkedHashMap<>();
-		Map<Long, Date> nacimientos = new HashMap<>();
 		for (Object[] f : em.createQuery("""
-				SELECT a.id, a.nombre, a.apellidos, foto.id, a.genero, a.fechaNacimiento FROM Grupo g JOIN g.alumnos a
+				SELECT a.id, a.nombre, a.apellidos, foto.id, a.genero FROM Grupo g JOIN g.alumnos a
 				LEFT JOIN a.fotoAlumno foto ON a.anonimizadoEn IS NULL
 				WHERE g.id = :grupo AND a.activo = TRUE AND (NOT EXISTS (SELECT ad.id FROM AlumnoDeporte ad
 				WHERE ad.alumno = a) OR EXISTS (SELECT ad2.id FROM AlumnoDeporte ad2 WHERE ad2.alumno = a
@@ -185,13 +184,12 @@ public class ProfesorService {
 				.setParameter("grupo", grupoId).getResultList()) {
 			porAlumno.put((Long) f[0], new ProfesorDTOs.AlumnoDeGrupo((Long) f[0], (String) f[1], (String) f[2],
 					(Long) f[3], new ArrayList<>(), genero(f[4])));
-			nacimientos.put((Long) f[0], (Date) f[5]);
 		}
 		Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeportes.evaluadorCumpleTiempoEnGrado();
 		for (FilaDeporte d : deportesActivos(porAlumno.keySet())) {
 			porAlumno.get(d.alumnoId()).deportes().add(new ProfesorDTOs.DeporteEnLista(d.codigo(), d.nombre(),
 					grado(d.grado()), d.fechaGrado(), d.apto(), d.codigo().equals(disciplina), d.mediasRallas(),
-					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d, nacimientos.get(d.alumnoId())))));
+					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d))));
 		}
 		return porAlumno.values().stream().map(a -> new ProfesorDTOs.AlumnoDeGrupo(a.id(), a.nombre(), a.apellidos(),
 				a.fotoId(), List.copyOf(a.deportes()), a.genero())).toList();
@@ -274,14 +272,15 @@ public class ProfesorService {
 		}
 
 		boolean legado = comportamientoLegado.activo();
+		Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeportes.evaluadorCumpleTiempoEnGrado();
 		List<ProfesorDTOs.DeporteDelAlumno> deportes = new ArrayList<>();
 		for (FilaDeporte d : deportesActivos(List.of(alumnoId))) {
 			boolean deMisGrupos = disciplinasCompartidas.contains(d.codigo());
-			Grado siguiente = siguienteGrado(d, nacimiento);
+			Grado siguiente = siguienteGrado(d);
 			deportes.add(new ProfesorDTOs.DeporteDelAlumno(d.codigo(), d.nombre(), grado(d.grado()), d.fechaGrado(),
 					d.apto(), deMisGrupos, deMisGrupos && siguiente != null, grado(siguiente),
 					pideRojoBordado(legado, siguiente == null ? null : siguiente.getCodigo()), d.mediasRallas(),
-					d.aplicaRallas()));
+					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d))));
 		}
 		return new ProfesorDTOs.Ficha(alumnoId, nombre, apellidos, edad(aLocalDate(nacimiento)), List.copyOf(compartidos),
 				List.copyOf(contacto), List.copyOf(deportes), genero(alumno[5]));
@@ -491,12 +490,12 @@ public class ProfesorService {
 		FilaDeporte d = new FilaDeporte(inscripcion.getAlumno().getId(), inscripcion.getDisciplina().getCodigo(),
 				inscripcion.getDisciplina().getNombre(), inscripcion.getGrado(), aLocalDate(inscripcion.getFechaGrado()),
 				Boolean.TRUE.equals(inscripcion.getAptoParaExamen()), inscripcion.mediasRallasVisibles(),
-				inscripcion.aplicaRallas());
-		Grado siguiente = siguienteGrado(d, inscripcion.getAlumno().getFechaNacimiento());
+				inscripcion.aplicaRallas(), inscripcion.getAlumno().getFechaNacimiento());
+		Grado siguiente = siguienteGrado(d);
 		return new ProfesorDTOs.DeporteDelAlumno(d.codigo(), d.nombre(), grado(d.grado()), d.fechaGrado(), d.apto(), true,
 				siguiente != null, grado(siguiente),
 				pideRojoBordado(comportamientoLegado.activo(), siguiente == null ? null : siguiente.getCodigo()),
-				d.mediasRallas(), d.aplicaRallas());
+				d.mediasRallas(), d.aplicaRallas(), alumnoDeportes.cumpleTiempoEnGrado(inscripcion));
 	}
 
 	private static String ruta(Long alumnoId, String deporte, String accion) {
@@ -513,9 +512,9 @@ public class ProfesorService {
 
 	// ------------------------------------------------------------------ apoyo
 
-	/** {@code mediasRallas}: las visibles (nulas si las rallas no se usan); {@code aplicaRallas}: {@link ReglaRallas}. */
+	/** {@code mediasRallas}: las visibles (nulas si las rallas no se usan); {@code aplicaRallas}: {@link ReglaRallas}; {@code nacimiento}: solo para medir, no sale. */
 	private record FilaDeporte(Long alumnoId, String codigo, String nombre, Grado grado, LocalDate fechaGrado,
-			boolean apto, Integer mediasRallas, boolean aplicaRallas) {
+			boolean apto, Integer mediasRallas, boolean aplicaRallas, Date nacimiento) {
 	}
 
 	/** Deportes activos de esos alumnos (escuela activa por {@code @TenantId}): principal primero y por id. */
@@ -526,8 +525,8 @@ public class ProfesorService {
 		List<FilaDeporte> filas = new ArrayList<>();
 		for (Object[] f : em.createQuery("""
 				SELECT ad.alumno.id, d.codigo, d.nombre, gr, ad.fechaGrado, ad.aptoParaExamen, ad.mediasRallas,
-				       d.rallasActivas
-				FROM AlumnoDeporte ad JOIN ad.disciplina d LEFT JOIN ad.grado gr
+				       d.rallasActivas, al.fechaNacimiento
+				FROM AlumnoDeporte ad JOIN ad.alumno al JOIN ad.disciplina d LEFT JOIN ad.grado gr
 				WHERE ad.alumno.id IN :alumnos AND ad.activo = TRUE
 				ORDER BY ad.alumno.id, ad.principal DESC, ad.id""", Object[].class)
 				.setParameter("alumnos", alumnos).getResultList()) {
@@ -535,7 +534,7 @@ public class ProfesorService {
 			boolean aplica = ReglaRallas.aplica((Boolean) f[7], grado == null ? null : grado.getCodigo());
 			Integer medias = aplica ? (f[6] == null ? 0 : ((Number) f[6]).intValue()) : null;
 			filas.add(new FilaDeporte((Long) f[0], (String) f[1], (String) f[2], grado, aLocalDate((Date) f[4]),
-					Boolean.TRUE.equals(f[5]), medias, aplica));
+					Boolean.TRUE.equals(f[5]), medias, aplica, (Date) f[8]));
 		}
 		return filas;
 	}
@@ -544,11 +543,11 @@ public class ProfesorService {
 	 * Inscripción en memoria (nunca se guarda) con lo que mira {@code evaluadorCumpleTiempoEnGrado}: disciplina, grado,
 	 * fecha de grado y nacimiento. Así la lista sigue leyendo solo las columnas que usa, sin cargar las entidades.
 	 */
-	private static AlumnoDeporte paraMedirTiempo(FilaDeporte d, Date nacimiento) {
+	private static AlumnoDeporte paraMedirTiempo(FilaDeporte d) {
 		Disciplina disciplina = new Disciplina();
 		disciplina.setCodigo(d.codigo());
 		Alumno alumno = new Alumno();
-		alumno.setFechaNacimiento(nacimiento);
+		alumno.setFechaNacimiento(d.nacimiento());
 		AlumnoDeporte inscripcion = new AlumnoDeporte();
 		inscripcion.setDisciplina(disciplina);
 		inscripcion.setAlumno(alumno);
@@ -562,11 +561,11 @@ public class ProfesorService {
 	 * edad por {@code disciplina.edad_adulto} (año natural). Sin siguiente (último grado o código fuera del sistema de la
 	 * disciplina), {@code null}.
 	 */
-	private Grado siguienteGrado(FilaDeporte d, Date nacimiento) {
+	private Grado siguienteGrado(FilaDeporte d) {
 		if (d.grado() == null || !progresionGrados.tieneProgresion(d.codigo())) {
 			return null;
 		}
-		boolean esMenor = catalogoDisciplinas.esMenorPorAnioNatural(nacimiento, d.codigo());
+		boolean esMenor = catalogoDisciplinas.esMenorPorAnioNatural(d.nacimiento(), d.codigo());
 		try {
 			return progresionGrados.obtenerSiguienteGrado(d.codigo(), esMenor, d.grado().getCodigo()).orElse(null);
 		} catch (IllegalArgumentException e) {
@@ -598,14 +597,16 @@ public class ProfesorService {
 
 	/**
 	 * Decisión 324: deportes activos de esos alumnos por alumno, con la misma forma que {@link #alumnosDelGrupo}, para la
-	 * lista de una clase. Pública porque esta clase va con proxy; quien llama ya ha comprobado el grupo.
+	 * lista de una clase. Pública porque esta clase va con proxy; quien llama ya ha comprobado el grupo. Un evaluador del
+	 * tiempo por petición: las consultas crecen con los grados distintos, no con los alumnos.
 	 */
 	public Map<Long, List<ProfesorDTOs.DeporteEnLista>> deportesEnLista(Collection<Long> alumnos, String disciplina) {
 		Map<Long, List<ProfesorDTOs.DeporteEnLista>> porAlumno = new HashMap<>();
+		Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeportes.evaluadorCumpleTiempoEnGrado();
 		for (FilaDeporte d : deportesActivos(alumnos)) {
 			porAlumno.computeIfAbsent(d.alumnoId(), k -> new ArrayList<>()).add(new ProfesorDTOs.DeporteEnLista(d.codigo(),
 					d.nombre(), grado(d.grado()), d.fechaGrado(), d.apto(), d.codigo().equals(disciplina), d.mediasRallas(),
-					d.aplicaRallas(), null));
+					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d))));
 		}
 		return porAlumno;
 	}

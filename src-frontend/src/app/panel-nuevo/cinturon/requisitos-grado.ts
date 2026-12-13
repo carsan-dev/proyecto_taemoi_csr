@@ -2,11 +2,12 @@ import { MEDIAS_COMPLETAS, textoApto, textoListo } from './rallas-textos';
 
 /**
  * «Tiempo» y «Apto/Apta» (o «Listo/Lista» con las 10 medias sin apto) bajo el grado, en las cards de Alumnos (D1 de
- * `boceto-cumple-tiempo-tarjetas.html`) y en la lista de «Mis grupos» (`boceto-mis-grupos-tiempo-apto.html`). La línea
- * solo sale con al menos uno cumplido.
+ * `boceto-cumple-tiempo-tarjetas.html`) y en la lista de «Mis grupos» (`boceto-mis-grupos-tiempo-apto.html`): ahí la línea
+ * solo sale con al menos uno cumplido. La hoja de rayas (`boceto-hoja-rayas-tiempo-apto.html`) usa `requisitosHoja`.
  */
 export interface RequisitosGrado {
-  tiempo: boolean;
+  /** `null`: no se sabe; no se pinta. */
+  tiempo: boolean | null;
   /** `si`: apto; `lista`: 10 medias sin apto; `no`: pendiente. */
   examen: 'si' | 'lista' | 'no';
   textoExamen: string;
@@ -30,7 +31,23 @@ export function requisitosGrado(
   if (!tiempo && !apto && !lista) {
     return null;
   }
-  const examen = apto ? 'si' : lista ? 'lista' : 'no';
+  return componer(tiempo, apto ? 'si' : lista ? 'lista' : 'no', genero);
+}
+
+/**
+ * En la cabecera de la hoja de rayas: siempre sale, aunque no cumpla nada (los pasos no se mueven al dar rayas), y nunca
+ * dice «Listo/Lista»: las rayas ya están a la vista, así que «Apto/Apta» sigue vacío hasta que lo sea. Sin el dato del
+ * tiempo (`null`), solo el apto.
+ */
+export function requisitosHoja(
+  tiempo: boolean | null | undefined, apto: boolean, genero: string | null | undefined
+): RequisitosGrado {
+  return componer(tiempo ?? null, apto ? 'si' : 'no', genero);
+}
+
+function componer(
+  tiempo: boolean | null, examen: RequisitosGrado['examen'], genero: string | null | undefined
+): RequisitosGrado {
   const listo = textoListo(genero);
   const sentidoExamen =
     examen === 'si' ? `${textoApto(genero)} para examen` : examen === 'lista' ? `${listo.toLowerCase()}, sin apto` : 'sin apto';
@@ -38,7 +55,7 @@ export function requisitosGrado(
     tiempo,
     examen,
     textoExamen: examen === 'lista' ? listo.split(' ')[0] : etiquetaApto(genero),
-    completos: tiempo && apto,
-    textoOculto: `Para pasar de grado: ${tiempo ? 'tiempo cumplido' : 'tiempo sin cumplir'}; ${sentidoExamen}.`,
+    completos: tiempo === true && examen === 'si',
+    textoOculto: `Para pasar de grado: ${tiempo === null ? '' : tiempo ? 'tiempo cumplido; ' : 'tiempo sin cumplir; '}${sentidoExamen}.`,
   };
 }

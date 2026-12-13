@@ -53,7 +53,7 @@ export interface DeporteEnLista extends RallasDeDeporte {
   fechaGrado: string | null;
   apto: boolean;
   delGrupo: boolean;
-  /** Cumple el tiempo mínimo en su grado; solo en la lista del grupo (`GET /profesor/grupos/{id}/alumnos`). */
+  /** Cumple hoy el tiempo mínimo en su grado. Opcional: un API anterior no lo manda en Pasar lista. */
   cumpleTiempo?: boolean;
 }
 
@@ -103,6 +103,8 @@ export interface DeporteDelAlumno extends RallasDeDeporte {
   siguienteGrado: GradoProfesor | null;
   /** El pase pide elegir «Rojo» o «Rojo bordado». */
   pideRojoBordado: boolean;
+  /** Como en `DeporteEnLista`; llega también al guardar el apto o la fecha de grado. */
+  cumpleTiempo?: boolean;
 }
 
 /** ProfesorDTOs.Ficha */

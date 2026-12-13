@@ -66,6 +66,16 @@
   color: var(--pn-tinta-2);
 }
 
+// «Tiempo» y «Apto/Apta» a 14 px (`boceto-hoja-rayas-tiempo-apto.html`). Siempre está: reserva su línea.
+.rallas-hoja__requisitos {
+  --requisitos-marca: 14px;
+  --requisitos-hueco: 6px;
+  column-gap: 16px;
+  margin-top: 6px;
+  font: var(--pn-secundario);
+  line-height: 1.25rem;
+}
+
 .rallas-hoja__cerrar {
   @include c.boton-icono;
 }
@@ -74,7 +84,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 8px 24px 24px;
+  padding: 12px 24px 24px;
 }
 
 // Como el boceto: la punta a la izquierda y la cuenta a la derecha, siempre en fila. El texto se parte dentro de su
@@ -100,34 +110,6 @@
 
   strong {
     font: 700 1.125rem / 1.25 var(--pn-fuente-titulo);
-  }
-}
-
-// La cuenta y, si ya es apto, su etiqueta al lado (baja a la línea siguiente si no cabe).
-.rallas-hoja__cuenta-linea {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-
-// Ya apto con las 5 rallas: etiqueta de estado en el tono de éxito del panel (como la pastilla «Pagado»).
-.rallas-hoja__estado {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 22px;
-  padding: 0 8px;
-  border-radius: var(--pn-radio-pastilla);
-  background: color-mix(in srgb, var(--pn-bien) 10%, var(--pn-superficie));
-  color: var(--pn-bien);
-  font: var(--pn-etiqueta);
-  white-space: nowrap;
-
-  svg {
-    flex: none;
-    width: 13px;
-    height: 13px;
   }
 }
 
@@ -249,7 +231,7 @@
   }
 
   .rallas-hoja__cuerpo {
-    padding: 4px 16px 24px;
+    padding: 12px 16px 24px;
   }
 }
 

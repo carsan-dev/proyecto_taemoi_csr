@@ -231,7 +231,7 @@
   @if (deporteHoja; as d) {
     @if (gradoDe(d); as g) {
       <pn-hoja-rallas [nombre]="nombre" [nombreCorto]="ficha?.nombre ?? ''" [subtitulo]="subtituloHoja(d)"
-        [color1]="g.color1" [color2]="g.color2" [medias]="mediasVisibles(d) ?? 0" [genero]="ficha?.genero ?? null" [esApto]="!!d.apto" [enCurso]="rallasEnCurso"
+        [color1]="g.color1" [color2]="g.color2" [medias]="mediasVisibles(d) ?? 0" [genero]="ficha?.genero ?? null" [esApto]="!!d.apto" [cumpleTiempo]="d.cumpleTiempo" [enCurso]="rallasEnCurso"
         (paso)="darPaso($event)" (apto)="marcarAptoDesdeHoja()" (cerrar)="cerrarRallas()" />
     }
   }

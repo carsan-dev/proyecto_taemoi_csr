@@ -16,7 +16,11 @@ describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
   const deshabilitados = () =>
     Array.from(dialogo().querySelectorAll<HTMLButtonElement>('[data-paso]')).filter((b) => b.getAttribute('aria-disabled') === 'true').map((b) => texto(b));
 
-  function crear(medias: number, extra: Partial<{ genero: string | null; enCurso: boolean; apto: boolean }> = {}): void {
+  const requisitos = () =>
+    Array.from(dialogo().querySelectorAll<HTMLElement>('pn-requisitos-grado [data-req]')).map((r) => `${texto(r)}:${r.querySelector('svg')!.getAttribute('class')!.split('--')[1]}`);
+  const avisoRequisitos = () => texto(dialogo().querySelector('pn-requisitos-grado[role="status"] .oculto'));
+
+  function crear(medias: number, extra: Partial<{ genero: string | null; enCurso: boolean; apto: boolean; tiempo: boolean | null }> = {}): void {
     fixture = TestBed.createComponent(HojaRallasComponent);
     fixture.componentRef.setInput('nombre', 'Lucía Romero Gil');
     fixture.componentRef.setInput('nombreCorto', 'Lucía');
@@ -26,6 +30,7 @@ describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
     fixture.componentRef.setInput('genero', extra.genero ?? null);
     fixture.componentRef.setInput('enCurso', extra.enCurso ?? false);
     fixture.componentRef.setInput('esApto', extra.apto ?? false);
+    fixture.componentRef.setInput('cumpleTiempo', extra.tiempo === undefined ? false : extra.tiempo);
     pasos = [];
     aptos = 0;
     cierres = 0;
@@ -159,12 +164,8 @@ describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
     expect(dialogo().style.transform).toBe('');
   }));
 
-  it('con 10 medias y ya apta: etiqueta «Apta para examen» junto a la cuenta, sin botón y con quitar activo', () => {
+  it('con 10 medias y ya apta: sin botón, con su nota y con quitar activo', () => {
     crear(10, { genero: 'FEMENINO', apto: true });
-    const estado = dialogo().querySelector('[data-apto-estado]');
-    expect(texto(estado)).toBe('Apta para examen');
-    expect(estado!.closest('.rallas-hoja__cuenta-linea')!.querySelector('[data-cuenta]')).not.toBeNull();
-    expect(estado!.querySelector('svg')).not.toBeNull();
     expect(dialogo().querySelector('[data-apto]')).toBeNull();
     expect(deshabilitados()).toEqual(['+ Media', '+ Una']);
     expect(texto(dialogo().querySelector('.rallas-hoja__nota'))).toBe('Las rayas se quedan hasta que cambie de grado.');
@@ -174,19 +175,74 @@ describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
     expect(aptos).toBe(0);
   });
 
-  it('con 10 medias y sin apto: el botón, sin etiqueta; con menos de 10 y apto, ni etiqueta ni nota de que se quedan', () => {
-    crear(10, { genero: null });
-    expect(dialogo().querySelector('[data-apto-estado]')).toBeNull();
-    expect(texto(dialogo().querySelector('[data-apto]'))).toBe('Marcar apto para examen');
-    fixture.destroy();
-    fixture.nativeElement.remove();
+  it('con menos de 10 y apto, sin la nota de que se quedan', () => {
     crear(9, { apto: true });
-    expect(dialogo().querySelector('[data-apto-estado]')).toBeNull();
     expect(texto(dialogo().querySelector('.rallas-hoja__nota'))).toBe('Solo cabe media raya más.');
   });
 
-  it('ya apto en masculino: «Apto para examen»', () => {
-    crear(10, { apto: true });
-    expect(texto(dialogo().querySelector('[data-apto-estado]'))).toBe('Apto para examen');
+  describe('«Tiempo» y «Apto/Apta» en la cabecera (boceto-hoja-rayas-tiempo-apto)', () => {
+    it('los cuatro estados, con 10 rayas o sin ellas, y nunca «Listo/Lista»', () => {
+      crear(0);
+      for (const medias of [0, 7, 10]) {
+        for (const [genero, apto] of [[null, 'Apto'], ['FEMENINO', 'Apta']] as const) {
+          for (const tiempo of [false, true]) {
+            for (const esApto of [false, true]) {
+              for (const [campo, valor] of Object.entries({ medias, genero, cumpleTiempo: tiempo, esApto })) fixture.componentRef.setInput(campo, valor);
+              fixture.detectChanges();
+              expect(requisitos()).toEqual([`Tiempo:${tiempo ? 'si' : 'no'}`, `${apto}:${esApto ? 'si' : 'no'}`]);
+              expect(texto(dialogo().querySelector('.rallas-hoja__cabecera'))).not.toMatch(/list[oa]/i);
+            }
+          }
+        }
+      }
+    });
+
+    it('va bajo el subtítulo, a 14 px, y ya no hay etiqueta junto a la cuenta', () => {
+      crear(10, { apto: true, tiempo: true });
+      const linea = dialogo().querySelector<HTMLElement>('pn-requisitos-grado')!;
+      expect(linea.previousElementSibling!.classList).toContain('rallas-hoja__sub');
+      expect(getComputedStyle(linea.querySelector('svg')!).width).toBe('14px');
+      expect(texto(dialogo().querySelector('.rallas-hoja__cuenta'))).toBe('5 de 5 rayas');
+    });
+
+    it('sin el dato del tiempo no se inventa: solo «Apto»', () => {
+      crear(4, { tiempo: null });
+      expect(requisitos()).toEqual(['Apto:no']);
+      expect(avisoRequisitos()).toBe('Para pasar de grado: sin apto.');
+    });
+
+    it('al marcar apta cambia al momento y el lector lo oye una vez; las rayas no tocan el tiempo', () => {
+      crear(8, { genero: 'FEMENINO', tiempo: true });
+      const region = dialogo().querySelector('pn-requisitos-grado[role="status"]')!;
+      cambiarMedias(10);
+      expect(requisitos()).toEqual(['Tiempo:si', 'Apta:no']);
+      expect(avisoRequisitos()).toBe('Para pasar de grado: tiempo cumplido; sin apto.');
+      fixture.componentRef.setInput('esApto', true);
+      fixture.detectChanges();
+      expect(dialogo().querySelector('pn-requisitos-grado')).withContext('la misma región, con otro texto').toBe(region);
+      expect(requisitos()).toEqual(['Tiempo:si', 'Apta:si']);
+      expect(avisoRequisitos()).toBe('Para pasar de grado: tiempo cumplido; apta para examen.');
+      const avisos = Array.from(dialogo().querySelectorAll('[role="status"]')).filter((n) => /apta/i.test(texto(n.querySelector('.oculto') ?? n)));
+      expect(avisos.length).toBe(1);
+    });
+
+    it('los pasos no se mueven entre estados, a 320, 390 y 440 px', () => {
+      crear(0);
+      for (const ancho of [320, 390, 440]) {
+        dialogo().style.width = `${ancho}px`;
+        dialogo().style.maxWidth = 'none';
+        const alturas = new Set<number>();
+        for (const medias of [0, 7, 10]) {
+          for (const tiempo of [false, true]) {
+            for (const esApto of [false, true]) {
+              for (const [campo, valor] of Object.entries({ medias, cumpleTiempo: tiempo, esApto })) fixture.componentRef.setInput(campo, valor);
+              fixture.detectChanges();
+              alturas.add(Math.round(paso(1).getBoundingClientRect().top - dialogo().getBoundingClientRect().top));
+            }
+          }
+        }
+        expect(alturas.size).withContext(`${ancho}px: ${[...alturas]}`).toBe(1);
+      }
+    });
   });
 });
