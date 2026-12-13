@@ -1,8 +1,10 @@
 @let r = requisitos();
 <span class="oculto">{{ r.textoOculto }}</span>
+@if (r.tiempo !== null) {
 <span class="req" data-req="tiempo" [class.req--si]="r.tiempo" [class.req--no]="!r.tiempo" aria-hidden="true">
   <ng-container [ngTemplateOutlet]="marca" [ngTemplateOutletContext]="{ $implicit: r.tiempo ? 'si' : 'no' }" />Tiempo
 </span>
+}
 <span class="req" data-req="examen" [class]="'req--' + r.examen" aria-hidden="true">
   <ng-container [ngTemplateOutlet]="marca" [ngTemplateOutletContext]="{ $implicit: r.examen }" />{{ r.textoExamen }}
 </span>

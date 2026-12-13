@@ -21,7 +21,7 @@ const AMARILLO: GradoProfesor = { codigo: 'AMARILLO', nombre: 'Amarillo', color1
 
 function alumno(
   id: number, nombre: string,
-  r: { medias?: number | null; aplica?: boolean; puede?: boolean; grado?: GradoProfesor | null; genero?: string | null; apto?: boolean } = {},
+  r: { medias?: number | null; aplica?: boolean; puede?: boolean; grado?: GradoProfesor | null; genero?: string | null; apto?: boolean; tiempo?: boolean } = {},
 ): AlumnoDeLista {
   const aplica = r.aplica ?? true;
   return {
@@ -29,6 +29,7 @@ function alumno(
     deportes: [{
       deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: r.grado === undefined ? AMARILLO : r.grado, fechaGrado: null, apto: r.apto ?? false,
       delGrupo: true, mediasRallas: aplica ? (r.medias ?? 0) : null, aplicaRallas: aplica,
+      ...(r.tiempo === undefined ? {} : { cumpleTiempo: r.tiempo }),
     }],
   };
 }
@@ -46,6 +47,8 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
   const cinto = (i: number) => items()[i].querySelector<HTMLElement>('.pasar-lista__cinto')!;
   const hoja = () => document.querySelector<HTMLDialogElement>('dialog[data-dialogo="rallas"]');
   const cuenta = () => texto(hoja()?.querySelector('[data-cuenta]'));
+  const requisitos = () =>
+    Array.from(hoja()!.querySelectorAll<HTMLElement>('pn-requisitos-grado [data-req]')).map((r) => `${texto(r)}:${r.querySelector('svg')!.getAttribute('class')!.split('--')[1]}`);
 
   function crear(prefijo: 'profesor' | 'gestion' = 'profesor'): void {
     avisos = jasmine.createSpyObj<AvisosService>('AvisosService', ['exito', 'error']);
@@ -241,7 +244,7 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
 
   it('con 10 medias, «Marcar apta para examen» cierra la hoja, confirma y deja apta con las rayas en 10', async () => {
     crear();
-    arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO' })] });
+    arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO', tiempo: true })] });
     confirmar.and.callFake(() => {
       expect(hoja()).toBeNull();
       return Promise.resolve({ confirmado: true, valor: null, respuesta: { alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true } });
@@ -260,9 +263,9 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     // Las rallas se quedan: el cinturón sigue con las 5 y el distintivo de la fila, uno solo.
     expect(items()[0].querySelectorAll('[data-listo]').length).toBe(1);
     expect(cinto(0).querySelectorAll('[data-ralla]').length).toBe(5);
-    // Al volver a abrir la hoja: la etiqueta de apta en lugar del botón.
+    // Al volver a abrir la hoja: «Apta» con su marca y sin el botón.
     abrir(0);
-    expect(texto(hoja()!.querySelector('[data-apto-estado]'))).toBe('Apta para examen');
+    expect(requisitos()).toEqual(['Tiempo:si', 'Apta:si']);
     expect(hoja()!.querySelector('[data-apto]')).toBeNull();
     fixture.componentInstance.cerrarRallas();
     fixture.detectChanges();
@@ -273,12 +276,12 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     post.flush({ alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true });
   });
 
-  it('con 10 medias y ya apta: la hoja muestra «Apta para examen» junto a la cuenta, sin «Marcar apta», y deja quitar', () => {
+  it('con 10 medias y ya apta: la hoja muestra «Apta» en la cabecera, sin «Marcar apta», y deja quitar', () => {
     crear();
-    arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO', apto: true })] });
+    arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO', apto: true, tiempo: true })] });
     abrir(0);
     expect(cuenta()).toBe('5 de 5 rayas');
-    expect(texto(hoja()!.querySelector('[data-apto-estado]'))).toBe('Apta para examen');
+    expect(requisitos()).toEqual(['Tiempo:si', 'Apta:si']);
     expect(hoja()!.querySelector('[data-apto]')).toBeNull();
     expect(texto(hoja()!.querySelector('.rallas-hoja__nota'))).toBe('Las rayas se quedan hasta que cambie de grado.');
     expect(hoja()!.querySelector('[data-paso="-1"]')!.getAttribute('aria-disabled')).toBeNull();
@@ -288,7 +291,7 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
 
   it('quitar desde 10 siendo apta: pregunta antes, confirma con el pase y, al guardar, deja 4 y media y sin apto', async () => {
     crear();
-    arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO', apto: true })] });
+    arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 10, genero: 'FEMENINO', apto: true, tiempo: true })] });
     const pase = { id: 55, concepto: 'Pase con derecho a examen - TAEKWONDO', importe: 30 };
     confirmar.and.resolveTo({
       confirmado: true, valor: null,
@@ -307,7 +310,7 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     expect(opciones.titulo).toBe('¿Quitar media raya a Lucía?');
     expect(opciones.accion).toBe('Quitar y borrar el pase');
     expect(cuenta()).toBe('4 y media de 5 rayas');
-    expect(hoja()!.querySelector('[data-apto-estado]')).toBeNull();
+    expect(requisitos()).toEqual(['Tiempo:si', 'Apta:no']);
     expect(avisos.exito).toHaveBeenCalledWith('Lucía ya no está apta para examen. Se ha borrado su pase pendiente.');
   });
 
@@ -322,6 +325,28 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     expect(avisos.error).toHaveBeenCalledWith('Solo se marca apto desde aquí con las 5 rayas.');
     expect(texto(items()[0].querySelector('[data-listo]'))).toBe('Listo para examen');
   });
+
+  for (const prefijo of ['profesor', 'gestion'] as const) {
+    it(`${prefijo}: la hoja lleva el «Tiempo» de la lista y guardar una raya no lo borra`, () => {
+      crear(prefijo);
+      arrancar({ alumnos: [alumno(1, 'Lucía', { medias: 8, genero: 'FEMENINO', tiempo: true }), alumno(2, 'Beto', { tiempo: false }), alumno(3, 'Caro')] }, prefijo);
+      abrir(0);
+      expect(requisitos()).toEqual(['Tiempo:si', 'Apta:no']);
+      pulsar(2);
+      expect(requisitos()).toEqual(['Tiempo:si', 'Apta:no']);
+      http.expectOne(`${base(prefijo)}/alumnos/1/rallas`).flush({ alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true });
+      fixture.detectChanges();
+      expect(requisitos()).toEqual(['Tiempo:si', 'Apta:si']);
+      fixture.componentInstance.cerrarRallas();
+      fixture.detectChanges();
+      abrir(1);
+      expect(requisitos()).toEqual(['Tiempo:no', 'Apto:no']);
+      fixture.componentInstance.cerrarRallas();
+      fixture.detectChanges();
+      abrir(2);
+      expect(requisitos()).withContext('un API anterior no manda el tiempo: no se inventa').toEqual(['Apto:no']);
+    });
+  }
 
   it('festivo: sin lista ni cinturones, con la frase del boceto', () => {
     crear();

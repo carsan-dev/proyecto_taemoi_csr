@@ -1,7 +1,8 @@
 @use '../capas/capas' as c;
 
 // Requisitos de 12 px: cumplido, check en círculo de acento y texto en tinta; pendiente, aro hueco y texto en tinta-2
-// (tinta-3 no llega a AA en 12 px; el aro sí, como gráfico); «Listo/Lista», aro de acento con su marca.
+// (tinta-3 no llega a AA en 12 px; el aro sí, como gráfico); «Listo/Lista», aro de acento con su marca. Quien la pinta más
+// grande (la hoja de rayas) cambia la fuente y `--requisitos-marca` / `--requisitos-hueco`.
 :host {
   display: flex;
   flex-wrap: wrap;
@@ -17,7 +18,7 @@
 .req {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--requisitos-hueco, 5px);
   color: var(--pn-tinta-2);
   white-space: nowrap;
 }
@@ -29,6 +30,8 @@
 
 .marca {
   flex: none;
+  width: var(--requisitos-marca, 12px);
+  height: var(--requisitos-marca, 12px);
 
   path {
     fill: none;

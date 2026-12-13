@@ -17,7 +17,7 @@ function deporte(cambios: Partial<DeporteDelAlumno> = {}): DeporteDelAlumno {
   return {
     deporte: 'TAEKWONDO', deporteNombre: 'Taekwondo', grado: { codigo: 'AMARILLO', nombre: 'Amarillo' }, fechaGrado: '2026-03-12',
     apto: false, deMisGrupos: true, admitePases: true, siguienteGrado: { codigo: 'NARANJA', nombre: 'Naranja' }, pideRojoBordado: false,
-    mediasRallas: 4, aplicaRallas: true, ...cambios,
+    mediasRallas: 4, aplicaRallas: true, cumpleTiempo: true, ...cambios,
   };
 }
 
@@ -43,6 +43,8 @@ describe('FichaProfesorPanelComponent · rayas desde la ficha (decisión 514)', 
   const punta = (nombre = 'Taekwondo') => bloqueDe(nombre).querySelector<HTMLButtonElement>('button.ficha__punta');
   const hoja = () => document.querySelector<HTMLDialogElement>('dialog[data-dialogo="rallas"]');
   const cuenta = () => texto(hoja()?.querySelector('[data-cuenta]'));
+  const requisitos = () =>
+    Array.from(hoja()!.querySelectorAll<HTMLElement>('pn-requisitos-grado [data-req]')).map((r) => `${texto(r)}:${r.querySelector('svg')!.getAttribute('class')!.split('--')[1]}`);
 
   function crear(datos: FichaAlumnoProfesor, grupo = '4'): void {
     const profesor = jasmine.createSpyObj<ProfesorService>('ProfesorService', ['ficha', 'salud', 'actualizarApto', 'actualizarFechaGrado', 'pasarGrado']);
@@ -217,9 +219,9 @@ describe('FichaProfesorPanelComponent · rayas desde la ficha (decisión 514)', 
     expect(avisos.exito).toHaveBeenCalledWith('Ana queda apta para examen en Taekwondo.');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 10, apto: true });
     expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('5 de 5 rayas');
-    // Al volver a abrir la hoja: la etiqueta de apta en lugar del botón.
+    // Al volver a abrir la hoja: «Apta» con su marca y sin el botón.
     abrir();
-    expect(texto(hoja()!.querySelector('[data-apto-estado]'))).toBe('Apta para examen');
+    expect(requisitos()).toEqual(['Tiempo:si', 'Apta:si']);
     expect(hoja()!.querySelector('[data-apto]')).toBeNull();
     fixture.componentInstance.cerrarRallas();
     fixture.detectChanges();
@@ -252,6 +254,26 @@ describe('FichaProfesorPanelComponent · rayas desde la ficha (decisión 514)', 
     expect(cuenta()).toBe('4 de 5 rayas');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 8, apto: false });
     expect(avisos.exito).toHaveBeenCalledWith('Ana ya no está apta para examen.');
+  });
+
+  it('el «Tiempo» de la hoja es el de la ficha; al cambiar la fecha de grado, el que devuelve la API', () => {
+    crear(ficha([deporte({ cumpleTiempo: false })]));
+    abrir();
+    expect(requisitos()).toEqual(['Tiempo:no', 'Apto:no']);
+    fixture.componentInstance.cerrarRallas();
+    fixture.detectChanges();
+    const profesor = TestBed.inject(ProfesorService) as jasmine.SpyObj<ProfesorService>;
+    profesor.actualizarFechaGrado.and.returnValue(of(deporte({ fechaGrado: '2025-01-10', cumpleTiempo: true, apto: true })));
+    const actual = fixture.componentInstance.deportesPropios[0];
+    fixture.componentInstance.edicionDe(actual).valor = '2025-01-10';
+    fixture.componentInstance.guardarFecha(actual);
+    fixture.detectChanges();
+    abrir();
+    expect(requisitos()).toEqual(['Tiempo:si', 'Apto:si']);
+    pulsar(1);
+    http.expectOne(url).flush({ alumnoId: 3, deporte: 'TAEKWONDO', mediasRallas: 5, aptoParaExamen: true });
+    fixture.detectChanges();
+    expect(requisitos()).withContext('guardar rayas no borra el tiempo').toEqual(['Tiempo:si', 'Apto:si']);
   });
 
   it('si «Marcar apto» falla, se avisa y no cambia nada', async () => {
