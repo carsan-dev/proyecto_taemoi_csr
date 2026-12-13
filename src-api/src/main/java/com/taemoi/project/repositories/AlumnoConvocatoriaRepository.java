@@ -26,4 +26,14 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT ac.id FROM AlumnoConvocatoria ac WHERE ac.id = :id")
 	Optional<Long> bloquearPorId(@Param("id") Long id);
+
+	/** Ids de los cargos de los inscritos en la convocatoria, ascendentes y sin cargar las entidades. */
+	@Query("SELECT pa.id FROM AlumnoConvocatoria ac JOIN ac.productoAlumno pa WHERE ac.convocatoria.id = :convocatoriaId "
+			+ "ORDER BY pa.id")
+	List<Long> idsDeCargos(@Param("convocatoriaId") Long convocatoriaId);
+
+	/** Como {@link #bloquearPorId}, todas las inscripciones de la convocatoria, por id ascendente. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ac.id FROM AlumnoConvocatoria ac WHERE ac.convocatoria.id = :convocatoriaId ORDER BY ac.id")
+	List<Long> bloquearDeConvocatoria(@Param("convocatoriaId") Long convocatoriaId);
 }

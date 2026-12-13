@@ -189,34 +189,54 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 				.collect(Collectors.toList());
 	}
 
+	/**
+	 * Borra la convocatoria, sus inscripciones y los cargos de esos exámenes, todo en una transacción: o se borra entera o
+	 * no se borra nada. El derecho a examen se quita después, fuera de ella, como en el PUT de la inscripción, para no
+	 * retener a los alumnos con los cargos bloqueados.
+	 */
 	@Override
 	public void eliminarConvocatoria(Long convocatoriaId) {
+		List<Alumno> alumnos = cobros.enTransaccion(() -> borrarConvocatoria(convocatoriaId));
+		for (Alumno alumno : alumnos) {
+			alumno.setTieneDerechoExamen(false);
+			alumnoRepository.save(alumno);
+		}
+	}
+
+	/**
+	 * Dentro de la transacción de {@link CobroService#enTransaccion}. Lo primero, antes de cargar nada, es bloquear los
+	 * cargos, por id ascendente como las demás operaciones con varios: un cobro en marcha tiene bloqueado el suyo, así que
+	 * aquí se le espera y su cobro se ve y se anula; el que llega después ya no encuentra el cargo. Sin esto se borraba el
+	 * cargo de un cobro que aún no había confirmado, y ese cobro quedaba ACTIVO y sin cargo. Orden: cargos →
+	 * inscripciones → cobros, el del PUT de la inscripción.
+	 *
+	 * @return los alumnos que estaban inscritos
+	 */
+	private List<Alumno> borrarConvocatoria(Long convocatoriaId) {
+		List<Long> bloqueados = alumnoConvocatoriaRepository.idsDeCargos(convocatoriaId);
+		if (!bloqueados.isEmpty()) {
+			productoAlumnoRepository.bloquearPorIdsEnOrden(bloqueados);
+		}
+		alumnoConvocatoriaRepository.bloquearDeConvocatoria(convocatoriaId);
 		Convocatoria convocatoria = convocatoriaRepository.findById(convocatoriaId).orElseThrow(
 				() -> new IllegalArgumentException("Convocatoria no encontrada con ID: " + convocatoriaId));
+		List<AlumnoConvocatoria> inscripciones = List.copyOf(convocatoria.getAlumnosConvocatoria());
 
-		for (AlumnoConvocatoria alumnoConvocatoria : convocatoria.getAlumnosConvocatoria()) {
-			Alumno alumno = alumnoConvocatoria.getAlumno();
-
-			ProductoAlumno productoAlumno = alumnoConvocatoria.getProductoAlumno();
-			if (productoAlumno != null) {
-				alumnoConvocatoria.setProductoAlumno(null);
-				alumno.getProductosAlumno().remove(productoAlumno);
-				// Pieza 6b-1: el método no es transaccional y cada borrado iba en su propia transacción; sigue igual, y
-				// en ella se anula antes el cobro ACTIVO del cargo («cargo borrado»).
-				cobros.enTransaccion(() -> {
-					cobros.alBorrarCargos(List.of(productoAlumno.getId()));
-					productoAlumnoRepository.delete(productoAlumno);
-					return null;
-				});
-			}
-			if (alumno != null) {
-				alumno.getConvocatorias().remove(alumnoConvocatoria);
-				alumno.setTieneDerechoExamen(false);
-				alumnoRepository.save(alumno);
-			}
-			alumnoConvocatoriaRepository.delete(alumnoConvocatoria);
+		List<ProductoAlumno> cargos = inscripciones.stream().map(AlumnoConvocatoria::getProductoAlumno)
+				.filter(java.util.Objects::nonNull).toList();
+		List<Long> cargoIds = cargos.stream().map(ProductoAlumno::getId).toList();
+		if (!bloqueados.containsAll(cargoIds)) {
+			// Se inscribió a alguien mientras se esperaba: su cargo no está bloqueado. 409, sin borrar nada.
+			throw new org.springframework.dao.OptimisticLockingFailureException(
+					"La convocatoria " + convocatoriaId + " cambió mientras se bloqueaban sus cargos");
 		}
+		// Pieza 6b-1: antes de borrar los cargos, sus cobros ACTIVOS se anulan («cargo borrado»).
+		cobros.alBorrarCargos(cargoIds);
+		// La convocatoria arrastra sus inscripciones, que apuntan a los cargos: los cargos, después.
 		convocatoriaRepository.delete(convocatoria);
+		cargos.forEach(productoAlumnoRepository::delete);
+		return inscripciones.stream().map(AlumnoConvocatoria::getAlumno).filter(java.util.Objects::nonNull).distinct()
+				.toList();
 	}
 
 	@Override
