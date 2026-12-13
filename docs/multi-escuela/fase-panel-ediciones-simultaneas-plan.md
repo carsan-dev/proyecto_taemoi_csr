@@ -164,6 +164,7 @@ La recomendación cumple el objetivo de la decisión 14 (409 en lugar de pisar) 
 - Si alguien tocó el mismo dato: no se guarda nada y **lo escrito sigue en la pantalla**. Se dice qué dato cambió y cuánto vale ahora. La persona elige dejar lo actual o guardar lo suyo.
 - Texto orientativo: «Otra persona ha cambiado el teléfono mientras editabas».
 - Necesita **boceto aprobado** (pieza 5). Hasta entonces se usa el aviso de error actual con el mensaje del servidor, sin borrar lo escrito.
+- **Excepción, a propósito:** en convocatorias, el campo de cuantía vuelve a lo guardado tras un error. Si no, se vería un importe falso junto a «Pagado».
 
 ### Preparado para la pieza 2 (avisos)
 
@@ -191,6 +192,9 @@ Los tests de concurrencia usan MySQL real, con dos transacciones en hilos distin
 - Sin `antes` (pantalla vieja): si el examen está pagado y la petición quita el pago **y** cambia la cuantía, 409. El panel solo envía eso con datos viejos. El caso inverso, sin `antes`, no se puede distinguir de un cobro normal y queda como hoy hasta recargar.
 - Si ya estaba pagado y nada cambia, no se mueve la fecha de pago.
 - Tests: caso A y su inverso; reintento de la misma petición; dos pagos a la vez → un solo cobro; `pagarConCuantiaNueva_200` sigue en verde; cambia `desmarcarConCuantiaDistinta_200_decision154`.
+- Bloquear la inscripción en el `PUT` abrió dos carreras, ya cerradas con un orden común, cargo → inscripción → cobro (`CarrerasConvocatoriaIntegrationTest`):
+  - Borrar la convocatoria mientras se cobra dejaba un cobro activo sin cargo. Ahora el borrado va en una sola transacción y bloquea primero todos los cargos, por id.
+  - La tesorería copiaba el cargo a la inscripción después de confirmar y pisaba un cobro hecho entre medias. Ahora lo copia en la misma transacción, también al cobrar o deshacer el profesor y al aceptar solicitudes.
 
 ### Pieza 2. Escrituras internas (solo API)
 
