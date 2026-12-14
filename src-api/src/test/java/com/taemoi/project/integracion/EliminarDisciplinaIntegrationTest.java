@@ -84,14 +84,17 @@ class EliminarDisciplinaIntegrationTest extends CrucesDeDinero {
 		assertEquals(antes, todoLoDe(alumno));
 	}
 
-	/** Al borrar por sentencia no actúan los cascade de JPA: si otra tabla apunta a la disciplina, hay que revisarlo. */
+	/**
+	 * Al borrar por sentencia no actúan los cascade de JPA: si otra tabla apunta a la disciplina, hay que revisarlo. Las
+	 * subidas de grado (V32_22) caen con ella por la base (ON DELETE CASCADE).
+	 */
 	@Test
-	void soloCargosEInscripcionesApuntanALaDisciplinaDelAlumno() {
-		assertEquals(List.of("alumno_convocatoria", "producto_alumno"), jdbc.queryForList("""
+	void soloCargosInscripcionesYSubidasDeGradoApuntanALaDisciplinaDelAlumno() {
+		assertEquals(List.of("alumno_convocatoria", "ascenso_grado", "producto_alumno"), jdbc.queryForList("""
 				SELECT LOWER(table_name) AS t FROM information_schema.key_column_usage
 				WHERE table_schema = DATABASE() AND LOWER(referenced_table_name) = 'alumno_deporte' ORDER BY t""",
 				String.class));
-		assertEquals(List.of("alumno_convocatoria", "producto_alumno"), jdbc.queryForList("""
+		assertEquals(List.of("alumno_convocatoria", "ascenso_grado", "producto_alumno"), jdbc.queryForList("""
 				SELECT LOWER(table_name) AS t FROM information_schema.columns
 				WHERE table_schema = DATABASE() AND LOWER(column_name) LIKE '%alumno_deporte%' ORDER BY t""", String.class));
 	}
