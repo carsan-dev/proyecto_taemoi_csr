@@ -4,7 +4,7 @@ Red de seguridad de **caracterización**: fija qué rol puede llamar a cada endp
 la fase 3 (autoridades nuevas que fallan cerradas para responsable de sede y profesor, ver
 `fase3-sedes-permisos.md` §3-§4) no abran ni cierren nada sin que se vea en la revisión.
 
-- Registro: `src-api/src/test/resources/seguridad/matriz-permisos.txt` (532 líneas; 172 son HEAD, ver más abajo).
+- Registro: `src-api/src/test/resources/seguridad/matriz-permisos.txt` (610 líneas; 198 son HEAD, ver más abajo).
 - Test: `src-api/src/test/java/com/taemoi/project/seguridad/MatrizPermisosTest.java` (etiquetas `integracion` y
   `matriz-permisos`; corre en la batería normal `-DexcludedGroups=migracion`).
 - Arnés: `EvaluadorAutorizacion.java` en el mismo paquete.
@@ -668,6 +668,17 @@ sesión solo-profesor.
   guarda el nombre de la disciplina del grupo; `GET /api/grupos/resumen` trae además `sedeNombre`.
 Lo prueban `TiposGrupoIntegrationTest`, `ResponsableSedePantallasIntegrationTest` y los dorados `grupos_conteo` y
 `grupos_resumen_*`.
+
+Celebraciones del área de familias (V32_22, `celebraciones-area-familias-plan.md`): 3 líneas nuevas en
+`CelebracionesController`; ninguna casilla existente cambia. Caen en `anyRequest().authenticated()` y
+llevan el mismo `@PreAuthorize` que completar el reto diario (`@acceso.alumnoVinculadoALaCuenta(#alumnoId)`); fuera de
+la lista blanca de la sesión solo-profesor. En las tres: FAMILIA, GESTOR y PROPIETARIO `ALCANCE`; el resto `DENIEGA`.
+- `GET`/`HEAD /api/auth/user/alumnos/{alumnoId}/celebraciones` (`#obtener`): solo una cuenta vinculada a la ficha en la
+  escuela activa. La gestión sin vínculo recibe 403 también al leer, a diferencia de `GET …/reto-diario`: lo visto es de
+  cada cuenta. Devuelve si hoy es su cumpleaños (sin fecha ni edad) y las subidas de grado que esa cuenta no ha visto.
+- `POST /api/auth/user/alumnos/{alumnoId}/celebraciones/vistas` (`#marcarVista`): `{tipo, clave}`, 204 idempotente. 400
+  si faltan datos o hoy no es su cumpleaños; 404 si la subida no es de ese alumno; 409 si lo anonimizan a la vez.
+Como el resto de `/api/auth/**`, no se auditan. Lo prueba `CelebracionesApiIntegrationTest`.
 
 ## Cómo actualizarlo
 
