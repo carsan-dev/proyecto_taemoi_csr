@@ -28,6 +28,8 @@ import { RetoDiarioRankingGeneral } from '../../../../interfaces/reto-diario-ran
 import { RetoDiarioRankingSemanal } from '../../../../interfaces/reto-diario-ranking-semanal';
 import { Turno } from '../../../../interfaces/turno';
 import { AuthenticationService } from '../../../../servicios/authentication/authentication.service';
+import { CelebracionesAlumno, TipoCelebracion, leerCelebraciones } from '../celebraciones/celebraciones';
+import { CelebracionesVistasService } from '../celebraciones/celebraciones-vistas.service';
 import { claveFechaReto } from '../logica/reto-diario';
 
 /** Género de la ficha (`sexo` del alumno), para los textos con género («Apto/Apta»). */
@@ -186,6 +188,7 @@ export class AreaService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly documento = inject(DOCUMENT);
   private readonly zona = inject(NgZone);
+  private readonly celebracionesVistas = inject(CelebracionesVistasService);
   private readonly api = environment.apiUrl;
   private readonly cache = new Map<string, Entrada>();
 
@@ -334,6 +337,7 @@ export class AreaService {
       entrada.estado.set({ estado: 'cargando' });
       this.cache.delete(clave);
     }
+    this.celebracionesVistas.vaciar();
     this.nombreCuentaLeido.set(null);
     this.pedirNombreCuenta();
     this.cargaInicial.reintentar();
@@ -389,16 +393,16 @@ export class AreaService {
   }
 
   /**
-   * Nuevo día: el estado del reto y las clasificaciones de la persona elegida se vuelven a pedir ya; los de las demás
-   * quedan caducados y se piden cuando una pantalla los vuelva a pedir.
+   * Nuevo día: el estado del reto, las clasificaciones y las celebraciones de la persona elegida se vuelven a pedir ya;
+   * los de las demás quedan caducados y se piden cuando una pantalla los vuelva a pedir.
    */
   private alCambiarDeDia(): void {
     const id = untracked(() => this.elegida()?.id ?? null);
     for (const [clave, entrada] of this.cache) {
-      if (!clave.startsWith('reto:') && !clave.startsWith('clasificacion:')) {
+      if (!/^(reto|clasificacion|celebraciones):/.test(clave)) {
         continue;
       }
-      if (id !== null && (clave === `reto:${id}` || clave.startsWith(`clasificacion:${id}:`))) {
+      if (id !== null && (clave === `reto:${id}` || clave === `celebraciones:${id}` || clave.startsWith(`clasificacion:${id}:`))) {
         this.pedir(entrada);
       } else {
         entrada.caducada = true;
@@ -450,6 +454,30 @@ export class AreaService {
     return this.recurso(`reto:${alumnoId}`, () =>
       this.http.get<RetoDiarioEstado>(`${this.api}/alumnos/${alumnoId}/reto-diario`, this.opciones())
     );
+  }
+
+  /** Cumpleaños de hoy y ascensos sin celebrar. Es un adorno: si falla o tarda, la pantalla sale igual y sin aviso. */
+  celebraciones(alumnoId: number): Recurso<CelebracionesAlumno> {
+    return this.recurso(`celebraciones:${alumnoId}`, () =>
+      this.http.get<unknown>(this.urlCelebraciones(alumnoId), this.opciones()).pipe(map(leerCelebraciones))
+    );
+  }
+
+  /** ¿Ha salido ya en esta sesión? Se puede leer en un `computed`. */
+  celebracionVista(alumnoId: number, tipo: TipoCelebracion, clave: number): boolean {
+    return this.celebracionesVistas.vista(alumnoId, tipo, clave);
+  }
+
+  /** La celebración acaba de aparecer: se anota en la sesión y se avisa a la API. Si el aviso falla, ni se dice ni se repite. */
+  marcarCelebracion(alumnoId: number, tipo: TipoCelebracion, clave: number): void {
+    if (this.soloLectura()) {
+      return;
+    }
+    this.celebracionesVistas.anotar(alumnoId, tipo, clave);
+    // Sin cancelar al salir de la pantalla: el aviso debe llegar igualmente.
+    this.http
+      .post(`${this.urlCelebraciones(alumnoId)}/vistas`, { tipo, clave }, this.opciones())
+      .subscribe({ error: () => undefined });
   }
 
   clasificacion(alumnoId: number, tipo: 'semanal', deporte: string): Recurso<RetoDiarioRankingSemanal>;
@@ -554,6 +582,10 @@ export class AreaService {
         return { personas: [persona], vistaPrevia: { alumnoId: id, nombreCompleto } };
       })
     );
+  }
+
+  private urlCelebraciones(alumnoId: number): string {
+    return `${this.api}/auth/user/alumnos/${alumnoId}/celebraciones`;
   }
 
   private opciones() {

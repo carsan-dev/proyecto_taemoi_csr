@@ -569,6 +569,86 @@ describe('AreaService (estado común del área de familias)', () => {
       http = controlador;
     });
   });
+
+  describe('celebraciones', () => {
+    const url = (id: number) => `${api}/auth/user/alumnos/${id}/celebraciones`;
+
+    it('se piden una vez por persona, con el error tratado aquí', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      const recurso = area.celebraciones(3);
+      const peticion = http.expectOne(url(3));
+      expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      peticion.flush({ cumpleanos: { anio: 2026, vista: false }, ascensos: [{ id: 12, deporte: 'TAEKWONDO', gradoAnterior: null, gradoNuevo: 'VERDE' }] });
+      expect(recurso.estado()).toEqual({
+        estado: 'listo',
+        datos: { cumpleanos: { anio: 2026, vista: false }, ascensos: [{ id: 12, deporte: 'TAEKWONDO', gradoAnterior: null, gradoNuevo: 'VERDE' }] },
+      });
+      area.celebraciones(3);
+      http.expectNone(url(3));
+    });
+
+    for (const status of [0, 404, 500]) {
+      it(`un fallo ${status} se queda en su recurso`, () => {
+        const area = crear();
+        http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+        const recurso = area.celebraciones(3);
+        const peticion = http.expectOne(url(3));
+        if (status) peticion.flush(null, { status, statusText: 'x' });
+        else peticion.error(new ProgressEvent('error'));
+        expect(recurso.estado().estado).toBe('error');
+        expect(area.cargaPersonas().estado).toBe('listo');
+      });
+    }
+
+    it('marcar: un POST en cuanto aparece; si falla no se repite y en la sesión queda vista', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      expect(area.celebracionVista(3, 'CINTURON', 12)).toBeFalse();
+      area.marcarCelebracion(3, 'CINTURON', 12);
+      const peticion = http.expectOne(`${url(3)}/vistas`);
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.body).toEqual({ tipo: 'CINTURON', clave: 12 });
+      expect(peticion.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      peticion.flush(null, { status: 500, statusText: 'x' });
+      expect(area.celebracionVista(3, 'CINTURON', 12)).toBeTrue();
+      expect(area.celebracionVista(7, 'CINTURON', 12)).toBeFalse();
+      expect(area.celebracionVista(3, 'CUMPLEANOS', 12)).toBeFalse();
+      http.expectNone(`${url(3)}/vistas`);
+    });
+
+    it('al cerrar sesión se olvida lo visto', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      area.marcarCelebracion(3, 'CUMPLEANOS', 2026);
+      http.expectOne(`${url(3)}/vistas`).flush(null, { status: 204, statusText: 'No Content' });
+      logueado.next(false);
+      expect(area.celebracionVista(3, 'CUMPLEANOS', 2026)).toBeFalse();
+      http.match(() => true);
+    });
+
+    it('a medianoche: las de la persona elegida se piden ya; las de otra, cuando se vuelva a verla', () => {
+      jasmine.clock().install();
+      try {
+        jasmine.clock().mockDate(new Date('2027-01-14T22:59:00Z'));
+        const area = crear();
+        http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+        const datos = { cumpleanos: null, ascensos: [] };
+        area.celebraciones(3);
+        http.expectOne(url(3)).flush(datos);
+        area.celebraciones(7);
+        http.expectOne(url(7)).flush(datos);
+        jasmine.clock().tick(61_000);
+        expect(area.hoy()).toBe('2027-01-15');
+        http.expectOne(url(3)).flush({ cumpleanos: { anio: 2027, vista: false }, ascensos: [] });
+        http.expectNone(url(7));
+        area.celebraciones(7);
+        http.expectOne(url(7)).flush(datos);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+  });
 });
 
 describe('msHastaCambioDeDia (medianoche de Europe/Madrid)', () => {
