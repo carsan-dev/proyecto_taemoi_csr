@@ -195,7 +195,7 @@
   @if (alumnoHoja; as a) {
     @let g = gradoDe(a);
     <pn-hoja-rallas [nombre]="nombreCompleto(a.nombre, a.apellidos)" [nombreCorto]="a.nombre" [subtitulo]="subtituloHoja(a)"
-      [color1]="g.color1" [color2]="g.color2" [medias]="mediasDe(a) ?? 0" [genero]="a.genero ?? null" [esApto]="!!deporteDe(a)?.apto" [cumpleTiempo]="deporteDe(a)?.cumpleTiempo" [enCurso]="rallasEnCurso"
+      [color1]="g.color1" [color2]="g.color2" [medias]="mediasDe(a) ?? 0" [genero]="a.genero ?? null" [esApto]="!!deporteDe(a)?.apto" [cumpleTiempo]="deporteDe(a)?.cumpleTiempo" [pagosVencidos]="a.pagosVencidos" [enCurso]="rallasEnCurso"
       (paso)="darPaso($event)" (apto)="marcarAptoDesdeHoja()" (cerrar)="cerrarRallas()" />
   }
 

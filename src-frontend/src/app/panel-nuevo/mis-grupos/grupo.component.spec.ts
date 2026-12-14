@@ -110,6 +110,58 @@ describe('GrupoPanelComponent', () => {
     expect(fila.querySelector('.grupo-profesor__avatar')?.textContent?.trim()).toBe('LR');
   });
 
+  describe('aviso de pago por alumno (boceto-mis-grupos-pago.html)', () => {
+    const conPagos = (pagosVencidos: AlumnoDeGrupo['pagosVencidos']): AlumnoDeGrupo => ({ ...alumnos[0], pagosVencidos });
+    const pagos = () => Array.from(elemento().querySelectorAll<HTMLElement>('pn-pago-alumno'));
+
+    it('quien debe algo lo lleva una sola vez, entre el nombre y las disciplinas', () => {
+      for (const [vencidos, esperado] of [
+        [['MENSUALIDAD'], 'Mensualidad sin pagar'], [['EXAMEN'], 'Examen sin pagar'],
+        [['MENSUALIDAD', 'EXAMEN'], 'Mensualidad y examen sin pagar'],
+      ] as [AlumnoDeGrupo['pagosVencidos'], string][]) {
+        if (esperado !== 'Mensualidad sin pagar') fixture.componentInstance.cargar();
+        cargar([conPagos(vencidos), alumnos[1]]);
+        expect(pagos().map((p) => p.textContent!.trim())).toEqual([esperado]);
+        const pago = pagos()[0];
+        expect(pago.previousElementSibling!.classList).toContain('grupo-profesor__alumno');
+        expect(pago.nextElementSibling!.classList).toContain('grupo-profesor__deporte');
+        expect(pago.parentElement!.querySelectorAll('.grupo-profesor__deporte').length).toBe(2);
+        expect(getComputedStyle(pago.querySelector('svg')!).width).toBe('12px');
+      }
+    });
+
+    it('al día, sin saberlo o con un API anterior, nada', () => {
+      cargar([conPagos([]), { ...alumnos[1], pagosVencidos: null }, { ...alumnos[1], id: 23 }]);
+      expect(pagos()).toEqual([]);
+      expect(elemento().textContent).not.toContain('Pago al día');
+    });
+
+    it('la relectura tras la fecha de grado pone al día el pago; si no lo trae o falla, se queda', () => {
+      cargar([conPagos(['MENSUALIDAD']), { ...alumnos[1], pagosVencidos: [] }]);
+      const cambio = { alumnoId: 21, deporte: 'TAEKWONDO', apto: true };
+      const releer = (lista: AlumnoDeGrupo[]) => {
+        fixture.componentInstance.alCambiarFechaGrado(cambio);
+        http.expectOne(`${api}/grupos/7/alumnos`).flush(lista);
+        fixture.detectChanges();
+        return fixture.componentInstance.alumnos.map((a) => a.pagosVencidos);
+      };
+      expect(releer(alumnos)).withContext('un API anterior no lo trae').toEqual([['MENSUALIDAD'], []]);
+      expect(releer([conPagos(['EXAMEN'])])).withContext('quien no viene se queda').toEqual([['EXAMEN'], []]);
+      expect(pagos().map((p) => p.textContent!.trim())).toEqual(['Examen sin pagar']);
+      expect(releer([conPagos(null), { ...alumnos[1], pagosVencidos: ['MENSUALIDAD'] }])).toEqual([null, ['MENSUALIDAD']]);
+      expect(releer([conPagos([]), { ...alumnos[1], pagosVencidos: [] }])).toEqual([[], []]);
+      expect(pagos()).toEqual([]);
+    });
+
+    it('cambiar el apto o las rayas no pierde el pago', () => {
+      cargar([conPagos(['EXAMEN']), alumnos[1]]);
+      fixture.componentInstance.alCambiarApto({ alumnoId: 21, deporte: 'TAEKWONDO', apto: false });
+      fixture.componentInstance.alCambiarRallas({ alumnoId: 21, deporte: 'TAEKWONDO', medias: 4 });
+      fixture.detectChanges();
+      expect(pagos().map((p) => p.textContent!.trim())).toEqual(['Examen sin pagar']);
+    });
+  });
+
   describe('«Tiempo» y «Apto» por disciplina (boceto-mis-grupos-tiempo-apto.html)', () => {
     type Deporte = AlumnoDeGrupo['deportes'][number];
     const deporte = (parcial: Partial<Deporte> = {}): Deporte => ({

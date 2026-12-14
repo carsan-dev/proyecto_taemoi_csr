@@ -118,6 +118,23 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     expect(texto(items()[0].querySelector('.pasar-lista__grado'))).toContain(', 2 y media de 5 rayas');
   });
 
+  it('la hoja lleva el pago del alumno y lo conserva al dar rayas; sin el dato, no sale', () => {
+    crear();
+    arrancar({ alumnos: [{ ...alumno(1, 'Adrián', { medias: 5 }), pagosVencidos: ['MENSUALIDAD'] }, alumno(2, 'Beto')] });
+    const pago = () => texto(hoja()!.querySelector('pn-pago-alumno'));
+    abrir(0);
+    expect(pago()).toBe('Mensualidad sin pagar');
+    pulsar(1);
+    http.expectOne((r) => r.method === 'POST').flush({ alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 6, aptoParaExamen: false });
+    fixture.detectChanges();
+    expect(cuenta()).toBe('3 de 5 rayas');
+    expect(pago()).toBe('Mensualidad sin pagar');
+    fixture.componentInstance.cerrarRallas();
+    fixture.detectChanges();
+    abrir(1);
+    expect(hoja()!.querySelector('pn-pago-alumno')).toBeNull();
+  });
+
   it('la punta es un botón sin el aspecto nativo: sin relieve ni fondo gris, objetivo de 44 px y marco fino', () => {
     crear();
     arrancar({ alumnos: [alumno(1, 'Adrián', { medias: 5 })] });

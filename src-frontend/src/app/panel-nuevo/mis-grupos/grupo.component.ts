@@ -26,6 +26,8 @@ import { VisorPdfComponent } from '../visor-pdf/visor-pdf.component';
 import { FichaProfesorPanelComponent } from './ficha-profesor-panel.component';
 import { CinturonComponent } from '../cinturon/cinturon.component';
 import { mediasVisibles, textoOcultoRallas } from '../cinturon/rallas-textos';
+import { PagoAlumnoComponent } from '../cinturon/pago-alumno.component';
+import { EstadoPago, estadoPago } from '../cinturon/pago-alumno';
 import { RequisitosGradoComponent } from '../cinturon/requisitos-grado.component';
 import { RequisitosGrado, etiquetaApto, requisitosGrado } from '../cinturon/requisitos-grado';
 
@@ -44,7 +46,7 @@ function esApto(alumno: AlumnoDeGrupo): boolean { return alumno.deportes.some(d 
 @Component({
   selector: 'pn-grupo-profesor',
   standalone: true,
-  imports: [CinturonComponent, RequisitosGradoComponent, FormsModule, NgTemplateOutlet, RouterLink, AcentoEscuelaDirective, BloqueErrorComponent, BloqueVacioComponent,
+  imports: [CinturonComponent, PagoAlumnoComponent, RequisitosGradoComponent, FormsModule, NgTemplateOutlet, RouterLink, AcentoEscuelaDirective, BloqueErrorComponent, BloqueVacioComponent,
     EsqueletoComponent, BotonOcupadoComponent, PluralPipe, VisorPdfComponent, PanelLateralComponent, FichaProfesorPanelComponent],
   templateUrl: './grupo.component.html',
   styleUrl: './grupo.component.scss',
@@ -142,6 +144,12 @@ export class GrupoPanelComponent implements OnInit {
   requisitosDe(deporte: DeporteEnLista, alumno: AlumnoDeGrupo): RequisitosGrado | null {
     return deporte.grado
       ? requisitosGrado(deporte.cumpleTiempo === true, deporte.apto, mediasVisibles(deporte), alumno.genero) : null;
+  }
+
+  /** El aviso bajo el nombre, solo si debe algo; al día o sin saberlo, nada. */
+  avisoPago(alumno: AlumnoDeGrupo): EstadoPago | null {
+    const estado = estadoPago(alumno.pagosVencidos);
+    return estado?.debe ? estado : null;
   }
 
   /** Grado con el nombre del catálogo («Blanco-amarillo») y su muestra de color; nulo si no tiene grado. */
@@ -294,8 +302,8 @@ export class GrupoPanelComponent implements OnInit {
 
   /**
    * La fecha de grado guardada desde la ficha: el apto recalculado llega con ella; «Cumple tiempo» solo lo sabe la API
-   * (meses del grado y edad), así que se relee la lista del grupo. De esa lectura solo se toma el tiempo, para no pisar
-   * un apto o unas rallas que cambien mientras llega. Si falla, la fila se queda como estaba hasta la próxima carga.
+   * (meses del grado y edad), así que se relee la lista del grupo. De esa lectura solo se toman el tiempo y los pagos
+   * vencidos (que esta pantalla no cambia), para no pisar un apto o unas rallas que cambien mientras llega. Si falla, la fila se queda como estaba hasta la próxima carga.
    */
   alCambiarFechaGrado(cambio: { alumnoId: number; deporte: string; apto: boolean }): void {
     this.alCambiarApto(cambio);
@@ -303,8 +311,11 @@ export class GrupoPanelComponent implements OnInit {
     this.cargaTiempos = this.profesor.alumnosDelGrupo(this.grupoId).pipe(takeUntilDestroyed(this.destruir)).subscribe({
       next: leidos => {
         const tiempos = new Map(leidos.flatMap(a => a.deportes.map(d => [`${a.id}|${d.deporte}`, d.cumpleTiempo] as const)));
+        const pagos = new Map(leidos.map(a => [a.id, a.pagosVencidos] as const));
         this.alumnos = this.alumnos.map(a => ({
           ...a,
+          // `null` también vale (no se sabe); solo se queda el anterior si el alumno o el dato no vienen.
+          pagosVencidos: pagos.get(a.id) === undefined ? a.pagosVencidos : pagos.get(a.id),
           deportes: a.deportes.map(d => ({ ...d, cumpleTiempo: tiempos.get(`${a.id}|${d.deporte}`) ?? d.cumpleTiempo })),
         }));
       },

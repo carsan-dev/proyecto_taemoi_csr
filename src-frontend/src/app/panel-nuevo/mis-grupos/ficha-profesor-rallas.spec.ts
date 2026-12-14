@@ -109,6 +109,18 @@ describe('FichaProfesorPanelComponent · rayas desde la ficha (decisión 514)', 
     expect(texto(bloqueDe('Taekwondo').querySelector('[data-rallas]'))).toBe('2 y media de 5 rayas');
   });
 
+  it('la hoja lleva el pago del alumno y lo conserva al dar rayas', () => {
+    crear({ ...ficha([deporte()]), pagosVencidos: ['MENSUALIDAD', 'EXAMEN'] });
+    const pago = () => texto(hoja()!.querySelector('pn-pago-alumno'));
+    abrir();
+    expect(pago()).toBe('Mensualidad y examen sin pagar');
+    pulsar(1);
+    http.expectOne(url).flush({ alumnoId: 3, deporte: 'TAEKWONDO', mediasRallas: 5, aptoParaExamen: false });
+    fixture.detectChanges();
+    expect(cuenta()).toBe('2 y media de 5 rayas');
+    expect(pago()).toBe('Mensualidad y examen sin pagar');
+  });
+
   it('solo lectura: ayudante, otra disciplina, sin grado, sin rayas o sin grupo de origen', () => {
     crear(ficha([deporte()], { puedeCambiarRallas: false }));
     expect(punta()).toBeNull();

@@ -50,6 +50,7 @@
   .grupo-profesor__alumno { display: block; color: var(--pn-acento); font: var(--pn-cuerpo); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
   .grupo-profesor__alumno::after { content: ''; position: absolute; inset: 0; }
   .grupo-profesor__alumno:focus-visible { outline-offset: -3px; }
+  .grupo-profesor__pago { margin: 2px 0 4px; }
   .grupo-profesor__deporte { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; color: var(--pn-tinta-2); font: var(--pn-secundario); overflow-wrap: anywhere; }
   // Con tiempo y apto, disciplina y grado en tinta y 600, como en la card de Alumnos.
   .grupo-profesor__deporte--completo { color: var(--pn-tinta); font-weight: 600; }

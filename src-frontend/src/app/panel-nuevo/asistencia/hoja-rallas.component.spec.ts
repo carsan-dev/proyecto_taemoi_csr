@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 
 import { CONSULTA_HOJA } from '../capas/capa-modal';
 import { SALIDA_HOJA_MS, deslizarAsa } from '../hoja/asa-hoja-prueba';
+import { PagoVencido } from '../../interfaces/profesor';
 import { HojaRallasComponent } from './hoja-rallas.component';
 
 describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
@@ -224,6 +225,56 @@ describe('HojaRallasComponent (hoja de rayas, decisiones 510-513)', () => {
       expect(avisoRequisitos()).toBe('Para pasar de grado: tiempo cumplido; apta para examen.');
       const avisos = Array.from(dialogo().querySelectorAll('[role="status"]')).filter((n) => /apta/i.test(texto(n.querySelector('.oculto') ?? n)));
       expect(avisos.length).toBe(1);
+    });
+
+    it('el pago va en su propia línea, bajo «Tiempo» y «Apto», con su texto', () => {
+      crear(8, { genero: 'FEMENINO', tiempo: true });
+      const casos: [PagoVencido[], string, string][] = [
+        [[], 'Pago al día', 'si'],
+        [['MENSUALIDAD'], 'Mensualidad sin pagar', 'aviso'],
+        [['EXAMEN'], 'Examen sin pagar', 'aviso'],
+        [['MENSUALIDAD', 'EXAMEN'], 'Mensualidad y examen sin pagar', 'aviso'],
+      ];
+      for (const ancho of [320, 440]) {
+        dialogo().style.width = `${ancho}px`;
+        dialogo().style.maxWidth = 'none';
+        for (const [pagos, esperado, marca] of casos) {
+          fixture.componentRef.setInput('pagosVencidos', pagos);
+          fixture.detectChanges();
+          const pago = dialogo().querySelector<HTMLElement>('pn-pago-alumno')!;
+          const linea = dialogo().querySelector<HTMLElement>('pn-requisitos-grado')!;
+          expect(texto(pago)).toBe(esperado);
+          expect(pago.querySelector('svg')!.classList).toContain(`marca--${marca}`);
+          expect(getComputedStyle(pago.querySelector('svg')!).width).toBe('14px');
+          expect(linea.nextElementSibling).toBe(pago);
+          expect(pago.getBoundingClientRect().top).toBeGreaterThanOrEqual(linea.getBoundingClientRect().bottom);
+        }
+      }
+    });
+
+    it('sin el dato del pago no se pinta nada', () => {
+      crear(8);
+      expect(dialogo().querySelector('pn-pago-alumno')).toBeNull();
+      fixture.componentRef.setInput('pagosVencidos', null);
+      fixture.detectChanges();
+      expect(dialogo().querySelector('pn-pago-alumno')).toBeNull();
+    });
+
+    it('el lector lee el pago una vez, fuera del aviso de los requisitos, y deber no bloquea nada', () => {
+      crear(8, { tiempo: true });
+      fixture.componentRef.setInput('pagosVencidos', ['MENSUALIDAD', 'EXAMEN']);
+      fixture.detectChanges();
+      const pago = dialogo().querySelector('pn-pago-alumno')!;
+      expect(pago.closest('[role="status"]')).toBeNull();
+      expect(avisoRequisitos()).toBe('Para pasar de grado: tiempo cumplido; sin apto.');
+      expect(texto(dialogo()).match(/sin pagar/g)!.length).toBe(1);
+      expect(deshabilitados()).toEqual([]);
+      paso(2).click();
+      expect(pasos).toEqual([2]);
+      cambiarMedias(10);
+      dialogo().querySelector<HTMLButtonElement>('[data-apto]')!.click();
+      expect(aptos).toBe(1);
+      expect(texto(pago)).toBe('Mensualidad y examen sin pagar');
     });
 
     it('los pasos no se mueven entre estados, a 320, 390 y 440 px', () => {

@@ -15,6 +15,8 @@ import {
 } from '@angular/core';
 
 import { CinturonComponent } from '../cinturon/cinturon.component';
+import { PagoAlumnoComponent } from '../cinturon/pago-alumno.component';
+import { EstadoPago, estadoPago } from '../cinturon/pago-alumno';
 import { RequisitosGradoComponent } from '../cinturon/requisitos-grado.component';
 import { RequisitosGrado, requisitosHoja } from '../cinturon/requisitos-grado';
 import {
@@ -23,6 +25,7 @@ import {
 import { CONSULTA_HOJA, PilaCapas, anchoDeHoja, contenerFoco, devolverFoco, disparadorActual, esClicEnElVelo } from '../capas/capa-modal';
 import { AsaHojaDirective } from '../hoja/asa-hoja.directive';
 import { PasoRallas } from '../../interfaces/asistencia';
+import { PagoVencido } from '../../interfaces/profesor';
 
 let siguienteId = 0;
 
@@ -34,13 +37,14 @@ export const NOTA_RALLAS_SE_QUEDAN = 'Las rayas se quedan hasta que cambie de gr
  * abre al tocar la punta del cinturón: la punta grande (150 × 30), la cuenta y lo que falta, y cuatro pasos («− Una»,
  * «− Media», «+ Media», «+ Una»). Un paso que no cabe va con `aria-disabled` (sigue enfocable) y su nota. Con las 5
  * rallas, «Marcar apto/apta para examen»; si ya es apto, en su lugar la nota de que las rallas se quedan hasta que cambie
- * de grado. En la cabecera, siempre, «Tiempo» y «Apto/Apta» (`boceto-hoja-rayas-tiempo-apto.html`). La forma es la del diálogo del panel (440 px; hoja inferior por debajo de
+ * de grado. En la cabecera, siempre, «Tiempo» y «Apto/Apta» (`boceto-hoja-rayas-tiempo-apto.html`) y, debajo, el
+ * aviso de pago del alumno (`boceto-hoja-rayas-pago.html`), que no bloquea nada. La forma es la del diálogo del panel (440 px; hoja inferior por debajo de
  * 768). Cada paso lo guarda quien la abre, al momento; esta hoja solo pinta y avisa.
  */
 @Component({
   selector: 'pn-hoja-rallas',
   standalone: true,
-  imports: [AsaHojaDirective, CinturonComponent, RequisitosGradoComponent],
+  imports: [AsaHojaDirective, CinturonComponent, PagoAlumnoComponent, RequisitosGradoComponent],
   templateUrl: './hoja-rallas.component.html',
   styleUrls: ['./hoja-rallas.component.scss'],
 })
@@ -63,6 +67,8 @@ export class HojaRallasComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() esApto = false;
   /** Cumple el tiempo mínimo en su grado, medido por la API; sin el dato, «Tiempo» no se pinta. */
   @Input() cumpleTiempo: boolean | null | undefined = null;
+  /** Pagos vencidos del alumno; sin el dato, la línea del pago no se pinta. */
+  @Input() pagosVencidos: PagoVencido[] | null | undefined = null;
   /** Un paso en vuelo: los toques se ignoran hasta que acabe. */
   @Input() enCurso = false;
   @Output() readonly paso = new EventEmitter<PasoRallas>();
@@ -74,6 +80,7 @@ export class HojaRallasComponent implements AfterViewInit, OnChanges, OnDestroy 
   readonly id = `pn-rallas-${++siguienteId}`;
   readonly pasos = PASOS_RALLAS;
   requisitos: RequisitosGrado = requisitosHoja(null, false, null);
+  pago: EstadoPago | null = null;
   hoja = anchoDeHoja();
   private disparador: HTMLElement | null = null;
   private destruido = false;
@@ -95,6 +102,7 @@ export class HojaRallasComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   ngOnChanges(cambios: SimpleChanges): void {
     this.requisitos = requisitosHoja(this.cumpleTiempo, this.esApto, this.genero);
+    this.pago = estadoPago(this.pagosVencidos);
     // Al llegar a las 5 rallas, el foco pasa a «Marcar apto» (el paso que lo ha llevado queda deshabilitado).
     const m = cambios['medias'];
     if (m && !m.firstChange && m.currentValue >= MEDIAS_COMPLETAS && m.previousValue < MEDIAS_COMPLETAS) {
