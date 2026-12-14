@@ -107,6 +107,7 @@ export class PasarListaComponent implements OnInit, ConCambiosSinGuardar {
   private readonly pasosRallas = inject(PasosRallasService);
   private carga?: Subscription;
   private cargaLista?: Subscription;
+  private relecturaPagos?: Subscription;
 
   readonly textos = TEXTOS_PASAR_LISTA;
   readonly esqueletos = [0, 1, 2, 3, 4, 5];
@@ -227,6 +228,7 @@ export class PasarListaComponent implements OnInit, ConCambiosSinGuardar {
   /** Pide la lista de una clase. `escribirUrl`: deja `turno` y `fecha` en la URL (sin añadir historial). */
   private cargarLista(clase: ClaseAsistencia, escribirUrl: boolean): void {
     this.cargaLista?.unsubscribe();
+    this.relecturaPagos?.unsubscribe();
     this.cargandoLista = true;
     this.error = null;
     this.guardada = false;
@@ -472,6 +474,7 @@ export class PasarListaComponent implements OnInit, ConCambiosSinGuardar {
       prefijo: this.prefijo, grupoId: this.grupoId, alumno, disciplina: deporte?.deporteNombre ?? '', antes,
       apto: !!deporte?.apto, paso, destruir: this.destruir,
       poner: (medias, apto) => this.ponerRallas(alumno.id, medias, apto),
+      alBorrar: () => this.releerPagos(),
       enCurso: (valor) => (this.rallasEnCurso = valor),
     });
   }
@@ -498,6 +501,30 @@ export class PasarListaComponent implements OnInit, ConCambiosSinGuardar {
         ...a,
         deportes: a.deportes.map((d) => (d === delGrupo ? { ...d, mediasRallas: medias, ...(apto === undefined ? {} : { apto }) } : d)),
       };
+    });
+  }
+
+  /**
+   * Al quitar rallas se han borrado cargos: relee la lista de la clase y de ella solo toma los pagos vencidos; las marcas
+   * y los motivos sin guardar, las rallas y el apto se quedan. No se deducen aquí: puede deber otro examen. Si falla, se
+   * queda lo que había; cargar otra lista (`cargarLista`) cancela la relectura.
+   */
+  private releerPagos(): void {
+    const clase = this.clase;
+    if (!clase || this.destruir.destroyed) return;
+    this.relecturaPagos?.unsubscribe();
+    this.relecturaPagos = this.asistencia.lista(this.prefijo, this.grupoId, clase.turnoId, clase.fecha).pipe(
+      takeUntilDestroyed(this.destruir),
+    ).subscribe({
+      next: (lista) => {
+        const pagos = new Map(lista.alumnos.map((a) => [a.id, a.pagosVencidos] as const));
+        // `null` también vale (no se sabe); solo se queda el anterior si el alumno o el dato no vienen.
+        this.alumnos = this.alumnos.map((a) => {
+          const leidos = pagos.get(a.id);
+          return leidos === undefined ? a : { ...a, pagosVencidos: leidos };
+        });
+      },
+      error: () => undefined,
     });
   }
 

@@ -85,13 +85,15 @@ public class ProfesorService {
 	private final RegistroAccionesProfesor registro;
 	private final TurnoRepository turnos;
 	private final RallasService rallas;
+	private final PendienteVencidoService pagos;
 
 	public ProfesorService(EntityManager em, AlcanceActual alcanceActual, AsignacionProfesorRepository asignaciones,
 			TutorRepository tutores, ProgresionGradosService progresionGrados,
 			CatalogoDisciplinasService catalogoDisciplinas, ComportamientoLegadoService comportamientoLegado,
 			AlumnoSaludService alumnoSalud, PDFService pdf, AlumnoDeporteService alumnoDeportes, AlumnoService alumnos,
 			AlumnoDeporteRepository inscripciones, ProductosCatalogoService productosCatalogo,
-			RegistroAccionesProfesor registro, TurnoRepository turnos, RallasService rallas) {
+			RegistroAccionesProfesor registro, TurnoRepository turnos, RallasService rallas,
+			PendienteVencidoService pagos) {
 		this.em = em;
 		this.alcanceActual = alcanceActual;
 		this.asignaciones = asignaciones;
@@ -108,6 +110,7 @@ public class ProfesorService {
 		this.registro = registro;
 		this.turnos = turnos;
 		this.rallas = rallas;
+		this.pagos = pagos;
 	}
 
 	/**
@@ -160,6 +163,7 @@ public class ProfesorService {
 	 * inscripción, la tiene activa en la disciplina del grupo (sin ninguna inscripción, sale). {@code cumpleTiempo}: un
 	 * evaluador por petición, como el listado de Alumnos (recuerda progresión, meses y edad adulta: las consultas crecen
 	 * con los grados distintos, no con los alumnos); la fecha de nacimiento solo se usa para medir, no sale.
+	 * {@code pagosVencidos}: una consulta para todos.
 	 */
 	@Transactional(readOnly = true)
 	public List<ProfesorDTOs.AlumnoDeGrupo> alumnosDelGrupo(Long grupoId) {
@@ -183,7 +187,7 @@ public class ProfesorService {
 				ORDER BY a.nombre, a.apellidos, a.id""", Object[].class)
 				.setParameter("grupo", grupoId).getResultList()) {
 			porAlumno.put((Long) f[0], new ProfesorDTOs.AlumnoDeGrupo((Long) f[0], (String) f[1], (String) f[2],
-					(Long) f[3], new ArrayList<>(), genero(f[4])));
+					(Long) f[3], new ArrayList<>(), genero(f[4]), null));
 		}
 		Predicate<AlumnoDeporte> cumpleTiempo = alumnoDeportes.evaluadorCumpleTiempoEnGrado();
 		for (FilaDeporte d : deportesActivos(porAlumno.keySet())) {
@@ -191,8 +195,9 @@ public class ProfesorService {
 					grado(d.grado()), d.fechaGrado(), d.apto(), d.codigo().equals(disciplina), d.mediasRallas(),
 					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d))));
 		}
+		Map<Long, List<String>> vencidos = pagos.tiposVencidosDeAlumnos(porAlumno.keySet());
 		return porAlumno.values().stream().map(a -> new ProfesorDTOs.AlumnoDeGrupo(a.id(), a.nombre(), a.apellidos(),
-				a.fotoId(), List.copyOf(a.deportes()), a.genero())).toList();
+				a.fotoId(), List.copyOf(a.deportes()), a.genero(), vencidos.get(a.id()))).toList();
 	}
 
 	/**
@@ -283,7 +288,8 @@ public class ProfesorService {
 					d.aplicaRallas(), cumpleTiempo.test(paraMedirTiempo(d))));
 		}
 		return new ProfesorDTOs.Ficha(alumnoId, nombre, apellidos, edad(aLocalDate(nacimiento)), List.copyOf(compartidos),
-				List.copyOf(contacto), List.copyOf(deportes), genero(alumno[5]));
+				List.copyOf(contacto), List.copyOf(deportes), genero(alumno[5]),
+				pagos.tiposVencidosDeAlumnos(List.of(alumnoId)).get(alumnoId));
 	}
 
 	/** {@code "FEMENINO"}, {@code "MASCULINO"} o {@code null} (decisión 513 d), como en Pasar lista. */

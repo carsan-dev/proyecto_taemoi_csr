@@ -9,6 +9,7 @@
         <h2 class="rallas-hoja__titulo" [id]="id + '-titulo'">{{ nombre }}</h2>
         @if (subtitulo) {<p class="rallas-hoja__sub">{{ subtitulo }}</p>}
         <pn-requisitos-grado class="rallas-hoja__requisitos" role="status" [requisitos]="requisitos" />
+        @if (pago) {<pn-pago-alumno class="rallas-hoja__pago" [estado]="pago" />}
       </div>
       <button type="button" class="rallas-hoja__cerrar" aria-label="Cerrar" (click)="cancelar()">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

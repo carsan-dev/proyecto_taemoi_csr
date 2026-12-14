@@ -118,6 +118,23 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     expect(texto(items()[0].querySelector('.pasar-lista__grado'))).toContain(', 2 y media de 5 rayas');
   });
 
+  it('la hoja lleva el pago del alumno y lo conserva al dar rayas; sin el dato, no sale', () => {
+    crear();
+    arrancar({ alumnos: [{ ...alumno(1, 'Adrián', { medias: 5 }), pagosVencidos: ['MENSUALIDAD'] }, alumno(2, 'Beto')] });
+    const pago = () => texto(hoja()!.querySelector('pn-pago-alumno'));
+    abrir(0);
+    expect(pago()).toBe('Mensualidad sin pagar');
+    pulsar(1);
+    http.expectOne((r) => r.method === 'POST').flush({ alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 6, aptoParaExamen: false });
+    fixture.detectChanges();
+    expect(cuenta()).toBe('3 de 5 rayas');
+    expect(pago()).toBe('Mensualidad sin pagar');
+    fixture.componentInstance.cerrarRallas();
+    fixture.detectChanges();
+    abrir(1);
+    expect(hoja()!.querySelector('pn-pago-alumno')).toBeNull();
+  });
+
   it('la punta es un botón sin el aspecto nativo: sin relieve ni fondo gris, objetivo de 44 px y marco fino', () => {
     crear();
     arrancar({ alumnos: [alumno(1, 'Adrián', { medias: 5 })] });
@@ -312,6 +329,123 @@ describe('PasarListaComponent · rayas hacia el examen (decisiones 510-513)', ()
     expect(cuenta()).toBe('4 y media de 5 rayas');
     expect(requisitos()).toEqual(['Tiempo:si', 'Apta:no']);
     expect(avisos.exito).toHaveBeenCalledWith('Lucía ya no está apta para examen. Se ha borrado su pase pendiente.');
+    http.expectOne(`${base('profesor')}/clases/9/2026-10-28`).flush({ clase: clase(), alumnos: [] });
+  });
+
+  describe('los pagos vencidos tras quitar desde 10', () => {
+    const pase = { id: 55, concepto: 'Pase con derecho a examen - TAEKWONDO', importe: 30 };
+    const pago = () => texto(hoja()?.querySelector('pn-pago-alumno'));
+    const lucia = (medias: number, apto: boolean, pagosVencidos: AlumnoDeLista['pagosVencidos']): AlumnoDeLista =>
+      ({ ...alumno(1, 'Lucía', { medias, apto, genero: 'FEMENINO' }), pagosVencidos });
+    const urlLista = (prefijo: 'profesor' | 'gestion', fecha = '2026-10-28') => `${base(prefijo)}/clases/9/${fecha}`;
+
+    /** Quita media raya a la primera de la lista, con las 5, y deja la respuesta del servidor puesta. */
+    async function quitar(prefijo: 'profesor' | 'gestion' = 'profesor', borrados: object = { pasesBorrados: [pase] }): Promise<void> {
+      confirmar.and.resolveTo({
+        confirmado: true, valor: null, respuesta: { alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 9, aptoParaExamen: false, ...borrados },
+      });
+      if (!hoja()) abrir(0);
+      pulsar(-1);
+      http.expectOne(`${base(prefijo)}/alumnos/1/rallas/al-quitar`).flush({
+        alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true, pases: [pase], convocatorias: [],
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    for (const prefijo of ['profesor', 'gestion'] as const) {
+      it(`${prefijo}: se relee la lista y solo se toman los pagos; las marcas y motivos sin guardar siguen`, async () => {
+        crear(prefijo);
+        arrancar({ alumnos: [lucia(10, true, ['EXAMEN']), { ...alumno(2, 'Beto', { medias: 3 }), pagosVencidos: [] }, alumno(3, 'Caro')] }, prefijo);
+        const componente = fixture.componentInstance;
+        componente.alternar(componente.alumnos[0]);
+        componente.elegirMotivo(componente.alumnos[1], 'MEDICA');
+        fixture.detectChanges();
+        await quitar(prefijo);
+        expect(pago()).withContext('no se deduce: puede deber otro examen').toBe('Examen sin pagar');
+        const antes = componente.alumnos;
+        http.expectOne(urlLista(prefijo)).flush({
+          clase: clase({ presentes: 0, total: 2 }), sede: null, puedeCambiarRallas: false,
+          alumnos: [{ ...lucia(10, true, []), puedeCambiarRallas: false }, { ...alumno(2, 'Otro', { medias: 8 }), presente: true, pagosVencidos: ['MENSUALIDAD'] }],
+        });
+        fixture.detectChanges();
+        expect(pago()).toBe('Pago al día');
+        expect(cuenta()).toBe('4 y media de 5 rayas');
+        expect(componente.alumnos).toEqual([{ ...antes[0], pagosVencidos: [] }, { ...antes[1], pagosVencidos: ['MENSUALIDAD'] }, antes[2]]);
+        expect([...componente.marcados]).toEqual([1]);
+        expect([...componente.motivos]).toEqual([[2, 'MEDICA']]);
+        expect(componente.hayCambios).toBeTrue();
+        expect(componente.clase!.presentes).toBeNull();
+        expect(componente.puedeCambiarRallas).toBeTrue();
+      });
+    }
+
+    it('sin borrados no se relee', async () => {
+      crear();
+      arrancar({ alumnos: [lucia(10, true, ['EXAMEN'])] });
+      await quitar('profesor', { pasesBorrados: [], convocatoriasSalidas: [] });
+      http.expectNone(urlLista('profesor'));
+      expect(cuenta()).toBe('4 y media de 5 rayas');
+    });
+
+    it('si la relectura falla, queda el valor anterior, la lista sigue y no hay error', async () => {
+      crear();
+      arrancar({ alumnos: [lucia(10, true, ['EXAMEN'])] });
+      fixture.componentInstance.alternar(fixture.componentInstance.alumnos[0]);
+      await quitar();
+      http.expectOne(urlLista('profesor')).flush({ mensaje: 'Fallo' }, { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+      expect(pago()).toBe('Examen sin pagar');
+      expect(fixture.componentInstance.error).toBeNull();
+      expect(fixture.componentInstance.hayCambios).toBeTrue();
+      expect(avisos.error).not.toHaveBeenCalled();
+    });
+
+    it('dos relecturas cruzadas: la primera se cancela y cuenta la última', async () => {
+      crear();
+      arrancar({ alumnos: [lucia(10, true, ['EXAMEN'])] });
+      await quitar();
+      const primera = http.expectOne(urlLista('profesor'));
+      fixture.componentInstance.alumnos = [lucia(10, true, ['EXAMEN'])];
+      fixture.detectChanges();
+      await quitar();
+      expect(primera.cancelled).toBeTrue();
+      http.expectOne((r) => r.url === urlLista('profesor')).flush({ clase: clase(), alumnos: [lucia(9, false, [])] });
+      fixture.detectChanges();
+      expect(pago()).toBe('Pago al día');
+    });
+
+    it('al cambiar de clase o salir, la relectura pendiente se cancela', async () => {
+      crear();
+      arrancar({ alumnos: [lucia(10, true, ['EXAMEN'])] });
+      await quitar();
+      const pendiente = http.expectOne(urlLista('profesor'));
+      await fixture.componentInstance.elegirClase(clase({ fecha: '2026-10-21' }));
+      expect(pendiente.cancelled).toBeTrue();
+      http.expectOne(urlLista('profesor', '2026-10-21')).flush({ clase: clase({ fecha: '2026-10-21' }), alumnos: [lucia(10, true, null)] });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.alumnos[0].pagosVencidos).toBeNull();
+      await quitar();
+      const otra = http.expectOne(urlLista('profesor', '2026-10-21'));
+      fixture.destroy();
+      expect(otra.cancelled).toBeTrue();
+    });
+
+    it('si se sale antes de confirmar, no se relee', async () => {
+      crear();
+      arrancar({ alumnos: [lucia(10, true, ['EXAMEN'])] });
+      let resolver!: (r: unknown) => void;
+      abrir(0);
+      confirmar.and.returnValue(new Promise((r) => (resolver = r)));
+      pulsar(-1);
+      http.expectOne(`${base('profesor')}/alumnos/1/rallas/al-quitar`).flush({
+        alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true, pases: [pase], convocatorias: [],
+      });
+      fixture.destroy();
+      resolver({ confirmado: true, valor: null, respuesta: { alumnoId: 1, deporte: 'TAEKWONDO', mediasRallas: 9, aptoParaExamen: false, pasesBorrados: [pase] } });
+      await fixture.whenStable();
+      http.expectNone(urlLista('profesor'));
+    });
   });
 
   it('si «Marcar apto» falla, se avisa y no cambia nada', async () => {

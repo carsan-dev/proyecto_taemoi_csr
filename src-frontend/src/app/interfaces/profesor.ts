@@ -34,6 +34,14 @@ export interface RallasDeDeporte {
   aplicaRallas?: boolean;
 }
 
+/** Tipo de pago vencido hoy. Nunca llegan importes ni conceptos. */
+export type PagoVencido = 'MENSUALIDAD' | 'EXAMEN';
+
+/** Pagos vencidos del alumno (no de una disciplina): vacía, al día; `null` o ausente (un API anterior), no se sabe. */
+export interface PagosDeAlumno {
+  pagosVencidos?: PagoVencido[] | null;
+}
+
 /** ProfesorDTOs.Grupo */
 export interface GrupoProfesor {
   id: number;
@@ -58,7 +66,7 @@ export interface DeporteEnLista extends RallasDeDeporte {
 }
 
 /** ProfesorDTOs.AlumnoDeGrupo */
-export interface AlumnoDeGrupo {
+export interface AlumnoDeGrupo extends PagosDeAlumno {
   id: number;
   nombre: string;
   apellidos: string;
@@ -108,7 +116,7 @@ export interface DeporteDelAlumno extends RallasDeDeporte {
 }
 
 /** ProfesorDTOs.Ficha */
-export interface FichaAlumnoProfesor {
+export interface FichaAlumnoProfesor extends PagosDeAlumno {
   id: number;
   nombre: string;
   apellidos: string;

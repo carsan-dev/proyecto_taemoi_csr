@@ -76,6 +76,16 @@
   line-height: 1.25rem;
 }
 
+// El pago, siempre en su propia línea (`boceto-hoja-rayas-pago.html`). Va fuera del `role="status"` de los requisitos:
+// marcar apto no hace que el lector lo repita.
+.rallas-hoja__pago {
+  --requisitos-marca: 14px;
+  --requisitos-hueco: 6px;
+  margin-top: 2px;
+  font: var(--pn-secundario);
+  line-height: 1.25rem;
+}
+
 .rallas-hoja__cerrar {
   @include c.boton-icono;
 }

@@ -63,6 +63,7 @@
               <span class="grupo-profesor__identidad">
                 <a class="grupo-profesor__alumno" [href]="enlaceAlumno(alumno)" [attr.data-alumno]="alumno.id"
                   [attr.aria-current]="alumnoAbierto?.id === alumno.id ? 'true' : null" (click)="abrirAlumno($event, alumno)">{{ nombreCompleto(alumno.nombre, alumno.apellidos) }}</a>
+                @if (avisoPago(alumno); as pago) { <pn-pago-alumno class="grupo-profesor__pago" [estado]="pago" /> }
                 @for (deporte of alumno.deportes; track deporte.deporte) {
                   @let medias = mediasVisibles(deporte);
                   @let requisitos = requisitosDe(deporte, alumno);
@@ -109,7 +110,7 @@
   @if (alumnoAbierto; as abierto) {
     <pn-panel-lateral [titulo]="nombreCompleto(abierto.nombre, abierto.apellidos)" [ancho]="anchoPanelFicha" [modal]="false" (cerrar)="cerrarAlumno()">
       <pn-ficha-profesor [embebida]="true" [alumnoId]="abierto.id" [grupoOrigen]="grupoId" (aptoCambiado)="alCambiarApto($event)"
-        (rallasCambiadas)="alCambiarRallas($event)" (fechaGradoCambiada)="alCambiarFechaGrado($event)" />
+        (rallasCambiadas)="alCambiarRallas($event)" (fechaGradoCambiada)="alCambiarFechaGrado($event)" (pagosCambiados)="alCambiarPagos($event)" />
     </pn-panel-lateral>
   }
   @if (documentos.length) { <pn-visor-pdf [documentos]="documentos" aviso="" [focoRetorno]="focoRetorno" (cerrar)="cerrarVisor()" /> }

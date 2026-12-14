@@ -1,0 +1,40 @@
+// Al día, check en círculo de acento y texto en tinta, como un requisito cumplido; con deuda, aviso y texto en atención
+// a 600. La fuente y `--requisitos-marca` / `--requisitos-hueco` las cambia quien la pinta más grande (la hoja de rayas).
+:host {
+  display: block;
+  font: 400 0.75rem / 1rem var(--pn-fuente-cuerpo);
+}
+
+.pago {
+  display: flex;
+  align-items: center;
+  gap: var(--requisitos-hueco, 5px);
+  color: var(--pn-tinta);
+}
+
+.pago--debe {
+  color: var(--pn-atencion);
+  font-weight: 600;
+}
+
+.marca {
+  flex: none;
+  width: var(--requisitos-marca, 12px);
+  height: var(--requisitos-marca, 12px);
+
+  circle {
+    fill: var(--pn-acento);
+  }
+
+  path {
+    fill: none;
+    stroke: var(--pn-superficie);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.marca--aviso circle {
+  fill: var(--pn-atencion);
+}

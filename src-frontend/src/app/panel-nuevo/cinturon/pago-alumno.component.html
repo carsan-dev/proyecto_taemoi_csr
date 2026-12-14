@@ -1,0 +1,9 @@
+@let e = estado();
+<span class="pago" data-pago [class.pago--debe]="e.debe">
+  @if (e.debe) {
+  <svg class="marca marca--aviso" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="8" /><path d="M8 4v4.6M8 11.6v.1" /></svg>
+  } @else {
+  <svg class="marca marca--si" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="8" /><path d="m4.6 8.3 2.3 2.3 4.6-5" /></svg>
+  }
+  {{ e.texto }}
+</span>

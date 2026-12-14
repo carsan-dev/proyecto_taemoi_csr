@@ -1,4 +1,4 @@
-import { DeporteEnLista } from './profesor';
+import { DeporteEnLista, PagosDeAlumno } from './profesor';
 
 /** Motivo opcional de una falta (decisión 455); sin motivo, la falta es como hasta ahora. */
 export type MotivoFalta = 'INJUSTIFICADA' | 'MEDICA' | 'FAMILIAR' | 'OTRA_JUSTIFICADA';
@@ -58,7 +58,7 @@ export interface ClasesDelGrupo {
   proxima: ProximaClase | null;
 }
 
-export interface AlumnoDeLista {
+export interface AlumnoDeLista extends PagosDeAlumno {
   id: number;
   nombre: string;
   apellidos: string;
