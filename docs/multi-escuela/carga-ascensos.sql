@@ -19,7 +19,9 @@
 SET @confirmada = '[]';
 SET @descartada = '[]';
 
+-- Cada resultado lleva delante su título, sin tildes para que se lea igual con cualquier juego de caracteres.
 -- Cuántos ids se han leído. Aquí se para si una lista está mal escrita («Invalid JSON text»).
+SELECT '0) LISTAS: cuantos ids se han leido' AS apartado;
 SELECT JSON_LENGTH(IF(@confirmada LIKE '[%]' AND @confirmada NOT REGEXP '[.A-Za-z"]', @confirmada, 'LISTA MAL ESCRITA'))
          AS ids_en_confirmada,
        JSON_LENGTH(IF(@descartada LIKE '[%]' AND @descartada NOT REGEXP '[.A-Za-z"]', @descartada, 'LISTA MAL ESCRITA'))
@@ -116,7 +118,8 @@ candidata AS (
   WHERE ad.fecha_grado >= '2026-11-30' OR z.id IS NOT NULL
 ),
 cierre AS (
-  -- Las convocatorias en las que estaba inscrito, con su primer cierre: repetirlo no vuelve a subir a nadie.
+  -- Las convocatorias en las que estaba inscrito, con su primer cierre: es el que sube de grado_actual a grado_siguiente.
+  -- Cerrarla otra vez sube un grado más, que la convocatoria no guarda: ese segundo cierre no prueba ninguna subida.
   SELECT c.id, c.sistema_grados_id, MIN(p.fecha_evento) AS fecha_evento, ac.grado_actual, ac.grado_siguiente
   FROM candidata c
   JOIN alumno_convocatoria ac ON ac.alumno_id = c.alumno_id AND ac.organizacion_id = c.organizacion_id
@@ -149,8 +152,10 @@ cargo AS (
            -- Conceder el grado pone la fecha de grado en el día en que se cobra.
            (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
              WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia,
-           -- Un pase asignado antes de 2026 es una deuda: ya podía tener ese grado al pagarla.
-           COALESCE(pa.fecha_asignacion >= '2026-01-01', FALSE) AS reciente
+           -- La tabla cobro existe desde el 19/10/2026 (V31_5). Un pase asignado antes pudo cobrarse sin dejar fila en ella:
+           -- si ahora se deshace y se vuelve a cobrar, parece el primer cobro y la fecha de grado pasa a ser la de hoy, con
+           -- el mismo grado. O es una deuda de un grado que ya tenía. No prueba una subida.
+           COALESCE(pa.fecha_asignacion >= '2026-10-20', FALSE) AS reciente
     FROM candidata c
     JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
      AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
@@ -358,6 +363,7 @@ WHERE nueva.id > @antes AND nueva.carga_inicial = TRUE
 COMMIT;
 
 -- 1. Lo insertado. por: REGLAS o LISTA (la lista confirmada).
+SELECT '1) CARGADAS: las subidas que se acaban de guardar' AS apartado;
 SELECT s.alumno_deporte_id, ad.alumno_id, d.codigo AS deporte, a.codigo AS grado_anterior, n.codigo AS grado_nuevo,
        DATE(s.momento) AS fecha,
        IF(s.alumno_deporte_id IN (SELECT l.id FROM JSON_TABLE(@confirmada, '$[*]' COLUMNS (id BIGINT PATH '$')) l), 'LISTA', 'REGLAS')
@@ -369,6 +375,7 @@ JOIN grado n ON n.id = s.grado_nuevo_id
 LEFT JOIN grado a ON a.id = s.grado_anterior_id
 WHERE s.id > @antes AND s.carga_inicial = TRUE
 ORDER BY s.organizacion_id, s.momento, s.alumno_deporte_id;
+SELECT CONCAT('Filas en 1) CARGADAS: ', FOUND_ROWS()) AS apartado;
 
 -- 2. Qué ha pasado con cada id de las listas:
 --      INSERTADA     ha entrado ahora
@@ -376,6 +383,7 @@ ORDER BY s.organizacion_id, s.momento, s.alumno_deporte_id;
 --      YA_GUARDADA   ya tenía una subida. Si es una descartada de una carga anterior, hay que borrarla (ver el plan)
 --      EXCLUIDA      ninguna regla permite cargarla (totales C de la lista): comprobar que es el id de la inscripción
 --      NO_EXISTE     no hay ninguna inscripción con ese id
+SELECT '2) TUS LISTAS: que ha pasado con cada id que has puesto' AS apartado;
 SELECT l.lista, l.id AS alumno_deporte_id,
        CASE WHEN EXISTS (SELECT 1 FROM ascenso_grado s
                           WHERE s.alumno_deporte_id = l.id AND s.id > @antes AND s.carga_inicial = TRUE) THEN 'INSERTADA'
@@ -389,8 +397,10 @@ FROM (
   SELECT DISTINCT 'descartada', x.id FROM JSON_TABLE(@descartada, '$[*]' COLUMNS (id BIGINT PATH '$')) x
 ) l
 ORDER BY l.lista, l.id;
+SELECT CONCAT('Filas en 2) TUS LISTAS: ', FOUND_ROWS()) AS apartado;
 
 -- 3. Totales. repetidas debe ser 0: inscripciones con más de una subida cargada.
+SELECT '3) TOTALES: repetidas debe ser 0' AS apartado;
 SELECT (SELECT COUNT(*) FROM ascenso_grado s WHERE s.id > @antes AND s.carga_inicial = TRUE) AS insertadas_ahora,
        (SELECT COUNT(*) FROM ascenso_grado s WHERE s.id > @antes AND s.carga_inicial = TRUE AND s.grado_anterior_id IS NULL)
          AS sin_grado_anterior,

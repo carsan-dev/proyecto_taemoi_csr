@@ -9,14 +9,15 @@
 --   prueba              lo que la confirma, siempre un cambio hecho por la aplicación desde un grado inferior:
 --     RALLAS            el registro de rayas a 0 al cambiar el grado, que dice de cuál a cuál
 --     CONVOCATORIA      el primer cierre de una convocatoria en la que estaba inscrito
---     CARGO             un pase asignado desde el 01/01/2026 y cobrado el mismo día de la fecha de grado
+--     CARGO             un pase asignado desde el 20/10/2026 y cobrado el mismo día de la fecha de grado
 --
 -- Resultado B. DUDOSAS: no se cargan salvo que el propietario confirme su alumno_deporte_id. motivo:
 --     FICHA_FECHA_ANTIGUA  se envió ese grado en la ficha desde el 30/11, con una fecha de grado anterior. El diálogo guardaba
 --                          la fecha del grado de antes, así que puede ser una subida; o se guardó sin cambiar el grado
 --     SOLO_FICHA           lo mismo, con la fecha de grado dentro de la ventana
 --     CARGO_SIN_GRADO      pagó algo que parece un pase y su producto no dice qué grado concede
---     CARGO_ANTIGUO        pagó el pase de ese grado, pero lo tenía asignado desde antes de 2026: puede ser una deuda
+--     CARGO_ANTIGUO        pagó el pase de ese grado, pero lo tenía asignado desde antes del 20/10/2026, cuando aún no se
+--                          guardaban los cobros: puede ser un pago deshecho y repetido, o una deuda
 --     SOLO_PASE            solo consta que ya tenía ese grado al pedirle el siguiente pase
 --     CARGO_NO_CUADRA, RALLAS_NO_CUADRA, CONVOCATORIA_NO_CUADRA   hay un registro, pero no encaja con una subida
 --     SIN_RASTRO           solo la fecha de grado, o registros que se contradicen
@@ -31,11 +32,16 @@
 --     GRADO_INICIAL        está en el primer grado de la progresión
 --     SIN_ORDEN, INACTIVA, ANONIMIZADO
 --
+-- Cada resultado lleva delante su título y, detrás de A y B, cuántas filas tiene: mysql no dibuja nada si no hay ninguna.
+-- Los títulos van sin tildes para que se lean igual con cualquier juego de caracteres.
+--
 -- El bloque entre marcas son las reglas: es idéntico en carga-ascensos.sql (lo comprueba CargaAscensosIntegrationTest). Está
 -- repetido porque cada consulta lo necesita entero. Todo lo que se compara es ASCII: no hace falta indicar el juego de
 -- caracteres. Tarda unos segundos: recorre el registro de actividad.
 
 -- ======== A. CONFIRMADAS
+SELECT 'A) CONFIRMADAS: se cargaran, salvo las que descartes' AS apartado;
+
 SELECT r.alumno_deporte_id, r.alumno_id, r.disciplina AS deporte,
        (SELECT g.codigo FROM grado g WHERE g.id = r.grado_anterior_id) AS grado_anterior, r.grado_nuevo,
        DATE(r.momento) AS fecha, r.prueba
@@ -119,7 +125,8 @@ candidata AS (
   WHERE ad.fecha_grado >= '2026-11-30' OR z.id IS NOT NULL
 ),
 cierre AS (
-  -- Las convocatorias en las que estaba inscrito, con su primer cierre: repetirlo no vuelve a subir a nadie.
+  -- Las convocatorias en las que estaba inscrito, con su primer cierre: es el que sube de grado_actual a grado_siguiente.
+  -- Cerrarla otra vez sube un grado más, que la convocatoria no guarda: ese segundo cierre no prueba ninguna subida.
   SELECT c.id, c.sistema_grados_id, MIN(p.fecha_evento) AS fecha_evento, ac.grado_actual, ac.grado_siguiente
   FROM candidata c
   JOIN alumno_convocatoria ac ON ac.alumno_id = c.alumno_id AND ac.organizacion_id = c.organizacion_id
@@ -152,8 +159,10 @@ cargo AS (
            -- Conceder el grado pone la fecha de grado en el día en que se cobra.
            (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
              WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia,
-           -- Un pase asignado antes de 2026 es una deuda: ya podía tener ese grado al pagarla.
-           COALESCE(pa.fecha_asignacion >= '2026-01-01', FALSE) AS reciente
+           -- La tabla cobro existe desde el 19/10/2026 (V31_5). Un pase asignado antes pudo cobrarse sin dejar fila en ella:
+           -- si ahora se deshace y se vuelve a cobrar, parece el primer cobro y la fecha de grado pasa a ser la de hoy, con
+           -- el mismo grado. O es una deuda de un grado que ya tenía. No prueba una subida.
+           COALESCE(pa.fecha_asignacion >= '2026-10-20', FALSE) AS reciente
     FROM candidata c
     JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
      AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
@@ -347,7 +356,11 @@ SELECT * FROM resultado
 WHERE r.grupo = 'CONFIRMADA'
 ORDER BY r.organizacion_id, r.momento, r.alumno_deporte_id;
 
+SELECT CONCAT('Filas en A) CONFIRMADAS: ', FOUND_ROWS()) AS apartado;
+
 -- ======== B. DUDOSAS
+SELECT 'B) DUDOSAS: no se cargan, salvo las que confirmes' AS apartado;
+
 SELECT r.alumno_deporte_id, r.alumno_id, r.disciplina AS deporte,
        (SELECT g.codigo FROM grado g WHERE g.id = r.grado_anterior_id) AS grado_anterior, r.grado_nuevo,
        DATE(r.momento) AS fecha, r.motivo
@@ -431,7 +444,8 @@ candidata AS (
   WHERE ad.fecha_grado >= '2026-11-30' OR z.id IS NOT NULL
 ),
 cierre AS (
-  -- Las convocatorias en las que estaba inscrito, con su primer cierre: repetirlo no vuelve a subir a nadie.
+  -- Las convocatorias en las que estaba inscrito, con su primer cierre: es el que sube de grado_actual a grado_siguiente.
+  -- Cerrarla otra vez sube un grado más, que la convocatoria no guarda: ese segundo cierre no prueba ninguna subida.
   SELECT c.id, c.sistema_grados_id, MIN(p.fecha_evento) AS fecha_evento, ac.grado_actual, ac.grado_siguiente
   FROM candidata c
   JOIN alumno_convocatoria ac ON ac.alumno_id = c.alumno_id AND ac.organizacion_id = c.organizacion_id
@@ -464,8 +478,10 @@ cargo AS (
            -- Conceder el grado pone la fecha de grado en el día en que se cobra.
            (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
              WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia,
-           -- Un pase asignado antes de 2026 es una deuda: ya podía tener ese grado al pagarla.
-           COALESCE(pa.fecha_asignacion >= '2026-01-01', FALSE) AS reciente
+           -- La tabla cobro existe desde el 19/10/2026 (V31_5). Un pase asignado antes pudo cobrarse sin dejar fila en ella:
+           -- si ahora se deshace y se vuelve a cobrar, parece el primer cobro y la fecha de grado pasa a ser la de hoy, con
+           -- el mismo grado. O es una deuda de un grado que ya tenía. No prueba una subida.
+           COALESCE(pa.fecha_asignacion >= '2026-10-20', FALSE) AS reciente
     FROM candidata c
     JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
      AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
@@ -659,7 +675,11 @@ SELECT * FROM resultado
 WHERE r.grupo = 'DUDOSA'
 ORDER BY r.organizacion_id, r.motivo IN ('FECHA_CORREGIDA', 'NO_SUBE'), r.motivo, r.alumno_deporte_id;
 
+SELECT CONCAT('Filas en B) DUDOSAS: ', FOUND_ROWS()) AS apartado;
+
 -- ======== C. TOTALES
+SELECT 'C) TOTALES: cuantas hay por escuela, grupo y motivo. Las EXCLUIDAS no se cargan nunca' AS apartado;
+
 SELECT r.organizacion_id, r.grupo, COALESCE(r.motivo, '-') AS motivo, COUNT(*) AS inscripciones,
        COALESCE(SUM(r.grado_anterior_id IS NULL), 0) AS sin_grado_anterior
 FROM (
@@ -742,7 +762,8 @@ candidata AS (
   WHERE ad.fecha_grado >= '2026-11-30' OR z.id IS NOT NULL
 ),
 cierre AS (
-  -- Las convocatorias en las que estaba inscrito, con su primer cierre: repetirlo no vuelve a subir a nadie.
+  -- Las convocatorias en las que estaba inscrito, con su primer cierre: es el que sube de grado_actual a grado_siguiente.
+  -- Cerrarla otra vez sube un grado más, que la convocatoria no guarda: ese segundo cierre no prueba ninguna subida.
   SELECT c.id, c.sistema_grados_id, MIN(p.fecha_evento) AS fecha_evento, ac.grado_actual, ac.grado_siguiente
   FROM candidata c
   JOIN alumno_convocatoria ac ON ac.alumno_id = c.alumno_id AND ac.organizacion_id = c.organizacion_id
@@ -775,8 +796,10 @@ cargo AS (
            -- Conceder el grado pone la fecha de grado en el día en que se cobra.
            (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
              WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia,
-           -- Un pase asignado antes de 2026 es una deuda: ya podía tener ese grado al pagarla.
-           COALESCE(pa.fecha_asignacion >= '2026-01-01', FALSE) AS reciente
+           -- La tabla cobro existe desde el 19/10/2026 (V31_5). Un pase asignado antes pudo cobrarse sin dejar fila en ella:
+           -- si ahora se deshace y se vuelve a cobrar, parece el primer cobro y la fecha de grado pasa a ser la de hoy, con
+           -- el mismo grado. O es una deuda de un grado que ya tenía. No prueba una subida.
+           COALESCE(pa.fecha_asignacion >= '2026-10-20', FALSE) AS reciente
     FROM candidata c
     JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
      AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL

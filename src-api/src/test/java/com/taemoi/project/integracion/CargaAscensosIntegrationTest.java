@@ -54,8 +54,10 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 	private static final String LECTOR = "lector_ascensos";
 	private static final String ESCRITOR = "escritor_ascensos";
 
-	private static final String BORRAR_UNAS = "DELETE FROM ascenso_grado WHERE carga_inicial = TRUE AND alumno_deporte_id IN (12, 15)";
-	private static final String BORRAR_TODAS = "DELETE FROM ascenso_grado WHERE carga_inicial = TRUE";
+	private static final String BORRADAS = " SELECT ROW_COUNT() AS borradas;";
+	private static final String BORRAR_UNAS = "DELETE FROM ascenso_grado WHERE carga_inicial = TRUE AND alumno_deporte_id IN (12, 15);"
+			+ BORRADAS;
+	private static final String BORRAR_TODAS = "DELETE FROM ascenso_grado WHERE carga_inicial = TRUE;" + BORRADAS;
 
 	private Escuela b;
 	private final Map<String, Ficha> fichas = new TreeMap<>();
@@ -311,6 +313,18 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 		Ficha deEnero = caso("CARGO ASIGNADO EN ENERO", "NARANJA", "2026-12-06");
 		cargoDePase(deEnero, "NARANJA", "2026-12-06 10:00:00", true);
 		asignadoEn(deEnero, "2026-01-01 00:00:00");
+		// Cobrado en septiembre, antes de que existiera la tabla cobro (V31_5, 19/10): no dejó fila. Al deshacerlo y volver a
+		// cobrarlo, la única fila es la de hoy, con la fecha de grado de hoy y el mismo grado.
+		Ficha sinFilaEnCobro = caso("COBRADO SIN FILA Y VUELTO A COBRAR", "NARANJA", "2026-12-06");
+		cargoDePase(sinFilaEnCobro, "NARANJA", "2026-12-06 10:00:00", true);
+		asignadoEn(sinFilaEnCobro, "2026-09-15 10:00:00");
+		cobro(sinFilaEnCobro, "2026-12-06 10:00:00", "ACTIVO");
+		Ficha elDia19 = caso("CARGO ASIGNADO EL 19 DE OCTUBRE", "NARANJA", "2026-12-06");
+		cargoDePase(elDia19, "NARANJA", "2026-12-06 10:00:00", true);
+		asignadoEn(elDia19, "2026-10-19 23:59:59");
+		Ficha elDia20 = caso("CARGO ASIGNADO EL 20 DE OCTUBRE", "NARANJA", "2026-12-06");
+		cargoDePase(elDia20, "NARANJA", "2026-12-06 10:00:00", true);
+		asignadoEn(elDia20, "2026-10-20 00:00:00");
 		Ficha deudaConCierre = caso("DEUDA CON CIERRE DE OCTUBRE", "NARANJA", "2026-12-06");
 		long octubre = convocatoria(a, "2026-10-10");
 		inscrito(octubre, deudaConCierre, true, "AMARILLO", "NARANJA");
@@ -451,7 +465,7 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 		m.put("ALTA EN LA VENTANA Y SUBIDA", "BLANCO > AMARILLO 2026-12-08 RALLAS");
 		m.put("DIALOGO SIN FECHA DE GRADO", "AMARILLO > NARANJA 2026-12-05 RALLAS");
 		m.put("DIALOGO CORREGIDO AL INTERMEDIO", "AMARILLO > AMARILLO_NARANJA 2026-12-04 RALLAS");
-		m.put("CARGO ASIGNADO EN ENERO", "AMARILLO_NARANJA > NARANJA 2026-12-06 CARGO");
+		m.put("CARGO ASIGNADO EL 20 DE OCTUBRE", "AMARILLO_NARANJA > NARANJA 2026-12-06 CARGO");
 		m.put("CIERRE REPETIDO EN DICIEMBRE", "AMARILLO > NARANJA 2026-12-01 CONVOCATORIA");
 		m.put("CIERRE CON RAYAS Y FECHA CORREGIDA", "AMARILLO > NARANJA 2026-12-05 CONVOCATORIA");
 		m.put("COBRO EN TESORERIA", "AMARILLO_NARANJA > NARANJA 2026-12-06 CARGO");
@@ -476,7 +490,8 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 				"VARIOS CARGOS Y COBROS"));
 		porMotivo.put("CARGO_SIN_GRADO", List.of("CARGO SIN GRADO", "CONCEPTO 7"));
 		porMotivo.put("CARGO_NO_CUADRA", List.of("CARGO DE OTRO DIA"));
-		porMotivo.put("CARGO_ANTIGUO", List.of("DEUDA DEL GRADO ACTUAL", "DEUDA DE GRADO INFERIOR"));
+		porMotivo.put("CARGO_ANTIGUO", List.of("DEUDA DEL GRADO ACTUAL", "DEUDA DE GRADO INFERIOR",
+				"CARGO ASIGNADO EN ENERO", "COBRADO SIN FILA Y VUELTO A COBRAR", "CARGO ASIGNADO EL 19 DE OCTUBRE"));
 		porMotivo.put("RALLAS_NO_CUADRA", List.of("BAJADA CON RAYAS"));
 		porMotivo.put("NO_SUBE", List.of("BAJADA", "SUSPENSO", "DIALOGO BAJADA", "DIALOGO SUBIDA DESHECHA"));
 		porMotivo.put("FECHA_CORREGIDA", List.of("SOLO FECHA", "FECHA DEL PROFESOR", "MISMO GRADO", "CONSERVA RAYAS",
@@ -536,12 +551,23 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 		for (String juego : List.of("", "--default-character-set=latin1", "--default-character-set=utf8mb4")) {
 			ExecResult r = mysql(LECTOR, juego, doc(LISTA));
 			assertEquals(0, r.getExitCode(), r.getStderr());
-			List<List<Map<String, Object>>> tablas = tablas(r.getStdout());
+			assertEquals(titulosDeLaLista(confirmadas().size(), dudosas().size()), apartados(tablas(r.getStdout())));
+			List<List<Map<String, Object>>> tablas = sinApartados(tablas(r.getStdout()));
 			assertEquals(3, tablas.size());
 			assertEquals(confirmadas(), porNombre(tablas.get(0), f -> subida(f) + " " + f.get("prueba")));
 			assertEquals(dudosas(), porNombre(tablas.get(1), f -> (String) f.get("motivo")));
 		}
 		assertEquals(0, cuenta("SELECT COUNT(*) FROM ascenso_grado"), "solo lectura");
+	}
+
+	/** {@code mysql} no dibuja nada si no hay filas: el título y el 0 dicen que no falta nada. */
+	@Test
+	void laLista_sinConfirmadas_loDice() throws Exception {
+		cargar("", "");
+		ExecResult r = mysql(LECTOR, "", doc(LISTA));
+		assertEquals(0, r.getExitCode(), r.getStderr());
+		assertEquals(titulosDeLaLista(0, dudosas().size()), apartados(tablas(r.getStdout())));
+		assertEquals(2, sinApartados(tablas(r.getStdout())).size(), "solo dudosas y totales");
 	}
 
 	/** Las reglas son las mismas porque el texto es el mismo. */
@@ -562,6 +588,9 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 		assertEquals(sinPrueba(confirmadas()), porNombre(tabla(salida, "por"), CargaAscensosIntegrationTest::subida));
 		assertEquals(Set.of("REGLAS"), tabla(salida, "por").stream().map(f -> f.get("por")).collect(Collectors.toSet()));
 		assertEquals(totales(confirmadas().size(), 1, confirmadas().size(), 0), tabla(salida, "insertadas_ahora"));
+		assertEquals(List.of("0) LISTAS: cuantos ids se han leido", "1) CARGADAS: las subidas que se acaban de guardar",
+				"Filas en 1) CARGADAS: " + confirmadas().size(), "2) TUS LISTAS: que ha pasado con cada id que has puesto",
+				"Filas en 2) TUS LISTAS: 0", "3) TOTALES: repetidas debe ser 0"), apartados(salida));
 		assertEquals(0, cuenta("""
 				SELECT COUNT(*) FROM ascenso_grado s JOIN alumno_deporte ad ON ad.id = s.alumno_deporte_id
 				JOIN grado n ON n.id = s.grado_nuevo_id LEFT JOIN grado p ON p.id = s.grado_anterior_id
@@ -713,17 +742,22 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 		long usuario = usuario("deshacer-carga@example.test");
 		vista(usuario, fichas.get("CARGO").alumno(), "CINTURON", jdbc.queryForObject(
 				"SELECT id FROM ascenso_grado WHERE alumno_deporte_id = ?", Long.class, fichas.get("CARGO").inscripcion()));
-		assertTrue(doc(PLAN).contains("\n" + BORRAR_UNAS + "\n"));
-		assertTrue(doc(PLAN).contains("\n" + BORRAR_TODAS + "\n"));
+		for (String sql : List.of(BORRAR_UNAS, BORRAR_TODAS)) {
+			assertTrue(doc(PLAN).contains("\necho \"" + sql + "\" | docker exec -i taemoi-mysql-prod sh -c 'mysql -t -h 127.0.0.1"
+					+ " -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE'\n"), sql);
+		}
 		ExecResult r = mysql(ESCRITOR, "", BORRAR_UNAS.replace("12, 15", ids(List.of("CARGO", "DIALOGO SIN RAYAS"))));
 		assertEquals(0, r.getExitCode(), r.getStderr());
+		assertEquals(List.of(List.of(Map.of("borradas", "1"))), tablas(r.getStdout()));
 		Map<String, String> esperado = sinPrueba(confirmadas());
 		esperado.remove("CARGO");
 		assertEquals(esperado, cargadas());
 		assertEquals(0, cuenta("SELECT COUNT(*) FROM celebracion_vista"));
 		cargar("", ids(List.of("CARGO")));
 		assertEquals(esperado, cargadas(), "descartada, no vuelve a entrar");
-		assertEquals(0, mysql(ESCRITOR, "", BORRAR_TODAS).getExitCode());
+		r = mysql(ESCRITOR, "", BORRAR_TODAS);
+		assertEquals(0, r.getExitCode(), r.getStderr());
+		assertEquals(List.of(List.of(Map.of("borradas", String.valueOf(esperado.size())))), tablas(r.getStdout()));
 		assertEquals(Map.of(), cargadas());
 		assertEquals(1, cuenta("SELECT COUNT(*) FROM ascenso_grado"));
 		jdbc.update("DELETE FROM usuario WHERE id = ?", usuario);
@@ -739,9 +773,29 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 				f.escuela().grados().get("ROJO"));
 	}
 
-	/** La lista, sentencia a sentencia. */
+	private static List<String> titulosDeLaLista(int confirmadas, int dudosas) {
+		return List.of("A) CONFIRMADAS: se cargaran, salvo las que descartes", "Filas en A) CONFIRMADAS: " + confirmadas,
+				"B) DUDOSAS: no se cargan, salvo las que confirmes", "Filas en B) DUDOSAS: " + dudosas,
+				"C) TOTALES: cuantas hay por escuela, grupo y motivo. Las EXCLUIDAS no se cargan nunca");
+	}
+
+	/** Los títulos y los recuentos, en orden. */
+	private static List<String> apartados(List<List<Map<String, Object>>> salida) {
+		return salida.stream().filter(CargaAscensosIntegrationTest::esApartado).map(t -> (String) t.get(0).get("apartado"))
+				.toList();
+	}
+
+	private static List<List<Map<String, Object>>> sinApartados(List<List<Map<String, Object>>> salida) {
+		return salida.stream().filter(t -> !esApartado(t)).toList();
+	}
+
+	private static boolean esApartado(List<Map<String, Object>> tabla) {
+		return !tabla.isEmpty() && tabla.get(0).containsKey("apartado");
+	}
+
+	/** La lista, sentencia a sentencia y sin los títulos. */
 	private List<List<Map<String, Object>>> lista() throws IOException {
-		return SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource, LISTA);
+		return sinApartados(SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource, LISTA));
 	}
 
 	private List<List<Map<String, Object>>> cargar(String confirmada, String descartada) throws Exception {

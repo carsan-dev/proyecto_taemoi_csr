@@ -75,7 +75,7 @@ Sirve para cualquier escuela. Por cuenta vinculada a la ficha (propia o como tut
 
 Dos ficheros con las mismas reglas, palabra por palabra (lo comprueba un test):
 
-- `carga-ascensos-lista.sql`: solo lectura. **A)** confirmadas, **B)** dudosas con su motivo y **C)** totales y exclusiones.
+- `carga-ascensos-lista.sql`: solo lectura. **A)** confirmadas, **B)** dudosas con su motivo y **C)** totales y exclusiones. Cada apartado lleva su título, y A y B dicen cuántas filas tienen, también si son 0.
 - `carga-ascensos.sql`: escribe las confirmadas, más las de la lista `confirmada` y menos las de la lista `descartada`. Todo en una transacción. Se puede repetir.
 
 **Ventana.** Una subida por inscripción activa, si se cumple una de estas dos:
@@ -89,7 +89,7 @@ Dos ficheros con las mismas reglas, palabra por palabra (lo comprueba un test):
 |---|---|
 | `RALLAS` | El registro de rayas puestas a cero, con el grado anterior y el nuevo |
 | `CONVOCATORIA` | El primer cierre de una convocatoria en la que estaba inscrito |
-| `CARGO` | Un pase de grado asignado desde el 01/01/2026 y cobrado el mismo día de la fecha de grado |
+| `CARGO` | Un pase de grado asignado desde el 20/10/2026 y cobrado el mismo día de la fecha de grado |
 
 - **Grado anterior:** el que consta. Si no, el único que lleva al actual según la progresión y su edad. Si hay más de uno, `NULL`.
 - **Momento:** el del registro que la prueba. Si no hay, la fecha de grado.
@@ -97,7 +97,7 @@ Dos ficheros con las mismas reglas, palabra por palabra (lo comprueba un test):
 **Dudosas.** No se cargan si el propietario no las confirma. Todos los motivos están en la cabecera de la lista. Los más comunes:
 
 - **`FICHA_FECHA_ANTIGUA` y `SOLO_FICHA`:** cambio a mano sin rayas. Solo queda el envío de la ficha, que manda el grado aunque solo se corrija la fecha.
-- **`CARGO_ANTIGUO`:** pagó un pase asignado antes de 2026. Puede ser una deuda de un grado que ya tenía.
+- **`CARGO_ANTIGUO`:** pagó un pase asignado antes del 20/10/2026. Los cobros se guardan desde el 19/10/2026 (V31_5). Uno anterior que se deshace y se vuelve a cobrar parece nuevo, y pone la fecha de grado de hoy sin cambiar el grado. También puede ser una deuda de un grado que ya tenía.
 - **`CARGO_SIN_GRADO`:** pagó un producto que parece un pase y no dice qué grado concede.
 - **`FECHA_CORREGIDA` y `NO_SUBE`:** casi seguro no son subidas. Salen al final.
 
@@ -131,19 +131,21 @@ sed -e "s/^SET @confirmada = .*/SET @confirmada = '[12, 15]';/" -e "s/^SET @desc
 
 Las filas de la carga llevan `carga_inicial = TRUE`; las de la aplicación, no. Lo que las familias hayan marcado como visto de esas subidas cae con ellas.
 
-Unas pocas, por su `alumno_deporte_id`:
+Los dos comandos se pegan enteros, desde cualquier carpeta del servidor. `borradas` dice cuántas subidas ha quitado.
 
-```sql
-DELETE FROM ascenso_grado WHERE carga_inicial = TRUE AND alumno_deporte_id IN (12, 15)
+Unas pocas, por su `alumno_deporte_id` (cambia 12 y 15 por los tuyos):
+
+```bash
+echo "DELETE FROM ascenso_grado WHERE carga_inicial = TRUE AND alumno_deporte_id IN (12, 15); SELECT ROW_COUNT() AS borradas;" | docker exec -i taemoi-mysql-prod sh -c 'mysql -t -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE'
 ```
 
 Todas:
 
-```sql
-DELETE FROM ascenso_grado WHERE carga_inicial = TRUE
+```bash
+echo "DELETE FROM ascenso_grado WHERE carga_inicial = TRUE; SELECT ROW_COUNT() AS borradas;" | docker exec -i taemoi-mysql-prod sh -c 'mysql -t -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE'
 ```
 
-Se pasan con el mismo comando, por la entrada: `echo "DELETE …" | docker exec -i …`. Si después se repite la carga, las borradas van en `descartada`; si no, vuelven a entrar.
+Si después se repite la carga, las borradas van en `descartada`; si no, vuelven a entrar.
 
 **Volver a la versión anterior** no necesita tocar la base: el código anterior ignora las tablas nuevas.
 
