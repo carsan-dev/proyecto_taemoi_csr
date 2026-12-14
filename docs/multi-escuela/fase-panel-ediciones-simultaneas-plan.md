@@ -269,10 +269,15 @@ Interbloqueos medidos con `OrdenDeBloqueosIntegrationTest`: 10 vueltas con cada 
 | Eliminar con cambio de sede | 10 de 10 / 40 de 40 | 0 |
 | Eliminar con borrar la convocatoria | 10 de 10 / 0 de 40 | 0 |
 
+Arreglado después, el 14/12/2026 (sin migración; `CargosDelAlumnoIntegrationTest`, mismas vueltas). Ya pasaba antes:
+
+- **Quitar una raya desde las 10 medias** bloqueaba la disciplina antes que los cargos. Ahora sigue el orden común: lee los ids, bloquea cargos, inscripciones y disciplina, y vuelve a leer. Si apareció otro pendiente, 409 «Algo ha cambiado mientras tanto» y no cambia nada. Con menos de 10 medias no bloquea nada más que antes. Ya no hay interbloqueos con anonimizar o eliminar, ni 500 al borrar la convocatoria a la vez.
+- **Crear un cargo a un solo alumno** (asignar un producto, también en una disciplina o ya pagado; reservar plaza; mensualidad y licencia individuales; renovar la licencia; venta y encargo del profesor). Bloquea la disciplina del cargo, si la lleva, y al alumno antes de guardarlo. Si lo anonimizaron mientras tanto, 409 y no hay cargo; antes quedaba vivo.
+- **La sede del cargo nuevo** es la confirmada tras bloquear al alumno, también al inscribir en una convocatoria y en el pase de grado. Antes, si el alumno cambiaba de sede a la vez, el cargo quedaba en la antigua.
+
 Queda pendiente, ya pasaba antes:
 
-- **Quitar una raya desde las 10 medias** bloquea disciplina → cargos → inscripciones (`RallasService:126`, `PendientesAlQuitarRallas:179`). Con anonimizar o eliminar a la vez, quien quita la raya recibe un 409 (10 de 10). Con borrar la convocatoria, a veces un 500 (3 de 10), sin interbloqueo.
-- **Asignar un producto** mientras se anonimiza deja un cargo pendiente en el alumno anonimizado (5 de 5): no comprueba la ficha después de esperar (`ProductoAlumnoServiceImpl.crearCargoDeProducto`).
+- **Las generaciones masivas** (mensualidades y licencias de toda la escuela) no bloquean al alumno. Leen la lista al empezar, así que un alumno que se anonimiza o cambia de sede mientras duran puede recibir un cargo pendiente o en la sede antigua.
 - **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)

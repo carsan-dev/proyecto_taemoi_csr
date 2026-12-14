@@ -44,18 +44,28 @@ public final class FichaBloqueada {
 	 * Falso si no es de la escuela activa; si está anonimizada, 409 con el mensaje de siempre.
 	 */
 	public static boolean bloquearSinReleer(AlumnoRepository alumnos, Long alumnoId) {
+		return bloquearParaCargo(alumnos, alumnoId).isPresent();
+	}
+
+	/**
+	 * Lo mismo, antes de crearle un cargo: devuelve además su sede ya confirmada, la del cargo nuevo. La de la ficha que
+	 * tuviera la sesión puede ser la de antes de un cambio de sede. Vacío si no es de la escuela activa.
+	 */
+	public static Optional<AlumnoRepository.EstadoSedeAlumno> bloquearParaCargo(AlumnoRepository alumnos, Long alumnoId) {
 		return bloquear(alumnos, alumnoId, Alumno.ALUMNO_ANONIMIZADO_NO_SE_MODIFICA);
 	}
 
 	private static Optional<Alumno> paraEditar(AlumnoRepository alumnos, Long alumnoId, String mensajeSiAnonimizado) {
-		return bloquear(alumnos, alumnoId, mensajeSiAnonimizado) ? alumnos.releerBloqueado(alumnoId) : Optional.empty();
+		return bloquear(alumnos, alumnoId, mensajeSiAnonimizado).isPresent() ? alumnos.releerBloqueado(alumnoId)
+				: Optional.empty();
 	}
 
-	private static boolean bloquear(AlumnoRepository alumnos, Long alumnoId, String mensajeSiAnonimizado) {
+	private static Optional<AlumnoRepository.EstadoSedeAlumno> bloquear(AlumnoRepository alumnos, Long alumnoId,
+			String mensajeSiAnonimizado) {
 		Optional<AlumnoRepository.EstadoSedeAlumno> estado = alumnos.bloquearEstadoDeSede(alumnoId);
 		if (estado.isPresent() && estado.get().getAnonimizadoEn() != null) {
 			throw new AlumnoAnonimizadoException(mensajeSiAnonimizado);
 		}
-		return estado.isPresent();
+		return estado;
 	}
 }

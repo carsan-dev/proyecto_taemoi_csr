@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
@@ -35,9 +34,6 @@ import com.taemoi.project.repositories.ProductoAlumnoRepository;
  * <p>Pocas vueltas por defecto; para medir, {@code -Dcruces.vueltas=10 -Dcruces.vueltas.a-la-vez=40}.
  */
 class OrdenDeBloqueosIntegrationTest extends CrucesDeFicha {
-
-	private static final int VUELTAS = Integer.getInteger("cruces.vueltas", 2);
-	private static final int VUELTAS_A_LA_VEZ = Integer.getInteger("cruces.vueltas.a-la-vez", 3);
 
 	@Autowired ProductoAlumnoRepository cargos;
 	@Autowired TransactionTemplate transaccion;
@@ -265,16 +261,6 @@ class OrdenDeBloqueosIntegrationTest extends CrucesDeFicha {
 	}
 
 	// ------------------------------------------------------------------ utilidades
-
-	/** {@link #repetir}; además, la vuelta está mal si InnoDB contó algún interbloqueo (1213). */
-	private void sinInterbloqueos(String nombre, Callable<String> vuelta) throws Exception {
-		repetir(nombre, nombre.endsWith("a la vez") ? VUELTAS_A_LA_VEZ : VUELTAS, () -> {
-			long antes = interbloqueos();
-			String resultado = vuelta.call();
-			long cuantos = interbloqueos() - antes;
-			return cuantos == 0 ? resultado : "MAL interbloqueos=" + cuantos + ", " + resultado;
-		});
-	}
 
 	private Caso caso(boolean conPago) throws Exception {
 		Alumno a = persona();

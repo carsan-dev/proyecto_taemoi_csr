@@ -2569,11 +2569,11 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 		// Verify the alumno is eligible for exam in this sport: con la inscripción bloqueada y el apto releído (ver
 		// bloquearYReleerApto). Un alumno por petición: solo se bloquea una inscripción por transacción.
-		boolean apto = bloquearYReleerApto(alumnoDeporte);
+		AptoBloqueado bloqueado = bloquearYReleerApto(alumnoDeporte);
 		if (alumnoConvocatoriaRepository.estaInscrito(convocatoriaId, alumnoId, alumnoDeporte.getId())) {
 			throw new IllegalStateException(YA_INSCRITO_EN_CONVOCATORIA);
 		}
-		if (!apto) {
+		if (!bloqueado.apto()) {
 			throw new IllegalArgumentException("El alumno no está apto para examen en el deporte " + convocatoria.getDeporte());
 		}
 
@@ -2592,6 +2592,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 		ProductoAlumno productoAlumno = new ProductoAlumno();
 		productoAlumno.setAlumno(alumno);
+		productoAlumno.setSedeId(bloqueado.sedeId());
 		productoAlumno.setProducto(producto);
 		productoAlumno.setConcepto(conceptoConDeporte);
 		productoAlumno.setFechaAsignacion(new Date());
@@ -2717,7 +2718,8 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 		// Verificar que el alumno está apto para examen en este deporte, con la inscripción bloqueada y el apto releído
 		// (ver bloquearYReleerApto). En el pase del profesor ya estaba bloqueada: volver a bloquearla no espera.
-		if (!bloquearYReleerApto(alumnoDeporte)) {
+		AptoBloqueado bloqueado = bloquearYReleerApto(alumnoDeporte);
+		if (!bloqueado.apto()) {
 			throw new IllegalArgumentException(
 					"El alumno no está apto para examen en el deporte " + deporte);
 		}
@@ -2743,6 +2745,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 		ProductoAlumno productoAlumno = new ProductoAlumno();
 		productoAlumno.setAlumno(alumno);
+		productoAlumno.setSedeId(bloqueado.sedeId());
 		productoAlumno.setAlumnoDeporte(alumnoDeporte);
 		productoAlumno.setProducto(producto);
 		productoAlumno.setConcepto(conceptoConDeporte);
@@ -2761,20 +2764,27 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * {@code organizacion_id}) y devuelve el apto confirmado, no el de la entidad ya cargada. Bajar las rallas desde las 10
 	 * ({@code RallasService}) bloquea la inscripción ANTES de quitar el apto y borrar los pases y convocatorias
 	 * pendientes; sin este bloqueo, un pase o un alta que leyó el apto antes creaban su cargo después de ese borrado y
-	 * quedaban vivos sin apto. Orden de bloqueo: la inscripción primero (como las rallas y el pase del profesor) y después
-	 * los cargos que se crean, así que no hay ciclo con {@code CobroService#bloquearCargo}.
+	 * quedaban vivos sin apto. Aquí solo se crean cargos, no se bloquea ninguno que ya exista, así que no hay ciclo con
+	 * quien bloquea los cargos antes que la inscripción.
 	 *
 	 * <p>Después bloquea también al alumno, en el orden común (disciplinas → alumno): si lo eliminaron anonimizando mientras
-	 * se esperaba, 409 y no se le crea ningún cargo.
+	 * se esperaba, 409 y no se le crea ningún cargo; si lo cambiaron de sede, el cargo va a la nueva.
 	 */
-	private boolean bloquearYReleerApto(AlumnoDeporte alumnoDeporte) {
+	private AptoBloqueado bloquearYReleerApto(AlumnoDeporte alumnoDeporte) {
 		List<Object> apto = alumnoDeporteRepository.bloquearYLeerApto(alumnoDeporte.getId(), TenantContext.get());
-		FichaBloqueada.bloquearSinReleer(alumnoRepository, alumnoDeporte.getAlumno().getId());
-		if (apto.isEmpty()) {
-			return false;
+		Optional<AlumnoRepository.EstadoSedeAlumno> estado = FichaBloqueada.bloquearParaCargo(alumnoRepository,
+				alumnoDeporte.getAlumno().getId());
+		if (apto.isEmpty() || estado.isEmpty()) {
+			return new AptoBloqueado(false, null);
 		}
 		Object valor = apto.get(0);
-		return Boolean.TRUE.equals(valor) || (valor instanceof Number numero && numero.intValue() != 0);
+		return new AptoBloqueado(
+				Boolean.TRUE.equals(valor) || (valor instanceof Number numero && numero.intValue() != 0),
+				estado.get().getSedePrincipalId());
+	}
+
+	/** El apto de la inscripción y la sede del alumno, confirmados y con las dos filas ya bloqueadas. */
+	private record AptoBloqueado(boolean apto, Long sedeId) {
 	}
 
 	/**

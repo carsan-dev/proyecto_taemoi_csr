@@ -99,6 +99,9 @@ class ProductoAlumnoServiceImplTest {
 				.thenAnswer(invocacion -> ((java.util.function.Supplier<?>) invocacion.getArgument(0)).get());
 		org.mockito.Mockito.lenient().when(cobros.bloquearCargo(any()))
 				.thenAnswer(invocacion -> productoAlumnoRepository.findById(invocacion.getArgument(0)));
+		// Crear un cargo bloquea antes al alumno y toma su sede: aquí, existe, sin anonimizar y sin sede.
+		org.mockito.Mockito.lenient().when(alumnoRepository.bloquearEstadoDeSede(any()))
+				.thenReturn(Optional.of(org.mockito.Mockito.mock(AlumnoRepository.EstadoSedeAlumno.class)));
 		com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria memoria = new com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria();
 		org.springframework.test.util.ReflectionTestUtils.setField(productoAlumnoService, "catalogoDisciplinas",
 				memoria.catalogo());
