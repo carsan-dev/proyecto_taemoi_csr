@@ -52,6 +52,7 @@ import com.taemoi.project.services.AlumnoDeporteService;
 import com.taemoi.project.services.CatalogoLegadoTaemoi;
 import com.taemoi.project.services.CatalogoDisciplinasService;
 import com.taemoi.project.services.CobroService;
+import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.ProductoAlumnoService;
 import com.taemoi.project.services.ProductosCatalogoService;
 import com.taemoi.project.services.ProgresionGradosService;
@@ -148,8 +149,11 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	private static final String MOTIVO_REVERSION = "pago revertido";
 
 	/**
-	 * Guarda un cargo NUEVO. Si nace pagado (asignación o reserva con {@code pagado = true}, licencias), en la misma
-	 * transacción registra su cobro (pieza 6b-1): ese dinero se cobró al crearlo. Si no, lo guarda como siempre.
+	 * Guarda un cargo NUEVO de un solo alumno. Si nace pagado (asignación o reserva con {@code pagado = true}, licencias),
+	 * en la misma transacción registra su cobro (pieza 6b-1): ese dinero se cobró al crearlo.
+	 *
+	 * <p>Antes bloquea al alumno ({@link #bloquearAlumnoDelCargo}): si lo eliminaron anonimizando, 409 y no hay cargo; si lo
+	 * cambiaron de sede, el cargo nace en la nueva. Las generaciones masivas no pasan por aquí.
 	 */
 	private ProductoAlumno guardarCargoNuevo(ProductoAlumno cargo, MetodoPago metodo) {
 		return guardarCargoNuevo(cargo, metodo, OrigenCobro.TESORERIA);
@@ -157,14 +161,27 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 	/** Como {@link #guardarCargoNuevo(ProductoAlumno, MetodoPago)}, con el origen del cobro (6b-2: PROFESOR). */
 	private ProductoAlumno guardarCargoNuevo(ProductoAlumno cargo, MetodoPago metodo, OrigenCobro origen) {
-		if (!Boolean.TRUE.equals(cargo.getPagado())) {
-			return productoAlumnoRepository.save(cargo);
-		}
 		return cobros.enTransaccion(() -> {
+			bloquearAlumnoDelCargo(cargo);
 			ProductoAlumno guardado = productoAlumnoRepository.save(cargo);
-			cobros.registrar(guardado, metodo, guardado.getFechaPago(), origen);
+			if (Boolean.TRUE.equals(guardado.getPagado())) {
+				cobros.registrar(guardado, metodo, guardado.getFechaPago(), origen);
+			}
 			return guardado;
 		});
+	}
+
+	/**
+	 * Bloquea la inscripción del cargo, si la lleva, y después al alumno: el orden común (disciplinas → alumno). El INSERT
+	 * comprueba las dos claves ajenas, y sin la inscripción bloqueada antes se interbloquearía con quien anonimiza. Pone en
+	 * el cargo la sede confirmada del alumno (la ficha de la sesión puede ser anterior a un cambio de sede).
+	 */
+	private void bloquearAlumnoDelCargo(ProductoAlumno cargo) {
+		if (cargo.getAlumnoDeporte() != null) {
+			alumnoDeporteRepository.bloquearYLeerActivo(cargo.getAlumnoDeporte().getId());
+		}
+		cargo.setSedeId(FichaBloqueada.bloquearParaCargo(alumnoRepository, cargo.getAlumno().getId())
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado")).getSedePrincipalId());
 	}
 
 	private String normalizarConcepto(String concepto) {
@@ -1551,7 +1568,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				if (conceptoTarifaCompetidor != null) {
 					String claveTarifa = alumno.getId() + "-" + conceptoTarifaCompetidor.toUpperCase(Locale.ROOT);
 					if (!conceptosExistentes.contains(claveTarifa)) {
-						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion);
+						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, false);
 						conceptosExistentes.add(claveTarifa);
 					}
 				}
@@ -1626,7 +1643,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				if (conceptoTarifaCompetidor != null) {
 					String claveTarifa = alumno.getId() + "-" + conceptoTarifaCompetidor.toUpperCase(Locale.ROOT);
 					if (!conceptosExistentes.contains(claveTarifa)) {
-						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion);
+						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, false);
 						conceptosExistentes.add(claveTarifa);
 					}
 				}
@@ -1732,7 +1749,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				productoAlumno.setCantidad(1);
 				productoAlumno.setPagado(false);
 
-				productoAlumnoRepository.save(productoAlumno);
+				guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
 				algunoCreado = true;
 			}
 
@@ -1741,7 +1758,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				boolean tarifaExiste = conceptoTarifaCompetidor != null
 						&& conceptosExistentes.contains(conceptoTarifaCompetidor.toUpperCase(Locale.ROOT));
 				if (!tarifaExiste) {
-					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion);
+					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, true);
 					tarifaCreada = true;
 				}
 			}
@@ -1859,7 +1876,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			productoAlumnoRepository.save(productoAlumno);
+			guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
 			algunoCreado = true;
 		}
 
@@ -2277,7 +2294,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 				// Añadir tarifa competidor si la disciplina admite competidores y lo es
 				if (aplicaTarifaCompetidor(alumnoDeporte)) {
-					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion);
+					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, false);
 				}
 			}
 		}
@@ -2368,12 +2385,12 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			productoAlumnoRepository.save(productoAlumno);
+			guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
 			mensualidadCreada = true;
 		}
 
 		if (tarifaAplica && !tarifaExiste) {
-			asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion);
+			asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, true);
 			tarifaCreada = true;
 		}
 
@@ -2417,10 +2434,11 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	/**
 	 * Asigna la tarifa competidor a un alumno para un deporte (el producto de competidor de su
 	 * disciplina, que se crea como antes si no existe). Importe: 20 € para el código heredado (como antes);
-	 * el precio del producto para códigos propios.
+	 * el precio del producto para códigos propios. Con {@code unSoloAlumno}, por {@link #guardarCargoNuevo}; las
+	 * generaciones masivas, no.
 	 */
 	private void asignarTarifaCompetidorPorDeporte(Alumno alumno, AlumnoDeporte alumnoDeporte,
-			String mesAno, Date fechaAsignacion) {
+			String mesAno, Date fechaAsignacion, boolean unSoloAlumno) {
 		String conceptoTarifaCompetidor = construirConceptoTarifaCompetidor(alumnoDeporte.getDeporte(), mesAno);
 		if (conceptoTarifaCompetidor == null) {
 			return;
@@ -2459,7 +2477,11 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			productoAlumnoRepository.save(productoAlumno);
+			if (unSoloAlumno) {
+				guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+			} else {
+				productoAlumnoRepository.save(productoAlumno);
+			}
 		}
 	}
 

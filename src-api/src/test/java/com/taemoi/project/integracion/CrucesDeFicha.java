@@ -29,6 +29,9 @@ abstract class CrucesDeFicha extends CrucesDeDinero {
 
 	@Autowired TarifaRepository tarifas;
 
+	private static final int VUELTAS = Integer.getInteger("cruces.vueltas", 2);
+	private static final int VUELTAS_A_LA_VEZ = Integer.getInteger("cruces.vueltas.a-la-vez", 3);
+
 	private long plantilla;
 
 	@BeforeAll
@@ -48,6 +51,16 @@ abstract class CrucesDeFicha extends CrucesDeDinero {
 		long antes = interbloqueos();
 		repetir(nombre, vuelta);
 		System.out.println("INTERBLOQUEOS | " + nombre + " | " + (interbloqueos() - antes));
+	}
+
+	/** {@link #repetir}; además, la vuelta está mal si InnoDB contó algún interbloqueo (1213). */
+	void sinInterbloqueos(String nombre, Callable<String> vuelta) throws Exception {
+		repetir(nombre, nombre.endsWith("a la vez") ? VUELTAS_A_LA_VEZ : VUELTAS, () -> {
+			long antes = interbloqueos();
+			String resultado = vuelta.call();
+			long cuantos = interbloqueos() - antes;
+			return cuantos == 0 ? resultado : "MAL interbloqueos=" + cuantos + ", " + resultado;
+		});
 	}
 
 	static long interbloqueos() throws SQLException {
