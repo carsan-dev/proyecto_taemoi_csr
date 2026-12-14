@@ -1,0 +1,25 @@
+@use '../comun/area' as *;
+
+@include chincheta;
+
+:host {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16px;
+  height: 84px;
+  pointer-events: none;
+}
+.tramo {
+  position: absolute;
+  top: 0;
+  height: 84px;
+  overflow: visible;
+}
+.banderin {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+.chincheta {
+  top: -4px;
+}
