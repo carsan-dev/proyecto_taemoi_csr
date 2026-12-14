@@ -1,4 +1,4 @@
-<div class="cabeza" [class.con-volver]="volver()">
+<div class="cabeza" [class.con-volver]="volver()" [class.fiesta]="fiesta()">
   <div class="envoltorio">
     @if (volver()) {
       <a class="volver" routerLink="/userpage" [queryParams]="consulta()">
@@ -12,7 +12,11 @@
         }
         <h1 class="titulo" [class.largo]="largo()" [id]="idTitulo()" tabindex="-1">{{ titulo() }}</h1>
       </div>
-      @if (imagen(); as src) {
+      @if (fiesta()) {
+        <button type="button" class="maki-boton" aria-label="Maki: repetir el confeti" (click)="tocarMaki.emit()">
+          <img class="maki" [class.asoma]="asoma()" [src]="imagen()" alt="" width="280" height="280" />
+        </button>
+      } @else if (imagen(); as src) {
         <img class="maki" [src]="src" alt="" aria-hidden="true" width="512" height="512" />
       }
     </div>

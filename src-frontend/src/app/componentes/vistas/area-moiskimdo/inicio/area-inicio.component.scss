@@ -10,6 +10,11 @@
   color: $negro;
 }
 
+// Los banderines del cumpleaños se cuelgan del borde de arriba de la pantalla.
+.pagina {
+  position: relative;
+}
+
 // Rejilla de Inicio: una columna; desde 960 px, cinturón y examen a la izquierda (7fr) y el resto a la derecha (5fr).
 .rejilla-inicio {
   display: grid;
