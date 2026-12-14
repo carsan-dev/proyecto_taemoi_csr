@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 /**
  * Una subida de grado de una inscripción ({@code ascenso_grado} de V32_22), para celebrarla en el área de familias. La
  * escribe {@link com.taemoi.project.services.AscensosDeGrado} al cambiar el grado. Apunta a la inscripción y no al alumno:
- * guardarla no bloquea la ficha. El grado anterior solo falta en la carga inicial de V32_22, cuando no consta.
+ * guardarla no bloquea la ficha. El grado anterior solo falta en la carga inicial, cuando no consta.
  */
 @Entity
 @Table(name = "ascenso_grado")

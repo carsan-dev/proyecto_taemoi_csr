@@ -19,7 +19,7 @@ import jakarta.persistence.LockModeType;
 @Repository
 public interface AscensoGradoRepository extends JpaRepository<AscensoGrado, Long> {
 
-	/** Una subida para el área de familias. {@code gradoAnterior} es {@code null} si no consta (carga inicial de V32_22). */
+	/** Una subida para el área de familias. {@code gradoAnterior} es {@code null} si no consta (carga inicial). */
 	interface AscensoParaCelebrar {
 		Long getId();
 

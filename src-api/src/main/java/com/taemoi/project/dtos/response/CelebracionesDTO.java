@@ -20,7 +20,7 @@ public record CelebracionesDTO(Cumpleanos cumpleanos, List<Ascenso> ascensos) {
 
 	/**
 	 * @param id            la clave para darla por vista
-	 * @param gradoAnterior {@code null} si no consta: solo en las subidas cargadas por V32_22
+	 * @param gradoAnterior {@code null} si no consta: solo en las subidas de la carga inicial
 	 */
 	public record Ascenso(Long id, String deporte, String gradoAnterior, String gradoNuevo) {
 	}

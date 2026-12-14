@@ -98,45 +98,70 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 	}
 
 	/**
-	 * Lo que la carga inicial de V32_22 reconstruye a partir de los rastros es lo que la aplicación guarda: el precheck,
-	 * que usa el mismo bloque, sobre las subidas hechas de verdad por los tres caminos.
+	 * Lo que la carga inicial reconstruye a partir de los rastros es lo que la aplicación guarda: la lista de
+	 * {@code carga-ascensos-lista.sql}, que usa las mismas reglas, sobre las subidas hechas de verdad por los tres caminos.
 	 */
 	@Test
 	void losRastrosDeLosTresCaminos_enLaCargaInicial() throws Exception {
 		Alumno cierre = alumno();
 		Alumno cargo = alumno();
 		Alumno aMano = alumno();
-		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 2 WHERE id = ?", aMano.taekwondo());
+		Alumno conFechaAntigua = alumno();
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 2 WHERE id IN (?, ?)", aMano.taekwondo(),
+				conFechaAntigua.taekwondo());
 		Alumno aManoSinRayas = alumno();
+		Alumno sinRayasConFechaAntigua = alumno();
 		// Adultos desde su alta: a naranja solo se llega desde amarillo.
 		jdbc.update("UPDATE alumno SET fecha_nacimiento = '1990-01-01' WHERE id IN (?, ?)", cargo.id(), aMano.id());
 		Alumno soloFecha = alumno();
 		Alumno mismoGrado = alumno();
+		Alumno mismoGradoConFechaAntigua = alumno();
 		assertEquals(200, estado(cerrar(examen(cierre).convocatoria())));
 		assertEquals(200, estado(pagar(pase(cargo))));
 		assertEquals(200, estado(grado(aMano, "NARANJA")));
 		assertEquals(200, estado(grado(aManoSinRayas, "NARANJA")));
-		assertEquals(200, estado(fecha(soloFecha)));
-		// El formulario de la ficha: primero el grado, aunque no cambie, y después la fecha.
-		assertEquals(200, estado(grado(mismoGrado, "NARANJA")));
-		jdbc.update("UPDATE auditoria_evento SET fecha_evento = '2026-01-10 10:00:00' WHERE endpoint LIKE ?",
-				"/api/alumnos/" + mismoGrado.id() + "/%");
-		assertEquals(200, estado(grado(mismoGrado, "NARANJA")));
-		assertEquals(200, estado(fecha(mismoGrado)));
-
-		List<List<Map<String, Object>>> precheck = SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource,
-				"precheck-v32-22.sql");
-		for (Alumno a : List.of(cierre, cargo, aMano)) {
-			Map<String, Object> fila = precheck.get(0).stream()
-					.filter(f -> ((Number) f.get("alumno_deporte_id")).longValue() == a.taekwondo()).findFirst().orElseThrow();
-			assertEquals(subidas(a), List.of(fila.get("grado_anterior") + " > " + fila.get("grado_nuevo")));
+		assertEquals(200, estado(fecha(soloFecha, "2026-12-02")));
+		// El diálogo de la ficha: primero el grado, aunque no cambie, y después la fecha, que era la del grado de antes.
+		for (Alumno a : List.of(conFechaAntigua, sinRayasConFechaAntigua)) {
+			assertEquals(200, estado(grado(a, "NARANJA")));
+			assertEquals(200, estado(fecha(a, "2025-06-10")));
 		}
+		for (Alumno a : List.of(mismoGrado, mismoGradoConFechaAntigua)) {
+			assertEquals(200, estado(grado(a, "NARANJA")));
+			jdbc.update("UPDATE auditoria_evento SET fecha_evento = '2026-01-10 10:00:00' WHERE endpoint LIKE ?",
+					"/api/alumnos/" + a.id() + "/%");
+			assertEquals(200, estado(grado(a, "NARANJA")));
+			assertEquals(200, estado(fecha(a, a == mismoGrado ? "2026-12-02" : "2025-06-10")));
+		}
+
+		// Como si se hubieran hecho antes de desplegar: sin lo que ha guardado la aplicación.
+		Map<Alumno, List<String>> guardadas = new HashMap<>();
+		for (Alumno a : List.of(cierre, cargo, aMano, conFechaAntigua, aManoSinRayas, sinRayasConFechaAntigua, mismoGrado,
+				mismoGradoConFechaAntigua)) {
+			guardadas.put(a, subidas(a));
+			assertEquals(1, jdbc.update("DELETE FROM ascenso_grado WHERE alumno_deporte_id = ?", a.taekwondo()));
+		}
+		List<List<Map<String, Object>>> lista = SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource,
+				"carga-ascensos-lista.sql");
+		Map.of(cierre, "CONVOCATORIA", cargo, "CARGO", aMano, "RALLAS", conFechaAntigua, "RALLAS").forEach((a, prueba) -> {
+			assertEquals(List.of(), en(lista.get(1), a));
+			Map<String, Object> fila = en(lista.get(0), a).get(0);
+			assertEquals(guardadas.get(a), List.of(fila.get("grado_anterior") + " > " + fila.get("grado_nuevo")));
+			assertEquals(prueba, fila.get("prueba"));
+		});
 		// A mano y sin rayas solo queda el envío del formulario, que no dice si el grado era otro.
-		Map<Alumno, String> excluidos = Map.of(soloFecha, "FECHA_CORREGIDA", mismoGrado, "FECHA_CORREGIDA", aManoSinRayas,
-				"DUDOSA");
-		excluidos.forEach((a, motivo) -> assertEquals(List.of(motivo), precheck.get(1).stream()
-				.filter(f -> ((Number) f.get("alumno_deporte_id")).longValue() == a.taekwondo()).map(f -> f.get("motivo"))
-				.toList()));
+		Map.of(soloFecha, "FECHA_CORREGIDA", mismoGrado, "FECHA_CORREGIDA", aManoSinRayas, "SOLO_FICHA",
+				sinRayasConFechaAntigua, "FICHA_FECHA_ANTIGUA").forEach((a, motivo) -> {
+					assertEquals(List.of(), en(lista.get(0), a));
+					assertEquals(List.of(motivo), en(lista.get(1), a).stream().map(f -> f.get("motivo")).toList());
+				});
+		// Se sabe que ya lo tenía: ni confirmada ni dudosa.
+		assertEquals(List.of(), en(lista.get(0), mismoGradoConFechaAntigua));
+		assertEquals(List.of(), en(lista.get(1), mismoGradoConFechaAntigua));
+	}
+
+	private static List<Map<String, Object>> en(List<Map<String, Object>> lista, Alumno a) {
+		return lista.stream().filter(f -> ((Number) f.get("alumno_deporte_id")).longValue() == a.taekwondo()).toList();
 	}
 
 	// ------------------------------------------------------------------ qué es una subida
@@ -416,9 +441,9 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 				"{\"nuevoGrado\":\"" + codigo + "\"}");
 	}
 
-	private static MockHttpServletRequestBuilder fecha(Alumno a) {
+	private static MockHttpServletRequestBuilder fecha(Alumno a, String fecha) {
 		return cuerpoJson(put("/api/alumnos/" + a.id() + "/deportes/TAEKWONDO/fecha-grado"),
-				"{\"fechaGrado\":\"2026-12-02\"}");
+				"{\"fechaGrado\":\"" + fecha + "\"}");
 	}
 
 	private static MockHttpServletRequestBuilder cerrar(long convocatoria) {

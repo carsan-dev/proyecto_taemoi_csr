@@ -9,7 +9,7 @@ Plan sobre `develop` en `c9f925b6` (Flyway 32.21), 14/12/2026. Dos PR: esta (API
 - **Lo visto se guarda en el servidor y por cuenta:** la madre y la hija con su propia cuenta lo ven una vez cada una, en cualquier dispositivo.
 - **No viajan la fecha de nacimiento ni la edad:** solo si hoy cumple años.
 - **Hay carga inicial:** quien subió de grado desde el 30/11/2026 también lo ve. Sustituye a la primera idea, que era no cargar nada anterior al despliegue.
-- **Las subidas dudosas no se cargan:** mejor que falte una celebración a que salga una falsa. El propietario puede confirmar las que quiera antes de fusionar.
+- **Las subidas dudosas no se cargan:** mejor que falte una celebración a que salga una falsa. El propietario puede confirmar las que quiera antes de la carga.
 
 ## Contrato
 
@@ -69,44 +69,83 @@ Sirve para cualquier escuela. Por cuenta vinculada a la ficha (propia o como tut
 
 **Bloqueos.** Se respeta el orden común y las tablas nuevas van al final: cargos → inscripciones → cobros → disciplinas → alumno → subida → vista. Cambiar el grado bloquea ahora la inscripción antes de escribirla. Marcar como visto bloquea primero al alumno y luego la subida.
 
-## Carga inicial (V32_22)
+## Carga inicial
 
-Ventana: fecha de grado entre el **30/11/2026**, fija en la migración, y el día en que se ejecuta. Una subida por inscripción activa.
+**No va en la migración.** V32_22 solo crea las dos tablas. La carga reconstruye subidas a partir de registros antiguos, con casos raros difíciles de prever, y un fallo dentro de Flyway dejaría la API parada sin forma de repararlo en el servidor (no hay CLI de Flyway). Fuera, si falla no queda nada a medias y la aplicación sigue. Además, el propietario decide las dudosas con la lista delante.
 
-La fecha sola no basta: también cambia al corregirla a mano y la trae puesta un alta. Por eso solo se carga lo que **confirma un cambio hecho por la aplicación**, de un grado inferior al actual:
+Dos ficheros con las mismas reglas, palabra por palabra (lo comprueba un test):
+
+- `carga-ascensos-lista.sql`: solo lectura. **A)** confirmadas, **B)** dudosas con su motivo y **C)** totales y exclusiones.
+- `carga-ascensos.sql`: escribe las confirmadas, más las de la lista `confirmada` y menos las de la lista `descartada`. Todo en una transacción. Se puede repetir.
+
+**Ventana.** Una subida por inscripción activa, si se cumple una de estas dos:
+
+- Su fecha de grado es del **30/11/2026** o posterior.
+- Desde ese día hay un registro que la deja en su grado actual: las rayas puestas a cero al cambiar el grado, o el envío del grado desde la ficha. Hace falta porque el diálogo «Actualizar grado» guardaba el grado nuevo con la fecha del anterior.
+
+**Confirmadas.** Solo las que prueba **un cambio hecho por la aplicación**, de un grado inferior al actual:
 
 | Prueba | Qué es |
 |---|---|
 | `RALLAS` | El registro de rayas puestas a cero, con el grado anterior y el nuevo |
-| `CONVOCATORIA` | El cierre de una convocatoria en la que estaba inscrito |
-| `CARGO` | Un pase de grado cobrado el mismo día de la fecha de grado |
+| `CONVOCATORIA` | El primer cierre de una convocatoria en la que estaba inscrito |
+| `CARGO` | Un pase de grado asignado desde el 01/01/2026 y cobrado el mismo día de la fecha de grado |
 
 - **Grado anterior:** el que consta. Si no, el único que lleva al actual según la progresión y su edad. Si hay más de uno, `NULL`.
-- **Fuera siempre:** anonimizados, inscripciones inactivas, altas e importaciones y el primer grado de la progresión.
-- **Fuera, pero listadas en el precheck:** correcciones hacia abajo, fechas corregidas y las **dudosas**.
+- **Momento:** el del registro que la prueba. Si no hay, la fecha de grado.
 
-**Qué es dudosa.** Toda la que no tiene una de esas tres pruebas. Las más comunes:
+**Dudosas.** No se cargan si el propietario no las confirma. Todos los motivos están en la cabecera de la lista. Los más comunes:
 
-- **Cambio a mano sin rayas:** solo queda el envío del formulario, que manda el grado aunque solo se corrija la fecha. No se distingue de una corrección.
-- **Pase cobrado de un producto sin grado asignado:** la aplicación lo concede por el nombre. Si es el nombre exacto de otro producto que sí lo tiene, se reconoce; si no, sale como `CARGO_SIN_GRADO`.
+- **`FICHA_FECHA_ANTIGUA` y `SOLO_FICHA`:** cambio a mano sin rayas. Solo queda el envío de la ficha, que manda el grado aunque solo se corrija la fecha.
+- **`CARGO_ANTIGUO`:** pagó un pase asignado antes de 2026. Puede ser una deuda de un grado que ya tenía.
+- **`CARGO_SIN_GRADO`:** pagó un producto que parece un pase y no dice qué grado concede.
+- **`FECHA_CORREGIDA` y `NO_SUBE`:** casi seguro no son subidas. Salen al final.
 
-**Confirmar alguna.** El bloque lleva una lista cerrada de inscripciones confirmadas por el propietario, vacía por defecto. Se añaden sus `alumno_deporte_id` en la migración y en las tres copias del precheck **antes de fusionar**. Después de desplegar no se puede: la migración ya se ha ejecutado y Flyway rechaza que cambie su texto.
-
-**Lo que no se carga ni se lista.** Una subida hecha dentro de la ventana pero con fecha de grado anterior al 30/11.
-
-El detalle y cada motivo de exclusión están en la cabecera de la migración. `precheck-v32-22.sql` usa exactamente el mismo bloque de consulta, y un test lo comprueba.
+**Excluidas siempre,** también si se confirman: anonimizados, inactivas, altas e importaciones sin cambios posteriores, el primer grado, las que ya tienen una subida guardada y, con fecha de grado antigua, las que consta que ya tenían el grado enviado (`MISMO_GRADO`).
 
 ## Despliegue
 
-1. **Antes de fusionar:** pasar `precheck-v32-22.sql` en producción. Revisar las que se cargan y las dudosas; si alguna sí subió, añadirla a la lista de confirmadas.
-2. **Con migración V32_22 → `desplegar_migrar`**, y después `comprobar`.
-3. **Después:** pasar `postcheck-v32-22.sql`. `carga_inicial` debe coincidir con el `CARGAR` del precheck, salvo subidas hechas entre medias.
+1. **Con migración V32_22 → `desplegar_migrar`**, y después `comprobar`.
+2. **Postcheck:** `postcheck-v32-22.sql`. Comprueba las tablas y sus claves; `cargadas` debe ser 0.
+3. **Lista:** `carga-ascensos-lista.sql`. Solo lectura.
+4. **El propietario revisa:** qué dudosas (B) sí subieron y qué confirmadas (A) no. El id que vale es el de la primera columna, `alumno_deporte_id`.
+5. **Carga:** `carga-ascensos.sql` con esos ids. Al final dice qué ha insertado, qué ha pasado con cada id de las listas y los totales.
 
-**Si la migración falla a mitad**, la versión nueva no arranca y Flyway deja V32_22 marcada como fallida. Las tablas pueden haberse creado ya: MySQL no deshace un `CREATE TABLE`. Se resuelve con `flyway repair`, que quita esa marca, y volviendo a migrar: las tablas llevan `IF NOT EXISTS` y la carga se salta lo que ya esté. No hay que borrar nada a mano.
+Los pasos 2 y 3 se pasan con el mismo comando, cambiando el fichero, desde `/opt/taemoi`:
 
-Cómo lanzar ese `repair` en producción está **pendiente de definir** (`docs/operacion/procedimiento-produccion.md`, §5 C: en el servidor no hay CLI de Flyway). Hasta entonces, la salida es restaurar la copia que hace `desplegar_migrar` y volver a la versión anterior.
+```bash
+docker exec -i taemoi-mysql-prod sh -c 'mysql -t -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE' < docs/multi-escuela/carga-ascensos-lista.sql
+```
 
-El código anterior ignora las tablas nuevas, así que volver atrás no necesita tocar la base.
+El paso 5, sin ids, es ese comando con `carga-ascensos.sql`. Con ids, las listas se rellenan al vuelo, sin cambiar el fichero del servidor (aquí, 12 y 15 confirmadas y 18 descartada):
+
+```bash
+sed -e "s/^SET @confirmada = .*/SET @confirmada = '[12, 15]';/" -e "s/^SET @descartada = .*/SET @descartada = '[18]';/" docs/multi-escuela/carga-ascensos.sql | docker exec -i taemoi-mysql-prod sh -c 'mysql -t -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE'
+```
+
+**Las subidas nuevas no esperan a la carga:** la aplicación las guarda desde el despliegue. La carga no toca las inscripciones que ya tienen una.
+
+**Si la carga falla,** no queda nada: el cliente para en el primer error y la transacción se deshace. Se corrige y se vuelve a pasar.
+
+### Deshacer una carga errónea
+
+Las filas de la carga llevan `carga_inicial = TRUE`; las de la aplicación, no. Lo que las familias hayan marcado como visto de esas subidas cae con ellas.
+
+Unas pocas, por su `alumno_deporte_id`:
+
+```sql
+DELETE FROM ascenso_grado WHERE carga_inicial = TRUE AND alumno_deporte_id IN (12, 15)
+```
+
+Todas:
+
+```sql
+DELETE FROM ascenso_grado WHERE carga_inicial = TRUE
+```
+
+Se pasan con el mismo comando, por la entrada: `echo "DELETE …" | docker exec -i …`. Si después se repite la carga, las borradas van en `descartada`; si no, vuelven a entrar.
+
+**Volver a la versión anterior** no necesita tocar la base: el código anterior ignora las tablas nuevas.
 
 ## Las dos PR
 
@@ -115,6 +154,7 @@ El código anterior ignora las tablas nuevas, así que volver atrás no necesita
 
 ## Pruebas
 
-- `CelebracionesV32_22MigracionIntegrationTest`: carga inicial caso a caso, precheck y postcheck.
+- `CelebracionesV32_22MigracionIntegrationTest`: solo la estructura, y el postcheck.
+- `CargaAscensosIntegrationTest`: la lista y la carga caso a caso, con el cliente `mysql` del servidor. Listas, repetición, errores, cruce con la aplicación y deshacer.
 - `AscensosDeGradoIntegrationTest`: los tres caminos, qué es subida, correcciones, borrados y cruces con cobros y anonimización.
 - `CelebracionesApiIntegrationTest`: contrato, permisos, fechas, cuentas independientes y peticiones simultáneas.
