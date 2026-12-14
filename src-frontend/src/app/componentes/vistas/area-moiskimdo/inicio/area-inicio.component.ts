@@ -594,8 +594,9 @@ export class AreaInicioComponent {
     try {
       await director.celebra(c, guion);
     } catch {
-      // Un adorno roto nunca deja la página bloqueada.
+      // Un adorno roto nunca deja la página bloqueada ni se intenta sin parar.
       director.cancela();
+      this.area.descartarCelebracion(c.alumnoId, c.tipo, c.clave);
     }
     if (turno === this.turno) this.celebrando.set(false);
   }

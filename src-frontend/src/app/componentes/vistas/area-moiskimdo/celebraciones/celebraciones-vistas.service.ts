@@ -6,7 +6,8 @@ import { TipoCelebracion } from './celebraciones';
 
 /**
  * Las celebraciones que ya han salido en esta sesión, en memoria (nunca en `localStorage`): aunque falle el aviso a la
- * API, no se repiten al volver a Inicio ni al salir del área y entrar otra vez. Al cerrar sesión se olvidan.
+ * API, no se repiten al volver a Inicio ni al salir del área y entrar otra vez. También las que han fallado al salir.
+ * Al cerrar sesión se olvidan.
  */
 @Injectable({ providedIn: 'root' })
 export class CelebracionesVistasService {

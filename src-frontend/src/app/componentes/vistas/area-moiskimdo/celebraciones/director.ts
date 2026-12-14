@@ -7,8 +7,8 @@ import { Celebracion, TipoCelebracion } from './celebraciones';
 import { COLORES_TOQUE, LienzoConfeti } from './confeti';
 import { escenaCinturon } from './escena-cinturon';
 import { escenaCumpleanos } from './escena-cumpleanos';
-import { Escenario, caja } from './escenario';
-import { sinEstorbos } from './estorbos';
+import { Escenario, caja, desvanece } from './escenario';
+import { hayEstorbo, sinEstorbos } from './estorbos';
 import { PersonaCelebrada, textosMomento } from './momento-textos';
 
 /** El cumpleaños se cierra solo; el cinturón espera a «Seguir». */
@@ -52,14 +52,20 @@ export class DirectorCelebraciones {
   private lienzo: LienzoConfeti | null = null;
   private ultimoFin = -Infinity;
 
-  /** Se cumple cuando el momento se ha ido, o sin llegar a salir si deja de estar vigente o se cancela. */
+  /**
+   * Se cumple cuando el momento se ha ido, o sin llegar a salir si deja de estar vigente o se cancela. Si algo falla, se
+   * rechaza con la página ya como estaba.
+   */
   celebra(celebracion: Celebracion, guion: GuionCelebracion): Promise<void> {
     this.cancela();
     const acto = this.acto;
     return this.zona.runOutsideAngular(async () => {
       await Promise.all([this.prepara(acto, celebracion.tipo), this.respiro(acto)]);
-      await sinEstorbos(acto);
-      await pintada(acto);
+      // Mientras se espera el pintado puede abrirse algo: se mira otra vez justo antes de salir.
+      do {
+        await sinEstorbos(acto);
+        await pintada(acto);
+      } while (acto.vivo && hayEstorbo());
       if (!acto.vivo || !guion.vigente()) return;
       await this.momento(acto, celebracion, guion);
       this.ultimoFin = performance.now();
@@ -151,27 +157,24 @@ export class DirectorCelebraciones {
     const activo = document.activeElement;
     const volver = activo instanceof HTMLElement && activo !== document.body ? activo : null;
 
-    capa.instance.momento.set({ tipo: celebracion.tipo, textos: textosMomento(celebracion, guion.persona) });
-    capa.changeDetectorRef.detectChanges();
-    const momento = el.querySelector<HTMLElement>('.momento')!;
-    const boton = momento.querySelector('button')!;
-    mide(el, celebracion.tipo);
 
-    return new Promise<void>((listo) => {
-      const enciende = apaga(el);
-      const sueltaScroll = this.scrollLock.lock();
-      boton.focus({ preventScroll: true });
-      this.zona.run(guion.alAparecer);
-
+    return new Promise<void>((listo, rechaza) => {
+      // Cómo deshacer cada cosa, apuntado en cuanto se hace: si la siguiente falla, la página no se queda bloqueada.
       let destine: () => void = () => undefined;
+      let enciende: () => void = () => undefined;
+      let sueltaScroll: () => void = () => undefined;
+      let devuelto = false;
       /** Fondo, desplazamiento y foco, como estaban. */
       const devuelve = (): void => {
+        if (devuelto) return;
+        devuelto = true;
         destine();
         enciende();
         sueltaScroll();
-        if (!momento.contains(document.activeElement)) return;
+        const enfocado = document.activeElement;
+        if (!(enfocado instanceof HTMLElement) || !el.contains(enfocado)) return;
         if (volver?.isConnected) volver.focus({ preventScroll: true });
-        else boton.blur();
+        else enfocado.blur();
       };
       let cerrado = false;
       let quitado = false;
@@ -179,88 +182,104 @@ export class DirectorCelebraciones {
         if (quitado) return;
         quitado = true;
         olvidaCancelar();
+        acto.alFallar = null;
         capa.instance.momento.set(null);
         capa.changeDetectorRef.detectChanges();
         listo();
       };
       const olvidaCancelar = acto.alCancelar(() => {
-        if (!cerrado) devuelve();
-        fin();
+        try {
+          devuelve();
+        } finally {
+          fin();
+        }
       });
-
-      let papelArriba = false;
-      let preparado = false;
-      const preparaDebajo = (): void => {
-        if (preparado) return;
-        preparado = true;
-        this.zona.run(guion.alCubrir);
+      // Falle donde falle, el papel se quita y la promesa termina.
+      acto.alFallar = (error) => {
+        rechaza(error);
+        this.cancela();
       };
-      const entrada = sinMovimiento
-        ? acto.anima(momento, [{ opacity: 0 }, { opacity: 1 }], { duration: MS_REDUCIDO, easing: 'linear' })
-        : acto.anima(
-            momento.querySelector('.hoja-entera'),
-            [{ transform: `translateY(${el.offsetHeight + 40}px)` }, { transform: 'none' }],
-            { duration: MS_SUBE }
-          );
-      // Con el reloj de la propia animación: si el primer fotograma tarda, lo demás espera con ella.
-      entrada?.finished.then(
-        () => {
+      acto.intenta(() => {
+        capa.instance.momento.set({ tipo: celebracion.tipo, textos: textosMomento(celebracion, guion.persona) });
+        capa.changeDetectorRef.detectChanges();
+        const momento = el.querySelector<HTMLElement>('.momento')!;
+        const boton = momento.querySelector('button')!;
+        mide(el, celebracion.tipo);
+
+        enciende = apaga(el);
+        sueltaScroll = this.scrollLock.lock();
+        boton.focus({ preventScroll: true });
+        this.zona.run(guion.alAparecer);
+
+        let papelArriba = false;
+        let preparado = false;
+        const preparaDebajo = (): void => {
+          if (preparado) return;
+          preparado = true;
+          this.zona.run(guion.alCubrir);
+        };
+        const entrada = sinMovimiento
+          ? acto.anima(momento, [{ opacity: 0 }, { opacity: 1 }], { duration: MS_REDUCIDO, easing: 'linear' })
+          : acto.anima(
+              momento.querySelector('.hoja-entera'),
+              [{ transform: `translateY(${el.offsetHeight + 40}px)` }, { transform: 'none' }],
+              { duration: MS_SUBE }
+            );
+        // Con el reloj de la propia animación: si el primer fotograma tarda, lo demás espera con ella.
+        acto.alAcabar(entrada, () => {
           papelArriba = true;
           if (!cerrado) destine = tine(momento);
           preparaDebajo();
-        },
-        () => undefined
-      );
-
-      const escenario: Escenario = {
-        acto,
-        momento,
-        confeti,
-        raiz: guion.raiz,
-        reducido: sinMovimiento,
-        enMarcha: (f) => void entrada?.ready.then(() => acto.vivo && f(), () => undefined),
-        ancho: el.offsetWidth,
-        alto: el.offsetHeight,
-        mece: (desde, fuerza) => mece(acto, guion.raiz, desde, fuerza),
-      };
-      if (!sinMovimiento) {
-        acto.anima(boton, [{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 60, easing: 'linear' });
-      }
-      const escena = esCumpleanos ? escenaCumpleanos(escenario) : escenaCinturon(escenario, celebracion);
-
-      const cierra = (): void => {
-        if (cerrado) return;
-        cerrado = true;
-        if (reloj) acto.olvida(reloj);
-        preparaDebajo();
-        momento.style.pointerEvents = 'none';
-        devuelve();
-        momento.removeAttribute('aria-modal');
-        momento.setAttribute('aria-hidden', 'true');
-        // La página recupera su desplazamiento en este fotograma (`ScrollLockService` también vigila los diálogos): se
-        // mide en el siguiente, con el papel aún puesto.
-        acto.cuadro(() => {
-          if (papelArriba) escena.trae();
-          if (!sinMovimiento) {
-            escena.cierra(fin);
-            return;
-          }
-          acto
-            .anima(momento, [{ opacity: 1 }, { opacity: 0 }], { duration: MS_REDUCIDO, easing: 'linear', fill: 'forwards' })
-            ?.finished.then(fin, () => undefined);
         });
-      };
-      const reloj = esCumpleanos ? acto.tras(MS_CUMPLEANOS, cierra) : null;
-      acto.oye(boton, 'click', cierra);
-      acto.oye(document, 'keydown', (ev) => {
-        if ((ev as KeyboardEvent).key !== 'Escape' || cerrado) return;
-        ev.preventDefault();
-        cierra();
-      });
-      if (esCumpleanos) acto.oye(momento, 'click', cierra);
-      // Al girar el móvil se recoloca; si ya volaba, termina su vuelo.
-      acto.oye(window, 'resize', () => {
-        if (!cerrado) mide(el, celebracion.tipo);
+
+        const escenario: Escenario = {
+          acto,
+          momento,
+          confeti,
+          raiz: guion.raiz,
+          reducido: sinMovimiento,
+          enMarcha: (f) => void entrada?.ready.then(() => acto.intenta(f), () => undefined),
+          ancho: el.offsetWidth,
+          alto: el.offsetHeight,
+          mece: (desde, fuerza) => mece(acto, guion.raiz, desde, fuerza),
+        };
+        if (!sinMovimiento) {
+          acto.anima(boton, [{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 60, easing: 'linear' });
+        }
+        const escena = esCumpleanos ? escenaCumpleanos(escenario) : escenaCinturon(escenario, celebracion);
+
+        const cierra = (): void => {
+          if (cerrado) return;
+          cerrado = true;
+          if (reloj) acto.olvida(reloj);
+          preparaDebajo();
+          momento.style.pointerEvents = 'none';
+          devuelve();
+          momento.removeAttribute('aria-modal');
+          momento.setAttribute('aria-hidden', 'true');
+          // La página recupera su desplazamiento en este fotograma (`ScrollLockService` también vigila los diálogos): se
+          // mide en el siguiente, con el papel aún puesto.
+          acto.cuadro(() => {
+            if (papelArriba) escena.trae();
+            if (!sinMovimiento) {
+              escena.cierra(fin);
+              return;
+            }
+            acto.alAcabar(desvanece(acto, momento, MS_REDUCIDO), fin);
+          });
+        };
+        const reloj = esCumpleanos ? acto.tras(MS_CUMPLEANOS, cierra) : null;
+        acto.oye(boton, 'click', cierra);
+        acto.oye(document, 'keydown', (ev) => {
+          if ((ev as KeyboardEvent).key !== 'Escape' || cerrado) return;
+          ev.preventDefault();
+          cierra();
+        });
+        if (esCumpleanos) acto.oye(momento, 'click', cierra);
+        // Al girar el móvil se recoloca; si ya volaba, termina su vuelo.
+        acto.oye(window, 'resize', () => {
+          if (!cerrado) mide(el, celebracion.tipo);
+        });
       });
     });
   }

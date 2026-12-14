@@ -6,6 +6,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { CatalogoGrado } from '../../../../features/catalogo/catalogo.models';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
 import { RetoDiarioEstado } from '../../../../interfaces/reto-diario-estado';
+import { PageScrollService } from '../../../../servicios/generales/page-scroll.service';
 import { ScrollLockService } from '../../../../servicios/generales/scroll-lock.service';
 import { EventosPublicosService } from '../../escaparate-moiskimdo/eventos/eventos-publicos.service';
 import {
@@ -55,6 +56,9 @@ class AreaFalsa {
   readonly vistasS = signal<readonly string[]>([]);
   readonly celebraciones = jasmine.createSpy('celebraciones').and.callFake((id: number) => this.recurso(`celebraciones:${id}`));
   readonly marcarCelebracion = jasmine.createSpy('marcarCelebracion').and.callFake((id: number, tipo: string, clave: number) =>
+    this.vistasS.update((v) => [...v, `${id}:${tipo}:${clave}`])
+  );
+  readonly descartarCelebracion = jasmine.createSpy('descartarCelebracion').and.callFake((id: number, tipo: string, clave: number) =>
     this.vistasS.update((v) => [...v, `${id}:${tipo}:${clave}`])
   );
   celebracionVista(id: number, tipo: string, clave: number): boolean {
@@ -1095,6 +1099,57 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
       await respira();
       expect(director.cancela).toHaveBeenCalled();
       expect(hay('.rejilla-inicio')).toBeTrue();
+    });
+
+    it('si falla antes de aparecer, no se insiste ni se marca en la API, y sale la siguiente', async () => {
+      director.celebra.and.callFake((c: Celebracion) =>
+        c.tipo === 'CINTURON' ? Promise.reject(new Error('rota')) : new Promise<void>(() => undefined)
+      );
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [ASCENSO()] });
+      pintar();
+      await respira();
+      await respira();
+      expect(director.celebra.calls.allArgs().map(([c]) => c.tipo)).toEqual(['CINTURON', 'CUMPLEANOS']);
+      expect(area.descartarCelebracion).toHaveBeenCalledOnceWith(1, 'CINTURON', 12);
+      expect(area.marcarCelebracion).not.toHaveBeenCalled();
+    });
+
+    describe('al cambiar de un hermano sin fiesta al del cumpleaños', () => {
+      let main: HTMLElement;
+      let scroll: PageScrollService;
+
+      beforeEach(async () => {
+        // Como en la aplicación: dentro de `main` y con la cabecera encima.
+        main = document.createElement('main');
+        main.style.cssText = 'position:absolute;top:76px;left:0;width:390px';
+        raiz().before(main);
+        main.append(raiz());
+        raiz().removeAttribute('id');
+        familia();
+        area.poner('celebraciones:2', { cumpleanos: null, ascensos: [] });
+        area.poner('celebraciones:1', { cumpleanos: CUMPLE(true), ascensos: [] });
+        pintar();
+        await respira();
+        scroll = TestBed.inject(PageScrollService);
+      });
+      afterEach(() => main.remove());
+
+      it('la página arriba del todo se queda arriba: la cabecera no tapa los banderines', async () => {
+        const antes = scroll.captureSnapshot();
+        area.elegir(1);
+        pintar();
+        await respira();
+        expect(hay('app-area-banderines')).toBeTrue();
+        const mueve = spyOn(scroll, 'scrollToPosition');
+        scroll.restoreSnapshot(antes);
+        expect(mueve.calls.mostRecent().args[0][1]).toBe(scroll.scrollTop);
+      });
+
+      it('con la página ya bajada, el punto de apoyo es el de siempre', () => {
+        main.style.top = '-40px';
+        expect(scroll.captureSnapshot().anchor?.key).toBe('h1-inicio');
+      });
     });
 
     it('al salir de la pantalla se desmonta todo', async () => {

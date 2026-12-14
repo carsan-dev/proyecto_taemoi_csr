@@ -617,6 +617,14 @@ describe('AreaService (estado común del área de familias)', () => {
       http.expectNone(`${url(3)}/vistas`);
     });
 
+    it('descartar: fuera en esta sesión, sin avisar a la API', () => {
+      const area = crear();
+      http.expectOne(`${api}/auth/user/alumnos`).flush(personas);
+      area.descartarCelebracion(3, 'CINTURON', 12);
+      expect(area.celebracionVista(3, 'CINTURON', 12)).toBeTrue();
+      http.expectNone(`${url(3)}/vistas`);
+    });
+
     it('al cerrar sesión se olvida lo visto', () => {
       const area = crear();
       http.expectOne(`${api}/auth/user/alumnos`).flush(personas);

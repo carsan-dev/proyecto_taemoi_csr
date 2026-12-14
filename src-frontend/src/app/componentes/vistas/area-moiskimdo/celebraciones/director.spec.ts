@@ -276,6 +276,89 @@ describe('DirectorCelebraciones (momentos a pantalla completa)', () => {
     expect(guion.alAparecer).not.toHaveBeenCalled();
   });
 
+  it('si se abre algo mientras se espera el pintado, tampoco sale hasta que se cierra', async () => {
+    const estorbo = document.createElement('div');
+    estorbo.setAttribute('aria-modal', 'true');
+    estorbo.textContent = 'Ayuda';
+    let abierto = false;
+    const real = window.requestAnimationFrame.bind(window);
+    spyOn(window, 'requestAnimationFrame').and.callFake((f) =>
+      real((t) => {
+        if (!abierto) document.body.append(estorbo);
+        abierto = true;
+        f(t);
+      })
+    );
+    const fin = director.celebra(CUMPLE, guion);
+    await hasta(() => abierto, 'el estorbo');
+    await pausa(300);
+    expect(momento()).toBeNull();
+    expect(guion.alAparecer).not.toHaveBeenCalled();
+    estorbo.remove();
+    await hasta(momento, 'el momento');
+    escape();
+    await fin;
+    comoEstaba();
+  });
+
+  describe('si algo se rompe, se desmonta, termina con el error y la página queda como estaba', () => {
+    const rota = () => {
+      throw new Error('rota');
+    };
+    /** Sin ayuda de quien llama: nadie cancela al director. */
+    async function termina(fin: Promise<void>): Promise<void> {
+      await expectAsync(Promise.race([fin, pausa(2500)])).toBeRejectedWithError('rota');
+      comoEstaba();
+      expect(document.activeElement).toBe(origen);
+    }
+
+    it('al dar el foco', async () => {
+      const enfoca = HTMLElement.prototype.focus;
+      spyOn(HTMLElement.prototype, 'focus').and.callFake(function (this: HTMLElement, opciones?: FocusOptions) {
+        if (this.closest('.momento')) rota();
+        enfoca.call(this, opciones);
+      });
+      await termina(director.celebra(CUMPLE, guion));
+    });
+
+    it('al avisar de que ha aparecido', async () => {
+      guion.alAparecer.and.callFake(rota);
+      await termina(director.celebra(CINTO, guion));
+    });
+
+    it('al preparar lo de debajo, también cerrando antes de que el papel llegue arriba', async () => {
+      guion.alCubrir.and.callFake(rota);
+      await termina(director.celebra(CUMPLE, guion));
+      const fin = director.celebra(CUMPLE, guion);
+      await hasta(momento, 'el momento');
+      escape();
+      await termina(fin);
+    });
+
+    for (const [caso, celebracion] of [['cumpleaños', CUMPLE], ['cinturón', CINTO]] as const) {
+      it(`al traer el sitio o al cerrar, en el fotograma siguiente (${caso})`, async () => {
+        const fin = director.celebra(celebracion, guion);
+        await hasta(() => guion.alCubrir.calls.count(), 'el papel arriba');
+        const busca = raiz.querySelector.bind(raiz);
+        spyOn(raiz, 'querySelector').and.callFake(rota);
+        boton().click();
+        fin.catch(() => (raiz.querySelector = busca));
+        await termina(fin);
+      });
+    }
+
+    it('y después se puede celebrar otra vez', async () => {
+      guion.alAparecer.and.callFake(rota);
+      await termina(director.celebra(CUMPLE, guion));
+      guion.alAparecer.and.stub();
+      const fin = director.celebra(CUMPLE, guion);
+      await hasta(momento, 'el momento');
+      escape();
+      await fin;
+      comoEstaba();
+    });
+  });
+
   it('estorban los diálogos, los avisos y el menú «Cuenta» abiertos; lo escondido, no', () => {
     const el = document.createElement('div');
     document.body.append(el);

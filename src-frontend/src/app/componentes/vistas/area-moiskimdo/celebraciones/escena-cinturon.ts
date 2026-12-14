@@ -147,19 +147,15 @@ export function escenaCinturon(e: Escenario, c: CelebracionCinturon): Escena {
       const d = caja(destino);
       const muestra = oculta(acto, destino);
       correNudo();
-      acto
-        .anima(cinto, [{ transform: 'none' }, { transform: `translate(${d.x - o.x}px,${d.y - o.y}px) scale(${d.w / o.w})` }], {
-          duration: 620,
-          easing: 'cubic-bezier(.6,0,.15,1)',
-          fill: 'forwards',
-        })
-        ?.finished.then(
-          () => {
-            muestra();
-            fin();
-          },
-          () => undefined
-        );
+      const vuelo = acto.anima(
+        cinto,
+        [{ transform: 'none' }, { transform: `translate(${d.x - o.x}px,${d.y - o.y}px) scale(${d.w / o.w})` }],
+        { duration: 620, easing: 'cubic-bezier(.6,0,.15,1)', fill: 'forwards' }
+      );
+      acto.alAcabar(vuelo, () => {
+        muestra();
+        fin();
+      });
     },
   };
 }

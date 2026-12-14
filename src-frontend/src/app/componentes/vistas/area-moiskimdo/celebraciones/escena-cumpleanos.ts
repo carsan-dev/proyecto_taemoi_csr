@@ -64,19 +64,16 @@ export function escenaCumpleanos(e: Escenario): Escena {
         { duration: 640, fill: 'forwards' }
       );
       e.mece(200, 1);
-      vuelo?.finished.then(
-        () => {
-          muestra();
-          maki.style.transformOrigin = '50% 90%';
-          acto.anima(
-            maki,
-            [{ transform: 'scale(1.07,.92)', easing: SUBE }, { transform: 'scale(.98,1.03)', easing: VAIVEN }, { transform: 'none' }],
-            { duration: 320 }
-          );
-          fin();
-        },
-        () => undefined
-      );
+      acto.alAcabar(vuelo, () => {
+        muestra();
+        maki.style.transformOrigin = '50% 90%';
+        acto.anima(
+          maki,
+          [{ transform: 'scale(1.07,.92)', easing: SUBE }, { transform: 'scale(.98,1.03)', easing: VAIVEN }, { transform: 'none' }],
+          { duration: 320 }
+        );
+        fin();
+      });
     },
   };
 }

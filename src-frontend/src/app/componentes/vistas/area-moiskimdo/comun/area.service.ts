@@ -480,6 +480,11 @@ export class AreaService {
       .subscribe({ error: () => undefined });
   }
 
+  /** La celebración no ha podido salir: no se intenta más en esta sesión, pero la API no la da por vista. */
+  descartarCelebracion(alumnoId: number, tipo: TipoCelebracion, clave: number): void {
+    this.celebracionesVistas.anotar(alumnoId, tipo, clave);
+  }
+
   clasificacion(alumnoId: number, tipo: 'semanal', deporte: string): Recurso<RetoDiarioRankingSemanal>;
   clasificacion(alumnoId: number, tipo: 'general', deporte: string): Recurso<RetoDiarioRankingGeneral>;
   clasificacion(

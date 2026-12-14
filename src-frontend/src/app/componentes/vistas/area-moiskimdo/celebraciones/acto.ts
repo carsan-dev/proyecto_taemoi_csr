@@ -15,6 +15,8 @@ export class Acto {
   private readonly oyentes = new AbortController();
   private readonly deshacer = new Set<() => void>();
   private estaVivo = true;
+  /** Quién recoge lo que falle en un reloj, un fotograma, un oyente o al acabar una animación; si no hay nadie, se lanza. */
+  alFallar: ((error: unknown) => void) | null = null;
 
   get vivo(): boolean {
     return this.estaVivo;
@@ -34,6 +36,26 @@ export class Acto {
     return a;
   }
 
+  /** Llama a `f` cuando la animación llega al final (si no hay animación, ya), no si se cancela. */
+  alAcabar(a: Animation | null, f: () => void): void {
+    if (!a) return this.intenta(f);
+    a.finished.then(
+      () => this.intenta(f),
+      () => undefined
+    );
+  }
+
+  /** Llama a `f` si el acto sigue vivo; si falla, lo recoge `alFallar`. */
+  intenta(f: () => void): void {
+    if (!this.estaVivo) return;
+    try {
+      f();
+    } catch (error) {
+      if (!this.alFallar) throw error;
+      this.alFallar(error);
+    }
+  }
+
   /** Cancela las animaciones de dentro de `raiz` (un elemento pasa de una coreografía a otra). */
   corta(raiz: Element): void {
     for (const a of [...this.anims]) {
@@ -48,7 +70,7 @@ export class Acto {
   tras(ms: number, f: () => void): ReturnType<typeof setTimeout> {
     const t = setTimeout(() => {
       this.relojes.delete(t);
-      if (this.estaVivo) f();
+      this.intenta(f);
     }, ms);
     this.relojes.add(t);
     return t;
@@ -62,7 +84,7 @@ export class Acto {
   cuadro(f: (t: number) => void): number {
     const id = requestAnimationFrame((t) => {
       this.cuadros.delete(id);
-      if (this.estaVivo) f(t);
+      this.intenta(() => f(t));
     });
     this.cuadros.add(id);
     return id;
@@ -74,7 +96,7 @@ export class Acto {
   }
 
   oye(el: EventTarget, evento: string, f: (ev: Event) => void): void {
-    if (this.estaVivo) el.addEventListener(evento, f, { signal: this.oyentes.signal });
+    if (this.estaVivo) el.addEventListener(evento, (ev) => this.intenta(() => f(ev)), { signal: this.oyentes.signal });
   }
 
   /** Se llama al cancelar, salvo que se quite antes con la función que devuelve. */
