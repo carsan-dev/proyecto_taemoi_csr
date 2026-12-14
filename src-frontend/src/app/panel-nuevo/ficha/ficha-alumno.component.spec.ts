@@ -22,6 +22,7 @@ import { PermisosSesion, PermisosSesionService } from '../../servicios/authentic
 import { of } from 'rxjs';
 import { AuthenticationService } from '../../servicios/authentication/authentication.service';
 import { LoadingService } from '../../servicios/generales/loading.service';
+import { fechaHoyMadrid } from '../clases-gratis/clases-gratis-vista';
 import { itSinReloj, leerFicherosEnLaZona } from '../../testing/reloj-prueba';
 import { calcularEdad } from '../../utilities/calcular-edad';
 import { PendienteAlumno } from '../alumnos/pendientes-alumno.service';
@@ -1268,6 +1269,7 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
           m.comp.abrirModalActualizarGrado('TAEKWONDO');
           await m.asentar();
           m.comp.nuevoGradoActualizar = 'AMARILLO';
+          m.comp.fechaGradoActualizar = fechaHoyMadrid(); // otro grado: la fecha propuesta es la de hoy
           m.comp.actualizarGradoDeporte();
         },
         async (m) => {

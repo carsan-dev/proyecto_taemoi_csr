@@ -109,6 +109,11 @@ export interface OpcionesConfirmacion<R = unknown> {
   aviso?: AvisoDialogo;
   /** Campos del formulario (8b-D2b). */
   campos?: CampoDialogo[];
+  /**
+   * Un campo lo cambia la persona (no lo llama un cambio hecho por esta función): devuelve los valores de otros campos
+   * que deben cambiar con él, o nulo. «Actualizar grado»: otro grado propone la fecha de hoy.
+   */
+  alCambiarCampo?: (id: string, valores: ValoresDialogo) => Partial<ValoresDialogo> | null;
   /** Segunda acción («denegar» de SweetAlert2): cierra con `negado`. Destructiva, va en peligro y el foco en «Cancelar». */
   accionSecundaria?: { texto: string; destructivo?: boolean };
   /**
@@ -431,6 +436,10 @@ export class DialogoComponent implements AfterViewInit, OnDestroy {
   /** Cambia el valor de un campo y quita su error. */
   ponerValor(id: string, valor: string): void {
     this.valores[id] = valor;
+    const cambios = this.opciones.alCambiarCampo?.(id, { ...this.valores });
+    if (cambios) {
+      Object.assign(this.valores, cambios);
+    }
     if (this.errorCampo && (this.errorCampo.campo === id || !this.errorCampo.campo)) {
       this.errorCampo = null;
     }

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import type { FichaAlumnoBase } from '../ficha-alumno-base';
 import { ConfirmacionService } from '../../dialogo/confirmacion.service';
 import { CampoDialogo } from '../../dialogo/dialogo.component';
+import { fechaHoyMadrid } from '../../clases-gratis/clases-gratis-vista';
 import { PanelLateralComponent } from '../../panel-lateral/panel-lateral.component';
 import { MAX_PASTILLAS } from './dialogos-ficha-panel';
 
@@ -62,6 +63,10 @@ export class DialogosAlumnoPanelComponent implements DoCheck {
       },
       { id: 'fechaGradoActualizar', tipo: 'date', etiqueta: 'Fecha de Grado', valor: f.fechaGradoActualizar },
     ];
+    // Otro grado que el de hoy empieza hoy; volver al actual, su fecha guardada; una fecha tocada a mano no se pisa.
+    const gradoActual = f.gradoGuardado(deporte);
+    const fechaGuardada = f.fechaGradoActualizar;
+    let fechaTocada = false;
     const r = await this.confirmacion.confirmar({
       titulo: `Actualizar Grado - ${f.getDeporteLabel(deporte)}`,
       // El nombre del grado (el de hoy enseña el código, «NARANJA»).
@@ -69,6 +74,16 @@ export class DialogosAlumnoPanelComponent implements DoCheck {
       campos,
       accion: 'Actualizar Grado',
       nombre: 'actualizar-grado',
+      alCambiarCampo: (id, v) => {
+        if (id === 'fechaGradoActualizar') {
+          fechaTocada = true;
+          return null;
+        }
+        if (id !== 'nuevoGradoActualizar' || fechaTocada) {
+          return null;
+        }
+        return { fechaGradoActualizar: v['nuevoGradoActualizar'] === gradoActual ? fechaGuardada : fechaHoyMadrid() };
+      },
       comprobar: (v) =>
         !v['nuevoGradoActualizar']
           ? { campo: 'nuevoGradoActualizar', mensaje: 'Selecciona el nuevo grado' }
