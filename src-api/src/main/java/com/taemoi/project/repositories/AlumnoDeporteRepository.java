@@ -52,6 +52,21 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	@Query("SELECT ad.activo FROM AlumnoDeporte ad WHERE ad.id = :id")
 	Optional<Boolean> bloquearYLeerActivo(@Param("id") Long id);
 
+	/** El grado y el estado confirmados de una inscripción. */
+	interface GradoConfirmado {
+		Long getGradoId();
+
+		Boolean getActivo();
+	}
+
+	/**
+	 * Como {@link #bloquearYLeerActivo}, con el id de su grado ({@code null} si no tiene): antes de cambiárselo. Sin joins:
+	 * no bloquea el grado.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ad.grado.id AS gradoId, ad.activo AS activo FROM AlumnoDeporte ad WHERE ad.id = :id")
+	Optional<GradoConfirmado> bloquearYLeerGrado(@Param("id") Long id);
+
 	/**
 	 * Borra la disciplina del alumno con una sentencia y vacía la sesión. No actúan los cascade de JPA: quien la llama ya
 	 * ha borrado o desvinculado lo que apunta a ella (inscripciones en convocatorias y cargos). Devuelve las filas

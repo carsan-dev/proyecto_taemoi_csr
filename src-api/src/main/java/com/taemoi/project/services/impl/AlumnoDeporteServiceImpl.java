@@ -72,6 +72,10 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	@Autowired
 	private com.taemoi.project.services.RallasService rallas;
 
+	/** Subidas de grado para el área de familias (V32_22). */
+	@Autowired
+	private com.taemoi.project.services.AscensosDeGrado ascensos;
+
 	/** Entrega 6: alcance del responsable de sede (sin efecto para la gestión). */
 	@Autowired
 	private com.taemoi.project.acceso.GestionPorSede gestionPorSede;
@@ -503,11 +507,17 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 	}
 
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AlumnoDeporte actualizarGradoPorDeporte(Long alumnoId, String deporte, String nuevoGrado) {
 		return actualizarGradoPorCodigo(alumnoId, deporte, nuevoGrado);
 	}
 
+	/**
+	 * El único sitio que cambia el grado de una inscripción que ya existe: guarda la subida si lo es. En READ COMMITTED,
+	 * como el resto de operaciones que bloquean: tras esperar a otro cambio de grado se lee lo último confirmado.
+	 */
 	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AlumnoDeporte actualizarGradoPorCodigo(Long alumnoId, String deporte, String nuevoGrado) {
 		// Buscar el AlumnoDeporte
 		AlumnoDeporte alumnoDeporte = alumnoDeporteRepository.findByAlumnoIdAndDeporte(alumnoId, deporte)
@@ -517,6 +527,9 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		// Validar que el deporte admite grados (sin sistema de grados: Pilates, Defensa Personal)
 		// y buscar el grado en el sistema de su disciplina
 		Grado grado = resolverGrado(deporte, nuevoGrado);
+		com.taemoi.project.repositories.AlumnoDeporteRepository.GradoConfirmado antes = ascensos
+				.bloquear(alumnoDeporte.getId())
+				.orElseThrow(() -> new IllegalArgumentException(NO_TIENE_EL_DEPORTE + deporte));
 
 		// Actualizar grado y fecha
 		Long gradoAnterior = alumnoDeporte.getGrado() == null ? null : alumnoDeporte.getGrado().getId();
@@ -534,7 +547,10 @@ public class AlumnoDeporteServiceImpl implements AlumnoDeporteService {
 		// Recalcular aptitud para examen
 		recalcularAptoAutomatico(alumnoDeporte);
 
-		return alumnoDeporteRepository.save(alumnoDeporte);
+		// Con el grado ya escrito: la subida apunta a la inscripción.
+		AlumnoDeporte guardado = alumnoDeporteRepository.saveAndFlush(alumnoDeporte);
+		ascensos.alCambiar(guardado, antes, grado);
+		return guardado;
 	}
 
 	@Override
