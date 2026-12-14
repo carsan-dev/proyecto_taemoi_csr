@@ -102,10 +102,12 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 	 * que usa el mismo bloque, sobre las subidas hechas de verdad por los tres caminos.
 	 */
 	@Test
-	void losRastrosDeLosTresCaminos_bastanParaLaCargaInicial() throws Exception {
+	void losRastrosDeLosTresCaminos_enLaCargaInicial() throws Exception {
 		Alumno cierre = alumno();
 		Alumno cargo = alumno();
 		Alumno aMano = alumno();
+		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 2 WHERE id = ?", aMano.taekwondo());
+		Alumno aManoSinRayas = alumno();
 		// Adultos desde su alta: a naranja solo se llega desde amarillo.
 		jdbc.update("UPDATE alumno SET fecha_nacimiento = '1990-01-01' WHERE id IN (?, ?)", cargo.id(), aMano.id());
 		Alumno soloFecha = alumno();
@@ -113,6 +115,7 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 		assertEquals(200, estado(cerrar(examen(cierre).convocatoria())));
 		assertEquals(200, estado(pagar(pase(cargo))));
 		assertEquals(200, estado(grado(aMano, "NARANJA")));
+		assertEquals(200, estado(grado(aManoSinRayas, "NARANJA")));
 		assertEquals(200, estado(fecha(soloFecha)));
 		// El formulario de la ficha: primero el grado, aunque no cambie, y después la fecha.
 		assertEquals(200, estado(grado(mismoGrado, "NARANJA")));
@@ -128,11 +131,12 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 					.filter(f -> ((Number) f.get("alumno_deporte_id")).longValue() == a.taekwondo()).findFirst().orElseThrow();
 			assertEquals(subidas(a), List.of(fila.get("grado_anterior") + " > " + fila.get("grado_nuevo")));
 		}
-		for (Alumno a : List.of(soloFecha, mismoGrado)) {
-			assertEquals(List.of("FECHA_CORREGIDA"), precheck.get(1).stream()
-					.filter(f -> ((Number) f.get("alumno_deporte_id")).longValue() == a.taekwondo()).map(f -> f.get("motivo"))
-					.toList());
-		}
+		// A mano y sin rayas solo queda el envío del formulario, que no dice si el grado era otro.
+		Map<Alumno, String> excluidos = Map.of(soloFecha, "FECHA_CORREGIDA", mismoGrado, "FECHA_CORREGIDA", aManoSinRayas,
+				"DUDOSA");
+		excluidos.forEach((a, motivo) -> assertEquals(List.of(motivo), precheck.get(1).stream()
+				.filter(f -> ((Number) f.get("alumno_deporte_id")).longValue() == a.taekwondo()).map(f -> f.get("motivo"))
+				.toList()));
 	}
 
 	// ------------------------------------------------------------------ qué es una subida
@@ -214,6 +218,19 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 		assertEquals(200, estado(grado(a, "ROJO")));
 		assertEquals(200, estado(grado(a, "AMARILLO")));
 		assertEquals(List.of("BLANCO > NARANJA", "NARANJA > ROJO"), subidas(a));
+	}
+
+	/** Bajar meses después no es corregir aquella subida: lo que se celebró, se queda. */
+	@Test
+	void bajarAUnGradoIntermedio_pasadosTreintaDias_noCambiaLaSubida() throws Exception {
+		for (int[] caso : new int[][] { { 29, 1 }, { 31, 0 } }) {
+			Alumno a = alumno();
+			assertEquals(200, estado(grado(a, "ROJO")));
+			jdbc.update("UPDATE ascenso_grado SET momento = momento - INTERVAL ? DAY WHERE alumno_deporte_id = ?", caso[0],
+					a.taekwondo());
+			assertEquals(200, estado(grado(a, "NARANJA")));
+			assertEquals(List.of(caso[1] == 1 ? "AMARILLO > NARANJA" : "AMARILLO > ROJO"), subidas(a));
+		}
 	}
 
 	/** Con el grado anterior desconocido (carga inicial) no se sabe si el corregido es una subida: no se toca. */

@@ -1,5 +1,6 @@
 package com.taemoi.project.repositories;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,13 +32,15 @@ public interface AscensoGradoRepository extends JpaRepository<AscensoGrado, Long
 		String getGradoNuevo();
 	}
 
-	/** La última subida guardada de la inscripción y los órdenes de sus grados. */
+	/** La última subida guardada de la inscripción, su momento y los órdenes de sus grados. */
 	interface UltimoAscenso {
 		Long getId();
 
 		Integer getOrdenAnterior();
 
 		Integer getOrdenNuevo();
+
+		LocalDateTime getMomento();
 	}
 
 	/**
@@ -57,7 +60,7 @@ public interface AscensoGradoRepository extends JpaRepository<AscensoGrado, Long
 	List<AscensoParaCelebrar> hastaElGradoActual(@Param("alumno") Long alumnoId);
 
 	@Query("""
-			SELECT s.id AS id, anterior.orden AS ordenAnterior, nuevo.orden AS ordenNuevo
+			SELECT s.id AS id, anterior.orden AS ordenAnterior, nuevo.orden AS ordenNuevo, s.momento AS momento
 			FROM AscensoGrado s
 			JOIN Grado nuevo ON nuevo.id = s.gradoNuevoId
 			LEFT JOIN Grado anterior ON anterior.id = s.gradoAnteriorId

@@ -25,13 +25,16 @@ import com.taemoi.project.repositories.GradoRepository;
  * las altas, las preinscripciones y la importación no pasan por aquí.
  *
  * <p><b>Corrección</b>: si se baja a un grado intermedio de la última subida (de A a C, corregido a B), esa subida pasa a
- * ser de A a B. Las demás bajadas no tocan nada: al leer solo vale una subida hasta el grado actual.
+ * ser de A a B. Solo si es de los últimos {@value #DIAS_PARA_CORREGIR} días: bajar a alguien meses después no es corregir
+ * aquella subida. Las demás bajadas no tocan nada: al leer solo vale una subida hasta el grado actual.
  *
  * <p>Bloqueos: la inscripción va primero y, solo si está inactiva, después el alumno; es el orden común (cargos →
  * inscripciones en convocatorias → cobros → disciplinas → alumno). La fila de la subida va siempre al final.
  */
 @Service
 public class AscensosDeGrado {
+
+	static final int DIAS_PARA_CORREGIR = 30;
 
 	private final AscensoGradoRepository ascensos;
 	private final AlumnoDeporteRepository alumnoDeportes;
@@ -65,7 +68,7 @@ public class AscensosDeGrado {
 				ascensos.save(new AscensoGrado(inscripcion.getId(), anterior.getId(), nuevo.getId(), LocalDateTime.now()));
 			}
 		} else if (nuevo.getOrden() < anterior.getOrden()) {
-			ascensos.ultimoDe(inscripcion.getId()).filter(ultimo -> esIntermedio(nuevo.getOrden(), ultimo))
+			ascensos.ultimoDe(inscripcion.getId()).filter(ultimo -> seCorrige(nuevo.getOrden(), ultimo))
 					.ifPresent(ultimo -> ascensos.corregirGradoNuevo(ultimo.getId(), nuevo.getId()));
 		}
 	}
@@ -76,8 +79,9 @@ public class AscensosDeGrado {
 				&& Objects.equals(anterior.getSistemaGrados().getId(), nuevo.getSistemaGrados().getId());
 	}
 
-	private static boolean esIntermedio(int orden, AscensoGradoRepository.UltimoAscenso ultimo) {
-		return ultimo.getOrdenAnterior() != null && ultimo.getOrdenNuevo() != null && ultimo.getOrdenAnterior() < orden
+	private static boolean seCorrige(int orden, AscensoGradoRepository.UltimoAscenso ultimo) {
+		return ultimo.getMomento().isAfter(LocalDateTime.now().minusDays(DIAS_PARA_CORREGIR))
+				&& ultimo.getOrdenAnterior() != null && ultimo.getOrdenNuevo() != null && ultimo.getOrdenAnterior() < orden
 				&& orden < ultimo.getOrdenNuevo();
 	}
 

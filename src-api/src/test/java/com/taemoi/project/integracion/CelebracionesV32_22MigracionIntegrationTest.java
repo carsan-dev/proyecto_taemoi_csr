@@ -107,6 +107,27 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 		cargoDePase(pase, "AMARILLO", "2026-12-06 10:00:00", true);
 		cargoDePase(ficha(a, "CARGO", MENOR, "NARANJA", "2026-12-06"), "NARANJA", "2026-12-06 11:00:00", true);
 		cargoDePase(ficha(a, "CARGO SIN PAGAR", MENOR, "NARANJA", "2026-12-06"), "NARANJA", null, false);
+		cargoDePase(ficha(a, "CARGO SIN ANTERIOR", YA_ADULTO, "AMARILLO", "2026-12-06"), "AMARILLO", "2026-12-06 12:00:00", true);
+		cargoDePase(ficha(a, "CARGO DE OTRO DIA", MENOR, "NARANJA", "2026-12-04"), "NARANJA", "2026-12-07 12:00:00", true);
+
+		// ---- un producto sin grado_id: la aplicación lo concede por su nombre. Solo el nombre exacto es seguro
+		cargoConConcepto(ficha(a, "CARGO POR NOMBRE", MENOR, "NARANJA", "2026-12-06"), "Examen Naranja - Taekwondo",
+				"2026-12-06 13:00:00");
+		cargoConConcepto(ficha(a, "CARGO SIN GRADO", MENOR, "NARANJA", "2026-12-06"), "DERECHO DE EXAMEN NARANJA ESPECIAL",
+				"2026-12-06 13:00:00");
+
+		// ---- cobros que no suben: el examen del siguiente cinturón, aún sin cerrar, y el de junio deshecho y repetido
+		Ficha sinCerrar = ficha(a, "EXAMEN PAGADO SIN CERRAR", MENOR, "AMARILLO", "2026-12-04");
+		gradoEnLaFicha(sinCerrar, "BLANCO", "2026-03-01 09:00:00", 200);
+		cargoDePase(sinCerrar, "NARANJA", "2026-12-04 10:00:00", true);
+		Ficha repetido = ficha(a, "VUELTO A COBRAR", MENOR, "NARANJA", "2026-12-06");
+		cargoDePase(repetido, "NARANJA", "2026-12-06 10:00:00", true);
+		cobro(repetido, "2026-06-10 10:00:00", "ANULADO");
+		cobro(repetido, "2026-12-06 10:00:00", "ACTIVO");
+		Ficha enConvocatoria = ficha(a, "COBRADO EN LA CONVOCATORIA", MENOR, "NARANJA", "2026-12-06");
+		cargoDePase(enConvocatoria, "NARANJA", "2026-12-06 10:00:00", true);
+		cobro(enConvocatoria, "2026-12-06 10:00:00", "ACTIVO");
+		jdbc.update("UPDATE cobro SET origen = 'CONVOCATORIA' WHERE alumno_id = ?", enConvocatoria.alumno);
 
 		// ---- a mano: con rayas (exacto), con historial, y solo el cambio (se deduce y se marca para revisar)
 		Ficha rayas = ficha(a, "A MANO CON RAYAS", MENOR, "NARANJA", "2026-12-07");
@@ -126,7 +147,7 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 
 		// ---- ventana
 		gradoEnLaFicha(ficha(a, "DIA 29", MENOR, "NARANJA", "2026-11-29"), "NARANJA", "2026-12-02 09:00:00", 200);
-		aMano("DIA 30", MENOR, "NARANJA", "2026-11-30");
+		cargoDePase(ficha(a, "DIA 30", MENOR, "NARANJA", "2026-11-30"), "NARANJA", "2026-11-30 10:00:00", true);
 		gradoEnLaFicha(ficha(a, "FUTURA", MENOR, "NARANJA", "2099-01-01"), "NARANJA", "2026-12-02 09:00:00", 200);
 
 		// ---- altas
@@ -150,6 +171,14 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 		gradoEnLaFicha(mismoGrado, "NARANJA", "2026-06-10 09:00:00", 200);
 		gradoEnLaFicha(mismoGrado, "NARANJA", "2026-12-04 09:00:00", 200);
 		fechaEnLaFicha(mismoGrado, "2026-12-04 09:00:01");
+		// Subió en junio en una convocatoria que se borró después: lo último que consta es el grado de antes.
+		Ficha borrada = ficha(a, "CONVOCATORIA BORRADA", MENOR, "NARANJA", "2026-12-04");
+		gradoEnLaFicha(borrada, "AMARILLO", "2026-03-01 09:00:00", 200);
+		fechaEnLaFicha(borrada, "2026-12-04 09:00:00");
+		Ficha formulario = ficha(a, "CONVOCATORIA BORRADA, FORMULARIO", MENOR, "NARANJA", "2026-12-04");
+		gradoEnLaFicha(formulario, "AMARILLO", "2026-03-01 09:00:00", 200);
+		gradoEnLaFicha(formulario, "NARANJA", "2026-12-04 09:00:00", 200);
+		fechaEnLaFicha(formulario, "2026-12-04 09:00:01");
 		Ficha conRayas = aMano("CONSERVA RAYAS", MENOR, "NARANJA", "2026-12-04");
 		jdbc.update("UPDATE alumno_deporte SET medias_rallas = 4 WHERE id = ?", conRayas.inscripcion);
 		Ficha rayasDespues = aMano("RAYAS DESPUES", MENOR, "NARANJA", "2026-12-04");
@@ -164,6 +193,16 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 		gradoEnLaFicha(corregida, "AMARILLO", "2026-03-04 09:00:00", 200);
 		gradoEnLaFicha(corregida, "ROJO", "2026-12-04 09:00:00", 200);
 		gradoEnLaFicha(corregida, "AMARILLO_NARANJA", "2026-12-04 09:05:00", 200);
+
+		Ficha corregidaConRayas = ficha(a, "CORREGIDA CON RAYAS", MENOR, "AMARILLO_NARANJA", "2026-12-04");
+		apunte(a, "RALLAS A_CERO_POR_GRADO", corregidaConRayas, "2026-12-04 09:00:00",
+				"gradoAnterior=#" + a.grados.get("AMARILLO") + " gradoNuevo=#" + a.grados.get("ROJO"));
+		gradoEnLaFicha(corregidaConRayas, "AMARILLO_NARANJA", "2026-12-04 09:05:00", 200);
+		// El registro de rayas también anota las bajadas: esta no es una subida desde amarillo.
+		Ficha bajadaConRayas = ficha(a, "BAJADA CON RAYAS", MENOR, "NARANJA", "2026-12-04");
+		gradoEnLaFicha(bajadaConRayas, "AMARILLO", "2026-03-04 09:00:00", 200);
+		apunte(a, "RALLAS A_CERO_POR_GRADO", bajadaConRayas, "2026-12-04 09:00:00",
+				"gradoAnterior=#" + a.grados.get("ROJO") + " gradoNuevo=#" + a.grados.get("NARANJA"));
 
 		// ---- rastros que no valen: una petición rechazada, un cuerpo que no es JSON y el registro de otra escuela
 		gradoEnLaFicha(ficha(a, "RECHAZADA", MENOR, "NARANJA", "2026-12-04"), "NARANJA", "2026-12-04 09:00:00", 400);
@@ -190,14 +229,10 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 		esperado.put("PASE", "BLANCO > AMARILLO 2026-12-06");
 		esperado.put("CARGO", "AMARILLO_NARANJA > NARANJA 2026-12-06");
 		esperado.put("A MANO CON RAYAS", "AMARILLO > NARANJA 2026-12-07");
-		esperado.put("A MANO CON HISTORIAL", "AMARILLO > NARANJA 2026-12-07");
-		esperado.put("A MANO SIN HISTORIAL", "AMARILLO_NARANJA > NARANJA 2026-12-07");
-		esperado.put("SIN ANTERIOR", "- > AMARILLO 2026-12-07");
-		esperado.put("SIN ANTERIOR DAN", "- > NEGRO_1_DAN 2026-12-07");
-		esperado.put("DEDUCIDO DE ADULTO", "BLANCO > AMARILLO 2026-12-07");
+		esperado.put("CARGO SIN ANTERIOR", "- > AMARILLO 2026-12-06");
+		esperado.put("CARGO POR NOMBRE", "AMARILLO_NARANJA > NARANJA 2026-12-06");
 		esperado.put("DIA 30", "AMARILLO_NARANJA > NARANJA 2026-11-30");
-		esperado.put("RAYAS DESPUES", "AMARILLO_NARANJA > NARANJA 2026-12-04");
-		esperado.put("CORREGIDA AL INTERMEDIO", "AMARILLO > AMARILLO_NARANJA 2026-12-04");
+		esperado.put("CORREGIDA CON RAYAS", "AMARILLO > AMARILLO_NARANJA 2026-12-04");
 		esperado.put("EXAMEN EN B", "BLANCO_AMARILLO > AMARILLO 2026-12-05");
 		assertEquals(esperado, cargadas());
 	}
@@ -205,7 +240,7 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 	@Test
 	@Order(2)
 	void cadaFilaEsDeLaEscuelaDeSuInscripcion_yVaMarcadaComoCarga() {
-		assertEquals(Map.of(a.org, 13L, b.org, 1L), jdbc.queryForList(
+		assertEquals(Map.of(a.org, 9L, b.org, 1L), jdbc.queryForList(
 				"SELECT organizacion_id, COUNT(*) AS n FROM ascenso_grado WHERE carga_inicial = TRUE GROUP BY organizacion_id")
 				.stream().collect(Collectors.toMap(f -> numero(f, "organizacion_id"), f -> numero(f, "n"))));
 		assertEquals(0, cuenta("""
@@ -237,48 +272,88 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 	@Test
 	@Order(4)
 	void elPrecheckDiceDeDondeSaleElAnterior_yPorQueSeExcluyeCadaUna() {
-		Map<String, String> origen = porNombre(precheckAntes.get(0), f -> f.get("origen_anterior") + " " + f.get("prueba")
-				+ ("SI".equals(f.get("revisar")) ? " REVISAR" : ""));
+		Map<String, String> origen = porNombre(precheckAntes.get(0),
+				f -> f.get("origen_anterior") + " " + f.get("prueba"));
 		assertEquals("CONSTA CONVOCATORIA", origen.get("EXAMEN"));
 		assertEquals("CONSTA CARGO", origen.get("PASE"));
 		assertEquals("DEDUCIDO CARGO", origen.get("CARGO"));
+		assertEquals("DEDUCIDO CARGO", origen.get("CARGO POR NOMBRE"));
+		assertEquals("NO_CONSTA CARGO", origen.get("CARGO SIN ANTERIOR"));
 		assertEquals("CONSTA RALLAS", origen.get("A MANO CON RAYAS"));
-		assertEquals("CONSTA FICHA", origen.get("A MANO CON HISTORIAL"));
-		assertEquals("DEDUCIDO FICHA REVISAR", origen.get("A MANO SIN HISTORIAL"));
-		assertEquals("NO_CONSTA FICHA REVISAR", origen.get("SIN ANTERIOR"));
 
-		Map<String, String> dudosas = new TreeMap<>();
-		for (String nombre : List.of("SOLO FECHA", "FECHA DEL PROFESOR", "MISMO GRADO", "CONSERVA RAYAS")) {
-			dudosas.put(nombre, "FECHA_CORREGIDA");
+		Map<String, String> excluidas = new TreeMap<>();
+		for (String nombre : List.of("SOLO FECHA", "FECHA DEL PROFESOR", "MISMO GRADO", "CONSERVA RAYAS",
+				"CONVOCATORIA BORRADA", "VUELTO A COBRAR")) {
+			excluidas.put(nombre, "FECHA_CORREGIDA");
 		}
-		for (String nombre : List.of("SIN RASTRO", "CARGO SIN PAGAR", "RECHAZADA", "SIN JSON", "REGISTRO DE OTRA ESCUELA")) {
-			dudosas.put(nombre, "SIN_RASTRO");
+		for (String nombre : List.of("A MANO CON HISTORIAL", "A MANO SIN HISTORIAL", "SIN ANTERIOR", "SIN ANTERIOR DAN",
+				"DEDUCIDO DE ADULTO", "RAYAS DESPUES", "CORREGIDA AL INTERMEDIO", "CONVOCATORIA BORRADA, FORMULARIO")) {
+			excluidas.put(nombre, "DUDOSA FICHA");
 		}
-		dudosas.put("BAJADA", "NO_SUBE");
-		assertEquals(dudosas, porNombre(precheckAntes.get(1), f -> (String) f.get("motivo")));
+		for (String nombre : List.of("SIN RASTRO", "CARGO SIN PAGAR", "RECHAZADA", "SIN JSON", "REGISTRO DE OTRA ESCUELA",
+				"EXAMEN PAGADO SIN CERRAR", "COBRADO EN LA CONVOCATORIA")) {
+			excluidas.put(nombre, "DUDOSA -");
+		}
+		excluidas.put("CARGO SIN GRADO", "DUDOSA CARGO_SIN_GRADO");
+		excluidas.put("CARGO DE OTRO DIA", "DUDOSA CARGO");
+		excluidas.put("BAJADA CON RAYAS", "DUDOSA RALLAS");
+		excluidas.put("BAJADA", "NO_SUBE");
+		assertEquals(excluidas, porNombre(precheckAntes.get(1),
+				f -> f.get("motivo") + ("DUDOSA".equals(f.get("motivo")) ? " " + f.get("prueba") : "")));
+		Map<String, String> grados = porNombre(precheckAntes.get(1),
+				f -> f.get("grado_anterior") + " > " + f.get("grado_nuevo") + " " + f.get("fecha_grado"));
+		assertEquals("AMARILLO > NARANJA 2026-12-07", grados.get("A MANO CON HISTORIAL"));
+		assertEquals("null > AMARILLO 2026-12-07", grados.get("SIN ANTERIOR"));
 
-		assertEquals(Map.of("CARGAR", 13L, "ALTA", 2L, "ANONIMIZADO", 1L, "INACTIVA", 1L, "GRADO_INICIAL", 1L,
-				"FECHA_CORREGIDA", 4L, "SIN_RASTRO", 5L, "NO_SUBE", 1L), totales(a));
+		assertEquals(Map.of("CARGAR", 9L, "ALTA", 2L, "ANONIMIZADO", 1L, "INACTIVA", 1L, "GRADO_INICIAL", 1L,
+				"FECHA_CORREGIDA", 6L, "DUDOSA", 18L, "NO_SUBE", 1L), totales(a));
 		assertEquals(Map.of("CARGAR", 1L), totales(b));
-		Map<String, Object> cargar = precheckAntes.get(2).stream()
+		assertEquals(1L, numero(precheckAntes.get(2).stream()
 				.filter(f -> numero(f, "organizacion_id") == a.org && "CARGAR".equals(f.get("motivo"))).findFirst()
-				.orElseThrow();
-		assertEquals(2L, numero(cargar, "sin_grado_anterior"));
-		assertEquals(6L, numero(cargar, "por_revisar"));
+				.orElseThrow(), "sin_grado_anterior"));
+	}
+
+	/**
+	 * Las que el propietario confirma se añaden a la lista cerrada del bloque, vacía por defecto: entran las dudosas,
+	 * nunca una inactiva ni un alta.
+	 */
+	@Test
+	@Order(5)
+	void lasConfirmadasPorElPropietarioEntran_salvoLasQueNoPuedenSerlo() throws IOException {
+		String bloque = bloques(new ClassPathResource(V32_22).getContentAsString(StandardCharsets.UTF_8)).get(0);
+		String vacia = "SELECT 0 AS id FROM DUAL WHERE FALSE\n";
+		assertEquals(1, bloque.split(java.util.regex.Pattern.quote(vacia), -1).length - 1, "la lista va vacía");
+		StringBuilder lista = new StringBuilder(vacia);
+		List<String> nombres = List.of("A MANO CON HISTORIAL", "CARGO SIN GRADO", "CONVOCATORIA BORRADA", "INACTIVA",
+				"ALTA RECIENTE");
+		for (String nombre : nombres) {
+			lista.append("  UNION ALL SELECT ").append(jdbc.queryForObject("""
+					SELECT ad.id FROM alumno_deporte ad JOIN alumno al ON al.id = ad.alumno_id WHERE al.nombre = ?""", Long.class,
+					nombre)).append('\n');
+		}
+		List<Map<String, Object>> filas = jdbc.queryForList(bloque.replace(vacia, lista)
+				+ "SELECT r.alumno_id, r.prueba, r.motivo FROM resultado r");
+		Map<String, String> motivos = porNombre(filas, f -> f.get("motivo") + " " + f.get("prueba"));
+		for (String nombre : nombres.subList(0, 3)) {
+			assertEquals("null PROPIETARIO", motivos.get(nombre), nombre);
+		}
+		assertTrue(motivos.get("INACTIVA").startsWith("INACTIVA "), motivos.get("INACTIVA"));
+		assertTrue(motivos.get("ALTA RECIENTE").startsWith("ALTA "), motivos.get("ALTA RECIENTE"));
+		assertEquals(13, filas.stream().filter(f -> f.get("motivo") == null).count());
 	}
 
 	/** Como lo pasa el propietario: con el cliente mysql del servidor, sin indicar el juego de caracteres. */
 	@Test
-	@Order(5)
+	@Order(6)
 	void elPrecheckFuncionaConElClienteDelServidor() {
-		assertEquals(14, precheckConsola.lines().filter(l -> l.matches(".*\\b(CONSTA|DEDUCIDO|NO_CONSTA)\\b.*")).count(),
+		assertEquals(10 + 25, precheckConsola.lines().filter(l -> l.matches(".*\\b(CONSTA|DEDUCIDO|NO_CONSTA)\\b.*")).count(),
 				precheckConsola);
-		assertTrue(precheckConsola.contains("por_revisar"), precheckConsola);
+		assertTrue(precheckConsola.contains("sin_grado_anterior"), precheckConsola);
 	}
 
 	/** Las condiciones son las mismas porque el texto es el mismo. */
 	@Test
-	@Order(6)
+	@Order(7)
 	void elBloqueDelPrecheckEsElDeLaMigracion() throws IOException {
 		List<String> enMigracion = bloques(new ClassPathResource(V32_22).getContentAsString(StandardCharsets.UTF_8));
 		assertEquals(1, enMigracion.size());
@@ -286,7 +361,7 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
-	@Order(7)
+	@Order(8)
 	void elPostcheckCuadra() throws Exception {
 		List<List<Map<String, Object>>> resultados = SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource,
 				"postcheck-v32-22.sql");
@@ -300,8 +375,8 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 		}
 		Map<String, Object> enA = resultados.get(1).stream().filter(f -> numero(f, "organizacion_id") == a.org).findFirst()
 				.orElseThrow();
-		assertEquals(13L, numero(enA, "carga_inicial"));
-		assertEquals(2L, numero(enA, "sin_grado_anterior"));
+		assertEquals(9L, numero(enA, "carga_inicial"));
+		assertEquals(1L, numero(enA, "sin_grado_anterior"));
 		assertEquals(0L, numero(enA, "grado_ya_distinto"));
 		assertEquals(0L, numero(enA, "subidas_nuevas"));
 	}
@@ -309,7 +384,7 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 	// ------------------------------------------------------------------ esquema
 
 	@Test
-	@Order(8)
+	@Order(9)
 	void soloAmplia_yRepetirlaNoCambiaNada() throws Exception {
 		assertEquals(columnasAntes, esquemaAnterior(), "nada de lo que había cambia");
 		List<Map<String, Object>> antes = jdbc.queryForList("SELECT * FROM ascenso_grado ORDER BY id");
@@ -321,7 +396,7 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
-	@Order(9)
+	@Order(10)
 	void loVistoEsUnicoPorCuentaYAlumno_yCaeConSuSubida() {
 		long usuario = usuario("vistas-v32-22@example.test");
 		Map<String, Object> subida = jdbc.queryForMap("""
@@ -346,7 +421,7 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 
 	/** Un grado del catálogo que ya nadie tiene se sigue pudiendo borrar. */
 	@Test
-	@Order(10)
+	@Order(11)
 	void borrarUnGradoNoLoImpidenLasSubidas() {
 		assertEquals(1, cuenta("SELECT COUNT(*) FROM ascenso_grado WHERE organizacion_id = " + b.org));
 		jdbc.update("DELETE FROM grado WHERE id = ?", b.grados.get("BLANCO_AMARILLO"));
@@ -444,6 +519,23 @@ class CelebracionesV32_22MigracionIntegrationTest extends MySqlIntegrationTest {
 				SELECT ?, ?, p.id, p.concepto, 20, 1, ?, '2026-12-01 10:00:00', ?, ? FROM producto p
 				WHERE p.organizacion_id = ? AND p.codigo = ?""", f.alumno, f.inscripcion, pagado, fechaPago, f.escuela.org,
 				f.escuela.org, "EXAMEN_" + grado);
+	}
+
+	/** Un cargo pagado de un producto que no dice qué grado concede. */
+	private void cargoConConcepto(Ficha f, String concepto, String fechaPago) {
+		jdbc.update("INSERT INTO producto (concepto, precio, organizacion_id) VALUES (?, 20.0, ?)", concepto, f.escuela.org);
+		jdbc.update("""
+				INSERT INTO producto_alumno (alumno_id, alumno_deporte_id, producto_id, concepto, precio, cantidad, pagado,
+				  fecha_asignacion, fecha_pago, organizacion_id)
+				SELECT ?, ?, MAX(p.id), ?, 20, 1, TRUE, '2026-12-01 10:00:00', ?, ? FROM producto p""", f.alumno, f.inscripcion,
+				concepto, fechaPago, f.escuela.org);
+	}
+
+	private void cobro(Ficha f, String momento, String estado) {
+		jdbc.update("""
+				INSERT INTO cobro (organizacion_id, producto_alumno_id, alumno_id, importe, fecha_cobro, origen, estado,
+				  creado_en) SELECT organizacion_id, id, alumno_id, 20, ?, 'TESORERIA', ?, ? FROM producto_alumno
+				WHERE alumno_deporte_id = ?""", momento, estado, momento, f.inscripcion);
 	}
 
 	private static String rutaFicha(Ficha f, String que) {

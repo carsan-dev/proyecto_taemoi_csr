@@ -5,20 +5,31 @@
 -- Consulta 1. Las subidas que se cargarían, una por inscripción activa:
 --   grado_anterior    NULL: no consta y no se puede deducir (la celebración sale sin el cinturón anterior)
 --   origen_anterior   CONSTA (registro, convocatoria o cargo), DEDUCIDO (solo un grado lleva a este) o NO_CONSTA
---   prueba            dónde consta la subida: RALLAS, CONVOCATORIA, CARGO, FICHA; «-», solo el grado de antes
---   revisar           SI: solo consta que se guardó el grado en la ficha y no el que tenía antes. El formulario envía el
---                     grado aunque solo se corrija la fecha: mirar si de verdad subió
--- Consulta 2. Las que NO se cargarían por un motivo dudoso, por si alguna sí es una subida (los motivos, en V32_22).
+--   prueba            lo que la confirma: RALLAS, CONVOCATORIA, CARGO o PROPIETARIO (la lista de confirmadas)
+-- Consulta 2. Las que NO se cargarían, por si alguna sí es una subida (los motivos, en V32_22):
+--   motivo            DUDOSA, nada lo confirma; FECHA_CORREGIDA; NO_SUBE; SIN_ORDEN
+--   prueba            lo que consta, sin confirmarlo: FICHA, se guardó el grado en la ficha (el formulario lo envía aunque
+--                     solo se corrija la fecha); CARGO_SIN_GRADO, pagó algo que parece un pase y su producto no dice qué
+--                     grado concede; CARGO, RALLAS o PASE, no cuadran con una subida; «-», nada
+--   Las que sí subieron: dar su alumno_deporte_id antes de fusionar, para la lista «confirmada» del bloque. Después de
+--   desplegar ya no se puede.
 -- Consulta 3. Totales por escuela y motivo; CARGAR es el total de la consulta 1, el que debe dar el postcheck.
 --
 -- El bloque entre marcas es el de la migración V32_22, sin cambios (lo comprueba su test). Está repetido porque cada
 -- consulta lo necesita entero. Tarda unos segundos: recorre el registro de actividad.
 
 SELECT t.organizacion_id, t.alumno_id, t.alumno_deporte_id, t.disciplina, t.grado_anterior, t.grado_nuevo, t.fecha_grado,
-  t.origen_anterior, t.prueba, t.revisar
+  t.origen_anterior, t.prueba
 FROM (
 -- >>> bloque comun
-WITH candidata AS (
+WITH confirmada AS (
+  -- LISTA DEL PROPIETARIO: inscripciones (alumno_deporte.id) que el precheck da como DUDOSA, FECHA_CORREGIDA o NO_SUBE y él
+  -- confirma que sí subieron. Se añaden ANTES de fusionar, una línea por id y la misma lista en todas las copias:
+  --   UNION ALL SELECT 1234
+  -- Después de desplegar no se puede cambiar: la migración ya se ha ejecutado y Flyway comprueba que su texto es el mismo.
+  SELECT 0 AS id FROM DUAL WHERE FALSE
+),
+candidata AS (
   -- Toda inscripción con grado y fecha de grado en la ventana, también las que luego se excluyen.
   SELECT ad.id, ad.organizacion_id, ad.alumno_id, ad.disciplina_id, ad.activo, ad.fecha_grado, ad.medias_rallas,
          a.anonimizado_en, d.codigo AS disciplina, g.id AS grado_id, g.codigo, g.orden, g.aplica_a, g.sistema_grados_id,
@@ -69,37 +80,71 @@ cierre AS (
    AND p.endpoint = CONVERT(CONCAT('/api/convocatorias/', cv.id, '/actualizar-grados') USING utf8mb4)
        COLLATE utf8mb4_0900_ai_ci
 ),
+cargo AS (
+  -- Cargos pagados de su inscripción, con el grado que concede cada uno (las tres primeras reglas de
+  -- ProductosCatalogoServiceImpl#buscarCodigoGradoConcedido): el de su producto; si no tiene, el de otro producto con ese
+  -- nombre exacto; si no, el de ese nombre sin la disciplina del final. La cuarta regla, nombres contenidos en otro, no
+  -- está: depende de listas del código. El momento es el primer cobro, aunque se deshiciera y se volviera a cobrar.
+  SELECT x.id, x.concepto, x.tipo, x.concedido, x.momento, x.mismo_dia
+  FROM (
+    SELECT c.id, pa.concepto, p.tipo,
+           COALESCE(
+             (SELECT g.codigo FROM grado g WHERE g.id = p.grado_id),
+             (SELECT g.codigo FROM producto q JOIN grado g ON g.id = q.grado_id
+               WHERE q.organizacion_id = c.organizacion_id
+                 AND q.concepto = CONVERT(pa.concepto USING utf8mb4) COLLATE utf8mb4_0900_ai_ci ORDER BY q.id LIMIT 1),
+             (SELECT g.codigo FROM producto q JOIN grado g ON g.id = q.grado_id
+               WHERE q.organizacion_id = c.organizacion_id AND pa.concepto LIKE '_% - %'
+                 AND q.concepto = CONVERT(LEFT(pa.concepto, CHAR_LENGTH(pa.concepto) - 3
+                       - CHAR_LENGTH(SUBSTRING_INDEX(pa.concepto, ' - ', -1))) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+               ORDER BY q.id LIMIT 1)) AS concedido,
+           LEAST(pa.fecha_pago, COALESCE((SELECT MIN(LEAST(co.fecha_cobro, co.creado_en)) FROM cobro co
+                                           WHERE co.producto_alumno_id = pa.id), pa.fecha_pago)) AS momento,
+           -- Conceder el grado pone la fecha de grado en el día en que se cobra.
+           (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
+             WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia
+    FROM candidata c
+    JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
+     AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
+    LEFT JOIN producto p ON p.id = pa.producto_id
+    -- Pagar el examen desde la convocatoria no sube el grado: lo sube el cierre.
+    WHERE NOT EXISTS (SELECT 1 FROM cobro co WHERE co.producto_alumno_id = pa.id AND co.estado = 'ACTIVO'
+                       AND co.origen = 'CONVOCATORIA')
+  ) x
+),
 consta AS (
-  -- El grado que consta en cada momento: en un cambio, el anterior justo antes y el nuevo en el momento.
-  SELECT c.id, t.fecha_evento - INTERVAL 1 MICROSECOND AS momento, t.anterior_id AS grado_id, 'RALLAS' AS prueba
+  -- El grado que consta en cada momento: en un cambio, el anterior justo antes y el nuevo en el momento, con el grado del
+  -- que sale (desde_id). confirma: 1 si es un cambio hecho por la aplicación, no solo un grado que consta.
+  SELECT c.id, t.fecha_evento - INTERVAL 1 MICROSECOND AS momento, t.anterior_id AS grado_id, 'RALLAS' AS prueba,
+         NULL AS desde_id, 0 AS confirma
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'RALLAS'
   UNION ALL
-  SELECT c.id, t.fecha_evento, t.nuevo_id, 'RALLAS'
+  SELECT c.id, t.fecha_evento, t.nuevo_id, 'RALLAS', t.anterior_id, 1
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'RALLAS'
   UNION ALL
-  SELECT c.id, t.fecha_evento, t.actual_id, 'PASE'
+  SELECT c.id, t.fecha_evento, t.actual_id, 'PASE', NULL, 0
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'PASE'
   UNION ALL
-  SELECT x.id, x.fecha_evento - INTERVAL 1 MICROSECOND, g.id, 'CONVOCATORIA'
+  SELECT x.id, x.fecha_evento - INTERVAL 1 MICROSECOND, g.id, 'CONVOCATORIA', NULL, 0
   FROM cierre x JOIN grado g ON g.sistema_grados_id = x.sistema_grados_id
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_actual
   UNION ALL
-  SELECT x.id, x.fecha_evento, g.id, 'CONVOCATORIA'
+  SELECT x.id, x.fecha_evento, g.id, 'CONVOCATORIA', a.id, 1
   FROM cierre x JOIN grado g ON g.sistema_grados_id = x.sistema_grados_id
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_siguiente
+  LEFT JOIN grado a ON a.sistema_grados_id = x.sistema_grados_id
+   AND CONVERT(a.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_actual
   UNION ALL
-  SELECT c.id, pa.fecha_pago, g.id, 'CARGO'
+  -- Los de un grado superior al actual no dicen nada: no llegaron a subirlo.
+  SELECT c.id, k.momento, g.id, 'CARGO', NULL, k.mismo_dia
   FROM candidata c
-  JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
-   AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
-  JOIN producto p ON p.id = pa.producto_id
-  JOIN grado gp ON gp.id = p.grado_id
-  JOIN grado g ON g.sistema_grados_id = c.sistema_grados_id AND g.codigo = gp.codigo
+  JOIN cargo k ON k.id = c.id
+  JOIN grado g ON g.sistema_grados_id = c.sistema_grados_id AND g.codigo = k.concedido AND g.orden <= c.orden
   UNION ALL
-  SELECT c.id, p.fecha_evento, g.id, 'FICHA'
+  SELECT c.id, p.fecha_evento, g.id, 'FICHA', NULL, 0
   FROM candidata c
   JOIN peticion p ON p.organizacion_id = c.organizacion_id
    AND p.endpoint = CONVERT(CONCAT('/api/alumnos/', c.alumno_id, '/deportes/', c.disciplina, '/grado') USING utf8mb4)
@@ -108,10 +153,13 @@ consta AS (
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = p.grado_pedido
 ),
 estado AS (
-  SELECT c.id, k.momento, k.prueba, g.id AS grado_id, g.orden, g.orden - c.orden AS diferencia
+  -- sube: ese cambio lo llevó de un grado por debajo del actual al actual, o más arriba (y luego se corrigió).
+  SELECT c.id, k.momento, k.prueba, g.id AS grado_id, g.orden, g.orden - c.orden AS diferencia,
+         k.confirma = 1 AND IF(k.prueba = 'CARGO', g.orden = c.orden, g.orden >= c.orden AND a.orden < c.orden) AS sube
   FROM consta k
   JOIN candidata c ON c.id = k.id
   JOIN grado g ON g.id = k.grado_id AND g.sistema_grados_id = c.sistema_grados_id AND g.orden IS NOT NULL
+  LEFT JOIN grado a ON a.id = k.desde_id AND a.sistema_grados_id = c.sistema_grados_id
 ),
 inferior AS (
   -- El último momento en que consta en un grado por debajo del actual.
@@ -132,6 +180,25 @@ subida AS (
 superior AS (
   SELECT DISTINCT e.id FROM estado e WHERE e.diferencia > 0
 ),
+prueba_firme AS (
+  -- La primera subida confirmada de la ventana: RALLAS, CONVOCATORIA o CARGO. Un cargo solo, si nunca consta más arriba.
+  SELECT x.id, x.prueba
+  FROM (SELECT e.id, e.prueba, ROW_NUMBER() OVER (PARTITION BY e.id ORDER BY e.momento, e.prueba) AS n
+        FROM estado e
+        LEFT JOIN inferior i ON i.id = e.id
+        LEFT JOIN superior m ON m.id = e.id
+        WHERE e.sube = 1 AND e.momento >= '2026-11-30' AND (i.id IS NULL OR e.momento > i.momento)
+          AND (e.prueba <> 'CARGO' OR m.id IS NULL)) x
+  WHERE x.n = 1
+),
+cargo_sin_grado AS (
+  -- Pagado en la ventana, parece de un pase y no se sabe qué grado concede: pudo subirlo por la cuarta regla.
+  SELECT DISTINCT k.id
+  FROM cargo k
+  WHERE k.concedido IS NULL AND k.momento >= '2026-11-30'
+    AND (k.tipo IN ('EXAMEN', 'RECOMPENSA') OR k.concepto LIKE '%EXAMEN%' OR k.concepto LIKE '%RECOMPENSA%'
+         OR k.concepto LIKE '%GRADO%' OR k.concepto LIKE '%CINTUR%')
+),
 con_rayas AS (
   -- Solo consta en la ficha y conserva rayas que no se le han puesto después: el grado no cambió (se pondrían a 0).
   SELECT c.id
@@ -143,14 +210,16 @@ con_rayas AS (
                      AND t.organizacion_id = c.organizacion_id AND t.fecha_evento > s.momento)
 ),
 fecha_cambiada AS (
+  -- Se le cambió la fecha de grado desde el 30/11.
   SELECT c.id
   FROM candidata c JOIN peticion p ON p.organizacion_id = c.organizacion_id
    AND p.endpoint = CONVERT(CONCAT('/api/alumnos/', c.alumno_id, '/deportes/', c.disciplina, '/fecha-grado') USING utf8mb4)
        COLLATE utf8mb4_0900_ai_ci
+  WHERE p.fecha_evento >= '2026-11-30'
   UNION
   SELECT c.id
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
-  WHERE t.tipo = 'FECHA'
+  WHERE t.tipo = 'FECHA' AND t.fecha_evento >= '2026-11-30'
 ),
 deducido AS (
   -- Los grados desde los que el siguiente, para su edad, es el actual. Los de menores cuentan para un adulto si era
@@ -170,21 +239,28 @@ resultado AS (
          COALESCE(i.grado_id, CASE WHEN d.posibles = 1 THEN d.grado_id END) AS grado_anterior_id,
          CASE WHEN i.id IS NOT NULL THEN 'CONSTA' WHEN d.posibles = 1 THEN 'DEDUCIDO' ELSE 'NO_CONSTA' END
            AS origen_anterior,
-         COALESCE(s.prueba, '-') AS prueba,
-         CASE WHEN i.id IS NULL AND s.prueba = 'FICHA' THEN 'SI' ELSE '' END AS revisar,
+         CASE WHEN o.id IS NOT NULL THEN 'PROPIETARIO'
+              WHEN q.id IS NOT NULL THEN q.prueba
+              WHEN y.id IS NOT NULL THEN 'CARGO_SIN_GRADO'
+              ELSE COALESCE(s.prueba, '-') END AS prueba,
          CASE WHEN c.anonimizado_en IS NOT NULL THEN 'ANONIMIZADO'
               WHEN c.activo IS NOT TRUE THEN 'INACTIVA'
               WHEN c.es_alta THEN 'ALTA'
               WHEN c.orden IS NULL THEN 'SIN_ORDEN'
               WHEN c.orden <= c.primer_orden THEN 'GRADO_INICIAL'
+              WHEN o.id IS NOT NULL THEN NULL
               WHEN i.id IS NULL AND m.id IS NOT NULL THEN 'NO_SUBE'
-              WHEN s.momento < '2026-11-30' OR r.id IS NOT NULL THEN 'FECHA_CORREGIDA'
-              WHEN i.id IS NULL AND s.id IS NULL AND f.id IS NOT NULL THEN 'FECHA_CORREGIDA'
-              WHEN i.id IS NULL AND s.id IS NULL THEN 'SIN_RASTRO' END AS motivo
+              WHEN s.momento < '2026-11-30' THEN 'FECHA_CORREGIDA'
+              WHEN q.id IS NOT NULL THEN NULL
+              WHEN r.id IS NOT NULL OR (s.id IS NULL AND f.id IS NOT NULL) THEN 'FECHA_CORREGIDA'
+              ELSE 'DUDOSA' END AS motivo
   FROM candidata c
   LEFT JOIN inferior i ON i.id = c.id
   LEFT JOIN subida s ON s.id = c.id
   LEFT JOIN superior m ON m.id = c.id
+  LEFT JOIN prueba_firme q ON q.id = c.id
+  LEFT JOIN cargo_sin_grado y ON y.id = c.id
+  LEFT JOIN confirmada o ON o.id = c.id
   LEFT JOIN con_rayas r ON r.id = c.id
   LEFT JOIN fecha_cambiada f ON f.id = c.id
   LEFT JOIN deducido d ON d.id = c.id
@@ -192,16 +268,24 @@ resultado AS (
 -- <<< bloque comun
   SELECT r.organizacion_id, r.alumno_id, r.alumno_deporte_id, r.disciplina,
          (SELECT g.codigo FROM grado g WHERE g.id = r.grado_anterior_id) AS grado_anterior, r.grado_nuevo, r.fecha_grado,
-         r.origen_anterior, r.prueba, r.revisar, r.motivo
+         r.origen_anterior, r.prueba, r.motivo
   FROM resultado r
 ) t
 WHERE t.motivo IS NULL
 ORDER BY t.organizacion_id, t.fecha_grado, t.alumno_deporte_id;
 
-SELECT t.organizacion_id, t.alumno_id, t.alumno_deporte_id, t.disciplina, t.grado_nuevo, t.fecha_grado, t.motivo, t.prueba
+SELECT t.organizacion_id, t.alumno_id, t.alumno_deporte_id, t.disciplina, t.grado_anterior, t.grado_nuevo, t.fecha_grado,
+  t.origen_anterior, t.motivo, t.prueba
 FROM (
 -- >>> bloque comun
-WITH candidata AS (
+WITH confirmada AS (
+  -- LISTA DEL PROPIETARIO: inscripciones (alumno_deporte.id) que el precheck da como DUDOSA, FECHA_CORREGIDA o NO_SUBE y él
+  -- confirma que sí subieron. Se añaden ANTES de fusionar, una línea por id y la misma lista en todas las copias:
+  --   UNION ALL SELECT 1234
+  -- Después de desplegar no se puede cambiar: la migración ya se ha ejecutado y Flyway comprueba que su texto es el mismo.
+  SELECT 0 AS id FROM DUAL WHERE FALSE
+),
+candidata AS (
   -- Toda inscripción con grado y fecha de grado en la ventana, también las que luego se excluyen.
   SELECT ad.id, ad.organizacion_id, ad.alumno_id, ad.disciplina_id, ad.activo, ad.fecha_grado, ad.medias_rallas,
          a.anonimizado_en, d.codigo AS disciplina, g.id AS grado_id, g.codigo, g.orden, g.aplica_a, g.sistema_grados_id,
@@ -252,37 +336,71 @@ cierre AS (
    AND p.endpoint = CONVERT(CONCAT('/api/convocatorias/', cv.id, '/actualizar-grados') USING utf8mb4)
        COLLATE utf8mb4_0900_ai_ci
 ),
+cargo AS (
+  -- Cargos pagados de su inscripción, con el grado que concede cada uno (las tres primeras reglas de
+  -- ProductosCatalogoServiceImpl#buscarCodigoGradoConcedido): el de su producto; si no tiene, el de otro producto con ese
+  -- nombre exacto; si no, el de ese nombre sin la disciplina del final. La cuarta regla, nombres contenidos en otro, no
+  -- está: depende de listas del código. El momento es el primer cobro, aunque se deshiciera y se volviera a cobrar.
+  SELECT x.id, x.concepto, x.tipo, x.concedido, x.momento, x.mismo_dia
+  FROM (
+    SELECT c.id, pa.concepto, p.tipo,
+           COALESCE(
+             (SELECT g.codigo FROM grado g WHERE g.id = p.grado_id),
+             (SELECT g.codigo FROM producto q JOIN grado g ON g.id = q.grado_id
+               WHERE q.organizacion_id = c.organizacion_id
+                 AND q.concepto = CONVERT(pa.concepto USING utf8mb4) COLLATE utf8mb4_0900_ai_ci ORDER BY q.id LIMIT 1),
+             (SELECT g.codigo FROM producto q JOIN grado g ON g.id = q.grado_id
+               WHERE q.organizacion_id = c.organizacion_id AND pa.concepto LIKE '_% - %'
+                 AND q.concepto = CONVERT(LEFT(pa.concepto, CHAR_LENGTH(pa.concepto) - 3
+                       - CHAR_LENGTH(SUBSTRING_INDEX(pa.concepto, ' - ', -1))) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+               ORDER BY q.id LIMIT 1)) AS concedido,
+           LEAST(pa.fecha_pago, COALESCE((SELECT MIN(LEAST(co.fecha_cobro, co.creado_en)) FROM cobro co
+                                           WHERE co.producto_alumno_id = pa.id), pa.fecha_pago)) AS momento,
+           -- Conceder el grado pone la fecha de grado en el día en que se cobra.
+           (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
+             WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia
+    FROM candidata c
+    JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
+     AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
+    LEFT JOIN producto p ON p.id = pa.producto_id
+    -- Pagar el examen desde la convocatoria no sube el grado: lo sube el cierre.
+    WHERE NOT EXISTS (SELECT 1 FROM cobro co WHERE co.producto_alumno_id = pa.id AND co.estado = 'ACTIVO'
+                       AND co.origen = 'CONVOCATORIA')
+  ) x
+),
 consta AS (
-  -- El grado que consta en cada momento: en un cambio, el anterior justo antes y el nuevo en el momento.
-  SELECT c.id, t.fecha_evento - INTERVAL 1 MICROSECOND AS momento, t.anterior_id AS grado_id, 'RALLAS' AS prueba
+  -- El grado que consta en cada momento: en un cambio, el anterior justo antes y el nuevo en el momento, con el grado del
+  -- que sale (desde_id). confirma: 1 si es un cambio hecho por la aplicación, no solo un grado que consta.
+  SELECT c.id, t.fecha_evento - INTERVAL 1 MICROSECOND AS momento, t.anterior_id AS grado_id, 'RALLAS' AS prueba,
+         NULL AS desde_id, 0 AS confirma
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'RALLAS'
   UNION ALL
-  SELECT c.id, t.fecha_evento, t.nuevo_id, 'RALLAS'
+  SELECT c.id, t.fecha_evento, t.nuevo_id, 'RALLAS', t.anterior_id, 1
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'RALLAS'
   UNION ALL
-  SELECT c.id, t.fecha_evento, t.actual_id, 'PASE'
+  SELECT c.id, t.fecha_evento, t.actual_id, 'PASE', NULL, 0
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'PASE'
   UNION ALL
-  SELECT x.id, x.fecha_evento - INTERVAL 1 MICROSECOND, g.id, 'CONVOCATORIA'
+  SELECT x.id, x.fecha_evento - INTERVAL 1 MICROSECOND, g.id, 'CONVOCATORIA', NULL, 0
   FROM cierre x JOIN grado g ON g.sistema_grados_id = x.sistema_grados_id
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_actual
   UNION ALL
-  SELECT x.id, x.fecha_evento, g.id, 'CONVOCATORIA'
+  SELECT x.id, x.fecha_evento, g.id, 'CONVOCATORIA', a.id, 1
   FROM cierre x JOIN grado g ON g.sistema_grados_id = x.sistema_grados_id
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_siguiente
+  LEFT JOIN grado a ON a.sistema_grados_id = x.sistema_grados_id
+   AND CONVERT(a.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_actual
   UNION ALL
-  SELECT c.id, pa.fecha_pago, g.id, 'CARGO'
+  -- Los de un grado superior al actual no dicen nada: no llegaron a subirlo.
+  SELECT c.id, k.momento, g.id, 'CARGO', NULL, k.mismo_dia
   FROM candidata c
-  JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
-   AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
-  JOIN producto p ON p.id = pa.producto_id
-  JOIN grado gp ON gp.id = p.grado_id
-  JOIN grado g ON g.sistema_grados_id = c.sistema_grados_id AND g.codigo = gp.codigo
+  JOIN cargo k ON k.id = c.id
+  JOIN grado g ON g.sistema_grados_id = c.sistema_grados_id AND g.codigo = k.concedido AND g.orden <= c.orden
   UNION ALL
-  SELECT c.id, p.fecha_evento, g.id, 'FICHA'
+  SELECT c.id, p.fecha_evento, g.id, 'FICHA', NULL, 0
   FROM candidata c
   JOIN peticion p ON p.organizacion_id = c.organizacion_id
    AND p.endpoint = CONVERT(CONCAT('/api/alumnos/', c.alumno_id, '/deportes/', c.disciplina, '/grado') USING utf8mb4)
@@ -291,10 +409,13 @@ consta AS (
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = p.grado_pedido
 ),
 estado AS (
-  SELECT c.id, k.momento, k.prueba, g.id AS grado_id, g.orden, g.orden - c.orden AS diferencia
+  -- sube: ese cambio lo llevó de un grado por debajo del actual al actual, o más arriba (y luego se corrigió).
+  SELECT c.id, k.momento, k.prueba, g.id AS grado_id, g.orden, g.orden - c.orden AS diferencia,
+         k.confirma = 1 AND IF(k.prueba = 'CARGO', g.orden = c.orden, g.orden >= c.orden AND a.orden < c.orden) AS sube
   FROM consta k
   JOIN candidata c ON c.id = k.id
   JOIN grado g ON g.id = k.grado_id AND g.sistema_grados_id = c.sistema_grados_id AND g.orden IS NOT NULL
+  LEFT JOIN grado a ON a.id = k.desde_id AND a.sistema_grados_id = c.sistema_grados_id
 ),
 inferior AS (
   -- El último momento en que consta en un grado por debajo del actual.
@@ -315,6 +436,25 @@ subida AS (
 superior AS (
   SELECT DISTINCT e.id FROM estado e WHERE e.diferencia > 0
 ),
+prueba_firme AS (
+  -- La primera subida confirmada de la ventana: RALLAS, CONVOCATORIA o CARGO. Un cargo solo, si nunca consta más arriba.
+  SELECT x.id, x.prueba
+  FROM (SELECT e.id, e.prueba, ROW_NUMBER() OVER (PARTITION BY e.id ORDER BY e.momento, e.prueba) AS n
+        FROM estado e
+        LEFT JOIN inferior i ON i.id = e.id
+        LEFT JOIN superior m ON m.id = e.id
+        WHERE e.sube = 1 AND e.momento >= '2026-11-30' AND (i.id IS NULL OR e.momento > i.momento)
+          AND (e.prueba <> 'CARGO' OR m.id IS NULL)) x
+  WHERE x.n = 1
+),
+cargo_sin_grado AS (
+  -- Pagado en la ventana, parece de un pase y no se sabe qué grado concede: pudo subirlo por la cuarta regla.
+  SELECT DISTINCT k.id
+  FROM cargo k
+  WHERE k.concedido IS NULL AND k.momento >= '2026-11-30'
+    AND (k.tipo IN ('EXAMEN', 'RECOMPENSA') OR k.concepto LIKE '%EXAMEN%' OR k.concepto LIKE '%RECOMPENSA%'
+         OR k.concepto LIKE '%GRADO%' OR k.concepto LIKE '%CINTUR%')
+),
 con_rayas AS (
   -- Solo consta en la ficha y conserva rayas que no se le han puesto después: el grado no cambió (se pondrían a 0).
   SELECT c.id
@@ -326,14 +466,16 @@ con_rayas AS (
                      AND t.organizacion_id = c.organizacion_id AND t.fecha_evento > s.momento)
 ),
 fecha_cambiada AS (
+  -- Se le cambió la fecha de grado desde el 30/11.
   SELECT c.id
   FROM candidata c JOIN peticion p ON p.organizacion_id = c.organizacion_id
    AND p.endpoint = CONVERT(CONCAT('/api/alumnos/', c.alumno_id, '/deportes/', c.disciplina, '/fecha-grado') USING utf8mb4)
        COLLATE utf8mb4_0900_ai_ci
+  WHERE p.fecha_evento >= '2026-11-30'
   UNION
   SELECT c.id
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
-  WHERE t.tipo = 'FECHA'
+  WHERE t.tipo = 'FECHA' AND t.fecha_evento >= '2026-11-30'
 ),
 deducido AS (
   -- Los grados desde los que el siguiente, para su edad, es el actual. Los de menores cuentan para un adulto si era
@@ -353,21 +495,28 @@ resultado AS (
          COALESCE(i.grado_id, CASE WHEN d.posibles = 1 THEN d.grado_id END) AS grado_anterior_id,
          CASE WHEN i.id IS NOT NULL THEN 'CONSTA' WHEN d.posibles = 1 THEN 'DEDUCIDO' ELSE 'NO_CONSTA' END
            AS origen_anterior,
-         COALESCE(s.prueba, '-') AS prueba,
-         CASE WHEN i.id IS NULL AND s.prueba = 'FICHA' THEN 'SI' ELSE '' END AS revisar,
+         CASE WHEN o.id IS NOT NULL THEN 'PROPIETARIO'
+              WHEN q.id IS NOT NULL THEN q.prueba
+              WHEN y.id IS NOT NULL THEN 'CARGO_SIN_GRADO'
+              ELSE COALESCE(s.prueba, '-') END AS prueba,
          CASE WHEN c.anonimizado_en IS NOT NULL THEN 'ANONIMIZADO'
               WHEN c.activo IS NOT TRUE THEN 'INACTIVA'
               WHEN c.es_alta THEN 'ALTA'
               WHEN c.orden IS NULL THEN 'SIN_ORDEN'
               WHEN c.orden <= c.primer_orden THEN 'GRADO_INICIAL'
+              WHEN o.id IS NOT NULL THEN NULL
               WHEN i.id IS NULL AND m.id IS NOT NULL THEN 'NO_SUBE'
-              WHEN s.momento < '2026-11-30' OR r.id IS NOT NULL THEN 'FECHA_CORREGIDA'
-              WHEN i.id IS NULL AND s.id IS NULL AND f.id IS NOT NULL THEN 'FECHA_CORREGIDA'
-              WHEN i.id IS NULL AND s.id IS NULL THEN 'SIN_RASTRO' END AS motivo
+              WHEN s.momento < '2026-11-30' THEN 'FECHA_CORREGIDA'
+              WHEN q.id IS NOT NULL THEN NULL
+              WHEN r.id IS NOT NULL OR (s.id IS NULL AND f.id IS NOT NULL) THEN 'FECHA_CORREGIDA'
+              ELSE 'DUDOSA' END AS motivo
   FROM candidata c
   LEFT JOIN inferior i ON i.id = c.id
   LEFT JOIN subida s ON s.id = c.id
   LEFT JOIN superior m ON m.id = c.id
+  LEFT JOIN prueba_firme q ON q.id = c.id
+  LEFT JOIN cargo_sin_grado y ON y.id = c.id
+  LEFT JOIN confirmada o ON o.id = c.id
   LEFT JOIN con_rayas r ON r.id = c.id
   LEFT JOIN fecha_cambiada f ON f.id = c.id
   LEFT JOIN deducido d ON d.id = c.id
@@ -375,17 +524,24 @@ resultado AS (
 -- <<< bloque comun
   SELECT r.organizacion_id, r.alumno_id, r.alumno_deporte_id, r.disciplina,
          (SELECT g.codigo FROM grado g WHERE g.id = r.grado_anterior_id) AS grado_anterior, r.grado_nuevo, r.fecha_grado,
-         r.origen_anterior, r.prueba, r.revisar, r.motivo
+         r.origen_anterior, r.prueba, r.motivo
   FROM resultado r
 ) t
-WHERE t.motivo IN ('NO_SUBE', 'FECHA_CORREGIDA', 'SIN_RASTRO', 'SIN_ORDEN')
+WHERE t.motivo IN ('NO_SUBE', 'FECHA_CORREGIDA', 'DUDOSA', 'SIN_ORDEN')
 ORDER BY t.organizacion_id, t.motivo, t.alumno_deporte_id;
 
 SELECT t.organizacion_id, COALESCE(t.motivo, 'CARGAR') AS motivo, COUNT(*) AS inscripciones,
-  COALESCE(SUM(t.grado_anterior IS NULL), 0) AS sin_grado_anterior, COALESCE(SUM(t.revisar = 'SI'), 0) AS por_revisar
+  COALESCE(SUM(t.grado_anterior IS NULL), 0) AS sin_grado_anterior
 FROM (
 -- >>> bloque comun
-WITH candidata AS (
+WITH confirmada AS (
+  -- LISTA DEL PROPIETARIO: inscripciones (alumno_deporte.id) que el precheck da como DUDOSA, FECHA_CORREGIDA o NO_SUBE y él
+  -- confirma que sí subieron. Se añaden ANTES de fusionar, una línea por id y la misma lista en todas las copias:
+  --   UNION ALL SELECT 1234
+  -- Después de desplegar no se puede cambiar: la migración ya se ha ejecutado y Flyway comprueba que su texto es el mismo.
+  SELECT 0 AS id FROM DUAL WHERE FALSE
+),
+candidata AS (
   -- Toda inscripción con grado y fecha de grado en la ventana, también las que luego se excluyen.
   SELECT ad.id, ad.organizacion_id, ad.alumno_id, ad.disciplina_id, ad.activo, ad.fecha_grado, ad.medias_rallas,
          a.anonimizado_en, d.codigo AS disciplina, g.id AS grado_id, g.codigo, g.orden, g.aplica_a, g.sistema_grados_id,
@@ -436,37 +592,71 @@ cierre AS (
    AND p.endpoint = CONVERT(CONCAT('/api/convocatorias/', cv.id, '/actualizar-grados') USING utf8mb4)
        COLLATE utf8mb4_0900_ai_ci
 ),
+cargo AS (
+  -- Cargos pagados de su inscripción, con el grado que concede cada uno (las tres primeras reglas de
+  -- ProductosCatalogoServiceImpl#buscarCodigoGradoConcedido): el de su producto; si no tiene, el de otro producto con ese
+  -- nombre exacto; si no, el de ese nombre sin la disciplina del final. La cuarta regla, nombres contenidos en otro, no
+  -- está: depende de listas del código. El momento es el primer cobro, aunque se deshiciera y se volviera a cobrar.
+  SELECT x.id, x.concepto, x.tipo, x.concedido, x.momento, x.mismo_dia
+  FROM (
+    SELECT c.id, pa.concepto, p.tipo,
+           COALESCE(
+             (SELECT g.codigo FROM grado g WHERE g.id = p.grado_id),
+             (SELECT g.codigo FROM producto q JOIN grado g ON g.id = q.grado_id
+               WHERE q.organizacion_id = c.organizacion_id
+                 AND q.concepto = CONVERT(pa.concepto USING utf8mb4) COLLATE utf8mb4_0900_ai_ci ORDER BY q.id LIMIT 1),
+             (SELECT g.codigo FROM producto q JOIN grado g ON g.id = q.grado_id
+               WHERE q.organizacion_id = c.organizacion_id AND pa.concepto LIKE '_% - %'
+                 AND q.concepto = CONVERT(LEFT(pa.concepto, CHAR_LENGTH(pa.concepto) - 3
+                       - CHAR_LENGTH(SUBSTRING_INDEX(pa.concepto, ' - ', -1))) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+               ORDER BY q.id LIMIT 1)) AS concedido,
+           LEAST(pa.fecha_pago, COALESCE((SELECT MIN(LEAST(co.fecha_cobro, co.creado_en)) FROM cobro co
+                                           WHERE co.producto_alumno_id = pa.id), pa.fecha_pago)) AS momento,
+           -- Conceder el grado pone la fecha de grado en el día en que se cobra.
+           (c.fecha_grado = DATE(pa.fecha_pago) OR EXISTS (SELECT 1 FROM cobro co
+             WHERE co.producto_alumno_id = pa.id AND DATE(co.creado_en) = c.fecha_grado)) AS mismo_dia
+    FROM candidata c
+    JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
+     AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
+    LEFT JOIN producto p ON p.id = pa.producto_id
+    -- Pagar el examen desde la convocatoria no sube el grado: lo sube el cierre.
+    WHERE NOT EXISTS (SELECT 1 FROM cobro co WHERE co.producto_alumno_id = pa.id AND co.estado = 'ACTIVO'
+                       AND co.origen = 'CONVOCATORIA')
+  ) x
+),
 consta AS (
-  -- El grado que consta en cada momento: en un cambio, el anterior justo antes y el nuevo en el momento.
-  SELECT c.id, t.fecha_evento - INTERVAL 1 MICROSECOND AS momento, t.anterior_id AS grado_id, 'RALLAS' AS prueba
+  -- El grado que consta en cada momento: en un cambio, el anterior justo antes y el nuevo en el momento, con el grado del
+  -- que sale (desde_id). confirma: 1 si es un cambio hecho por la aplicación, no solo un grado que consta.
+  SELECT c.id, t.fecha_evento - INTERVAL 1 MICROSECOND AS momento, t.anterior_id AS grado_id, 'RALLAS' AS prueba,
+         NULL AS desde_id, 0 AS confirma
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'RALLAS'
   UNION ALL
-  SELECT c.id, t.fecha_evento, t.nuevo_id, 'RALLAS'
+  SELECT c.id, t.fecha_evento, t.nuevo_id, 'RALLAS', t.anterior_id, 1
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'RALLAS'
   UNION ALL
-  SELECT c.id, t.fecha_evento, t.actual_id, 'PASE'
+  SELECT c.id, t.fecha_evento, t.actual_id, 'PASE', NULL, 0
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
   WHERE t.tipo = 'PASE'
   UNION ALL
-  SELECT x.id, x.fecha_evento - INTERVAL 1 MICROSECOND, g.id, 'CONVOCATORIA'
+  SELECT x.id, x.fecha_evento - INTERVAL 1 MICROSECOND, g.id, 'CONVOCATORIA', NULL, 0
   FROM cierre x JOIN grado g ON g.sistema_grados_id = x.sistema_grados_id
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_actual
   UNION ALL
-  SELECT x.id, x.fecha_evento, g.id, 'CONVOCATORIA'
+  SELECT x.id, x.fecha_evento, g.id, 'CONVOCATORIA', a.id, 1
   FROM cierre x JOIN grado g ON g.sistema_grados_id = x.sistema_grados_id
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_siguiente
+  LEFT JOIN grado a ON a.sistema_grados_id = x.sistema_grados_id
+   AND CONVERT(a.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = x.grado_actual
   UNION ALL
-  SELECT c.id, pa.fecha_pago, g.id, 'CARGO'
+  -- Los de un grado superior al actual no dicen nada: no llegaron a subirlo.
+  SELECT c.id, k.momento, g.id, 'CARGO', NULL, k.mismo_dia
   FROM candidata c
-  JOIN producto_alumno pa ON pa.alumno_deporte_id = c.id AND pa.organizacion_id = c.organizacion_id
-   AND pa.pagado = TRUE AND pa.fecha_pago IS NOT NULL
-  JOIN producto p ON p.id = pa.producto_id
-  JOIN grado gp ON gp.id = p.grado_id
-  JOIN grado g ON g.sistema_grados_id = c.sistema_grados_id AND g.codigo = gp.codigo
+  JOIN cargo k ON k.id = c.id
+  JOIN grado g ON g.sistema_grados_id = c.sistema_grados_id AND g.codigo = k.concedido AND g.orden <= c.orden
   UNION ALL
-  SELECT c.id, p.fecha_evento, g.id, 'FICHA'
+  SELECT c.id, p.fecha_evento, g.id, 'FICHA', NULL, 0
   FROM candidata c
   JOIN peticion p ON p.organizacion_id = c.organizacion_id
    AND p.endpoint = CONVERT(CONCAT('/api/alumnos/', c.alumno_id, '/deportes/', c.disciplina, '/grado') USING utf8mb4)
@@ -475,10 +665,13 @@ consta AS (
    AND CONVERT(g.codigo USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = p.grado_pedido
 ),
 estado AS (
-  SELECT c.id, k.momento, k.prueba, g.id AS grado_id, g.orden, g.orden - c.orden AS diferencia
+  -- sube: ese cambio lo llevó de un grado por debajo del actual al actual, o más arriba (y luego se corrigió).
+  SELECT c.id, k.momento, k.prueba, g.id AS grado_id, g.orden, g.orden - c.orden AS diferencia,
+         k.confirma = 1 AND IF(k.prueba = 'CARGO', g.orden = c.orden, g.orden >= c.orden AND a.orden < c.orden) AS sube
   FROM consta k
   JOIN candidata c ON c.id = k.id
   JOIN grado g ON g.id = k.grado_id AND g.sistema_grados_id = c.sistema_grados_id AND g.orden IS NOT NULL
+  LEFT JOIN grado a ON a.id = k.desde_id AND a.sistema_grados_id = c.sistema_grados_id
 ),
 inferior AS (
   -- El último momento en que consta en un grado por debajo del actual.
@@ -499,6 +692,25 @@ subida AS (
 superior AS (
   SELECT DISTINCT e.id FROM estado e WHERE e.diferencia > 0
 ),
+prueba_firme AS (
+  -- La primera subida confirmada de la ventana: RALLAS, CONVOCATORIA o CARGO. Un cargo solo, si nunca consta más arriba.
+  SELECT x.id, x.prueba
+  FROM (SELECT e.id, e.prueba, ROW_NUMBER() OVER (PARTITION BY e.id ORDER BY e.momento, e.prueba) AS n
+        FROM estado e
+        LEFT JOIN inferior i ON i.id = e.id
+        LEFT JOIN superior m ON m.id = e.id
+        WHERE e.sube = 1 AND e.momento >= '2026-11-30' AND (i.id IS NULL OR e.momento > i.momento)
+          AND (e.prueba <> 'CARGO' OR m.id IS NULL)) x
+  WHERE x.n = 1
+),
+cargo_sin_grado AS (
+  -- Pagado en la ventana, parece de un pase y no se sabe qué grado concede: pudo subirlo por la cuarta regla.
+  SELECT DISTINCT k.id
+  FROM cargo k
+  WHERE k.concedido IS NULL AND k.momento >= '2026-11-30'
+    AND (k.tipo IN ('EXAMEN', 'RECOMPENSA') OR k.concepto LIKE '%EXAMEN%' OR k.concepto LIKE '%RECOMPENSA%'
+         OR k.concepto LIKE '%GRADO%' OR k.concepto LIKE '%CINTUR%')
+),
 con_rayas AS (
   -- Solo consta en la ficha y conserva rayas que no se le han puesto después: el grado no cambió (se pondrían a 0).
   SELECT c.id
@@ -510,14 +722,16 @@ con_rayas AS (
                      AND t.organizacion_id = c.organizacion_id AND t.fecha_evento > s.momento)
 ),
 fecha_cambiada AS (
+  -- Se le cambió la fecha de grado desde el 30/11.
   SELECT c.id
   FROM candidata c JOIN peticion p ON p.organizacion_id = c.organizacion_id
    AND p.endpoint = CONVERT(CONCAT('/api/alumnos/', c.alumno_id, '/deportes/', c.disciplina, '/fecha-grado') USING utf8mb4)
        COLLATE utf8mb4_0900_ai_ci
+  WHERE p.fecha_evento >= '2026-11-30'
   UNION
   SELECT c.id
   FROM candidata c JOIN apunte t ON t.inscripcion_id = c.id AND t.organizacion_id = c.organizacion_id
-  WHERE t.tipo = 'FECHA'
+  WHERE t.tipo = 'FECHA' AND t.fecha_evento >= '2026-11-30'
 ),
 deducido AS (
   -- Los grados desde los que el siguiente, para su edad, es el actual. Los de menores cuentan para un adulto si era
@@ -537,21 +751,28 @@ resultado AS (
          COALESCE(i.grado_id, CASE WHEN d.posibles = 1 THEN d.grado_id END) AS grado_anterior_id,
          CASE WHEN i.id IS NOT NULL THEN 'CONSTA' WHEN d.posibles = 1 THEN 'DEDUCIDO' ELSE 'NO_CONSTA' END
            AS origen_anterior,
-         COALESCE(s.prueba, '-') AS prueba,
-         CASE WHEN i.id IS NULL AND s.prueba = 'FICHA' THEN 'SI' ELSE '' END AS revisar,
+         CASE WHEN o.id IS NOT NULL THEN 'PROPIETARIO'
+              WHEN q.id IS NOT NULL THEN q.prueba
+              WHEN y.id IS NOT NULL THEN 'CARGO_SIN_GRADO'
+              ELSE COALESCE(s.prueba, '-') END AS prueba,
          CASE WHEN c.anonimizado_en IS NOT NULL THEN 'ANONIMIZADO'
               WHEN c.activo IS NOT TRUE THEN 'INACTIVA'
               WHEN c.es_alta THEN 'ALTA'
               WHEN c.orden IS NULL THEN 'SIN_ORDEN'
               WHEN c.orden <= c.primer_orden THEN 'GRADO_INICIAL'
+              WHEN o.id IS NOT NULL THEN NULL
               WHEN i.id IS NULL AND m.id IS NOT NULL THEN 'NO_SUBE'
-              WHEN s.momento < '2026-11-30' OR r.id IS NOT NULL THEN 'FECHA_CORREGIDA'
-              WHEN i.id IS NULL AND s.id IS NULL AND f.id IS NOT NULL THEN 'FECHA_CORREGIDA'
-              WHEN i.id IS NULL AND s.id IS NULL THEN 'SIN_RASTRO' END AS motivo
+              WHEN s.momento < '2026-11-30' THEN 'FECHA_CORREGIDA'
+              WHEN q.id IS NOT NULL THEN NULL
+              WHEN r.id IS NOT NULL OR (s.id IS NULL AND f.id IS NOT NULL) THEN 'FECHA_CORREGIDA'
+              ELSE 'DUDOSA' END AS motivo
   FROM candidata c
   LEFT JOIN inferior i ON i.id = c.id
   LEFT JOIN subida s ON s.id = c.id
   LEFT JOIN superior m ON m.id = c.id
+  LEFT JOIN prueba_firme q ON q.id = c.id
+  LEFT JOIN cargo_sin_grado y ON y.id = c.id
+  LEFT JOIN confirmada o ON o.id = c.id
   LEFT JOIN con_rayas r ON r.id = c.id
   LEFT JOIN fecha_cambiada f ON f.id = c.id
   LEFT JOIN deducido d ON d.id = c.id
@@ -559,7 +780,7 @@ resultado AS (
 -- <<< bloque comun
   SELECT r.organizacion_id, r.alumno_id, r.alumno_deporte_id, r.disciplina,
          (SELECT g.codigo FROM grado g WHERE g.id = r.grado_anterior_id) AS grado_anterior, r.grado_nuevo, r.fecha_grado,
-         r.origen_anterior, r.prueba, r.revisar, r.motivo
+         r.origen_anterior, r.prueba, r.motivo
   FROM resultado r
 ) t
 GROUP BY t.organizacion_id, COALESCE(t.motivo, 'CARGAR')
