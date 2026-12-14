@@ -14,8 +14,8 @@ export const PROFESORES: readonly Profesor[] = [
     cargo: 'Director',
     danes: 6,
     foto: {
-      src: 'assets/media/profesor_moises_fajardo_puno.webp',
-      alt: 'Moisés Sánchez Fajardo, director de la escuela, durante una exhibición de taekwondo',
+      src: 'assets/media/profesor_moises_fajardo_dobok.webp',
+      alt: 'Moisés Sánchez Fajardo, director de la escuela, con dobok amarillo, cinturón negro y los brazos cruzados',
     },
   },
   {
@@ -32,8 +32,8 @@ export const PROFESORES: readonly Profesor[] = [
     cargo: 'Defensa personal femenina',
     danes: 4,
     foto: {
-      src: 'assets/media/profesor_rafael_castano.webp',
-      alt: 'Rafael Castaño Conejo, profesor de defensa personal femenina, en el podio de una competición',
+      src: 'assets/media/profesor_rafael_castano_dobok.webp',
+      alt: 'Rafael Castaño Conejo, profesor de defensa personal femenina, con dobok blanco y cinturón negro',
     },
   },
   {

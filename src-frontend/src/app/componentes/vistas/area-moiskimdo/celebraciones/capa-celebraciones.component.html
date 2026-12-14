@@ -1,0 +1,41 @@
+@if (momento(); as m) {
+  <div
+    class="momento"
+    [class.cumpleanos]="m.tipo === 'CUMPLEANOS'"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="h2-momento"
+    [attr.aria-describedby]="m.textos.sub ? 'p-momento' : null"
+  >
+    <div class="hoja-entera">
+      <svg viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 30V15l14-5 17 6 22-9 19 7 25-4 21 8 18-7 27 4 16-8 24 9 22-5 19 6 26-8 18 5 23-7 20 9 25-5 17 4 27-8V30Z" />
+      </svg>
+    </div>
+    @if (m.tipo === 'CUMPLEANOS') {
+      <div class="recorte" aria-hidden="true">
+        <svg viewBox="0 0 300 300">
+          <path
+            d="M150 5C201 2 246 24 270 62C294 98 301 146 288 190C276 236 240 276 194 289C148 302 94 296 56 266C20 238 2 190 6 144C10 98 34 54 72 28C96 12 122 7 150 5Z"
+            fill="#ffd95c"
+          />
+        </svg>
+      </div>
+      <div class="suelo" aria-hidden="true"></div>
+      <div class="vuela" aria-hidden="true"><img [src]="makiCumpleanos" alt="" width="800" height="800" /></div>
+    } @else {
+      <div class="tras" aria-hidden="true"><img [src]="makiCinturon" alt="" width="800" height="800" /></div>
+      <div class="cinto" aria-hidden="true"></div>
+    }
+    <div class="texto-momento">
+      <h2 class="titulo" id="h2-momento">
+        @for (p of palabras(); track $index) {<span>{{ p }}</span>{{ ' ' }}}
+      </h2>
+      @if (m.textos.sub) {
+        <p id="p-momento">{{ m.textos.sub }}</p>
+      }
+    </div>
+    <div class="pie-momento"><button type="button" class="boton-negro">{{ m.textos.boton }}</button></div>
+  </div>
+}
+<canvas class="confeti" aria-hidden="true"></canvas>

@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  runInInjectionContext,
   signal,
   untracked,
   viewChild,
@@ -25,6 +26,10 @@ import { IconoDeporte } from '../../escaparate-moiskimdo/deportes/deportes';
 import { IconoDeporteComponent } from '../../escaparate-moiskimdo/deportes/icono-deporte.component';
 import { EventosPublicosService } from '../../escaparate-moiskimdo/eventos/eventos-publicos.service';
 import { EscaparateHojaComponent } from '../../escaparate-moiskimdo/interior/escaparate-hoja.component';
+import { AreaBanderinesComponent } from '../celebraciones/banderines.component';
+import { CARGAR_DIRECTOR } from '../celebraciones/cargar-director';
+import { Celebracion, CelebracionesAlumno, colaCelebraciones, textoCumpleanos } from '../celebraciones/celebraciones';
+import type { DirectorCelebraciones, GuionCelebracion } from '../celebraciones/director';
 import { AreaCabezaComponent, imagenMaki } from '../comun/area-cabeza.component';
 import { AreaService, EstadoCarga, Recurso, TurnoArea } from '../comun/area.service';
 import { AreaAvisoMakiComponent } from '../comun/aviso-maki.component';
@@ -136,6 +141,9 @@ let siguiente = 0;
  * Las cargas del alumno (deportes, turnos, convocatorias y estado del reto) deciden la pantalla; los eventos son de la
  * escuela y secundarios: si fallan, su hoja no sale. Sin dato no se pinta el texto (rallitas, tiempo en el grado,
  * «Te examinas de», antigüedad): nunca se inventa.
+ *
+ * Celebraciones (boceto `boceto-celebraciones`): el cumpleaños viste la cabeza todo el día y, la primera vez, sale a
+ * pantalla completa, igual que cada cinturón nuevo. Son un adorno: la pantalla no las espera y, si fallan, sale igual.
  */
 @Component({
   selector: 'app-area-inicio',
@@ -144,6 +152,7 @@ let siguiente = 0;
     RouterLink,
     AreaAvisoMakiComponent,
     AreaAyudaRetoComponent,
+    AreaBanderinesComponent,
     AreaCabezaComponent,
     AreaCargandoComponent,
     AreaCinturonComponent,
@@ -181,12 +190,17 @@ export class AreaInicioComponent {
   readonly titulo = computed(() => this.area.titulo('inicio'));
   readonly makiReto = imagenMaki('animar');
 
-  /** «¡Hola!» en familia; «¡Hola, Lucía!» si la ficha es la de la propia cuenta (con el nombre corto de la cuenta). */
+  /** El nombre para hablar de la persona: el corto de la cuenta si es la suya; si no, el de la ficha. */
+  private readonly nombre = computed(() => {
+    const nombre = this.area.elegida()?.nombre;
+    return ((this.area.esCuentaPropia() ? this.area.nombreCuenta() : null) ?? nombre ?? '').trim();
+  });
+
+  /** «¡Hola!» en familia; «¡Hola, Lucía!» si la ficha es la de la propia cuenta. En su cumpleaños, la felicitación. */
   readonly saludo = computed(() => {
-    const persona = this.area.elegida();
-    if (!persona || !this.area.esCuentaPropia()) return '¡Hola!';
-    const nombre = (this.area.nombreCuenta() ?? persona.nombre ?? '').trim();
-    return nombre ? `¡Hola, ${nombre}!` : '¡Hola!';
+    const propia = this.area.esCuentaPropia();
+    if (this.fiesta()) return textoCumpleanos(this.nombre(), propia);
+    return propia && this.nombre() ? `¡Hola, ${this.nombre()}!` : '¡Hola!';
   });
 
   private readonly alumnoId = computed(() => this.area.elegida()?.id ?? null);
@@ -384,6 +398,44 @@ export class AreaInicioComponent {
   readonly falloAlGuardar = computed(() => this.fallo()?.alumnoId === this.alumnoId());
   readonly celebra = computed(() => this.celebracion()?.alumnoId === this.alumnoId());
 
+  // ───────── Celebraciones ─────────
+
+  /** En la vista previa del panel no se piden: son de la familia, y verlas las gastaría. */
+  private readonly cargaCelebraciones = computed(() => {
+    const id = this.alumnoId();
+    this.area.hoy();
+    return id === null || this.area.soloLectura() ? null : untracked(() => this.area.celebraciones(id));
+  });
+  private readonly celebraciones = computed<CelebracionesAlumno | null>(() =>
+    this.vista() === 'listo' ? (datos(this.cargaCelebraciones()?.estado()) ?? null) : null
+  );
+
+  /** Es su cumpleaños: banderines, felicitación y Maki con su pastel, todo el día. */
+  readonly fiesta = computed(() => !!this.celebraciones()?.cumpleanos);
+  /** Al entrar con la fiesta ya vista, Maki asoma con un saltito. */
+  readonly asoma = signal(false);
+
+  private readonly cola = computed<readonly Celebracion[]>(() => {
+    const alumnoId = this.alumnoId();
+    if (alumnoId === null) return [];
+    return colaCelebraciones(this.celebraciones(), {
+      alumnoId,
+      deportes: this.deportesActivos(),
+      sinGrados: (deporte) => this.catalogo.sinGrados(deporte),
+      grado: (deporte, codigo) => {
+        const g = this.catalogo.grado(deporte, codigo);
+        return g ? { codigo, nombre: g.nombre, color1: g.color1 ?? null, color2: g.color2 ?? null } : null;
+      },
+      vista: (tipo, clave) => this.area.celebracionVista(alumnoId, tipo, clave),
+    });
+  });
+
+  private readonly cargarDirector = inject(CARGAR_DIRECTOR);
+  private director: DirectorCelebraciones | null = null;
+  private readonly celebrando = signal(false);
+  /** Cambia al cancelar: lo que estuviera esperando ya no sigue. */
+  private turno = 0;
+
   // ───────── Hoja «Próximos eventos» ─────────
 
   private readonly listaEventos = signal<readonly EventoConHora[]>([]);
@@ -391,7 +443,11 @@ export class AreaInicioComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => (this.destruido = true));
+    destroyRef.onDestroy(() => {
+      this.destruido = true;
+      this.turno++;
+      this.director?.destruye();
+    });
 
     // Al elegir a otra persona o cambiar de día, el fallo al guardar y el salto de Maki de antes no siguen.
     let personaAnterior: number | null = null;
@@ -420,6 +476,32 @@ export class AreaInicioComponent {
       const cambia = anterior !== null && anterior !== id;
       anterior = id;
       if (cambia) afterNextRender(() => this.aparecer(), { injector: this.injector });
+    });
+
+    // Celebraciones: de una en una. Al elegir a otra persona se corta la que hubiera y se miran las suyas.
+    let celebrado: number | null = null;
+    let haEntrado = false;
+    effect(() => {
+      const id = this.alumnoId();
+      const siguiente = this.cola()[0];
+      const fiesta = this.fiesta();
+      const ocupado = this.celebrando();
+      untracked(() => {
+        if (id !== celebrado) {
+          if (celebrado !== null) {
+            this.cancelarCelebracion();
+            haEntrado = true;
+          }
+          celebrado = id;
+        } else if (ocupado) {
+          return;
+        }
+        if (fiesta && !haEntrado) {
+          haEntrado = true;
+          this.asoma.set(!siguiente);
+        }
+        if (siguiente) void this.celebrar(siguiente);
+      });
     });
 
     // Los eventos son de la escuela, no del alumno: una sola petición. Si falla, la hoja no sale.
@@ -465,6 +547,11 @@ export class AreaInicioComponent {
     this.celebracion.set(null);
   }
 
+  /** Tocar a Maki en su cumpleaños. */
+  async repetirConfeti(): Promise<void> {
+    (await this.traerDirector())?.tocaMaki(this.host.nativeElement);
+  }
+
   /** «¿Cómo se hace?»: abre la hoja; al cerrarla, el foco vuelve a `origen`. */
   abrirAyuda(origen: HTMLElement): void {
     this.ayuda()?.abrir(origen);
@@ -483,6 +570,52 @@ export class AreaInicioComponent {
       }
     }
     this.host.nativeElement.querySelector<HTMLElement>('#h1-inicio')?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Saca una celebración y, al irse, deja paso a la siguiente. Si su fichero no llega, esta persona se queda sin
+   * celebración hasta volver a entrar: ni se avisa ni se marca como vista.
+   */
+  private async celebrar(c: Celebracion): Promise<void> {
+    const turno = ++this.turno;
+    this.celebrando.set(true);
+    const director = await this.traerDirector();
+    if (!director || turno !== this.turno) return;
+    const guion: GuionCelebracion = {
+      raiz: this.host.nativeElement,
+      persona: { nombre: this.nombre(), propia: this.area.esCuentaPropia() },
+      vigente: () => this.cola().some((x) => x.tipo === c.tipo && x.clave === c.clave && x.alumnoId === c.alumnoId),
+      alAparecer: () => this.area.marcarCelebracion(c.alumnoId, c.tipo, c.clave),
+      // El cinturón vuela a la hoja de su deporte.
+      alCubrir: () => {
+        if (c.tipo === 'CINTURON') this.elegirDeporte(c.deporte);
+      },
+    };
+    try {
+      await director.celebra(c, guion);
+    } catch {
+      // Un adorno roto nunca deja la página bloqueada ni se intenta sin parar.
+      director.cancela();
+      this.area.descartarCelebracion(c.alumnoId, c.tipo, c.clave);
+    }
+    if (turno === this.turno) this.celebrando.set(false);
+  }
+
+  private cancelarCelebracion(): void {
+    this.turno++;
+    this.director?.cancela();
+    this.celebrando.set(false);
+    this.asoma.set(false);
+  }
+
+  private async traerDirector(): Promise<DirectorCelebraciones | null> {
+    try {
+      const Director = await this.cargarDirector();
+      if (this.destruido) return null;
+      return (this.director ??= runInInjectionContext(this.injector, () => new Director()));
+    } catch {
+      return null;
+    }
   }
 
   /** La inscripción del alumno en ese deporte (sin distinguir mayúsculas). */

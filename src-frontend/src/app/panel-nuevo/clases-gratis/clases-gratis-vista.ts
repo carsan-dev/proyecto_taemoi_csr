@@ -99,6 +99,12 @@ function claveDia(m: Pick<Momento, 'anio' | 'mes' | 'dia'>): string {
   return `${m.anio}-${dos(m.mes)}-${dos(m.dia)}`;
 }
 
+/** «AAAA-MM-DD» del día de Madrid (el valor de un `<input type="date">`), no el del UTC. */
+export function fechaHoyMadrid(ahora: Date = new Date()): string {
+  const m = enMadrid(ahora);
+  return m ? claveDia(m) : '';
+}
+
 /** «15/03/2027». */
 export function fechaDia(m: Pick<Momento, 'anio' | 'mes' | 'dia'>): string {
   return `${dos(m.dia)}/${dos(m.mes)}/${m.anio}`;

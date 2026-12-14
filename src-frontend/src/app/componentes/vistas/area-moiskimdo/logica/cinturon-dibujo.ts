@@ -12,9 +12,9 @@ import { franjasDoradas, MEDIAS_COMPLETAS } from './rallitas';
  */
 
 /** Color de un grado sin color en el catálogo: el gris de `coloresGrado` (`features/catalogo/catalogo-reglas.ts`). */
-const COLOR_SIN_DATO = '#CCCCCC';
+export const COLOR_SIN_DATO = '#CCCCCC';
 const BORDE = { stroke: 'rgba(18,18,18,0.55)', 'stroke-width': '1.5', 'stroke-linejoin': 'round' } as const;
-const DORADO = '#D9A12A';
+export const DORADO = '#D9A12A';
 
 export const VIEWBOX_CINTURON = '0 0 340 128';
 

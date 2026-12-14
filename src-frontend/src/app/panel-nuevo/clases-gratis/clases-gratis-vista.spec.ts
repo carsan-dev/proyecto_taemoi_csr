@@ -3,6 +3,7 @@ import {
   diaCorto,
   enMadrid,
   fechaBorrado,
+  fechaHoyMadrid,
   fechaMadrid,
   fechasCruzadas,
   filtrosParaConsulta,
@@ -49,6 +50,12 @@ describe('clases-gratis-vista', () => {
     expect(horaMadrid('2027-07-01T22:30:00Z')).toBe('00:30');
     expect(fechaMadrid('2027-07-01T22:30:00Z')).toBe('02/07/2027');
     expect(horaMadrid('no es una fecha')).toBe('-');
+  });
+
+  it('fechaHoyMadrid: «AAAA-MM-DD» del día de Madrid, no el UTC', () => {
+    expect(fechaHoyMadrid(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01');
+    expect(fechaHoyMadrid(new Date('2027-07-01T21:59:00Z'))).toBe('2027-07-01');
+    expect(fechaHoyMadrid(new Date('2027-07-01T22:00:00Z'))).toBe('2027-07-02');
   });
 
   it('«Hoy», «Ayer» o la fecha, por días de Madrid', () => {

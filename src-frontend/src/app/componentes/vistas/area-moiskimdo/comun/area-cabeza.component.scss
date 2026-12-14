@@ -31,6 +31,13 @@
     padding-top: 28px;
   }
 }
+// Cumpleaños: sitio para los banderines, que Inicio cuelga encima.
+.cabeza.fiesta {
+  padding-top: 100px;
+  @media (min-width: $bp-escritorio) {
+    padding-top: 116px;
+  }
+}
 .a-mano {
   display: inline-block;
   margin-bottom: 8px;
@@ -55,6 +62,50 @@
   @media (min-width: $bp-tablet) {
     width: 132px;
     height: 132px;
+  }
+}
+// Maki de cumpleaños: tocarla repite el confeti.
+.maki-boton {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@keyframes maki-asoma {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.9, 1.04);
+    animation-timing-function: cubic-bezier(0.15, 0.6, 0.4, 1);
+  }
+  46% {
+    opacity: 1;
+    transform: translateY(-10px) scale(0.98, 1.03);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  74% {
+    transform: scale(1.05, 0.94);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+}
+@keyframes maki-aparece {
+  from {
+    opacity: 0;
+  }
+}
+.maki.asoma {
+  transform-origin: 50% 90%;
+  animation: maki-asoma 480ms linear 80ms backwards;
+}
+// Con movimiento reducido, un fundido. Más específico que `sin-movimiento`, que lo quita todo con !important; fuera del
+// @media de ese mixin la referencia al `@keyframes` no se renombraría.
+:host .maki-boton .maki.asoma {
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: maki-aparece !important;
+    animation-duration: 200ms !important;
+    animation-delay: 0s !important;
   }
 }
 .volver {

@@ -5,6 +5,7 @@ import { pintarCapas, ponerTokensDePrueba } from '../../capas/tokens-prueba';
 import { CONSULTA_HOJA } from '../../capas/capa-modal';
 import { DialogosAlumnoPanelComponent } from './dialogos-alumno-panel.component';
 import { FotoAmpliadaPanelComponent } from './foto-ampliada-panel.component';
+import { fechaHoyMadrid } from '../../clases-gratis/clases-gratis-vista';
 import { itSinReloj } from '../../../testing/reloj-prueba';
 
 /** Lo que los diálogos leen y llaman de la ficha (`[ficha]="this"`): el estado y los métodos de la ficha de hoy. */
@@ -231,17 +232,80 @@ describe('DialogosAlumnoPanelComponent: los diálogos de la ficha en el panel nu
     const grado = d.querySelector<HTMLElement>('[role="radiogroup"]')!;
     const radios = Array.from(grado.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(d.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2023-03-22'); // al abrir, la del grado actual
     radios[1].click();
     pintarCapas();
     const fecha = d.querySelector<HTMLInputElement>('input[type="date"]')!;
-    expect(fecha.value).toBe('2023-03-22');
+    expect(fecha.value).toBe(fechaHoyMadrid()); // otro grado: la fecha pasa a hoy
     boton(d, 'Actualizar Grado').click();
     await esperar();
     expect(ficha.nuevoGradoActualizar).toBe('AMARILLO');
-    expect(ficha.fechaGradoActualizar).toBe('2023-03-22');
+    expect(ficha.fechaGradoActualizar).toBe(fechaHoyMadrid());
     expect(ficha.actualizarGradoDeporte).toHaveBeenCalledTimes(1);
     expect(ficha.cerrarModalActualizarGrado).not.toHaveBeenCalled();
     expect(ficha.mostrarModalActualizarGrado).toBeFalse();
+  });
+
+  itSinReloj('actualizar grado: volver a elegir el grado actual devuelve la fecha guardada', async () => {
+    abrir('mostrarModalActualizarGrado');
+    const d = dialogo()!;
+    const radios = Array.from(d.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    radios[1].click();
+    radios[0].click();
+    pintarCapas();
+    expect(d.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2023-03-22');
+    boton(d, 'Actualizar Grado').click();
+    await esperar();
+    expect(ficha.nuevoGradoActualizar).toBe('BLANCO');
+    expect(ficha.fechaGradoActualizar).toBe('2023-03-22');
+  });
+
+  itSinReloj('actualizar grado: la fecha tocada a mano no se pisa al cambiar de grado', async () => {
+    abrir('mostrarModalActualizarGrado');
+    const d = dialogo()!;
+    const fecha = d.querySelector<HTMLInputElement>('input[type="date"]')!;
+    fecha.value = '2026-11-02';
+    fecha.dispatchEvent(new Event('input'));
+    const radios = Array.from(d.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    radios[1].click();
+    radios[0].click();
+    radios[1].click();
+    pintarCapas();
+    expect(fecha.value).toBe('2026-11-02');
+    boton(d, 'Actualizar Grado').click();
+    await esperar();
+    expect(ficha.nuevoGradoActualizar).toBe('AMARILLO');
+    expect(ficha.fechaGradoActualizar).toBe('2026-11-02');
+    expect(ficha.actualizarGradoDeporte).toHaveBeenCalledTimes(1);
+  });
+
+  itSinReloj('actualizar grado: solo corregir la fecha sin cambiar de grado sigue igual', async () => {
+    abrir('mostrarModalActualizarGrado');
+    const d = dialogo()!;
+    const fecha = d.querySelector<HTMLInputElement>('input[type="date"]')!;
+    fecha.value = '2023-03-20';
+    fecha.dispatchEvent(new Event('input'));
+    boton(d, 'Actualizar Grado').click();
+    await esperar();
+    expect(ficha.nuevoGradoActualizar).toBe('BLANCO');
+    expect(ficha.fechaGradoActualizar).toBe('2023-03-20');
+  });
+
+  itSinReloj('actualizar grado: al cerrar y abrir se olvida la fecha tocada a mano', async () => {
+    abrir('mostrarModalActualizarGrado');
+    let d = dialogo()!;
+    const fecha = d.querySelector<HTMLInputElement>('input[type="date"]')!;
+    fecha.value = '2026-11-02';
+    fecha.dispatchEvent(new Event('input'));
+    boton(d, 'Cancelar').click();
+    await esperar();
+    pintarCapas();
+    ficha.fechaGradoActualizar = '2023-03-22';
+    abrir('mostrarModalActualizarGrado');
+    d = dialogo()!;
+    Array.from(d.querySelectorAll<HTMLButtonElement>('[role="radio"]'))[1].click();
+    pintarCapas();
+    expect(d.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe(fechaHoyMadrid());
   });
 
   itSinReloj('actualizar grado: cancelar llama a cerrarModalActualizarGrado sin actualizar', async () => {

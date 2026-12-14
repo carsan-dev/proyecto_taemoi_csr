@@ -50,14 +50,14 @@ describe('EscaparateEquipoComponent', () => {
 
   it('usa la foto de cada profesor en su tarjeta, sin huecos «Retrato pendiente»', () => {
     const fotoFajardo = tarjetas()[0].querySelector('img');
-    expect(fotoFajardo?.getAttribute('src')).toBe('assets/media/profesor_moises_fajardo_puno.webp');
+    expect(fotoFajardo?.getAttribute('src')).toBe('assets/media/profesor_moises_fajardo_dobok.webp');
     expect(fotoFajardo?.getAttribute('alt')).toBe(
-      'Moisés Sánchez Fajardo, director de la escuela, durante una exhibición de taekwondo'
+      'Moisés Sánchez Fajardo, director de la escuela, con dobok amarillo, cinturón negro y los brazos cruzados'
     );
     const fotoRafael = tarjetas()[2].querySelector('img');
-    expect(fotoRafael?.getAttribute('src')).toBe('assets/media/profesor_rafael_castano.webp');
+    expect(fotoRafael?.getAttribute('src')).toBe('assets/media/profesor_rafael_castano_dobok.webp');
     expect(fotoRafael?.getAttribute('alt')).toBe(
-      'Rafael Castaño Conejo, profesor de defensa personal femenina, en el podio de una competición'
+      'Rafael Castaño Conejo, profesor de defensa personal femenina, con dobok blanco y cinturón negro'
     );
     const foto = tarjetas()[1].querySelector('img');
     expect(foto?.getAttribute('src')).toBe('assets/media/profesora_podio.webp');

@@ -1,0 +1,204 @@
+@use '../comun/area' as *;
+
+@include base;
+@include titulo;
+@include hoja-contenido;
+
+// Por encima del área y de la web (el aviso de cookies va a 1045) y por debajo de los avisos del sistema (9999). Es el
+// contenedor de las medidas `cqw`/`cqh`. Mide `100vw`, no el hueco sin barra de desplazamiento: así nada se corre al
+// devolver el desplazamiento a la página, justo antes de volar a la hoja.
+:host {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  z-index: 2000;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  color: $negro;
+  font: 400 1.0625rem/1.55 $f-cuerpo;
+  // Los pone `director.ts`: altura del nudo y ancho del cinturón.
+  --y-cinto: 60cqh;
+  --w-cinto: 95cqw;
+}
+.confeti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 55;
+  pointer-events: none;
+}
+
+// ───────── El momento: sus capas viven en el mismo plano que el lienzo del confeti ─────────
+.momento {
+  --c: #{$papel};
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  // La rueda y el dedo no mueven la página de debajo.
+  overscroll-behavior: contain;
+  touch-action: none;
+  &.cumpleanos {
+    --c: #{$amarillo};
+  }
+  .boton-negro {
+    min-width: 176px;
+    -webkit-tap-highlight-color: transparent;
+    &:focus-visible {
+      outline-color: $negro;
+    }
+  }
+}
+.hoja-entera {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: 0;
+  bottom: -40px;
+  z-index: 50;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--c);
+  }
+  // El borde rasgado del papel: solo se ve mientras sube y baja.
+  svg {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% - 1px);
+    width: 100%;
+    height: 30px;
+    fill: var(--c);
+  }
+}
+.texto-momento {
+  position: absolute;
+  z-index: 58;
+  left: max(20px, env(safe-area-inset-left, 0px));
+  right: max(20px, env(safe-area-inset-right, 0px));
+  top: max(8.5cqh, calc(env(safe-area-inset-top, 0px) + 12px));
+  text-align: center;
+  pointer-events: none;
+  h2 {
+    font-size: calc(clamp(2.6rem, 13.4cqw, 5.25rem) * var(--ajuste, 1));
+    span {
+      display: inline-block;
+    }
+  }
+  p {
+    margin-top: 14px;
+    font-size: clamp(1.125rem, 5cqw, 1.5rem);
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+}
+.pie-momento {
+  position: absolute;
+  z-index: 58;
+  left: 0;
+  right: 0;
+  bottom: max(6cqh, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  display: grid;
+  place-items: center;
+}
+
+// ───────── Cumpleaños ─────────
+.recorte {
+  position: absolute;
+  z-index: 51;
+  left: 50%;
+  top: 60%;
+  width: min(98cqw, 60cqh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+}
+.vuela {
+  --l: min(100cqw, 56cqh);
+  position: absolute;
+  z-index: 56;
+  left: 50%;
+  top: 60%;
+  width: var(--l);
+  height: var(--l);
+  margin: calc(var(--l) * -0.5) 0 0 calc(var(--l) * -0.5);
+  transform-origin: 0 0;
+  img {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    transform-origin: 50% 90%;
+    filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+  }
+}
+.suelo {
+  position: absolute;
+  z-index: 52;
+  left: 50%;
+  top: calc(60% + min(100cqw, 56cqh) * 0.4);
+  width: min(56cqw, 34cqh);
+  height: 26px;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(90, 52, 0, 0.42), rgba(90, 52, 0, 0));
+}
+
+// ───────── Cinturón: el dibujo de la hoja, más grande ─────────
+.cinto {
+  position: absolute;
+  z-index: 54;
+  left: calc(50% - var(--w-cinto) / 2);
+  top: calc(var(--y-cinto) - var(--w-cinto) * 0.1);
+  width: var(--w-cinto);
+  aspect-ratio: 340/128;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.tras {
+  --l: min(64cqw, 38cqh);
+  position: absolute;
+  z-index: 53;
+  left: 50%;
+  top: 0;
+  height: var(--y-cinto);
+  width: calc(var(--l) * 1.2);
+  margin-left: calc(var(--l) * -0.6);
+  overflow: hidden;
+  img {
+    position: absolute;
+    left: 8.4%;
+    bottom: calc(var(--l) * -0.2);
+    width: var(--l);
+    height: var(--l);
+    max-width: none;
+    transform-origin: 50% 90%;
+  }
+}
+
+// Móvil apaisado: el mismo cuadro en menos alto. Texto y botón se pegan a los bordes.
+@container (max-height: 500px) {
+  .texto-momento {
+    top: max(3.5cqh, calc(env(safe-area-inset-top, 0px) + 4px));
+    h2 {
+      font-size: calc(min(2.6rem, 11cqh) * var(--ajuste, 1));
+    }
+    p {
+      margin-top: 4px;
+      font-size: 1.0625rem;
+    }
+  }
+  .pie-momento {
+    bottom: max(3cqh, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@include sin-movimiento;

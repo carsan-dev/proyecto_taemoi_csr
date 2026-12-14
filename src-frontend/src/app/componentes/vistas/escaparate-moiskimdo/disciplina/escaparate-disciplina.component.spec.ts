@@ -374,7 +374,7 @@ describe('EscaparateDisciplinaComponent', () => {
       ]);
       expect(Array.from(profe.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual([
         'assets/media/profesor_moises_fajardo_kickboxing.webp',
-        'assets/media/profesor_rafael_castano.webp',
+        'assets/media/profesor_rafael_castano_dobok.webp',
       ]);
       const cargos = Array.from(profe.querySelectorAll('.cargo')).map(limpio);
       expect(cargos).toEqual([
@@ -388,7 +388,7 @@ describe('EscaparateDisciplinaComponent', () => {
     it('la foto con guantes del maestro es solo de kickboxing: taekwondo conserva la del equipo', () => {
       crear('taekwondo');
       expect(el().querySelector('.profe img')!.getAttribute('src')).toBe(
-        'assets/media/profesor_moises_fajardo_puno.webp',
+        'assets/media/profesor_moises_fajardo_dobok.webp',
       );
     });
 

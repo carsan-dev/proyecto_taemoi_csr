@@ -10,13 +10,15 @@ import { AreaCargandoComponent, AreaEsqueletoHojaComponent } from './esqueletos.
   standalone: true,
   imports: [AreaCabezaComponent],
   template: `
-    <app-area-cabeza titulo="El área de Hugo" idTitulo="h1-inicio" [largo]="true" aMano="¡Hola!" maki="saludar" [volver]="volver">
+    <app-area-cabeza titulo="El área de Hugo" idTitulo="h1-inicio" [largo]="true" aMano="¡Hola!" maki="saludar" [volver]="volver" [fiesta]="fiesta" [asoma]="fiesta" (tocarMaki)="toques = toques + 1">
       <p class="proyectado">Selector</p>
     </app-area-cabeza>
   `,
 })
 class AnfitrionComponent {
   volver = false;
+  fiesta = false;
+  toques = 0;
 }
 
 describe('AreaCabezaComponent (cabeza de cada pantalla)', () => {
@@ -44,6 +46,26 @@ describe('AreaCabezaComponent (cabeza de cada pantalla)', () => {
     expect(maki.getAttribute('alt')).toBe('');
     expect(raiz.querySelector('.proyectado')).not.toBeNull();
     expect(raiz.querySelector('a.volver')).toBeNull();
+  });
+
+  it('en su cumpleaños, Maki es un botón de al menos 44 px que avisa al tocarla', () => {
+    TestBed.configureTestingModule({
+      imports: [AnfitrionComponent],
+      providers: [provideRouter([]), { provide: AreaService, useValue: { consulta: signal({}) } }],
+    });
+    const fixture = TestBed.createComponent(AnfitrionComponent);
+    fixture.componentInstance.fiesta = true;
+    fixture.detectChanges();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const boton = raiz.querySelector<HTMLButtonElement>('.maki-boton')!;
+    expect(boton.getAttribute('aria-label')).toBe('Maki: repetir el confeti');
+    expect(boton.offsetWidth).toBeGreaterThanOrEqual(44);
+    expect(boton.offsetHeight).toBeGreaterThanOrEqual(44);
+    const maki = boton.querySelector('img.maki.asoma')!;
+    expect(maki.getAttribute('src')).toBe('assets/media/escaparate/maki-cumpleanos-3d-280.webp');
+    expect(raiz.querySelectorAll('img.maki').length).toBe(1);
+    boton.click();
+    expect(fixture.componentInstance.toques).toBe(1);
   });
 
   it('con «Volver a Inicio» (pantalla del reto): enlace a Inicio con la persona elegida', () => {

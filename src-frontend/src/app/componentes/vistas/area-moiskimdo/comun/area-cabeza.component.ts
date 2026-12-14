@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AreaService } from './area.service';
@@ -27,6 +27,9 @@ export function imagenMaki(pose: PoseMaki): string {
  * lo que la pantalla proyecte (el selector de persona, los chips de deporte). `volver` pone «Volver a Inicio» encima
  * (la pantalla del reto, que no tiene pestaña).
  *
+ * En un cumpleaños (`fiesta`, Inicio), hueco arriba para los banderines y Maki con su pastel, que pasa a ser un botón:
+ * `tocarMaki` repite el confeti. `asoma` la hace entrar con un saltito.
+ *
  * `<app-area-cabeza titulo="Tus clases" idTitulo="h1-clases"><app-area-selector-persona … /></app-area-cabeza>`
  */
 @Component({
@@ -48,8 +51,12 @@ export class AreaCabezaComponent {
   readonly aMano = input('');
   readonly maki = input<PoseMaki | null>(null);
   readonly volver = input(false);
+  readonly fiesta = input(false);
+  readonly asoma = input(false);
+  readonly tocarMaki = output<void>();
 
   readonly imagen = computed(() => {
+    if (this.fiesta()) return 'assets/media/escaparate/maki-cumpleanos-3d-280.webp';
     const pose = this.maki();
     return pose ? imagenMaki(pose) : null;
   });

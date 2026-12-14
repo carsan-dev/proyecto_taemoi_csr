@@ -429,6 +429,30 @@ describe('ConfirmacionService y DialogoComponent (8b-D1, diálogo y hoja)', () =
     await promesa;
   });
 
+  itSinReloj('`alCambiarCampo`: al cambiar un campo a mano devuelve valores que se aplican a otros; los suyos no lo vuelven a llamar', async () => {
+    const llamadas: string[] = [];
+    const promesa = abrir({
+      titulo: 'Cambio',
+      accion: 'Guardar',
+      cancelar: 'Cancelar',
+      campos: [
+        { id: 'a', tipo: 'text', etiqueta: 'A', valor: 'uno' },
+        { id: 'b', tipo: 'text', etiqueta: 'B', valor: 'dos' },
+      ],
+      alCambiarCampo: (id, valores) => {
+        llamadas.push(`${id}=${valores[id]}`);
+        return id === 'a' ? { b: `de-${valores['a']}` } : null;
+      },
+    });
+    const a = dialogo()!.querySelector<HTMLInputElement>('#a')!;
+    a.value = 'tres';
+    a.dispatchEvent(new Event('input'));
+    expect(dialogo()!.querySelector<HTMLInputElement>('#b')!.value).toBe('de-tres');
+    expect(llamadas).toEqual(['a=tres']);
+    boton('Guardar').click();
+    expect(await promesa).toEqual({ confirmado: true, valor: null, valores: { a: 'tres', b: 'de-tres' } });
+  });
+
   itSinReloj('8b-3d: destructivo con campos y `focoEnCancelar`: el foco inicial en «Cancelar» y el campo sigue ahí', async () => {
     const promesa = abrir({
       titulo: 'Revertir cobro',

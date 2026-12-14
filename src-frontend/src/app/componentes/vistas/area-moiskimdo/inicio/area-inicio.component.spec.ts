@@ -6,6 +6,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { CatalogoGrado } from '../../../../features/catalogo/catalogo.models';
 import { CatalogoService } from '../../../../features/catalogo/catalogo.service';
 import { RetoDiarioEstado } from '../../../../interfaces/reto-diario-estado';
+import { PageScrollService } from '../../../../servicios/generales/page-scroll.service';
 import { ScrollLockService } from '../../../../servicios/generales/scroll-lock.service';
 import { EventosPublicosService } from '../../escaparate-moiskimdo/eventos/eventos-publicos.service';
 import {
@@ -17,6 +18,9 @@ import {
   generoDe,
   tituloPantalla,
 } from '../comun/area.service';
+import { CARGAR_DIRECTOR } from '../celebraciones/cargar-director';
+import { Celebracion } from '../celebraciones/celebraciones';
+import type { GuionCelebracion } from '../celebraciones/director';
 import { RETO_DE_HOY } from '../reto/reto-de-hoy';
 import { AreaInicioComponent } from './area-inicio.component';
 
@@ -48,6 +52,18 @@ class AreaFalsa {
   readonly reintentarPersonas = jasmine.createSpy('reintentarPersonas');
   readonly recursos = new Map<string, { estado: WritableSignal<EstadoCarga<unknown>>; reintentar: jasmine.Spy }>();
   completarReto = jasmine.createSpy('completarReto');
+  /** Celebraciones ya vistas en la sesión, como `CelebracionesVistasService`. */
+  readonly vistasS = signal<readonly string[]>([]);
+  readonly celebraciones = jasmine.createSpy('celebraciones').and.callFake((id: number) => this.recurso(`celebraciones:${id}`));
+  readonly marcarCelebracion = jasmine.createSpy('marcarCelebracion').and.callFake((id: number, tipo: string, clave: number) =>
+    this.vistasS.update((v) => [...v, `${id}:${tipo}:${clave}`])
+  );
+  readonly descartarCelebracion = jasmine.createSpy('descartarCelebracion').and.callFake((id: number, tipo: string, clave: number) =>
+    this.vistasS.update((v) => [...v, `${id}:${tipo}:${clave}`])
+  );
+  celebracionVista(id: number, tipo: string, clave: number): boolean {
+    return this.vistasS().includes(`${id}:${tipo}:${clave}`);
+  }
 
   titulo(pantalla: PantallaArea): string {
     return tituloPantalla(pantalla, this.elegida());
@@ -170,6 +186,17 @@ const EVENTOS = [
   { id: 3, titulo: 'Torneo de primavera', descripcion: '', fechaEvento: '2027-03-20' },
 ];
 
+/** Puesta en escena de mentira: apunta lo que le piden y termina cuando dice el spec. */
+class DirectorFalso {
+  readonly salidas: { c: Celebracion; guion: GuionCelebracion; acaba: () => void }[] = [];
+  readonly celebra = jasmine.createSpy('celebra').and.callFake(
+    (c: Celebracion, guion: GuionCelebracion) => new Promise<void>((acaba) => this.salidas.push({ c, guion, acaba }))
+  );
+  readonly cancela = jasmine.createSpy('cancela');
+  readonly destruye = jasmine.createSpy('destruye');
+  readonly tocaMaki = jasmine.createSpy('tocaMaki');
+}
+
 describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
   let fixture: ComponentFixture<AreaInicioComponent>;
   let area: AreaFalsa;
@@ -178,6 +205,8 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
   let retos: Record<string, string>;
   const retoDelDia = (dia?: string) => (dia && retos[dia]) || reto;
   let eventos: { lista: jasmine.Spy };
+  let director: DirectorFalso;
+  let cargarDirector: jasmine.Spy;
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const limpio = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -224,6 +253,8 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
     area = new AreaFalsa();
     reto = 'Sentadillas: 3 series de 10';
     retos = {};
+    director = new DirectorFalso();
+    cargarDirector = jasmine.createSpy('cargar el director').and.callFake(() => Promise.resolve(function () { return director; }));
     eventos = { lista: jasmine.createSpy('lista').and.returnValue(of(EVENTOS)) };
     TestBed.configureTestingModule({
       imports: [AreaInicioComponent],
@@ -234,6 +265,7 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
         { provide: CatalogoService, useValue: catalogoFalso },
         { provide: EventosPublicosService, useValue: eventos },
         { provide: ScrollLockService, useValue: { lock: () => () => undefined } },
+        { provide: CARGAR_DIRECTOR, useValue: () => cargarDirector() },
       ],
     });
     // «Ahora» de la pantalla: lunes 11/01/2027, como el boceto. Se lee al pintar y al cambiar el día del área.
@@ -886,6 +918,274 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
       expect(texto('h1')).toBe('El área de Lucía');
       expect(document.activeElement).toBe(otro);
       expect(raiz().querySelector('img.maki-reto')!.classList).not.toContain('celebra');
+    });
+  });
+
+  describe('celebraciones', () => {
+    const ASCENSO = (id = 12, deporte = 'TAEKWONDO', gradoAnterior: string | null = 'BLANCO', gradoNuevo = 'AMARILLO') => ({ id, deporte, gradoAnterior, gradoNuevo });
+    const CUMPLE = (vista = false) => ({ anio: 2027, vista });
+    const respira = async () => {
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+        pintar();
+      }
+    };
+    const tipos = () => director.salidas.map((s) => `${s.c.tipo}:${s.c.clave}`);
+
+    function familia(): void {
+      area.personasListas([LUCIA, HUGO]);
+      alumno(2, [tkdHugo(), inscripcion('KICKBOXING', 'AMARILLO', { principal: false })], [TURNO_TKD], [], PENDIENTE());
+      alumno(1, [tkdHugo()], [TURNO_TKD], [], PENDIENTE());
+    }
+
+    for (const [caso, valor] of [['falla', 'error'], ['tarda', 'cargando'], ['viene vacía', { cumpleanos: null, ascensos: [] }]] as const) {
+      it(`si la petición ${caso}, Inicio sale normal y no se carga nada`, async () => {
+        nino();
+        area.poner('celebraciones:1', valor);
+        pintar();
+        await respira();
+        expect(hay('.rejilla-inicio')).toBeTrue();
+        expect(hay('app-area-aviso-maki')).toBeFalse();
+        expect(texto('.a-mano')).toBe('¡Hola!');
+        expect(hay('.maki-boton')).toBeFalse();
+        expect(hay('app-area-banderines')).toBeFalse();
+        expect(cargarDirector).not.toHaveBeenCalled();
+      });
+    }
+
+    it('no sale nada hasta que Inicio está listo', async () => {
+      nino();
+      area.poner('turnos:1', 'cargando');
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [] });
+      pintar();
+      await respira();
+      expect(cargarDirector).not.toHaveBeenCalled();
+      expect(hay('.maki-boton')).toBeFalse();
+      area.poner('turnos:1', [TURNO_TKD]);
+      pintar();
+      await respira();
+      expect(tipos()).toEqual(['CUMPLEANOS:2027']);
+    });
+
+    it('cumpleaños de un hijo: momento, saludo y Maki de fiesta; se marca al aparecer y no se repite', async () => {
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [] });
+      pintar();
+      await respira();
+      const { guion, acaba } = director.salidas[0];
+      expect(guion.persona).toEqual({ nombre: 'Hugo', propia: false });
+      expect(guion.vigente()).toBeTrue();
+      expect(area.marcarCelebracion).not.toHaveBeenCalled();
+      guion.alAparecer();
+      expect(area.marcarCelebracion).toHaveBeenCalledOnceWith(1, 'CUMPLEANOS', 2027);
+      acaba();
+      await respira();
+      expect(director.celebra).toHaveBeenCalledTimes(1);
+
+      expect(texto('.a-mano')).toBe('¡Hoy es el cumpleaños de Hugo!');
+      expect(raiz().querySelector('.cabeza')!.classList).toContain('fiesta');
+      expect(hay('app-area-banderines')).toBeTrue();
+      expect(raiz().querySelector('.maki-boton')!.getAttribute('aria-label')).toBe('Maki: repetir el confeti');
+      expect(hay('.maki.asoma')).toBeFalse();
+      raiz().querySelector<HTMLButtonElement>('.maki-boton')!.click();
+      await respira();
+      expect(director.tocaMaki).toHaveBeenCalledOnceWith(raiz());
+    });
+
+    it('cumpleaños ya visto: directamente el estado del día y Maki asoma; a la propia persona, «¡Feliz cumpleaños!»', async () => {
+      area.personasListas([CARMEN]);
+      area.nombreCuenta.set('Carmen');
+      alumno(5, [tkdHugo()], [TURNO_TKD], [], PENDIENTE());
+      area.poner('celebraciones:5', { cumpleanos: CUMPLE(true), ascensos: [] });
+      pintar();
+      await respira();
+      expect(director.celebra).not.toHaveBeenCalled();
+      expect(area.marcarCelebracion).not.toHaveBeenCalled();
+      expect(texto('.a-mano')).toBe('¡Feliz cumpleaños, Carmen!');
+      expect(hay('.maki.asoma')).toBeTrue();
+      expect(hay('app-area-banderines')).toBeTrue();
+    });
+
+    it('cinturones uno tras otro y, al final, el cumpleaños; antes de volar se elige el deporte del ascenso', async () => {
+      familia();
+      area.poner('celebraciones:2', { cumpleanos: CUMPLE(), ascensos: [ASCENSO(12, 'KICKBOXING'), ASCENSO(15, 'TAEKWONDO', null)] });
+      pintar();
+      await respira();
+      expect(tipos()).toEqual(['CINTURON:12']);
+      expect(radio('Taekwondo')!.checked).toBeTrue();
+      director.salidas[0].guion.alAparecer();
+      director.salidas[0].guion.alCubrir();
+      pintar();
+      expect(radio('Kickboxing Light')!.checked).toBeTrue();
+      await respira();
+      expect(tipos()).toEqual(['CINTURON:12']);
+      director.salidas[0].acaba();
+      await respira();
+      expect(tipos()).toEqual(['CINTURON:12', 'CINTURON:15']);
+      expect((director.salidas[1].c as { viejo: unknown }).viejo).toBeNull();
+      director.salidas[1].guion.alAparecer();
+      director.salidas[1].guion.alCubrir();
+      pintar();
+      expect(radio('Taekwondo')!.checked).toBeTrue();
+      director.salidas[1].acaba();
+      await respira();
+      expect(tipos()).toEqual(['CINTURON:12', 'CINTURON:15', 'CUMPLEANOS:2027']);
+    });
+
+    it('grado fuera del catálogo o deporte que no se ve: ni se celebra ni se marca', async () => {
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: null, ascensos: [ASCENSO(1, 'TAEKWONDO', 'BLANCO', 'MORADO'), ASCENSO(2, 'KICKBOXING')] });
+      pintar();
+      await respira();
+      expect(cargarDirector).not.toHaveBeenCalled();
+      expect(area.marcarCelebracion).not.toHaveBeenCalled();
+    });
+
+    it('solo los de la persona elegida; al cambiar se cancela y se miran los de la nueva', async () => {
+      familia();
+      area.poner('celebraciones:2', { cumpleanos: null, ascensos: [ASCENSO()] });
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [] });
+      pintar();
+      await respira();
+      expect(tipos()).toEqual(['CINTURON:12']);
+      const { guion, acaba } = director.salidas[0];
+      area.elegir(1);
+      pintar();
+      expect(guion.vigente()).toBeFalse();
+      expect(director.cancela).toHaveBeenCalled();
+      acaba();
+      await respira();
+      expect(tipos()).toEqual(['CINTURON:12', 'CUMPLEANOS:2027']);
+      expect(director.salidas[1].c.alumnoId).toBe(1);
+      expect(director.salidas[1].guion.persona.nombre).toBe('Hugo');
+    });
+
+    it('si cambia la persona mientras llega el fichero, no sale la de antes', async () => {
+      familia();
+      let llega!: (d: unknown) => void;
+      cargarDirector.and.returnValue(new Promise((r) => (llega = r)));
+      area.poner('celebraciones:2', { cumpleanos: CUMPLE(), ascensos: [] });
+      area.poner('celebraciones:1', { cumpleanos: null, ascensos: [] });
+      pintar();
+      area.elegir(1);
+      pintar();
+      llega(function () { return director; });
+      await respira();
+      expect(director.celebra).not.toHaveBeenCalled();
+    });
+
+    it('si el fichero no llega, Inicio sigue igual, no se marca y no se insiste', async () => {
+      cargarDirector.and.callFake(() => Promise.reject(new Error('sin red')));
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [] });
+      pintar();
+      await respira();
+      await respira();
+      expect(cargarDirector).toHaveBeenCalledTimes(1);
+      expect(area.marcarCelebracion).not.toHaveBeenCalled();
+      expect(texto('.a-mano')).toBe('¡Hoy es el cumpleaños de Hugo!');
+      expect(hay('.rejilla-inicio')).toBeTrue();
+    });
+
+    it('si la puesta en escena se rompe, se cancela para no dejar la página bloqueada', async () => {
+      director.celebra.and.callFake(() => Promise.reject(new Error('rota')));
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: null, ascensos: [ASCENSO()] });
+      pintar();
+      director.celebra.and.callFake((_c: Celebracion, guion: GuionCelebracion) => {
+        guion.alAparecer();
+        return Promise.reject(new Error('rota'));
+      });
+      await respira();
+      expect(director.cancela).toHaveBeenCalled();
+      expect(hay('.rejilla-inicio')).toBeTrue();
+    });
+
+    it('si falla antes de aparecer, no se insiste ni se marca en la API, y sale la siguiente', async () => {
+      director.celebra.and.callFake((c: Celebracion) =>
+        c.tipo === 'CINTURON' ? Promise.reject(new Error('rota')) : new Promise<void>(() => undefined)
+      );
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [ASCENSO()] });
+      pintar();
+      await respira();
+      await respira();
+      expect(director.celebra.calls.allArgs().map(([c]) => c.tipo)).toEqual(['CINTURON', 'CUMPLEANOS']);
+      expect(area.descartarCelebracion).toHaveBeenCalledOnceWith(1, 'CINTURON', 12);
+      expect(area.marcarCelebracion).not.toHaveBeenCalled();
+    });
+
+    describe('al cambiar de un hermano sin fiesta al del cumpleaños', () => {
+      let main: HTMLElement;
+      let scroll: PageScrollService;
+
+      beforeEach(async () => {
+        // Como en la aplicación: dentro de `main` y con la cabecera encima.
+        main = document.createElement('main');
+        main.style.cssText = 'position:absolute;top:76px;left:0;width:390px';
+        raiz().before(main);
+        main.append(raiz());
+        raiz().removeAttribute('id');
+        familia();
+        area.poner('celebraciones:2', { cumpleanos: null, ascensos: [] });
+        area.poner('celebraciones:1', { cumpleanos: CUMPLE(true), ascensos: [] });
+        pintar();
+        await respira();
+        scroll = TestBed.inject(PageScrollService);
+      });
+      afterEach(() => main.remove());
+
+      it('la página arriba del todo se queda arriba: la cabecera no tapa los banderines', async () => {
+        const antes = scroll.captureSnapshot();
+        area.elegir(1);
+        pintar();
+        await respira();
+        expect(hay('app-area-banderines')).toBeTrue();
+        const mueve = spyOn(scroll, 'scrollToPosition');
+        scroll.restoreSnapshot(antes);
+        expect(mueve.calls.mostRecent().args[0][1]).toBe(scroll.scrollTop);
+      });
+
+      it('con la página ya bajada, el punto de apoyo es el de siempre', () => {
+        main.style.top = '-40px';
+        expect(scroll.captureSnapshot().anchor?.key).toBe('h1-inicio');
+      });
+    });
+
+    it('al salir de la pantalla se desmonta todo', async () => {
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [] });
+      pintar();
+      await respira();
+      fixture.destroy();
+      expect(director.destruye).toHaveBeenCalled();
+    });
+
+    it('cambia el día: se leen otra vez y la fiesta se acaba', async () => {
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(true), ascensos: [] });
+      pintar();
+      expect(hay('.maki-boton')).toBeTrue();
+      area.celebraciones.calls.reset();
+      area.cambiarDia('2027-01-12');
+      area.poner('celebraciones:1', { cumpleanos: null, ascensos: [] });
+      area.poner('reto:1', PENDIENTE());
+      pintar();
+      await respira();
+      expect(area.celebraciones).toHaveBeenCalledWith(1);
+      expect(hay('.maki-boton')).toBeFalse();
+      expect(hay('app-area-banderines')).toBeFalse();
+      expect(texto('.a-mano')).toBe('¡Hola!');
+    });
+
+    it('en la vista previa del panel no se piden', async () => {
+      area.soloLectura.set(true);
+      nino();
+      area.poner('celebraciones:1', { cumpleanos: CUMPLE(), ascensos: [ASCENSO()] });
+      pintar();
+      await respira();
+      expect(area.celebraciones).not.toHaveBeenCalled();
+      expect(cargarDirector).not.toHaveBeenCalled();
     });
   });
 });
