@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -1860,7 +1859,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * Elimina un alumno por su ID y elimina su imagen.
 	 *
 	 * <p>Ediciones simultáneas, pieza 2a: lo primero es bloquear sus cargos y lo demás que se borra
-	 * ({@link #bloquearParaEliminar}); la regla de los pagos se comprueba después. Un cobro en marcha tiene bloqueado su
+	 * ({@link #bloquearConLoSuyo}); la regla de los pagos se comprueba después. Un cobro en marcha tiene bloqueado su
 	 * cargo, así que aquí se le espera y, si termina, hay un pago: 409. El que llega después ya no encuentra el cargo. READ
 	 * COMMITTED: tras esperar un bloqueo se lee lo último confirmado.
 	 *
@@ -1872,7 +1871,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 	public boolean eliminarAlumno(@NonNull Long id) {
 		Set<Long> inscripciones = new TreeSet<>();
 		Set<Long> cargos = new TreeSet<>();
-		if (!bloquearParaEliminar(id, inscripciones, cargos)) {
+		if (bloquearConLoSuyo(id, inscripciones, cargos).isEmpty()) {
 			return false;
 		}
 		// Pieza 6c-6: con un encargo suyo con la devolución pendiente, 409 antes de tocar nada (su foto incluida):
@@ -1930,30 +1929,33 @@ public class AlumnoServiceImpl implements AlumnoService {
 	}
 
 	/**
-	 * Bloquea lo que se borra con el alumno, en el orden común: sus cargos (uno a uno, por id), sus inscripciones en
-	 * convocatorias, sus disciplinas y, al final, él. Con el alumno y sus disciplinas bloqueados ya no pueden aparecer
-	 * cargos ni inscripciones suyos, así que se vuelve a leer la lista: si hay algo sin bloquear, 409 y no se borra nada.
+	 * Para eliminar al alumno, también anonimizando: lo bloquea con lo suyo, en el orden común. Sus cargos (uno a uno, por
+	 * id), sus inscripciones en convocatorias, sus disciplinas y, al final, él. Con el alumno y sus disciplinas bloqueados
+	 * ya no pueden aparecer cargos ni inscripciones suyos, así que se vuelve a leer la lista: si hay algo sin bloquear, 409
+	 * y no se cambia nada. Solo en READ COMMITTED: si no, la segunda lectura no ve lo que otros confirmaron.
 	 *
 	 * @param inscripciones donde se dejan los ids de las inscripciones que hay
 	 * @param cargos        donde se dejan los ids de los cargos que hay
-	 * @return {@code false} si el alumno no existe en la escuela activa
+	 * @return el estado del alumno, ya bloqueado; vacío si no existe en la escuela activa
 	 */
-	private boolean bloquearParaEliminar(Long id, Set<Long> inscripciones, Set<Long> cargos) {
+	private Optional<AlumnoRepository.EstadoSedeAlumno> bloquearConLoSuyo(Long id, Set<Long> inscripciones,
+			Set<Long> cargos) {
 		Set<Long> inscripcionesBloqueadas = new TreeSet<>();
 		Set<Long> cargosBloqueados = new TreeSet<>();
 		leerCargosEInscripciones(id, inscripcionesBloqueadas, cargosBloqueados);
 		cargosBloqueados.forEach(productoAlumnoRepository::bloquearPorId);
 		inscripcionesBloqueadas.forEach(alumnoConvocatoriaRepository::bloquearPorId);
 		alumnoDeporteRepository.idsDelAlumno(id).forEach(alumnoDeporteRepository::bloquearYLeerActivo);
-		if (alumnoRepository.bloquearEstadoDeSede(id).isEmpty()) {
-			return false;
+		Optional<AlumnoRepository.EstadoSedeAlumno> estado = alumnoRepository.bloquearEstadoDeSede(id);
+		if (estado.isEmpty()) {
+			return estado;
 		}
 		leerCargosEInscripciones(id, inscripciones, cargos);
 		if (!inscripcionesBloqueadas.containsAll(inscripciones) || !cargosBloqueados.containsAll(cargos)) {
 			throw new org.springframework.dao.OptimisticLockingFailureException(
 					"El alumno " + id + " cambió mientras se bloqueaban sus cargos");
 		}
-		return true;
+		return estado;
 	}
 
 	private void leerCargosEInscripciones(Long alumnoId, Set<Long> inscripciones, Set<Long> cargos) {
@@ -2054,29 +2056,27 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * sus convocatorias, que se quedan. Una sola transacción; una segunda llamada no hace nada. Con un encargo con la
 	 * devolución pendiente, 409 antes de tocar nada (como el borrado).
 	 *
-	 * <p>Lo primero es bloquear la fila del alumno, igual que {@code AlumnoSaludService#guardar}: las dos operaciones se
-	 * serializan, así que esa escritura no puede deshacer lo anonimizado ni recrear su fila de salud. El estado se decide
-	 * con lo confirmado, no con la ficha que la sesión pudiera tener ya cargada (open-in-view).
+	 * <p>Lo primero es bloquearlo con lo suyo ({@link #bloquearConLoSuyo}; ediciones simultáneas, pieza 3), en el orden de
+	 * las demás operaciones: quien escribe en su ficha, sus disciplinas o sus cargos va antes o después, sin interbloqueo,
+	 * y no puede deshacer lo anonimizado. Se bloquean todos sus cargos, no solo los que se cancelan: así un pago que se
+	 * revierte a la vez no deja un cargo pendiente sin cancelar. READ COMMITTED: se decide con lo confirmado tras esperar,
+	 * no con lo que la sesión pudiera tener ya cargado (open-in-view).
 	 *
 	 * @return {@code false} si el alumno no es de la escuela activa.
 	 */
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public boolean anonimizarAlumno(@NonNull Long id) {
-		Optional<AlumnoRepository.EstadoSedeAlumno> estado = alumnoRepository.bloquearEstadoDeSede(id);
+		Set<Long> cargos = new TreeSet<>();
+		Optional<AlumnoRepository.EstadoSedeAlumno> estado = bloquearConLoSuyo(id, new TreeSet<>(), cargos);
 		if (estado.isEmpty()) {
 			return false;
 		}
 		if (estado.get().getAnonimizadoEn() != null) {
 			return true;
 		}
+		cobros.exigirSinDevolucionPendiente(id, cargos);
 		return alumnoRepository.releerBloqueado(id).map(alumno -> {
-			List<Long> cargosDelAlumno = new ArrayList<>();
-			alumno.getProductosAlumno().forEach(pa -> cargosDelAlumno.add(pa.getId()));
-			alumno.getConvocatorias().stream().map(AlumnoConvocatoria::getProductoAlumno).filter(Objects::nonNull)
-					.forEach(pa -> cargosDelAlumno.add(pa.getId()));
-			cobros.exigirSinDevolucionPendiente(alumno.getId(), cargosDelAlumno);
-
 			Long alumnoId = alumno.getId();
 			// Decisión 287 (ronda 2): sus cargos sin pagar se cancelan con el motivo «Alumno eliminado», no se borran; lo
 			// pagado y los cobros no se tocan. Lo primero: con un encargo en curso, 409 antes de escribir nada más.
@@ -2763,9 +2763,13 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * pendientes; sin este bloqueo, un pase o un alta que leyó el apto antes creaban su cargo después de ese borrado y
 	 * quedaban vivos sin apto. Orden de bloqueo: la inscripción primero (como las rallas y el pase del profesor) y después
 	 * los cargos que se crean, así que no hay ciclo con {@code CobroService#bloquearCargo}.
+	 *
+	 * <p>Después bloquea también al alumno, en el orden común (disciplinas → alumno): si lo eliminaron anonimizando mientras
+	 * se esperaba, 409 y no se le crea ningún cargo.
 	 */
 	private boolean bloquearYReleerApto(AlumnoDeporte alumnoDeporte) {
 		List<Object> apto = alumnoDeporteRepository.bloquearYLeerApto(alumnoDeporte.getId(), TenantContext.get());
+		FichaBloqueada.bloquearSinReleer(alumnoRepository, alumnoDeporte.getAlumno().getId());
 		if (apto.isEmpty()) {
 			return false;
 		}

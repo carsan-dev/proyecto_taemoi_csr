@@ -345,6 +345,31 @@ class OAuth2UserServiceImplTest {
 		verify(alumnos, never()).save(any(Alumno.class));
 	}
 
+	/** Ediciones simultáneas, pieza 3: vincular bloquea la ficha, así que van todas por id; los datos, del primer activo. */
+	@Test
+	void vinculaPorIdAscendente_activosEInactivos_yLosDatosSonDelPrimerActivo() {
+		Alumno activo = alumno(5L, EMAIL_X);
+		activo.setNombre("Primero");
+		org.springframework.test.util.ReflectionTestUtils.setField(activo, "organizacionId", 8L);
+		Alumno otroActivo = alumno(3L, EMAIL_X);
+		Alumno inactivo = alumno(1L, EMAIL_X);
+		inactivo.setActivo(false);
+		Alumno otroInactivo = alumno(4L, EMAIL_X);
+		otroInactivo.setActivo(false);
+		when(alumnos.findAllByEmailIgnoreCaseAndActivoTrue(EMAIL_X)).thenReturn(List.of(activo, otroActivo));
+		when(alumnos.findAllByEmailIgnoreCase(EMAIL_X)).thenReturn(List.of(activo, otroInactivo, otroActivo, inactivo));
+
+		Usuario resultado = servicio.processOAuth2Login(google(EMAIL_X, true), "google");
+
+		InOrder orden = inOrder(vinculos);
+		for (Alumno hijo : List.of(inactivo, otroActivo, otroInactivo, activo)) {
+			orden.verify(vinculos).vincularAlta(resultado, hijo);
+		}
+		assertEquals("Primero", resultado.getNombre());
+		assertEquals(8L, resultado.getUltimaOrganizacionId());
+		verify(membresias).asegurarMembresia(99L, 8L, RolMembresia.FAMILIA);
+	}
+
 	@Test
 	void soloAlumnosInactivosLibresSigueRechazandose() {
 		Alumno inactivoLibre = alumno(2L, EMAIL_X);

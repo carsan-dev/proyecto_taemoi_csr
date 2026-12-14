@@ -251,8 +251,8 @@ class EliminarAlumnoConCobroIntegrationTest extends CrucesDeDinero {
 	}
 
 	/**
-	 * Anonimizar bloquea al alumno antes que sus cargos (lo cambia la pieza 3), así que una de las dos puede recibir el 409
-	 * de «vuelve a intentarlo». Lo que no puede pasar es que quede nada a medias.
+	 * Las dos bloquean lo mismo y en el mismo orden (pieza 3): van una detrás de otra. El 409 de quien elimina es el de un
+	 * alumno que ya estaba anonimizado al llegar la petición. Lo que no puede pasar es que quede nada a medias.
 	 */
 	@Test
 	void cruce_anonimizar_yEliminarAlAlumno_nadaAMedias() throws Exception {

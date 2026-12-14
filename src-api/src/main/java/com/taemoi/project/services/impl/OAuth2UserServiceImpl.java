@@ -1,7 +1,9 @@
 package com.taemoi.project.services.impl;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -147,13 +149,11 @@ public class OAuth2UserServiceImpl implements OAuth2UserService {
 
 		// Vínculo explícito de familia con TODOS los alumnos libres del email (fase 3, entrega 2b; §5 «Altas
 		// nuevas»), también los inactivos: la lectura ya filtra por activo y así se verán al reactivarlos. Los que ya
-		// tienen otra cuenta no se vinculan (opción conservadora, pendiente del propietario).
-		for (Alumno alumno : alumnosSinCuenta) {
-			vinculoFamiliaService.vincularAlta(savedUser, alumno);
-		}
-		for (Alumno alumno : inactivosSinCuenta) {
-			vinculoFamiliaService.vincularAlta(savedUser, alumno);
-		}
+		// tienen otra cuenta no se vinculan (opción conservadora, pendiente del propietario). Todos por id ascendente,
+		// activos o no: vincular bloquea la ficha, y ese es el orden de las demás operaciones con varias.
+		Stream.concat(alumnosSinCuenta.stream(), inactivosSinCuenta.stream())
+				.sorted(Comparator.comparing(Alumno::getId))
+				.forEach(alumno -> vinculoFamiliaService.vincularAlta(savedUser, alumno));
 
 		return savedUser;
 	}

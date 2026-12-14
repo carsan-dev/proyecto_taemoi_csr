@@ -690,12 +690,13 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 	Optional<Long> bloquearPorId(@Param("id") Long id);
 
 	/**
-	 * Pieza 9-1: bloquea (SELECT ... FOR UPDATE) esos cargos de la escuela activa, en orden de id y sin cargar las
-	 * entidades, para que el cambio de sede y un cobro se ordenen sobre la misma fila ({@code CambioSedeAlumnoService}).
+	 * {@link #bloquearPorId} de cada uno, en orden de id y sin repetir: el orden común de las operaciones con varios cargos.
+	 * Devuelve los que existen en la escuela activa. Uno a uno a propósito: con {@code IN}, MySQL los buscaba por el índice
+	 * de {@code organizacion_id} y lo bloqueaba antes que la fila, al revés que quien borra o mueve un cargo suelto.
 	 */
-	@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT pa.id FROM ProductoAlumno pa WHERE pa.id IN :ids ORDER BY pa.id")
-	List<Long> bloquearPorIdsEnOrden(@Param("ids") Collection<Long> ids);
+	default List<Long> bloquearPorIdsEnOrden(Collection<Long> ids) {
+		return ids.stream().distinct().sorted().map(this::bloquearPorId).flatMap(Optional::stream).toList();
+	}
 
 	/** Pieza 9-1: lo que el cambio de sede necesita de un cargo; el importe sale de {@link ImporteCargo}. */
 	interface CargoDeCambioDeSede {
