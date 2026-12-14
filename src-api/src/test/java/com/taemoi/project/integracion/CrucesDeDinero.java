@@ -372,6 +372,13 @@ abstract class CrucesDeDinero extends MySqlIntegrationTest {
 			return hilos.submit(() -> estado(peticion));
 		}
 
+		/** Escribe en la misma transacción que retiene la fila: se ve al {@link #soltar}. */
+		void escribir(String sql) throws SQLException {
+			try (Statement s = otra.createStatement()) {
+				assertEquals(1, s.executeUpdate(sql));
+			}
+		}
+
 		void soltar() throws SQLException {
 			otra.commit();
 		}
@@ -403,8 +410,12 @@ abstract class CrucesDeDinero extends MySqlIntegrationTest {
 
 	/** Repite el cruce. Si alguna vuelta no acaba {@code BIEN}, el test falla al terminar, con los demás cruces ya hechos. */
 	void repetir(String cruce, Callable<String> vuelta) throws Exception {
+		repetir(cruce, VUELTAS, vuelta);
+	}
+
+	void repetir(String cruce, int vueltas, Callable<String> vuelta) throws Exception {
 		Map<String, Integer> resultados = new TreeMap<>();
-		for (int i = 0; i < VUELTAS; i++) {
+		for (int i = 0; i < vueltas; i++) {
 			resultados.merge(vuelta.call(), 1, Integer::sum);
 		}
 		System.out.println("CRUCE | " + cruce + " | " + resultados);

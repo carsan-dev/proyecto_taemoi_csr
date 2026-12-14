@@ -7,12 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -117,7 +112,7 @@ class AnonimizarSaludConcurrenciaIntegrationTest extends MySqlIntegrationTest {
 			esperar(bTieneElBloqueo);
 
 			Future<?> a = hilos.submit(() -> enEscuela(e, () -> salud.guardar(alumno, conDiscapacidad())));
-			esperarBloqueado(a);
+			EsperaDeBloqueo.deTransacciones(1, a);
 			assertFalse(a.isDone(), "mientras B tiene la fila, A espera");
 
 			soltarB.countDown();
@@ -146,7 +141,7 @@ class AnonimizarSaludConcurrenciaIntegrationTest extends MySqlIntegrationTest {
 			esperar(aTieneElBloqueo);
 
 			Future<Boolean> b = hilos.submit(() -> enEscuela(e, () -> alumnoService.anonimizarAlumno(alumno)));
-			esperarBloqueado(b);
+			EsperaDeBloqueo.deTransacciones(1, b);
 			assertFalse(b.isDone(), "mientras A tiene la fila, B espera");
 
 			soltarA.countDown();
@@ -175,7 +170,7 @@ class AnonimizarSaludConcurrenciaIntegrationTest extends MySqlIntegrationTest {
 		try {
 			esperar(primeroDentro);
 			Future<?> segundo = hilos.submit(() -> enEscuela(e, () -> salud.guardar(alumno, sinCambiarDiscapacidad())));
-			esperarBloqueado(segundo);
+			EsperaDeBloqueo.deTransacciones(1, segundo);
 
 			soltarPrimero.countDown();
 			primero.get(ESPERA_SEGUNDOS, TimeUnit.SECONDS);
@@ -337,31 +332,6 @@ class AnonimizarSaludConcurrenciaIntegrationTest extends MySqlIntegrationTest {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException(ex);
 		}
-	}
-
-	/**
-	 * Espera a que MySQL tenga una transacción en LOCK WAIT, sin dormir un tiempo fijo. {@code information_schema.innodb_trx}
-	 * exige el privilegio PROCESS, que el usuario de la aplicación no tiene: se mira con root, en una conexión aparte.
-	 * Si {@code tarea} acaba antes, no esperó.
-	 */
-	private void esperarBloqueado(Future<?> tarea) throws Exception {
-		long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(ESPERA_SEGUNDOS);
-		try (Connection root = DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
-				Statement consulta = root.createStatement()) {
-			while (System.nanoTime() < limite) {
-				try (ResultSet fila = consulta
-						.executeQuery("SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'")) {
-					fila.next();
-					if (fila.getInt(1) > 0) {
-						return;
-					}
-				}
-				if (tarea.isDone()) {
-					fail("Terminó sin esperar el bloqueo de la fila.");
-				}
-			}
-		}
-		fail("Nadie llegó a esperar el bloqueo de la fila.");
 	}
 
 	private static void assertRechazoPorAnonimizado(Future<?> tarea) throws Exception {

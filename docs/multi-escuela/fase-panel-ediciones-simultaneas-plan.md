@@ -249,13 +249,31 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
 
 ### Pieza 3. Orden de bloqueos y test (solo API)
 
-- Orden único: **cargos (por id ascendente) → disciplinas (por id ascendente) → alumno**. Es el de cambio de sede, el del cobro y, desde la pieza 2, el de baja, alta, activar una disciplina y finalizar una preinscripción; solo cambia anonimizar.
-- Anonimizar: leer los ids de los cargos sin pagar, bloquearlos, bloquear sus disciplinas, bloquear al alumno y volver a leer la lista. Si apareció un cargo nuevo, deshacer y responder 409.
-- `ProductoAlumnoRepository.bloquearPorIdsEnOrden`, con 2 o más cargos, bloquea el índice de organización antes que la clave primaria, y se cruza con quitar a un alumno (204/409, sin datos a medias). Bloquear por clave primaria: uno a uno o forzando el índice.
-- Corregir el test intermitente con `performance_schema.data_lock_waits`, como `RallasIntegrationTest`.
-- Tests: anonimizar contra cambio de sede, contra cobro y contra baja, en los dos órdenes de llegada, sin interbloqueo.
-- Anonimizar bloquea al alumno y luego sus disciplinas, en `AlumnoServiceImpl` (dos sitios). Choca con baja, activar y finalizar: una de las dos da 409 (medido 15 de 15). Bloquear antes las disciplinas.
-- `OAuth2UserServiceImpl` vincula a los hijos activos y luego a los inactivos: ordenar por id.
+**Hecha el 14/12/2026.** Sin migración. Orden común: **cargos (por id) → inscripciones → cobros → disciplinas (por id) → alumno**.
+
+- **Anonimizar.** Bloquea lo mismo y en el mismo orden que eliminar (`AlumnoServiceImpl.bloquearConLoSuyo`) y vuelve a leer la lista: si apareció un cargo, 409 y no cambia nada.
+  - Bloquea todos sus cargos, no solo los pendientes. Si un pago se revierte a la vez, ese cargo también se cancela.
+  - Pasa a READ COMMITTED: ahora lee los ids antes de bloquear, y con REPEATABLE READ la segunda lectura no vería lo nuevo.
+- **Varios cargos a la vez.** `bloquearPorIdsEnOrden` los bloquea uno a uno, por clave primaria. Con `IN` bloqueaba antes `idx_producto_alumno_organizacion`. Con 200 cargos pasa de unos 3 ms a unos 190 ms, y borrar esa convocatoria, de unos 0,45 s a 0,66 s (medido en local).
+- **Inscribir y pase de grado.** Después de la disciplina bloquean al alumno y comprueban que no está anonimizado. Antes lo evitaba el propio interbloqueo: sin él, quedaba un cargo pendiente en un alumno ya anonimizado. Los pases de gestión (`pase-examen` y `pase-recompensa`) responden 409 a ese alumno, como la inscripción; antes el controlador lo convertía en 500.
+- **Entrar con Google.** Vincula a todos los hijos por id, activos o no. El nombre y la escuela siguen saliendo del primer activo.
+- **Test intermitente.** `information_schema.innodb_trx` es una caché que no se renueva si se lee cada menos de 0,1 s, y el test la leía sin pausa: si la primera lectura llegaba antes que la espera, ya no la veía nunca (7.000 lecturas en 5 s sin verla). Ahora usa `performance_schema.data_lock_waits`.
+
+Interbloqueos medidos con `OrdenDeBloqueosIntegrationTest`: 10 vueltas con cada orden de llegada forzado y 40 a la vez. Si llegaba primero la otra operación no había ninguno; la columna «forzado» es anonimizar o eliminar primero.
+
+| Cruce | Antes: forzado / a la vez | Ahora |
+|---|---|---|
+| Anonimizar con cambio de sede, cobrar un cargo, cobrar un examen, baja, activar una disciplina o finalizar una preinscripción | 10 de 10 / 40 de 40 en cada uno | 0 |
+| Anonimizar con borrar la convocatoria o añadir un tutor | 0 / 0 | 0 |
+| Anonimizar con inscribir en otra convocatoria | 10 de 10 / 10 de 10 | 0; si la inscripción llega antes, 409 a quien anonimiza |
+| Eliminar con cambio de sede | 10 de 10 / 40 de 40 | 0 |
+| Eliminar con borrar la convocatoria | 10 de 10 / 0 de 40 | 0 |
+
+Queda pendiente, ya pasaba antes:
+
+- **Quitar una raya desde las 10 medias** bloquea disciplina → cargos → inscripciones (`RallasService:126`, `PendientesAlQuitarRallas:179`). Con anonimizar o eliminar a la vez, quien quita la raya recibe un 409 (10 de 10). Con borrar la convocatoria, a veces un 500 (3 de 10), sin interbloqueo.
+- **Asignar un producto** mientras se anonimiza deja un cargo pendiente en el alumno anonimizado (5 de 5): no comprueba la ficha después de esperar (`ProductoAlumnoServiceImpl.crearCargoDeProducto`).
+- **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
 
