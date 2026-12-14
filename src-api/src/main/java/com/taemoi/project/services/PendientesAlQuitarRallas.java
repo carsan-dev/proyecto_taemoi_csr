@@ -17,7 +17,7 @@ import com.taemoi.project.config.ValidacionRelojConfig;
 import com.taemoi.project.dtos.response.RallasDTOs;
 import com.taemoi.project.entities.AlumnoConvocatoria;
 import com.taemoi.project.entities.ProductoAlumno;
-import com.taemoi.project.organizacion.TenantContext;
+import com.taemoi.project.repositories.AlumnoConvocatoriaRepository;
 import com.taemoi.project.repositories.CobroRepository;
 import com.taemoi.project.repositories.ProductoAlumnoRepository;
 import com.taemoi.project.repositories.SolicitudRepository;
@@ -80,27 +80,59 @@ public class PendientesAlQuitarRallas {
 		}
 	}
 
+	/** Ids de los pases y, en el mismo orden, de las inscripciones y sus cargos (nulo si no tiene), sin cargar entidades. */
+	private record Ids(List<Long> pases, List<Long> inscripciones, List<Long> cargosDeInscripciones) {
+
+		TreeSet<Long> cargos() {
+			TreeSet<Long> ids = new TreeSet<>(pases);
+			cargosDeInscripciones.stream().filter(java.util.Objects::nonNull).forEach(ids::add);
+			return ids;
+		}
+	}
+
+	/** Las filas que {@link #bloquear} dejó bloqueadas. */
+	public record Bloqueados(Set<Long> cargos, Set<Long> inscripciones) {
+
+		public static final Bloqueados NINGUNO = new Bloqueados(Set.of(), Set.of());
+	}
+
 	/** Lo borrado, como lo devuelve la API. */
 	public record Quitados(List<RallasDTOs.PasePendiente> pases, List<RallasDTOs.ConvocatoriaPendiente> convocatorias) {
 	}
+
+	private static final String PASES = """
+			 FROM ProductoAlumno pa
+			WHERE pa.alumnoDeporte.id = :inscripcion AND (pa.alumno IS NULL OR pa.alumno.id = :alumno)
+			AND (pa.pagado IS NULL OR pa.pagado = FALSE) AND pa.canceladoEn IS NULL
+			ORDER BY pa.id""";
+	private static final String CONVOCATORIAS = """
+			 FROM AlumnoConvocatoria ac JOIN ac.convocatoria c JOIN c.disciplina d
+			LEFT JOIN ac.alumno al LEFT JOIN ac.alumnoDeporte ad LEFT JOIN ac.productoAlumno pa
+			WHERE (al.id = :alumno OR ad.id = :inscripcion) AND d.codigo = :disciplina
+			AND c.fechaConvocatoria >= :hoy
+			AND (ac.gradoSiguiente IS NULL OR ac.gradoSiguiente <> :grado)
+			ORDER BY c.id, ac.id""";
 
 	private final EntityManager em;
 	private final Clock reloj;
 	private final CobroService cobros;
 	private final CobroRepository cobroRepository;
 	private final ProductoAlumnoRepository productoAlumnoRepository;
+	private final AlumnoConvocatoriaRepository alumnoConvocatoriaRepository;
 	private final SolicitudRepository solicitudRepository;
 	private final ProductosCatalogoService productosCatalogo;
 	private final RegistroAccionesCargos registroCargos;
 
 	public PendientesAlQuitarRallas(EntityManager em, Clock reloj, CobroService cobros, CobroRepository cobroRepository,
-			ProductoAlumnoRepository productoAlumnoRepository, SolicitudRepository solicitudRepository,
-			ProductosCatalogoService productosCatalogo, RegistroAccionesCargos registroCargos) {
+			ProductoAlumnoRepository productoAlumnoRepository, AlumnoConvocatoriaRepository alumnoConvocatoriaRepository,
+			SolicitudRepository solicitudRepository, ProductosCatalogoService productosCatalogo,
+			RegistroAccionesCargos registroCargos) {
 		this.em = em;
 		this.reloj = reloj;
 		this.cobros = cobros;
 		this.cobroRepository = cobroRepository;
 		this.productoAlumnoRepository = productoAlumnoRepository;
+		this.alumnoConvocatoriaRepository = alumnoConvocatoriaRepository;
 		this.solicitudRepository = solicitudRepository;
 		this.productosCatalogo = productosCatalogo;
 		this.registroCargos = registroCargos;
@@ -113,28 +145,45 @@ public class PendientesAlQuitarRallas {
 	 */
 	public Pendientes buscar(Long inscripcionId, Long alumnoId, String disciplina, String codigoGrado) {
 		List<ProductoAlumno> pases = new ArrayList<>();
-		for (ProductoAlumno cargo : em.createQuery("""
-				SELECT pa FROM ProductoAlumno pa
-				WHERE pa.alumnoDeporte.id = :inscripcion AND (pa.alumno IS NULL OR pa.alumno.id = :alumno)
-				AND (pa.pagado IS NULL OR pa.pagado = FALSE) AND pa.canceladoEn IS NULL
-				ORDER BY pa.id""", ProductoAlumno.class)
-				.setParameter("inscripcion", inscripcionId).setParameter("alumno", alumnoId).getResultList()) {
+		for (ProductoAlumno cargo : deLosPases("SELECT pa", ProductoAlumno.class, inscripcionId, alumnoId)) {
 			Long productoId = cargo.getProducto() == null ? null : cargo.getProducto().getId();
 			if (productosCatalogo.buscarCodigoGradoConcedido(productoId, cargo.getConcepto()).isPresent()) {
 				pases.add(cargo);
 			}
 		}
-		List<AlumnoConvocatoria> convocatorias = em.createQuery("""
-				SELECT ac FROM AlumnoConvocatoria ac JOIN ac.convocatoria c JOIN c.disciplina d
-				LEFT JOIN ac.alumno al LEFT JOIN ac.alumnoDeporte ad
-				WHERE (al.id = :alumno OR ad.id = :inscripcion) AND d.codigo = :disciplina
-				AND c.fechaConvocatoria >= :hoy
-				AND (ac.gradoSiguiente IS NULL OR ac.gradoSiguiente <> :grado)
-				ORDER BY c.id, ac.id""", AlumnoConvocatoria.class)
-				.setParameter("alumno", alumnoId).setParameter("inscripcion", inscripcionId)
-				.setParameter("disciplina", disciplina).setParameter("hoy", java.sql.Date.valueOf(LocalDate.now(reloj)))
+		return new Pendientes(pases, deLasConvocatorias("SELECT ac", AlumnoConvocatoria.class, inscripcionId, alumnoId,
+				disciplina, codigoGrado));
+	}
+
+	/** Los mismos que {@link #buscar}, solo sus ids: lo leído sin bloquear no se queda en la sesión. */
+	private Ids buscarIds(Long inscripcionId, Long alumnoId, String disciplina, String codigoGrado) {
+		List<Long> pases = new ArrayList<>();
+		for (Object[] cargo : deLosPases("SELECT pa.id, pa.producto.id, pa.concepto", Object[].class, inscripcionId,
+				alumnoId)) {
+			if (productosCatalogo.buscarCodigoGradoConcedido((Long) cargo[1], (String) cargo[2]).isPresent()) {
+				pases.add((Long) cargo[0]);
+			}
+		}
+		Ids ids = new Ids(pases, new ArrayList<>(), new ArrayList<>());
+		for (Object[] inscripcion : deLasConvocatorias("SELECT ac.id, pa.id", Object[].class, inscripcionId, alumnoId,
+				disciplina, codigoGrado)) {
+			ids.inscripciones().add((Long) inscripcion[0]);
+			ids.cargosDeInscripciones().add((Long) inscripcion[1]);
+		}
+		return ids;
+	}
+
+	private <T> List<T> deLosPases(String seleccion, Class<T> tipo, Long inscripcionId, Long alumnoId) {
+		return em.createQuery(seleccion + PASES, tipo).setParameter("inscripcion", inscripcionId)
+				.setParameter("alumno", alumnoId).getResultList();
+	}
+
+	private <T> List<T> deLasConvocatorias(String seleccion, Class<T> tipo, Long inscripcionId, Long alumnoId,
+			String disciplina, String codigoGrado) {
+		return em.createQuery(seleccion + CONVOCATORIAS, tipo).setParameter("alumno", alumnoId)
+				.setParameter("inscripcion", inscripcionId).setParameter("disciplina", disciplina)
+				.setParameter("hoy", java.sql.Date.valueOf(LocalDate.now(reloj)))
 				.setParameter("grado", codigoGrado == null ? "" : codigoGrado).getResultList();
-		return new Pendientes(pases, convocatorias);
 	}
 
 	/** 409 si algún pase o convocatoria no se puede deshacer (ver la clase); no cambia nada. */
@@ -160,37 +209,50 @@ public class PendientesAlQuitarRallas {
 	}
 
 	/**
-	 * Dentro de la transacción y con la inscripción ya bloqueada: comprueba que los pendientes son EXACTAMENTE los
-	 * confirmados (si no, 409 {@value #PASES_CAMBIARON}), bloquea sus cargos por id ascendente y después sus
-	 * inscripciones en convocatorias ({@link #bloquearInscripcionesEnConvocatorias}), los vuelve a leer y a comprobar (lo
-	 * mismo, y {@link #exigirQuitables}). Devuelve los pendientes ya bloqueados, sin cambiar nada.
+	 * Lo primero de la transacción (READ COMMITTED), ANTES de bloquear la disciplina: lee los pendientes sin bloquear y
+	 * bloquea sus cargos, por id ascendente, y después sus inscripciones en convocatorias. Es el orden común (cargos →
+	 * inscripciones → cobros → disciplinas → alumno): al revés se interbloqueaba con quien anonimiza o elimina al alumno. No
+	 * comprueba nada: mientras se esperaba, todo ha podido cambiar. Con la disciplina ya bloqueada, {@link #leerBloqueados}.
 	 */
-	public Pendientes bloquearYConfirmar(Long inscripcionId, Long alumnoId, String disciplina, String codigoGrado,
-			Collection<Long> pasesConfirmados, Collection<Long> convocatoriasConfirmadas) {
+	public Bloqueados bloquear(Long inscripcionId, Long alumnoId, String disciplina, String codigoGrado) {
 		if (!TransactionSynchronizationManager.isActualTransactionActive()) {
 			throw new IllegalStateException("Quitar los pendientes de las rayas exige una transacción en curso.");
 		}
-		Pendientes antes = buscar(inscripcionId, alumnoId, disciplina, codigoGrado);
-		exigirConfirmados(antes, pasesConfirmados, convocatoriasConfirmadas);
-		TreeSet<Long> cargos = new TreeSet<>(antes.idsPases());
-		antes.convocatorias().stream().map(AlumnoConvocatoria::getProductoAlumno).filter(java.util.Objects::nonNull)
-				.forEach(cargo -> cargos.add(cargo.getId()));
-		for (Long cargo : cargos) {
-			if (cobros.bloquearCargo(cargo).isEmpty()) {
-				throw new IllegalStateException(PASES_CAMBIARON);
-			}
+		Ids ids = buscarIds(inscripcionId, alumnoId, disciplina, codigoGrado);
+		Set<Long> cargos = new HashSet<>(productoAlumnoRepository.bloquearPorIdsEnOrden(ids.cargos()));
+		Set<Long> inscripciones = new HashSet<>();
+		for (Long id : new TreeSet<>(ids.inscripciones())) {
+			alumnoConvocatoriaRepository.bloquearPorId(id).ifPresent(inscripciones::add);
 		}
-		Pendientes ahora = buscar(inscripcionId, alumnoId, disciplina, codigoGrado);
-		bloquearInscripcionesEnConvocatorias(ahora.convocatorias());
-		ahora.convocatorias().forEach(em::refresh);
-		exigirConfirmados(ahora, pasesConfirmados, convocatoriasConfirmadas);
-		exigirQuitables(ahora);
-		return ahora;
+		return new Bloqueados(cargos, inscripciones);
 	}
 
 	/**
-	 * Con los pendientes de {@link #bloquearYConfirmar}: borra los pases y saca al alumno de las convocatorias (y borra
-	 * su cargo), cada cargo borrado en el registro ({@code CARGO_BORRADO}, con {@code ruta}). Devuelve lo borrado.
+	 * Los pendientes que hay ahora, releídos, con la disciplina ya bloqueada: el pase de grado y el alta en convocatoria la
+	 * bloquean antes de crear nada, así que ya no aparecen más. Si hay alguno que {@link #bloquear} no bloqueó, 409
+	 * {@value #PASES_CAMBIARON}: bloquearlo ahora rompería el orden. No cambia nada.
+	 */
+	public Pendientes leerBloqueados(Bloqueados bloqueados, Long inscripcionId, Long alumnoId, String disciplina,
+			String codigoGrado) {
+		Ids ids = buscarIds(inscripcionId, alumnoId, disciplina, codigoGrado);
+		if (!bloqueados.cargos().containsAll(ids.cargos())
+				|| !bloqueados.inscripciones().containsAll(ids.inscripciones())) {
+			throw new IllegalStateException(PASES_CAMBIARON);
+		}
+		ids.cargos().forEach(id -> releer(ProductoAlumno.class, id));
+		return new Pendientes(ids.pases().stream().map(id -> em.find(ProductoAlumno.class, id)).toList(),
+				ids.inscripciones().stream().map(id -> releer(AlumnoConvocatoria.class, id)).toList());
+	}
+
+	private <T> T releer(Class<T> tipo, Long id) {
+		T entidad = em.find(tipo, id);
+		em.refresh(entidad);
+		return entidad;
+	}
+
+	/**
+	 * Con los pendientes de {@link #leerBloqueados}, ya comprobados: borra los pases y saca al alumno de las convocatorias
+	 * (y borra su cargo), cada cargo borrado en el registro ({@code CARGO_BORRADO}, con {@code ruta}). Devuelve lo borrado.
 	 */
 	public Quitados borrar(Pendientes pendientes, String ruta) {
 		List<RallasDTOs.PasePendiente> pases = new ArrayList<>();
@@ -241,42 +303,14 @@ public class PendientesAlQuitarRallas {
 		registroCargos.registrar(RegistroAccionesCargos.Accion.CARGO_BORRADO, ruta, cargo.getSedeId(), cargo.getId());
 	}
 
-	/**
-	 * Bloquea ({@code FOR UPDATE}, por id ascendente y con {@code organizacion_id}) las inscripciones en convocatorias,
-	 * DESPUÉS de los cargos: el orden del PUT de la inscripción (cargo y después inscripción), así que no hay ciclo. Una
-	 * inscripción sin cargo (legado) no tiene cargo que bloquear: sin esto, un PUT que la marcara pagada a la vez podía
-	 * acabar borrada igual. La lectura con bloqueo ve lo último confirmado: pagada, 409 {@value #CONVOCATORIA_NO_SE_QUITA};
-	 * alguna ya no existe, 409 {@value #PASES_CAMBIARON}. Después, el llamador relee las entidades y vuelve a comprobar.
-	 */
-	private void bloquearInscripcionesEnConvocatorias(List<AlumnoConvocatoria> inscripciones) {
-		if (inscripciones.isEmpty()) {
-			return;
-		}
-		TreeSet<Long> ids = new TreeSet<>();
-		inscripciones.forEach(inscripcion -> ids.add(inscripcion.getId()));
-		List<?> filas = em.createNativeQuery("""
-				SELECT id, pagado FROM alumno_convocatoria
-				WHERE id IN (:ids) AND organizacion_id = :organizacion
-				ORDER BY id FOR UPDATE""").setParameter("ids", ids).setParameter("organizacion", TenantContext.get())
-				.getResultList();
-		if (filas.size() != ids.size()) {
-			throw new IllegalStateException(PASES_CAMBIARON);
-		}
-		for (Object fila : filas) {
-			Object pagado = ((Object[]) fila)[1];
-			if (Boolean.TRUE.equals(pagado) || (pagado instanceof Number numero && numero.intValue() != 0)) {
-				throw new IllegalStateException(CONVOCATORIA_NO_SE_QUITA);
-			}
-		}
-	}
-
 	private static void quitarDeColeccionCargada(Collection<AlumnoConvocatoria> coleccion, AlumnoConvocatoria inscripcion) {
 		if (coleccion != null && org.hibernate.Hibernate.isInitialized(coleccion)) {
 			coleccion.remove(inscripcion);
 		}
 	}
 
-	private static void exigirConfirmados(Pendientes pendientes, Collection<Long> pases, Collection<Long> convocatorias) {
+	/** 409 {@value #PASES_CAMBIARON} si los pendientes no son EXACTAMENTE los que la persona confirmó; no cambia nada. */
+	public static void exigirConfirmados(Pendientes pendientes, Collection<Long> pases, Collection<Long> convocatorias) {
 		if (!pendientes.idsPases().equals(conjunto(pases))
 				|| !pendientes.idsConvocatorias().equals(conjunto(convocatorias))) {
 			throw new IllegalStateException(PASES_CAMBIARON);

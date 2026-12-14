@@ -51,9 +51,9 @@ import jakarta.persistence.EntityManager;
  * en la misma transacción, borra sus pases sin cobrar y lo saca de sus convocatorias pendientes de esa disciplina
  * ({@link PendientesAlQuitarRallas}). Si había apto o algo que borrar, el cliente lo confirma con los ids exactos de
  * {@link #alQuitar} (si no, 409). Si algo no se puede borrar (cobros, encargo, pagado), 409 sin cambiar nada. Orden de
- * bloqueo: inscripción, cargos por id ascendente, inscripciones en convocatorias por id ascendente, {@code UPDATE} y
- * borrados. El pase de grado y el alta en convocatoria también bloquean la inscripción antes de leer el apto. Desde menos
- * de 10, el apto no se toca.
+ * bloqueo, el común: cargos por id ascendente, inscripciones en convocatorias por id ascendente, la inscripción en la
+ * disciplina, {@code UPDATE} y borrados; si mientras tanto apareció otro pendiente, 409. El pase de grado y el alta en
+ * convocatoria también bloquean la inscripción antes de leer el apto. Desde menos de 10, el apto no se toca.
  *
  * <p>Cada cambio queda en el registro ({@link RegistroAccionesRallas}) en la misma transacción. Escuela: todo se acota
  * por {@code @TenantId} y las sentencias nativas llevan además {@code organizacion_id}.
@@ -122,7 +122,11 @@ public class RallasService {
 		Inscripcion inscripcion = exigirInscripcionConRallas(grupo, grupoId, alumnoId);
 		Long organizacion = TenantContext.get();
 		if (paso < 0) {
-			// Bloqueo de la inscripción antes de decidir el camino: con 10 medias se deshace el apto y lo pendiente.
+			// Con 10 medias se deshace el apto y lo pendiente: sus cargos se bloquean antes que la inscripción (orden común).
+			PendientesAlQuitarRallas.Bloqueados bloqueados = inscripcion.medias() == 10
+					? pendientes.bloquear(inscripcion.id(), alumnoId, grupo.disciplina(), inscripcion.codigoGrado())
+					: PendientesAlQuitarRallas.Bloqueados.NINGUNO;
+			// El camino se decide con la inscripción ya bloqueada: las medias pudieron cambiar mientras se esperaba.
 			if (inscripciones.bloquearFilaRallas(inscripcion.id(), organizacion).isEmpty()) {
 				throw new NoSuchElementException(SIN_DISCIPLINA);
 			}
@@ -131,7 +135,7 @@ public class RallasService {
 				throw new IllegalStateException(CAMBIO_A_LA_VEZ);
 			}
 			if (((Number) bloqueada[0]).intValue() == 10) {
-				return bajarDesdeCompletas(via, grupoId, alumnoId, paso, grupo, inscripcion,
+				return bajarDesdeCompletas(via, grupoId, alumnoId, paso, grupo, inscripcion, bloqueados,
 						Boolean.TRUE.equals(bloqueada[2]), Boolean.TRUE.equals(confirmarQuitarApto), pasesABorrar,
 						convocatoriasASalir);
 			}
@@ -212,26 +216,25 @@ public class RallasService {
 	}
 
 	/**
-	 * Paso negativo con la inscripción bloqueada y 10 medias: comprobaciones, cargos bloqueados, medias y apto en una
+	 * Paso negativo con los pendientes y la inscripción bloqueados y 10 medias: comprobaciones, medias y apto en una
 	 * sentencia, borrados y registro ({@code PASO} y, si había apto o pendientes, {@code APTO_QUITADO}).
 	 */
 	private RallasDTOs.Estado bajarDesdeCompletas(Via via, Long grupoId, Long alumnoId, int paso, GrupoDeLasRallas grupo,
-			Inscripcion inscripcion, boolean aptoAntes, boolean confirmado, List<Long> pasesABorrar,
-			List<Long> convocatoriasASalir) {
-		PendientesAlQuitarRallas.Pendientes afectados = pendientes.buscar(inscripcion.id(), alumnoId, grupo.disciplina(),
-				inscripcion.codigoGrado());
+			Inscripcion inscripcion, PendientesAlQuitarRallas.Bloqueados bloqueados, boolean aptoAntes, boolean confirmado,
+			List<Long> pasesABorrar, List<Long> convocatoriasASalir) {
+		PendientesAlQuitarRallas.Pendientes afectados = pendientes.leerBloqueados(bloqueados, inscripcion.id(), alumnoId,
+				grupo.disciplina(), inscripcion.codigoGrado());
 		pendientes.exigirQuitables(afectados);
 		boolean pideConfirmar = aptoAntes || !afectados.vacios();
 		if (pideConfirmar && !confirmado) {
 			throw new IllegalStateException(CONFIRMAR_QUITAR_APTO);
 		}
-		PendientesAlQuitarRallas.Pendientes bloqueados = pendientes.bloquearYConfirmar(inscripcion.id(), alumnoId,
-				grupo.disciplina(), inscripcion.codigoGrado(), pasesABorrar, convocatoriasASalir);
+		PendientesAlQuitarRallas.exigirConfirmados(afectados, pasesABorrar, convocatoriasASalir);
 		if (inscripciones.quitarDesdeCompletas(inscripcion.id(), TenantContext.get(), inscripcion.gradoId(), paso) == 0) {
 			throw new IllegalStateException(CAMBIO_A_LA_VEZ);
 		}
 		String ruta = ruta(via, grupoId, alumnoId, "");
-		PendientesAlQuitarRallas.Quitados quitados = pendientes.borrar(bloqueados, ruta);
+		PendientesAlQuitarRallas.Quitados quitados = pendientes.borrar(afectados, ruta);
 		Object[] ahora = leer(inscripcion.id());
 		int medias = ((Number) ahora[0]).intValue();
 		Map<String, Object> valores = new LinkedHashMap<>();
@@ -353,8 +356,11 @@ public class RallasService {
 	private record GrupoDeLasRallas(String disciplina, Long sedeId) {
 	}
 
-	/** La inscripción del alumno en la disciplina del grupo y su grado, id y código (ya comprobado que lleva rallas). */
-	private record Inscripcion(Long id, Long gradoId, String codigoGrado) {
+	/**
+	 * La inscripción del alumno en la disciplina del grupo, su grado, id y código (ya comprobado que lleva rallas), y sus
+	 * medias, todo leído sin bloquear.
+	 */
+	private record Inscripcion(Long id, Long gradoId, String codigoGrado, int medias) {
 	}
 
 	/**
@@ -400,7 +406,7 @@ public class RallasService {
 			throw new NoSuchElementException(SIN_DISCIPLINA);
 		}
 		List<Object[]> filas = em.createQuery("""
-				SELECT ad.id, gr.id, gr.codigo, d.rallasActivas FROM AlumnoDeporte ad JOIN ad.disciplina d
+				SELECT ad.id, gr.id, gr.codigo, d.rallasActivas, ad.mediasRallas FROM AlumnoDeporte ad JOIN ad.disciplina d
 				LEFT JOIN ad.grado gr
 				WHERE ad.alumno.id = :alumno AND d.codigo = :disciplina AND ad.activo = TRUE""", Object[].class)
 				.setParameter("alumno", alumnoId).setParameter("disciplina", grupo.disciplina()).getResultList();
@@ -417,7 +423,8 @@ public class RallasService {
 		if (!ReglaRallas.gradoLlevaRallas((String) fila[2])) {
 			throw new IllegalStateException(GRADO_SIN_RALLAS);
 		}
-		return new Inscripcion((Long) fila[0], (Long) fila[1], (String) fila[2]);
+		return new Inscripcion((Long) fila[0], (Long) fila[1], (String) fila[2],
+				fila[4] == null ? 0 : ((Number) fila[4]).intValue());
 	}
 
 	/** {@code [medias, gradoId, apto]} confirmados de la inscripción. */
