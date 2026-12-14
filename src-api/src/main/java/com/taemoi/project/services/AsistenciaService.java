@@ -120,10 +120,12 @@ public class AsistenciaService {
 	private final SedeRepository sedes;
 	private final Clock reloj;
 	private final RallasService rallas;
+	private final PendienteVencidoService pagos;
 
 	public AsistenciaService(EntityManager em, AlcanceActual alcanceActual, ClaseAsistenciaRepository clases,
 			AsistenciaAlumnoRepository filas, TurnoRepository turnos, ProfesorService profesor,
-			RegistroAccionesProfesor registro, FestivoService festivos, SedeRepository sedes, Clock reloj, RallasService rallas) {
+			RegistroAccionesProfesor registro, FestivoService festivos, SedeRepository sedes, Clock reloj, RallasService rallas,
+			PendienteVencidoService pagos) {
 		this.em = em;
 		this.alcanceActual = alcanceActual;
 		this.clases = clases;
@@ -135,6 +137,7 @@ public class AsistenciaService {
 		this.sedes = sedes;
 		this.reloj = reloj;
 		this.rallas = rallas;
+		this.pagos = pagos;
 	}
 
 	// ------------------------------------------------------------------ lectura
@@ -215,13 +218,18 @@ public class AsistenciaService {
 		Map<Long, List<ProfesorDTOs.DeporteEnLista>> deportes = profesor.deportesEnLista(union, disciplina);
 		boolean puedeCambiarRallas = rallas.puedeCambiar(grupoId, grupo.sedeId());
 		List<AsistenciaDTOs.AlumnoDeLista> alumnos = new ArrayList<>();
-		for (Object[] f : alumnosPorNombre(union)) {
+		List<Object[]> datos = alumnosPorNombre(union);
+		// Solo los activos: de uno de baja no se sabe lo que debe (la consulta no lo trae) y sale null, no «al día».
+		Map<Long, List<String>> vencidos = pagos.tiposVencidosDeAlumnos(
+				datos.stream().filter(f -> Boolean.TRUE.equals(f[4])).map(f -> (Long) f[0]).toList());
+		for (Object[] f : datos) {
 			Long id = (Long) f[0];
 			List<ProfesorDTOs.DeporteEnLista> suyos = deportes.getOrDefault(id, List.of());
 			boolean conRallas = suyos.stream().anyMatch(d -> d.delGrupo() && d.aplicaRallas());
 			alumnos.add(new AsistenciaDTOs.AlumnoDeLista(id, (String) f[1], (String) f[2],
 					Boolean.TRUE.equals(presente.get(id)), suyos, nombre(motivo.get(id)),
-					f[3] == null ? null : ((Genero) f[3]).name(), puedeCambiarRallas && conRallas));
+					f[3] == null ? null : ((Genero) f[3]).name(), puedeCambiarRallas && conRallas,
+					vencidos.get(id)));
 		}
 		Map<Long, long[]> cuentas = guardada == null ? Map.of() : cuentasPorClase(List.of(guardada.getId()));
 		DiaFestivo festivo = festivosDeLaSede(grupo.sedeId(), fecha, fecha).get(new SedeYFecha(grupo.sedeId(), fecha));
@@ -642,13 +650,13 @@ public class AsistenciaService {
 		return cuentas;
 	}
 
-	/** Id, nombre, apellidos y género, sin los anonimizados (sus filas se borran al anonimizar; esto cubre una carrera). */
+	/** Id, nombre, apellidos, género y si está activo, sin los anonimizados (sus filas se borran al anonimizar; esto cubre una carrera). */
 	private List<Object[]> alumnosPorNombre(Collection<Long> ids) {
 		if (ids.isEmpty()) {
 			return List.of();
 		}
 		return em.createQuery("""
-				SELECT a.id, a.nombre, a.apellidos, a.genero FROM Alumno a
+				SELECT a.id, a.nombre, a.apellidos, a.genero, a.activo FROM Alumno a
 				WHERE a.id IN :ids AND a.anonimizadoEn IS NULL ORDER BY a.nombre, a.apellidos, a.id""", Object[].class)
 				.setParameter("ids", ids).getResultList();
 	}

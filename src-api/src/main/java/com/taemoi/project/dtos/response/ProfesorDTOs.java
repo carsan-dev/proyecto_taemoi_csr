@@ -12,7 +12,8 @@ import com.taemoi.project.entities.RolAsignacionProfesor;
  * Respuestas de las rutas del profesor ({@code /api/profesor/**}, entrega 7, fase3-e7-profesor.md D7-12). Reducidas a
  * lo que pintan las pantallas §5.1-§5.3, con los nombres de grado ya resueltos (el catálogo sigue cerrado al profesor).
  * <b>Nunca</b> NIF, email, dirección, observaciones, tarifa, cobros ni fecha de nacimiento: un campo nuevo aquí se
- * revisa contra esa lista ({@code ProfesorGruposIntegrationTest.fichaSinNifEmailDireccion} comprueba las claves).
+ * revisa contra esa lista ({@code ProfesorGruposIntegrationTest.fichaSinNifEmailDireccion} comprueba las claves). De los
+ * cobros, solo {@code pagosVencidos}: qué tipo de pago tiene vencido, sin importe, concepto, mes ni id del cargo.
  * De la foto, nunca la ruta ni la URL: el listado lleva solo su id ({@code fotoId}) y la imagen sale únicamente por
  * {@code GET /api/profesor/alumnos/{alumnoId}/imagen}, que comprueba sus grupos.
  * Las fechas de grado salen como {@code "yyyy-MM-dd"} (no como el array por defecto de la aplicación).
@@ -48,10 +49,12 @@ public final class ProfesorDTOs {
 	/**
 	 * Un alumno activo del grupo (§5.2), con sus deportes activos. {@code fotoId} nulo si no tiene foto. {@code genero}:
 	 * {@code "FEMENINO"}, {@code "MASCULINO"} o {@code null}, como en Pasar lista (decisión 513 d: «listo/lista para
-	 * examen»).
+	 * examen»). {@code pagosVencidos}: los tipos de pago vencidos hoy ({@code "MENSUALIDAD"} y {@code "EXAMEN"}, en ese
+	 * orden), con la regla de {@code PendienteVencidoService}; vacía, al día; {@code null}, no se sabe. Es del alumno, no
+	 * de la disciplina, y solo avisa: no impide nada.
 	 */
 	public record AlumnoDeGrupo(Long id, String nombre, String apellidos, Long fotoId, List<DeporteEnLista> deportes,
-			String genero) {
+			String genero, List<String> pagosVencidos) {
 	}
 
 	/**
@@ -69,10 +72,11 @@ public final class ProfesorDTOs {
 
 	/**
 	 * Ficha reducida (§5.3). {@code edad} en años cumplidos (nula sin fecha de nacimiento); {@code grupos}: solo los que
-	 * comparte con el profesor. {@code genero}: como en {@link AlumnoDeGrupo}.
+	 * comparte con el profesor. {@code genero} y {@code pagosVencidos}: como en {@link AlumnoDeGrupo}.
 	 */
 	public record Ficha(Long id, String nombre, String apellidos, Integer edad, List<GrupoCompartido> grupos,
-			List<Contacto> contacto, List<DeporteDelAlumno> deportes, String genero) {
+			List<Contacto> contacto, List<DeporteDelAlumno> deportes, String genero,
+			List<String> pagosVencidos) {
 	}
 
 	/**

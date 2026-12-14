@@ -81,7 +81,7 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 			"presentes", "total", "alumnos", "festivo", "festivoConLista");
 	/** Rallas (decisiones 510-513): {@code genero} y {@code puedeCambiarRallas}; ninguno es salud ni contacto. */
 	private static final Set<String> CLAVES_ALUMNO = Set.of("id", "nombre", "apellidos", "presente", "deportes",
-			"motivo", "genero", "puedeCambiarRallas");
+			"motivo", "genero", "puedeCambiarRallas", "pagosVencidos");
 
 	@Autowired MockMvc mvc;
 	@Autowired ObjectMapper json;

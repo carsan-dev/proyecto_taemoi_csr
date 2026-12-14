@@ -146,6 +146,31 @@ public class PendienteVencidoService {
 		return cargos;
 	}
 
+	/**
+	 * Los tipos de cargo vencidos hoy de cada alumno indicado ({@code "MENSUALIDAD"} y {@code "EXAMEN"}, siempre en ese
+	 * orden; lista vacía, al día), para el aviso de pago de «Mis grupos» y Pasar lista. Misma regla, mismo universo y
+	 * mismas sedes que {@link #cargosVencidosDeAlumnos}, en una sola consulta; sin alumnos, ninguna. Salen todos los
+	 * pedidos: quien llama pasa solo alumnos activos, porque de uno de baja la consulta no trae nada y parecería al día.
+	 */
+	@Transactional(readOnly = true)
+	public Map<Long, List<String>> tiposVencidosDeAlumnos(Collection<Long> alumnoIds) {
+		if (alumnoIds.isEmpty()) {
+			return Map.of();
+		}
+		FiltroSedesTesoreria sedes = FiltroSedesTesoreria.TODAS;
+		Map<Long, Set<String>> vencidos = new HashMap<>();
+		for (Vencido v : vencidos(repositorio.candidatosDeAlumnos(organizacionActiva(), sedes.todas(), sedes.parametro(),
+				alumnoIds), diaLimite.diaLimiteMensualidad())) {
+			vencidos.computeIfAbsent(v.cargo().getAlumnoId(), k -> new HashSet<>()).add(v.tipo());
+		}
+		Map<Long, List<String>> tipos = new HashMap<>();
+		for (Long alumno : alumnoIds) {
+			Set<String> suyos = vencidos.getOrDefault(alumno, Set.of());
+			tipos.put(alumno, List.of(MENSUALIDAD, EXAMEN).stream().filter(suyos::contains).toList());
+		}
+		return tipos;
+	}
+
 	private static Long organizacionActiva() {
 		Long organizacion = TenantContext.get();
 		if (organizacion == null) {
@@ -155,8 +180,8 @@ public class PendienteVencidoService {
 	}
 
 	/**
-	 * La regla común de {@link #obtener()}, {@link #porAlumno} y {@link #cargosVencidosDeAlumnos}: los candidatos vencidos
-	 * hoy. El día límite lo lee una sola vez quien llama (de la caché por escuela, sin consultas) y lo pasa aquí, para que
+	 * La regla común de {@link #obtener()}, {@link #porAlumno}, {@link #cargosVencidosDeAlumnos} y
+	 * {@link #tiposVencidosDeAlumnos}: los candidatos vencidos hoy. El día límite lo lee una sola vez quien llama (de la caché por escuela, sin consultas) y lo pasa aquí, para que
 	 * el resumen muestre el mismo día con el que se calculó lo vencido aunque se guarde otro entre medias.
 	 */
 	private List<Vencido> vencidos(List<CargoCandidato> candidatos, int dia) {

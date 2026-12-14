@@ -250,7 +250,7 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(List.of(e.aGrupoA, e.aSinSede, tutelado), idsEnOrden(alumnos, "id"),
 				"activos, por nombre y apellidos como Pasar lista; sin el de baja: " + alumnos);
 		JsonNode lucia = fila(alumnos, "id", tutelado);
-		assertEquals(Set.of("id", "nombre", "apellidos", "fotoId", "deportes", "genero"), campos(lucia));
+		assertEquals(Set.of("id", "nombre", "apellidos", "fotoId", "deportes", "genero", "pagosVencidos"), campos(lucia));
 		assertTrue(lucia.get("fotoId").isNull(), "sin foto, nulo");
 		assertEquals("LUCIA", lucia.get("nombre").asText());
 		assertEquals("AAA FICTICIA", lucia.get("apellidos").asText());
@@ -422,7 +422,8 @@ class ProfesorGruposIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(200, r.getResponse().getStatus());
 		String cuerpo = r.getResponse().getContentAsString();
 		JsonNode ficha = json.readTree(cuerpo);
-		assertEquals(Set.of("id", "nombre", "apellidos", "edad", "grupos", "contacto", "deportes", "genero"), campos(ficha),
+		assertEquals(Set.of("id", "nombre", "apellidos", "edad", "grupos", "contacto", "deportes", "genero",
+				"pagosVencidos"), campos(ficha),
 				"claves de la ficha");
 		assertEquals(Set.of("id", "nombre", "sede", "deporte", "puedeCambiarRallas"), campos(ficha.get("grupos").get(0)));
 		assertEquals(Set.of("id", "nombre"), campos(ficha.get("grupos").get(0).get("sede")));

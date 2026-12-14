@@ -1210,8 +1210,8 @@ class RallasIntegrationTest extends MySqlIntegrationTest {
 		JsonNode lista = leer(get("/api/profesor/grupos/" + e.gA + "/clases/" + turno + "/" + LUNES), tTitular, 200);
 		assertTrue(lista.get("puedeCambiarRallas").asBoolean());
 		JsonNode alumna = buscar(lista.get("alumnos"), a);
-		assertEquals(Set.of("id", "nombre", "apellidos", "presente", "deportes", "motivo", "genero", "puedeCambiarRallas"),
-				campos(alumna));
+		assertEquals(Set.of("id", "nombre", "apellidos", "presente", "deportes", "motivo", "genero", "puedeCambiarRallas",
+				"pagosVencidos"), campos(alumna));
 		assertEquals("FEMENINO", alumna.get("genero").asText());
 		assertTrue(alumna.get("puedeCambiarRallas").asBoolean());
 		JsonNode tkd = deporte(alumna, "TAEKWONDO");
