@@ -40,6 +40,8 @@ export interface DarPaso {
   apto: boolean;
   paso: PasoRallas;
   poner: PonerRallas;
+  /** Al quitar desde las 5 se han borrado cargos en el servidor: lo que se sabía de sus pagos ya no vale. */
+  alBorrar: () => void;
   enCurso: (valor: boolean) => void;
   destruir: DestroyRef;
 }
@@ -152,6 +154,7 @@ export class PasosRallasService {
       ...(respuesta.convocatoriasSalidas ?? []).map((c) => `Ya no está en la convocatoria del ${fechaCorta(c.fecha)}.`),
     ].filter(Boolean);
     if (frases.length) this.avisos.exito(frases.join(' '));
+    if (respuesta.pasesBorrados?.length || respuesta.convocatoriasSalidas?.length) o.alBorrar();
   }
 
   /**

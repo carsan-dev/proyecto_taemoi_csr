@@ -15,12 +15,14 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
   let avisos: jasmine.SpyObj<AvisosService>;
   let confirmar: jasmine.Spy;
   let destruir: DestroyRef;
+  let alBorrar: jasmine.Spy;
   const url = `${environment.apiUrl}/profesor/grupos/7/alumnos/3/rallas`;
   const lucia = { id: 3, nombre: 'Lucía', apellidos: 'Prueba', genero: 'FEMENINO' };
 
   beforeEach(() => {
     avisos = jasmine.createSpyObj<AvisosService>('AvisosService', ['exito', 'error']);
     confirmar = jasmine.createSpy('confirmar');
+    alBorrar = jasmine.createSpy('alBorrar');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
@@ -37,7 +39,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
 
   function paso(antes: number, p: -2 | -1 | 1 | 2, poner: jasmine.Spy, enCurso: jasmine.Spy, apto = false): void {
     servicio.darPaso({
-      prefijo: 'profesor', grupoId: 7, alumno: lucia, disciplina: 'Taekwondo', antes, apto, paso: p, poner, enCurso, destruir,
+      prefijo: 'profesor', grupoId: 7, alumno: lucia, disciplina: 'Taekwondo', antes, apto, paso: p, poner, alBorrar, enCurso, destruir,
     });
   }
 
@@ -176,6 +178,18 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
     expect(avisos.exito).toHaveBeenCalledWith(
       'Lucía ya no está apta para examen. Se ha borrado su pase pendiente. Ya no está en la convocatoria del 12/12/2026.');
     expect(enCurso.calls.mostRecent().args).toEqual([false]);
+    expect(alBorrar).toHaveBeenCalledTimes(1);
+    expect(poner).toHaveBeenCalledBefore(alBorrar);
+  });
+
+  it('quitar desde 10 y salir solo de una convocatoria también avisa de lo borrado', async () => {
+    confirmarConRespuesta({
+      alumnoId: 3, deporte: 'TAEKWONDO', mediasRallas: 9, aptoParaExamen: false, pasesBorrados: [], convocatoriasSalidas: [convocatoria],
+    });
+    paso(10, -1, jasmine.createSpy('poner'), jasmine.createSpy('enCurso'), true);
+    http.expectOne(alQuitar).flush(estado({ convocatorias: [convocatoria] }));
+    await esperarDialogo();
+    expect(alBorrar).toHaveBeenCalledTimes(1);
   });
 
   it('quitar desde 10: el POST lleva la confirmación y los ids del aviso', async () => {
@@ -209,6 +223,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
     expect(o.destructivo).toBeFalse();
     expect(poner).toHaveBeenCalledWith(8, false);
     expect(avisos.exito).toHaveBeenCalledWith('Lucía ya no está apta para examen.');
+    expect(alBorrar).withContext('no se ha borrado nada').not.toHaveBeenCalled();
   });
 
   it('quitar desde 10 sin apto y solo con convocatoria: sin «dejará de estar» y botón de sacar de la convocatoria', async () => {
@@ -257,6 +272,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
     http.expectOne(alQuitar).flush(estado({ pases: [pase] }));
     await esperarDialogo();
     expect(poner).not.toHaveBeenCalled();
+    expect(alBorrar).not.toHaveBeenCalled();
     expect(avisos.exito).not.toHaveBeenCalled();
   });
 
@@ -268,6 +284,7 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
     http.expectOne(alQuitar).flush(estado({ pases: [pase] }));
     await esperarDialogo();
     expect(poner.calls.allArgs()).toEqual([[10, true]]);
+    expect(alBorrar).not.toHaveBeenCalled();
     expect(avisos.error).toHaveBeenCalledWith('Algo ha cambiado mientras tanto. Vuelve a abrir la hoja.');
     expect(avisos.exito).not.toHaveBeenCalled();
   });
@@ -296,5 +313,6 @@ describe('PasosRallasService · pasos y apto de la hoja de rayas (decisiones 513
     expect(poner).toHaveBeenCalledWith(9, false);
     // En curso desde la consulta hasta que se guarda el paso; nunca se suelta en medio.
     expect(enCurso.calls.allArgs()).toEqual([[true], [true], [false]]);
+    expect(alBorrar).not.toHaveBeenCalled();
   });
 });

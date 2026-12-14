@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, finalize, forkJoin, from } from 'rxjs';
 
 import { ClaseAsistencia, ClasesDelGrupo, ResumenAsistenciaAlumno } from '../../interfaces/asistencia';
-import { AlumnoDeGrupo, DeporteEnLista, GrupoProfesor } from '../../interfaces/profesor';
+import { AlumnoDeGrupo, DeporteEnLista, GrupoProfesor, PagoVencido } from '../../interfaces/profesor';
 import { etiquetaRol, mensajeDelServidor, mesesAsistencia, nombreCompleto } from './profesor-textos';
 import { AsistenciaService } from '../../servicios/endpoints/asistencia.service';
 import { ProfesorService, mensajeDeErrorBlob } from '../../servicios/endpoints/profesor.service';
@@ -300,10 +300,16 @@ export class GrupoPanelComponent implements OnInit {
     });
   }
 
+  /** Los pagos vencidos que ha releído la ficha (pase propuesto, rallas quitadas con su cargo, fecha de grado): el aviso de su fila. */
+  alCambiarPagos(cambio: { alumnoId: number; pagosVencidos: PagoVencido[] | null }): void {
+    this.alumnos = this.alumnos.map(a => a.id !== cambio.alumnoId ? a : { ...a, pagosVencidos: cambio.pagosVencidos });
+  }
+
   /**
    * La fecha de grado guardada desde la ficha: el apto recalculado llega con ella; «Cumple tiempo» solo lo sabe la API
-   * (meses del grado y edad), así que se relee la lista del grupo. De esa lectura solo se toman el tiempo y los pagos
-   * vencidos (que esta pantalla no cambia), para no pisar un apto o unas rallas que cambien mientras llega. Si falla, la fila se queda como estaba hasta la próxima carga.
+   * (meses del grado y edad), así que se relee la lista del grupo. De esa lectura solo se toma el tiempo, para no pisar
+   * un apto o unas rallas que cambien mientras llega; los pagos llegan de la ficha (`alCambiarPagos`), para que digan lo
+   * mismo. Si falla, la fila se queda como estaba hasta la próxima carga.
    */
   alCambiarFechaGrado(cambio: { alumnoId: number; deporte: string; apto: boolean }): void {
     this.alCambiarApto(cambio);
@@ -311,11 +317,8 @@ export class GrupoPanelComponent implements OnInit {
     this.cargaTiempos = this.profesor.alumnosDelGrupo(this.grupoId).pipe(takeUntilDestroyed(this.destruir)).subscribe({
       next: leidos => {
         const tiempos = new Map(leidos.flatMap(a => a.deportes.map(d => [`${a.id}|${d.deporte}`, d.cumpleTiempo] as const)));
-        const pagos = new Map(leidos.map(a => [a.id, a.pagosVencidos] as const));
         this.alumnos = this.alumnos.map(a => ({
           ...a,
-          // `null` también vale (no se sabe); solo se queda el anterior si el alumno o el dato no vienen.
-          pagosVencidos: pagos.get(a.id) === undefined ? a.pagosVencidos : pagos.get(a.id),
           deportes: a.deportes.map(d => ({ ...d, cumpleTiempo: tiempos.get(`${a.id}|${d.deporte}`) ?? d.cumpleTiempo })),
         }));
       },

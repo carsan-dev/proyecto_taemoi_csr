@@ -13,6 +13,7 @@ import {
   DeporteDelAlumno,
   FichaAlumnoProfesor,
   GrupoCompartido,
+  PagoVencido,
   PaseCreado,
   SaludAlumno,
   TipoPase,
@@ -126,6 +127,8 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
 
   /** Emite tras guardar una fecha de grado, con el apto que deja: cambia el tiempo en el grado de la lista de al lado. */
   @Output() readonly fechaGradoCambiada = new EventEmitter<{ alumnoId: number; deporte: string; apto: boolean }>();
+  /** Emite los pagos vencidos releídos tras un cambio que puede tocarlos, para que la fila de al lado diga lo mismo. */
+  @Output() readonly pagosCambiados = new EventEmitter<{ alumnoId: number; pagosVencidos: PagoVencido[] | null }>();
 
   readonly fechaCorta = fechaCorta;
   readonly mediasVisibles = mediasVisibles;
@@ -168,6 +171,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
   errorSalud: string | null = null;
   private peticionSalud: Subscription | null = null;
   private peticionFicha: Subscription | null = null;
+  private peticionPagos: Subscription | null = null;
   private peticionAsistencia: Subscription | null = null;
 
   /** Asistencia del mes elegido en el grupo de origen. Un 404 (el alumno no es de ese grupo) oculta el bloque. */
@@ -180,6 +184,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
   constructor() {
     this.destruir.onDestroy(() => {
       this.peticionFicha?.unsubscribe();
+      this.peticionPagos?.unsubscribe();
       this.peticionAsistencia?.unsubscribe();
       this.descartarSalud();
     });
@@ -332,6 +337,29 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
     this.cargarAsistencia();
   }
 
+  /**
+   * Tras un cambio que puede crear o borrar cargos: relee la ficha y de ella solo toma los pagos vencidos, para no pisar
+   * un apto, unas rallas o una fecha que cambien mientras llega. No se deducen aquí: puede deber otro examen. Si falla,
+   * se queda lo que había. Si entretanto se ha cargado otra ficha (o la misma otra vez), esa manda: la respuesta solo
+   * vale para la fila de su alumno en la lista de al lado.
+   */
+  private releerPagos(alumnoId: number): void {
+    if (this.destruir.destroyed) return;
+    this.peticionPagos?.unsubscribe();
+    const carga = this.peticionFicha;
+    this.peticionPagos = this.profesor.ficha(alumnoId).subscribe({
+      next: ({ pagosVencidos }) => {
+        // `null` también vale (no se sabe); un API anterior no lo trae.
+        if (pagosVencidos === undefined) return;
+        if (this.ficha && this.alumnoId === alumnoId && this.peticionFicha === carga) {
+          this.ficha = { ...this.ficha, pagosVencidos };
+        }
+        this.pagosCambiados.emit({ alumnoId, pagosVencidos });
+      },
+      error: () => undefined,
+    });
+  }
+
   // ------------------------------------------------------------------ asistencia
 
   /** Sin grupo de origen no hay a qué grupo preguntar: el bloque no se muestra. */
@@ -445,10 +473,12 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
     const ficha = this.ficha;
     if (!d || !ficha || antes === null || !grupoId || this.rallasEnCurso) return;
     const deporte = d.deporte;
+    const alumnoId = this.alumnoId;
     this.pasosRallas.darPaso({
       prefijo: 'profesor', grupoId, disciplina: d.deporteNombre ?? '', antes, apto: !!d.apto, paso, destruir: this.destruir,
       alumno: { id: this.alumnoId, nombre: ficha.nombre, apellidos: ficha.apellidos, genero: ficha.genero ?? null },
       poner: (medias, apto) => this.ponerRallas(deporte, medias, apto),
+      alBorrar: () => this.releerPagos(alumnoId),
       enCurso: (valor) => (this.rallasEnCurso = valor),
     });
   }
@@ -526,6 +556,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
           this.reemplazarDeporte(actualizado);
           this.ediciones.delete(d.deporte);
           this.fechaGradoCambiada.emit({ alumnoId, deporte: actualizado.deporte, apto: actualizado.apto });
+          this.releerPagos(alumnoId);
         },
         error: (e) => (edicion.error = mensajeDelServidor(e, 'No se ha podido guardar la fecha.')),
       });
@@ -618,6 +649,7 @@ export class FichaProfesorPanelComponent implements OnInit, OnChanges {
       if (pase.deporte?.deporte) {
         this.reemplazarDeporte(pase.deporte);
       }
+      this.releerPagos(alumnoId);
       this.avisos.exito(`Cargo creado · ${pase.cargo.concepto} · ${eur(pase.cargo.importe)}`, {
         texto: this.esGestion ? 'Ir a tesorería' : 'Ir a Mi caja',
         alPulsar: () => void this.router.navigate([this.esGestion ? '/tesoreriaCobros' : '/mi-caja']),

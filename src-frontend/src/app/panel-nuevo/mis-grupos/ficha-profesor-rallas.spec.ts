@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { DeporteDelAlumno, FichaAlumnoProfesor, GrupoCompartido } from '../../interfaces/profesor';
@@ -266,6 +266,74 @@ describe('FichaProfesorPanelComponent · rayas desde la ficha (decisión 514)', 
     expect(cuenta()).toBe('4 de 5 rayas');
     expect(cambios[cambios.length - 1]).toEqual({ alumnoId: 3, deporte: 'TAEKWONDO', medias: 8, apto: false });
     expect(avisos.exito).toHaveBeenCalledWith('Ana ya no está apta para examen.');
+    expect(TestBed.inject(ProfesorService).ficha).withContext('sin borrados no se relee').toHaveBeenCalledTimes(1);
+  });
+
+  describe('quitar desde 10 borrando el pase', () => {
+    const pase = { id: 55, concepto: 'Pase con derecho a examen - TAEKWONDO', importe: 30 };
+    const pago = () => texto(hoja()!.querySelector('pn-pago-alumno'));
+    let profesor: jasmine.SpyObj<ProfesorService>;
+    let pagos: unknown[];
+    let resolver: (r: unknown) => void;
+
+    /** Deja abierta la confirmación de quitar una raya; `relectura` es lo que responderá la ficha. */
+    function quitar(relectura: ReturnType<ProfesorService['ficha']>): void {
+      crear({ ...ficha([deporte({ mediasRallas: 10, apto: true })]), pagosVencidos: ['EXAMEN'] });
+      profesor = TestBed.inject(ProfesorService) as jasmine.SpyObj<ProfesorService>;
+      pagos = [];
+      fixture.componentInstance.pagosCambiados.subscribe((c) => pagos.push(c));
+      profesor.ficha.calls.reset();
+      profesor.ficha.and.returnValue(relectura);
+      confirmar.and.returnValue(new Promise((r) => (resolver = r)));
+      abrir();
+      expect(pago()).toBe('Examen sin pagar');
+      pulsar(-2);
+      http.expectOne(`${url}/al-quitar`).flush({
+        alumnoId: 3, deporte: 'TAEKWONDO', mediasRallas: 10, aptoParaExamen: true, pases: [pase], convocatorias: [],
+      });
+    }
+
+    async function confirmarBorrado(): Promise<void> {
+      resolver({
+        confirmado: true, valor: null,
+        respuesta: { alumnoId: 3, deporte: 'TAEKWONDO', mediasRallas: 8, aptoParaExamen: false, pasesBorrados: [pase], convocatoriasSalidas: [] },
+      });
+      await fixture.whenStable();
+    }
+
+    it('la hoja enseña el pago releído, sin pisar las rayas ni el apto, y la lista lo recibe', async () => {
+      const relectura = new Subject<FichaAlumnoProfesor>();
+      quitar(relectura);
+      expect(profesor.ficha).not.toHaveBeenCalled();
+      await confirmarBorrado();
+      fixture.detectChanges();
+      expect(profesor.ficha).toHaveBeenCalledOnceWith(3);
+      expect(pago()).withContext('no se deduce: puede deber otro examen').toBe('Examen sin pagar');
+      relectura.next({ ...ficha([deporte({ mediasRallas: 10, apto: true })]), pagosVencidos: [] });
+      fixture.detectChanges();
+      expect(pago()).toBe('Pago al día');
+      expect(cuenta()).toBe('4 de 5 rayas');
+      expect(requisitos()).toEqual(['Tiempo:si', 'Apto:no']);
+      expect(pagos).toEqual([{ alumnoId: 3, pagosVencidos: [] }]);
+    });
+
+    it('si la relectura falla, la hoja se queda como estaba y no hay error', async () => {
+      quitar(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await confirmarBorrado();
+      fixture.detectChanges();
+      expect(profesor.ficha).toHaveBeenCalledTimes(1);
+      expect(pago()).toBe('Examen sin pagar');
+      expect(cuenta()).toBe('4 de 5 rayas');
+      expect(avisos.error).not.toHaveBeenCalled();
+      expect(pagos).toEqual([]);
+    });
+
+    it('si la ficha se cierra antes de confirmar, no se relee', async () => {
+      quitar(of(ficha([deporte()])));
+      fixture.destroy();
+      await confirmarBorrado();
+      expect(profesor.ficha).not.toHaveBeenCalled();
+    });
   });
 
   it('el «Tiempo» de la hoja es el de la ficha; al cambiar la fecha de grado, el que devuelve la API', () => {

@@ -252,6 +252,7 @@ describe('FichaProfesorPanelComponent', () => {
       fixture.detectChanges();
       expect(profesor.actualizarFechaGrado).toHaveBeenCalledOnceWith(3, 'TAEKWONDO', '2026-05-01');
       expect(avisado).toHaveBeenCalledOnceWith({ alumnoId: 3, deporte: 'TAEKWONDO', apto: true });
+      expect(profesor.ficha).withContext('relee los pagos, para que ficha y fila digan lo mismo').toHaveBeenCalledTimes(2);
       expect(boton('Guardar')).toBeUndefined();
       expect(campo().value).toBe('2026-05-01');
     });
@@ -387,6 +388,103 @@ describe('FichaProfesorPanelComponent', () => {
       expect(avisos.exito).not.toHaveBeenCalled();
       const error = await opcionesDialogo!.comprobar!(valoresDialogo);
       expect(error).toEqual({ mensaje: 'Ya hay un pase pendiente de cobro para este deporte' });
+      expect(profesor.ficha).withContext('sin cargo no se relee').toHaveBeenCalledTimes(1);
+    });
+
+    describe('los pagos vencidos tras crear el cargo', () => {
+      let emitidos: unknown[];
+
+      /** Ficha al día (embebida si se pide), con el pase creado y la relectura en manos del test. */
+      async function proponer(embebida = false): Promise<Subject<FichaAlumnoProfesor>> {
+        crear({ ...ficha(), pagosVencidos: [] });
+        if (embebida) {
+          fixture.destroy();
+          fixture = TestBed.createComponent(FichaProfesorPanelComponent);
+          componente = fixture.componentInstance;
+          fixture.componentRef.setInput('embebida', true);
+          fixture.componentRef.setInput('alumnoId', 3);
+          fixture.detectChanges();
+        }
+        emitidos = [];
+        componente.pagosCambiados.subscribe((c) => emitidos.push(c));
+        return otroPase();
+      }
+
+      async function otroPase(): Promise<Subject<FichaAlumnoProfesor>> {
+        const relectura = new Subject<FichaAlumnoProfesor>();
+        profesor.ficha.calls.reset();
+        profesor.ficha.and.returnValue(relectura);
+        profesor.pasarGrado.and.returnValue(of(PASE));
+        valoresDialogo = { 'tipo-pase': 'examen' };
+        await componente.proponerPase(componente.ficha!.deportes[0]);
+        expect(profesor.ficha).toHaveBeenCalledOnceWith(3);
+        return relectura;
+      }
+
+      it('se releen: de la lectura solo se toman los pagos y la lista de al lado los recibe', async () => {
+        const relectura = await proponer();
+        const antes = componente.ficha!;
+        expect(componente.cargando).withContext('la ficha sigue en pantalla').toBeFalse();
+        expect(antes.pagosVencidos).withContext('no se deduce en local').toEqual([]);
+        relectura.next({ ...ficha([deporte({ apto: false, mediasRallas: 1, fechaGrado: '2020-01-01' })]), nombre: 'Otro', pagosVencidos: ['EXAMEN'] });
+        expect(componente.ficha).toEqual({ ...antes, pagosVencidos: ['EXAMEN'] });
+        expect(emitidos).toEqual([{ alumnoId: 3, pagosVencidos: ['EXAMEN'] }]);
+      });
+
+      it('«no se sabe» (null) también vale; un API anterior, sin el dato, no cambia nada', async () => {
+        (await proponer()).next(ficha());
+        expect(componente.ficha!.pagosVencidos).toEqual([]);
+        expect(emitidos).toEqual([]);
+        (await otroPase()).next({ ...ficha(), pagosVencidos: null });
+        expect(componente.ficha!.pagosVencidos).toBeNull();
+        expect(emitidos).toEqual([{ alumnoId: 3, pagosVencidos: null }]);
+      });
+
+      it('si la relectura falla, se queda el valor anterior y no se enseña ningún error', async () => {
+        const relectura = await proponer();
+        relectura.error(new HttpErrorResponse({ status: 500 }));
+        fixture.detectChanges();
+        expect(componente.ficha!.pagosVencidos).toEqual([]);
+        expect(componente.error).toBeNull();
+        expect(el().querySelector('pn-bloque-error')).toBeNull();
+        expect(avisos.error).not.toHaveBeenCalled();
+        expect(emitidos).toEqual([]);
+      });
+
+      it('dos relecturas cruzadas: solo cuenta la última', async () => {
+        const primera = await proponer();
+        const segunda = await otroPase();
+        segunda.next({ ...ficha(), pagosVencidos: ['EXAMEN'] });
+        primera.next({ ...ficha(), pagosVencidos: [] });
+        expect(componente.ficha!.pagosVencidos).toEqual(['EXAMEN']);
+        expect(emitidos).toEqual([{ alumnoId: 3, pagosVencidos: ['EXAMEN'] }]);
+      });
+
+      it('al cambiar de alumno, la respuesta del anterior no toca la ficha nueva; su fila sí se entera', async () => {
+        const relectura = await proponer(true);
+        profesor.ficha.and.returnValue(of({ ...ficha(), id: 6, pagosVencidos: ['MENSUALIDAD'] }));
+        fixture.componentRef.setInput('alumnoId', 6);
+        fixture.detectChanges();
+        relectura.next({ ...ficha(), pagosVencidos: ['EXAMEN'] });
+        expect(componente.ficha!.id).toBe(6);
+        expect(componente.ficha!.pagosVencidos).toEqual(['MENSUALIDAD']);
+        expect(emitidos).toEqual([{ alumnoId: 3, pagosVencidos: ['EXAMEN'] }]);
+      });
+
+      it('si entretanto se ha vuelto a cargar la ficha, manda la carga nueva', async () => {
+        const relectura = await proponer();
+        profesor.ficha.and.returnValue(of({ ...ficha(), pagosVencidos: ['MENSUALIDAD', 'EXAMEN'] }));
+        componente.cargar();
+        relectura.next({ ...ficha(), pagosVencidos: ['EXAMEN'] });
+        expect(componente.ficha!.pagosVencidos).toEqual(['MENSUALIDAD', 'EXAMEN']);
+      });
+
+      it('al salir se cancela la relectura', async () => {
+        const relectura = await proponer();
+        expect(relectura.observed).toBeTrue();
+        fixture.destroy();
+        expect(relectura.observed).toBeFalse();
+      });
     });
 
     it('sin apto no hay botón de pase y se explica por qué', () => {
