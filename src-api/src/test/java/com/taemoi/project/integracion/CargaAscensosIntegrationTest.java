@@ -781,16 +781,8 @@ class CargaAscensosIntegrationTest extends DatosDeAscensos {
 
 	/** Los títulos y los recuentos, en orden. */
 	private static List<String> apartados(List<List<Map<String, Object>>> salida) {
-		return salida.stream().filter(CargaAscensosIntegrationTest::esApartado).map(t -> (String) t.get(0).get("apartado"))
+		return salida.stream().filter(DatosDeAscensos::esApartado).map(t -> (String) t.get(0).get("apartado"))
 				.toList();
-	}
-
-	private static List<List<Map<String, Object>>> sinApartados(List<List<Map<String, Object>>> salida) {
-		return salida.stream().filter(t -> !esApartado(t)).toList();
-	}
-
-	private static boolean esApartado(List<Map<String, Object>> tabla) {
-		return !tabla.isEmpty() && tabla.get(0).containsKey("apartado");
 	}
 
 	/** La lista, sentencia a sentencia y sin los títulos. */

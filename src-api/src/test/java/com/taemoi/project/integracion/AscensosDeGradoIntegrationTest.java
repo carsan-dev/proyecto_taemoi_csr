@@ -1,6 +1,7 @@
 package com.taemoi.project.integracion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -141,8 +142,14 @@ class AscensosDeGradoIntegrationTest extends CrucesDeFicha {
 			guardadas.put(a, subidas(a));
 			assertEquals(1, jdbc.update("DELETE FROM ascenso_grado WHERE alumno_deporte_id = ?", a.taekwondo()));
 		}
-		List<List<Map<String, Object>>> lista = SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource,
-				"carga-ascensos-lista.sql");
+		// Sin los títulos ni los recuentos que acompañan a cada resultado: quedan A (confirmadas), B (dudosas) y C (totales).
+		List<List<Map<String, Object>>> lista = DatosDeAscensos.sinApartados(
+				SedesVinculosMigracionIntegrationTest.ejecutarScriptDocs(dataSource, "carga-ascensos-lista.sql"));
+		assertEquals(3, lista.size());
+		assertFalse(lista.get(0).isEmpty(), "A) confirmadas");
+		assertFalse(lista.get(1).isEmpty(), "B) dudosas");
+		assertTrue(lista.get(0).get(0).containsKey("prueba"), "A) confirmadas");
+		assertTrue(lista.get(1).get(0).containsKey("motivo"), "B) dudosas");
 		Map.of(cierre, "CONVOCATORIA", cargo, "CARGO", aMano, "RALLAS", conFechaAntigua, "RALLAS").forEach((a, prueba) -> {
 			assertEquals(List.of(), en(lista.get(1), a));
 			Map<String, Object> fila = en(lista.get(0), a).get(0);

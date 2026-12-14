@@ -202,4 +202,13 @@ abstract class DatosDeAscensos extends MySqlIntegrationTest {
 		return new DriverManagerDataSource("jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/"
 				+ esquema + "?useSSL=false&allowPublicKeyRetrieval=true", "root", MYSQL.getPassword());
 	}
+
+	/** Los resultados de un script de docs sin sus títulos y recuentos ({@code apartado}): quedan los datos, en su orden. */
+	static List<List<Map<String, Object>>> sinApartados(List<List<Map<String, Object>>> salida) {
+		return salida.stream().filter(t -> !esApartado(t)).toList();
+	}
+
+	static boolean esApartado(List<Map<String, Object>> tabla) {
+		return !tabla.isEmpty() && tabla.get(0).containsKey("apartado");
+	}
 }
