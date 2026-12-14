@@ -121,7 +121,7 @@ function profesorDe(nombre: string, funcion: string, union = ', ', texto = '', c
     nombre: ficha.nombre,
     cargo: `${ficha.nombre}, ${funcion}${grado}.`,
     texto,
-    // Retratos 3:4 (el del maestro, a más resolución): el tamaño lo da la hoja.
+    // Retratos 3:4 (los de dobok del maestro y de Rafael, a más resolución): el tamaño lo da la hoja.
     foto: { src: ficha.foto.src, alt: ficha.foto.alt, ancho: 240, alto: 320 },
   };
 }
