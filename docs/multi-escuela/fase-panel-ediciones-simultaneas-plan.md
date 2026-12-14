@@ -255,7 +255,7 @@ Se hace en dos PR (13/12/2026): **2a**, el dinero (cargos, cobros e inscripcione
   - Bloquea todos sus cargos, no solo los pendientes. Si un pago se revierte a la vez, ese cargo también se cancela.
   - Pasa a READ COMMITTED: ahora lee los ids antes de bloquear, y con REPEATABLE READ la segunda lectura no vería lo nuevo.
 - **Varios cargos a la vez.** `bloquearPorIdsEnOrden` los bloquea uno a uno, por clave primaria. Con `IN` bloqueaba antes `idx_producto_alumno_organizacion`. Con 200 cargos pasa de unos 3 ms a unos 190 ms, y borrar esa convocatoria, de unos 0,45 s a 0,66 s (medido en local).
-- **Inscribir y pase de grado.** Después de la disciplina bloquean al alumno y comprueban que no está anonimizado. Antes lo evitaba el propio interbloqueo: sin él, quedaba un cargo pendiente en un alumno ya anonimizado.
+- **Inscribir y pase de grado.** Después de la disciplina bloquean al alumno y comprueban que no está anonimizado. Antes lo evitaba el propio interbloqueo: sin él, quedaba un cargo pendiente en un alumno ya anonimizado. Los pases de gestión (`pase-examen` y `pase-recompensa`) responden 409 a ese alumno, como la inscripción; antes el controlador lo convertía en 500.
 - **Entrar con Google.** Vincula a todos los hijos por id, activos o no. El nombre y la escuela siguen saliendo del primer activo.
 - **Test intermitente.** `information_schema.innodb_trx` es una caché que no se renueva si se lee cada menos de 0,1 s, y el test la leía sin pausa: si la primera lectura llegaba antes que la espera, ya no la veía nunca (7.000 lecturas en 5 s sin verla). Ahora usa `performance_schema.data_lock_waits`.
 

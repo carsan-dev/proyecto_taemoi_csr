@@ -2,6 +2,7 @@ package com.taemoi.project.integracion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.sql.Connection;
@@ -50,7 +51,9 @@ class OrdenDeBloqueosIntegrationTest extends CrucesDeFicha {
 		DAR_DE_BAJA("alumno", 409), ACTIVAR_UNA_DISCIPLINA("alumno", 409), FINALIZAR_SU_PREINSCRIPCION("alumno", 409),
 		BORRAR_LA_CONVOCATORIA("alumno_convocatoria", 204), ANADIR_UN_TUTOR("alumno", 409),
 		/** Crea un cargo: si llega antes, el 409 es para quien anonimiza. */
-		INSCRIBIR_EN_OTRA_CONVOCATORIA("alumno", 409);
+		INSCRIBIR_EN_OTRA_CONVOCATORIA("alumno", 409),
+		/** Pase de grado de gestión (con derecho de examen): también crea un cargo, y tras anonimizar es un 409, no un 500. */
+		PASE_DE_GRADO_CON_EXAMEN("alumno", 409);
 
 		final String retenida;
 		final int trasAnonimizar;
@@ -298,7 +301,23 @@ class OrdenDeBloqueosIntegrationTest extends CrucesDeFicha {
 		case BORRAR_LA_CONVOCATORIA -> delete("/api/convocatorias/" + caso.examen().convocatoria());
 		case ANADIR_UN_TUTOR -> anadirTutor(a);
 		case INSCRIBIR_EN_OTRA_CONVOCATORIA -> inscribir(convocatoria(), a);
+		case PASE_DE_GRADO_CON_EXAMEN -> pase(a, "pase-examen");
 		};
+	}
+
+	private static MockHttpServletRequestBuilder pase(Alumno a, String tipo) {
+		return cuerpoJson(post("/api/alumnos/" + a.id() + "/deportes/TAEKWONDO/" + tipo), "{}");
+	}
+
+	/** Un alumno ya anonimizado: ni el pase por recompensa ni el de examen le crean un cargo; 409, no 500. */
+	@Test
+	void paseDeGradoAUnAlumnoAnonimizado_409_ySinCargo() throws Exception {
+		Caso caso = caso(false);
+		assertEquals(200, estado(anonimizar(caso.alumno())));
+		int pendientes = pendientes(caso);
+		assertEquals(409, estado(pase(caso.alumno(), "pase-recompensa")));
+		assertEquals(409, estado(pase(caso.alumno(), "pase-examen")));
+		assertEquals(pendientes, pendientes(caso));
 	}
 
 	private int pendientes(Caso caso) {

@@ -999,16 +999,16 @@ public class AlumnoController {
 			return ResponseEntity.ok(alumnoConvocatoriaDTO);
 		} catch (IllegalStateException e) {
 			// Ya está inscrito.
-			return conflictoAlInscribir(e.getMessage());
+			return conflicto(e.getMessage());
 		} catch (ConcurrencyFailureException e) {
-			return conflictoAlInscribir(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
+			return conflicto(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
 		}
 	}
 
 	/** 409 en JSON: la ficha lee {@code message} y el aviso general del panel, {@code mensaje}. Los 400 siguen en texto. */
-	private static ResponseEntity<Map<String, String>> conflictoAlInscribir(String mensaje) {
+	private static ResponseEntity<Map<String, String>> conflicto(String mensaje) {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", mensaje, "message", mensaje));
 	}
 
@@ -1381,6 +1381,11 @@ public class AlumnoController {
 			return ResponseEntity.ok(dto);
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		} catch (IllegalStateException e) {
+			// Alumno eliminado anonimizando mientras se esperaba el bloqueo.
+			return conflicto(e.getMessage());
+		} catch (ConcurrencyFailureException e) {
+			return conflicto(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		} catch (Exception e) {
 			logger.error("Error al pasar de grado por recompensa", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al pasar de grado por recompensa");
@@ -1405,6 +1410,11 @@ public class AlumnoController {
 			return ResponseEntity.ok(dto);
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		} catch (IllegalStateException e) {
+			// Alumno eliminado anonimizando mientras se esperaba el bloqueo.
+			return conflicto(e.getMessage());
+		} catch (ConcurrencyFailureException e) {
+			return conflicto(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		} catch (Exception e) {
 			logger.error("Error al pasar de grado con derecho de examen", e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error al pasar de grado con derecho de examen");
