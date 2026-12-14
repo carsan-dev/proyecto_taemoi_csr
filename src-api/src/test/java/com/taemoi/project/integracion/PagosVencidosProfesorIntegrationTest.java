@@ -48,7 +48,7 @@ import jakarta.servlet.http.Cookie;
  * {@code pagosVencidos} por alumno, contra MySQL, en lo que leen «Mis grupos» y Pasar lista: lista de un grupo, ficha del
  * profesor y lista de una clase (por la ruta del profesor y por la de gestión). Misma regla que «Pendiente de cobro ·
  * vencido» (decisiones 242 y 267): {@code "MENSUALIDAD"} y {@code "EXAMEN"}, en ese orden; {@code []} al día; {@code null}
- * si no se sabe (alumno de baja). Nunca importes, conceptos ni ids de cargo. Hoy fijado con un {@code Clock} simulado:
+ * si no se sabe (alumno de baja o que ya no es del grupo). Nunca importes, conceptos ni ids de cargo. Hoy fijado con un {@code Clock} simulado:
  * viernes 06/03/2026, primer día en que la mensualidad de marzo está vencida (día límite 5).
  */
 @SpringBootTest
@@ -76,7 +76,7 @@ class PagosVencidosProfesorIntegrationTest extends MySqlIntegrationTest {
 	String tProf, tGestor, tResponsable;
 
 	long alDia, sinCargos, mesAnterior, mesEnCurso, examenFuturo, examenPasado, ambas, pagado, cancelado, porInscripcion,
-			deOtraEscuela, deBaja;
+			deOtraEscuela, deBaja, exalumno, sinTurno;
 
 	@BeforeAll
 	void preparar() {
@@ -128,8 +128,19 @@ class PagosVencidosProfesorIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("""
 				INSERT INTO clase_asistencia (organizacion_id, grupo_id, turno_id, fecha, hora_inicio, hora_fin, registrado_en)
 				VALUES (?, ?, ?, ?, '18:00', '19:00', NOW())""", e.org, e.gA, e.tA, LUNES);
-		jdbc.update("INSERT INTO asistencia_alumno (organizacion_id, clase_id, alumno_id, presente) VALUES (?, "
-				+ "(SELECT id FROM clase_asistencia WHERE turno_id = ? AND fecha = ?), ?, TRUE)", e.org, e.tA, LUNES, deBaja);
+		conFila(deBaja);
+		// Activo y con deuda, pero hoy solo en otro grupo: queda su fila en la lista del lunes.
+		exalumno = e.alumno("PAGOSEXALUMNO", e.sA, true);
+		miembro(e.gB, exalumno);
+		e.taekwondo(exalumno, false);
+		mensualidad(e, exalumno, "ENERO");
+		conFila(exalumno);
+		// Sigue en el grupo, con deuda, pero ya no en ese turno: sale por su fila y sí se sabe lo que debe.
+		sinTurno = e.alumno("PAGOSSINTURNO", e.sA, true);
+		miembro(e.gA, sinTurno);
+		e.taekwondo(sinTurno, false);
+		mensualidad(e, sinTurno, "ENERO");
+		conFila(sinTurno);
 
 		tProf = e.token(jwtService, usuarios, prof);
 		tGestor = e.token(jwtService, usuarios, e.gestor);
@@ -174,6 +185,21 @@ class PagosVencidosProfesorIntegrationTest extends MySqlIntegrationTest {
 		String ruta = "/api/grupos/" + e.gA + "/clases/" + e.tA + "/" + LUNES;
 		assertListaDeClase(leer(ruta, tGestor));
 		assertListaDeClase(leer(ruta, tResponsable));
+	}
+
+	/** Los pagos de quien ya no es del grupo no salen en sus listas antiguas, como su ficha; los de un miembro, sí. */
+	@Test
+	void listaDeFechaPasada_exalumnoSinPagos_yMiembroActualConLosSuyos() throws Exception {
+		assertEquals(403, mvc.perform(get("/api/profesor/alumnos/" + exalumno).cookie(new Cookie("jwt", tProf))).andReturn()
+				.getResponse().getStatus(), "su ficha");
+		String clase = "/grupos/" + e.gA + "/clases/" + e.tA + "/" + LUNES;
+		for (JsonNode lista : List.of(leer("/api/profesor" + clase, tProf), leer("/api" + clase, tGestor),
+				leer("/api" + clase, tResponsable))) {
+			JsonNode ex = buscar(lista.get("alumnos"), exalumno);
+			assertTrue(ex.has("pagosVencidos") && ex.get("pagosVencidos").isNull(), "ya no es del grupo: " + ex);
+			assertEquals(List.of("MENSUALIDAD"), tipos(buscar(lista.get("alumnos"), sinTurno)), "del grupo, sin ese turno");
+			assertEquals(List.of("MENSUALIDAD"), tipos(buscar(lista.get("alumnos"), mesAnterior)), "del grupo y del turno");
+		}
 	}
 
 	/** El último día del plazo, marzo aún no está vencido en ninguna de las rutas; el siguiente, sí (los demás tests). */
@@ -265,10 +291,20 @@ class PagosVencidosProfesorIntegrationTest extends MySqlIntegrationTest {
 	/** Alumno activo de gA, en su turno del lunes y con taekwondo. */
 	private long enClase(String nombre) {
 		long id = e.alumno("PAGOS" + nombre, e.sA, true);
-		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", e.gA, id);
+		miembro(e.gA, id);
 		e.enTurno(e.tA, id);
 		e.taekwondo(id, false);
 		return id;
+	}
+
+	private void miembro(long grupo, long alumno) {
+		jdbc.update("INSERT INTO alumno_grupo (grupo_id, alumno_id) VALUES (?, ?)", grupo, alumno);
+	}
+
+	/** Su fila en la lista ya guardada del lunes. */
+	private void conFila(long alumno) {
+		jdbc.update("INSERT INTO asistencia_alumno (organizacion_id, clase_id, alumno_id, presente) VALUES (?, "
+				+ "(SELECT id FROM clase_asistencia WHERE turno_id = ? AND fecha = ?), ?, TRUE)", e.org, e.tA, LUNES, alumno);
 	}
 
 	private long mensualidad(EscuelaConSedesDePrueba escuela, long alumno, String mes) {

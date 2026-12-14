@@ -218,8 +218,9 @@ public class AsistenciaService {
 		Map<Long, List<ProfesorDTOs.DeporteEnLista>> deportes = profesor.deportesEnLista(union, disciplina);
 		boolean puedeCambiarRallas = rallas.puedeCambiar(grupoId, grupo.sedeId());
 		List<AsistenciaDTOs.AlumnoDeLista> alumnos = new ArrayList<>();
-		List<Object[]> datos = alumnosPorNombre(union);
-		// Solo los activos: de uno de baja no se sabe lo que debe (la consulta no lo trae) y sale null, no «al día».
+		List<Object[]> datos = alumnosPorNombre(union, grupoId);
+		// Solo quien hoy está activo y en el grupo. Los demás salen por su fila guardada y quedan en null: de uno de baja no
+		// se sabe lo que debe (la consulta no lo trae) y los pagos de quien ya no es del grupo no se enseñan, como su ficha.
 		Map<Long, List<String>> vencidos = pagos.tiposVencidosDeAlumnos(
 				datos.stream().filter(f -> Boolean.TRUE.equals(f[4])).map(f -> (Long) f[0]).toList());
 		for (Object[] f : datos) {
@@ -650,15 +651,19 @@ public class AsistenciaService {
 		return cuentas;
 	}
 
-	/** Id, nombre, apellidos, género y si está activo, sin los anonimizados (sus filas se borran al anonimizar; esto cubre una carrera). */
-	private List<Object[]> alumnosPorNombre(Collection<Long> ids) {
+	/**
+	 * Id, nombre, apellidos, género y si hoy está activo y en el grupo (en cualquiera de sus turnos o en ninguno), sin los
+	 * anonimizados (sus filas se borran al anonimizar; esto cubre una carrera).
+	 */
+	private List<Object[]> alumnosPorNombre(Collection<Long> ids, Long grupoId) {
 		if (ids.isEmpty()) {
 			return List.of();
 		}
 		return em.createQuery("""
-				SELECT a.id, a.nombre, a.apellidos, a.genero, a.activo FROM Alumno a
+				SELECT a.id, a.nombre, a.apellidos, a.genero, CASE WHEN a.activo = TRUE AND EXISTS (
+				SELECT g.id FROM Grupo g WHERE g.id = :grupo AND a MEMBER OF g.alumnos) THEN TRUE ELSE FALSE END FROM Alumno a
 				WHERE a.id IN :ids AND a.anonimizadoEn IS NULL ORDER BY a.nombre, a.apellidos, a.id""", Object[].class)
-				.setParameter("ids", ids).getResultList();
+				.setParameter("ids", ids).setParameter("grupo", grupoId).getResultList();
 	}
 
 	/**

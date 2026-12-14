@@ -66,7 +66,7 @@ public final class AsistenciaDTOs {
 	 * pide la lista puede darle o quitarle rallas (tiene permiso en el grupo y sus rallas se usan). {@code genero}:
 	 * {@code FEMENINO}, {@code MASCULINO} o {@code null} si la ficha no lo tiene (para «apto/apta», decisión 513 d).
 	 * {@code pagosVencidos}: como en {@link ProfesorDTOs.AlumnoDeGrupo}, los de hoy también en una clase pasada;
-	 * {@code null} si el alumno está de baja.
+	 * {@code null} si el alumno está de baja o ya no es del grupo (sale por su fila guardada).
 	 */
 	public record AlumnoDeLista(Long id, String nombre, String apellidos, boolean presente,
 			List<ProfesorDTOs.DeporteEnLista> deportes, String motivo, String genero, boolean puedeCambiarRallas,
