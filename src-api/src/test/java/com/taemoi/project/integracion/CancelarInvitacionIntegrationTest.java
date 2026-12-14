@@ -104,7 +104,9 @@ class CancelarInvitacionIntegrationTest extends MySqlIntegrationTest {
 	private static final Pattern TOKEN = Pattern.compile("/crear-contrasena\\?token=([A-Za-z0-9_-]+)");
 
 	/** Filas propias de la invitación: la cancelación las borra de esta escuela (de otra, conservan la cuenta). */
-	private static final Set<String> PROPIAS = Set.of("membresia.usuario_id", "asignacion_profesor.usuario_id");
+	private static final Set<String> PROPIAS = Set.of("membresia.usuario_id", "asignacion_profesor.usuario_id",
+			// V32_22: qué celebraciones ha visto la cuenta. No es motivo para conservarla: cae con ella (CASCADE).
+			"celebracion_vista.usuario_id");
 	/** Cualquier fila aquí conserva la cuenta: vínculos con alumnos, dinero, caja y autoría. */
 	private static final Set<String> CONSERVAN = Set.of("usuario_alumno.usuario_id", "cobro.cobrado_por_usuario_id", "cobro.anulado_por_usuario_id", "entrega_caja.entregado_por_usuario_id",
 			"entrega_caja.recibido_por_usuario_id", "entrega_caja.anulada_por_usuario_id",

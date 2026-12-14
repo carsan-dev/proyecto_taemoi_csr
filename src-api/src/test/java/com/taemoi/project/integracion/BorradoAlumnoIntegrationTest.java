@@ -80,6 +80,8 @@ class BorradoAlumnoIntegrationTest extends MySqlIntegrationTest {
 			Map.entry("cobro.alumno_id", "SET NULL"),
 			Map.entry("movimiento_caja.alumno_id", "SET NULL"),
 			Map.entry("consentimiento.alumno_id", "CASCADE"),
+			// V32_22: lo que cada cuenta ha visto de él (celebraciones). eliminarAlumno no cambia.
+			Map.entry("celebracion_vista.alumno_id", "CASCADE"),
 			Map.entry("documento.alumno_id", "NO ACTION"),
 			Map.entry("preinscripcion.alumno_id", "NO ACTION"),
 			Map.entry("producto_alumno.alumno_id", "NO ACTION"),

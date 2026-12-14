@@ -238,6 +238,12 @@ public class AlumnoServiceImpl implements AlumnoService {
 	private com.taemoi.project.repositories.AsistenciaAlumnoRepository asistenciaAlumnoRepository;
 
 	@Autowired
+	private com.taemoi.project.repositories.AscensoGradoRepository ascensoGradoRepository;
+
+	@Autowired
+	private com.taemoi.project.repositories.CelebracionVistaRepository celebracionVistaRepository;
+
+	@Autowired
 	private com.taemoi.project.repositories.PreinscripcionRepository preinscripcionRepository;
 
 	@Autowired
@@ -2091,6 +2097,10 @@ public class AlumnoServiceImpl implements AlumnoService {
 			registroPendienteRepository.borrarDelAlumno(alumnoId);
 			// Decisión 324: su asistencia es un dato personal, no de tesorería: no se conserva. Las listas siguen sin él.
 			asistenciaAlumnoRepository.borrarDelAlumno(alumnoId);
+			// V32_22: sus subidas de grado y lo que cada cuenta ha visto de él solo sirven a su área de familias, que ya no
+			// tiene. Sus inscripciones se quedan (inactivas), así que aquí no caen en cascada como al borrarlo.
+			ascensoGradoRepository.borrarDeInscripciones(alumnoDeporteRepository.idsDelAlumno(alumnoId));
+			celebracionVistaRepository.borrarDelAlumno(alumnoId);
 
 			// Sus documentos, con el archivo (ya sin consentimientos que los referencien).
 			for (Documento documento : new ArrayList<>(alumno.getDocumentos())) {
