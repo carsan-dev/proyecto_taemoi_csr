@@ -456,7 +456,7 @@ export class AreaService {
     );
   }
 
-  /** Cumpleaños de hoy y ascensos sin celebrar. Es un adorno: si falla o tarda, la pantalla sale igual y sin aviso. */
+  /** Cumpleaños de hoy y ascensos (los no vistos y los vistos de los últimos 7 días). Es un adorno: si falla o tarda, la pantalla sale igual y sin aviso. */
   celebraciones(alumnoId: number): Recurso<CelebracionesAlumno> {
     return this.recurso(`celebraciones:${alumnoId}`, () =>
       this.http.get<unknown>(this.urlCelebraciones(alumnoId), this.opciones()).pipe(map(leerCelebraciones))

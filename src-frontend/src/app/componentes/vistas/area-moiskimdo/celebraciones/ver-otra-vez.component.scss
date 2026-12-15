@@ -1,0 +1,76 @@
+@use '../comun/area' as *;
+
+@include base;
+@include icono;
+@include sin-movimiento;
+
+:host {
+  display: block;
+}
+// Píldora más baja y callada que los chips (44 px frente a 52, sin borde blanco, relleno translúcido del propio azul).
+.ver-otra {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 0 18px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+  font: 700 0.9375rem/1.2 $f-cuerpo;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.14s,
+    transform 0.1s $e-entra;
+  &:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+  &.tras-chips {
+    margin-top: 14px;
+  }
+}
+.icos {
+  display: inline-flex;
+  flex: none;
+}
+.ico-disco {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: $papel;
+  color: $negro;
+  .icono {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2;
+  }
+  .mini-cinto {
+    width: 22px;
+    height: 13px;
+    overflow: visible;
+  }
+}
+// Con los dos iconos, el segundo monta sobre el primero con un filo del color de la píldora.
+.icos.dos .ico-disco + .ico-disco {
+  margin-left: -9px;
+  box-shadow: 0 0 0 2px #3a72c6;
+}
+.flecha {
+  width: 16px;
+  height: 16px;
+  margin-left: 2px;
+  opacity: 0.75;
+  transition: transform 0.14s ease-out;
+}
+.ver-otra:hover .flecha {
+  transform: rotate(-40deg);
+}

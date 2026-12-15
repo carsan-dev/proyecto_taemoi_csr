@@ -922,7 +922,14 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
   });
 
   describe('celebraciones', () => {
-    const ASCENSO = (id = 12, deporte = 'TAEKWONDO', gradoAnterior: string | null = 'BLANCO', gradoNuevo = 'AMARILLO') => ({ id, deporte, gradoAnterior, gradoNuevo });
+    /** Sin `vista`, como la API anterior. */
+    const ASCENSO = (id = 12, deporte = 'TAEKWONDO', gradoAnterior: string | null = 'BLANCO', gradoNuevo = 'AMARILLO', vista?: boolean) => ({
+      id,
+      deporte,
+      gradoAnterior,
+      gradoNuevo,
+      ...(vista === undefined ? {} : { vista }),
+    });
     const CUMPLE = (vista = false) => ({ anio: 2027, vista });
     const respira = async () => {
       for (let vuelta = 0; vuelta < 3; vuelta++) {
@@ -1176,6 +1183,142 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
       expect(hay('.maki-boton')).toBeFalse();
       expect(hay('app-area-banderines')).toBeFalse();
       expect(texto('.a-mano')).toBe('¡Hola!');
+    });
+
+    describe('«Ver otra vez»', () => {
+      const ver = () => raiz().querySelector<HTMLButtonElement>('button.ver-otra');
+      /** A la vista: está y no tiene el sitio solo reservado. */
+      const aLaVista = () => !!ver() && ver()!.style.visibility !== 'hidden';
+
+      it('nada que repetir (o fuera del catálogo): sin botón', async () => {
+        nino();
+        area.poner('celebraciones:1', { cumpleanos: null, ascensos: [ASCENSO(1, 'TAEKWONDO', 'BLANCO', 'MORADO', true)] });
+        pintar();
+        await respira();
+        expect(ver()).toBeNull();
+      });
+
+      it('todo ya visto: el botón ya está, sin reproducir nada; con las dos, «la celebración»', async () => {
+        nino();
+        area.poner('celebraciones:1', { cumpleanos: CUMPLE(true), ascensos: [ASCENSO(12, 'TAEKWONDO', 'BLANCO', 'AMARILLO', true)] });
+        pintar();
+        await respira();
+        expect(director.celebra).not.toHaveBeenCalled();
+        expect(aLaVista()).toBeTrue();
+        expect(ver()!.type).toBe('button');
+        expect(limpio(ver()!.textContent)).toBe('Ver otra vez la celebración');
+        expect(ver()!.querySelectorAll('.ico-disco').length).toBe(2);
+      });
+
+      it('cumpleaños de un hijo: «su cumpleaños»; de la propia persona: «tu cumpleaños»', async () => {
+        nino();
+        area.poner('celebraciones:1', { cumpleanos: CUMPLE(true), ascensos: [] });
+        pintar();
+        await respira();
+        expect(limpio(ver()!.textContent)).toBe('Ver otra vez su cumpleaños');
+        fixture.destroy();
+        crear();
+        area.personasListas([CARMEN]);
+        area.nombreCuenta.set('Carmen');
+        alumno(5, [tkdHugo()], [TURNO_TKD], [], PENDIENTE());
+        area.poner('celebraciones:5', { cumpleanos: CUMPLE(true), ascensos: [] });
+        pintar();
+        await respira();
+        expect(limpio(ver()!.textContent)).toBe('Ver otra vez tu cumpleaños');
+      });
+
+      it('la reproducción al entrar se salta lo visto; el sitio se reserva y el botón aparece, con el foco, al acabar la última', async () => {
+        nino();
+        area.poner('celebraciones:1', {
+          cumpleanos: CUMPLE(),
+          ascensos: [ASCENSO(12, 'TAEKWONDO', 'BLANCO', 'AMARILLO', true), ASCENSO(13, 'TAEKWONDO', 'AMARILLO', 'NARANJA', false)],
+        });
+        pintar();
+        await respira();
+        expect(tipos()).toEqual(['CINTURON:13']);
+        expect(ver()).not.toBeNull();
+        expect(aLaVista()).toBeFalse();
+        director.salidas[0].guion.alAparecer();
+        director.salidas[0].acaba();
+        await respira();
+        expect(tipos()).toEqual(['CINTURON:13', 'CUMPLEANOS:2027']);
+        director.salidas[1].guion.alAparecer();
+        pintar();
+        expect(aLaVista()).toBeFalse();
+        director.salidas[1].acaba();
+        await respira();
+        expect(aLaVista()).toBeTrue();
+        expect(document.activeElement).toBe(ver());
+        expect(limpio(ver()!.textContent)).toBe('Ver otra vez la celebración');
+      });
+
+      it('API anterior, sin `vista`: el ascenso sale al entrar y después queda «Ver otra vez: cinturón amarillo»', async () => {
+        nino();
+        area.poner('celebraciones:1', { cumpleanos: null, ascensos: [ASCENSO()] });
+        pintar();
+        await respira();
+        expect(tipos()).toEqual(['CINTURON:12']);
+        director.salidas[0].guion.alAparecer();
+        director.salidas[0].acaba();
+        await respira();
+        expect(aLaVista()).toBeTrue();
+        expect(limpio(ver()!.textContent)).toBe('Ver otra vez: cinturón amarillo');
+        expect(ver()!.querySelector<SVGRectElement>('.mini-cinto rect')!.getAttribute('fill')).toBe('#FFFF00');
+      });
+
+      it('pulsarlo repite toda la cola (cinturones y después cumpleaños) sin avisar a la API; al acabar sigue ahí', async () => {
+        familia();
+        area.poner('celebraciones:2', {
+          cumpleanos: CUMPLE(true),
+          ascensos: [ASCENSO(12, 'KICKBOXING', 'BLANCO', 'AMARILLO', true)],
+        });
+        pintar();
+        await respira();
+        expect(director.celebra).not.toHaveBeenCalled();
+        ver()!.click();
+        await respira();
+        expect(tipos()).toEqual(['CINTURON:12']);
+        expect(aLaVista()).toBeTrue();
+        const primera = director.salidas[0].guion;
+        expect(primera.vigente()).toBeTrue();
+        primera.alAparecer();
+        primera.alCubrir();
+        pintar();
+        expect(radio('Kickboxing Light')!.checked).toBeTrue();
+        director.salidas[0].acaba();
+        await respira();
+        expect(tipos()).toEqual(['CINTURON:12', 'CUMPLEANOS:2027']);
+        director.salidas[1].guion.alAparecer();
+        director.salidas[1].acaba();
+        await respira();
+        expect(director.celebra).toHaveBeenCalledTimes(2);
+        expect(area.marcarCelebracion).not.toHaveBeenCalled();
+        expect(area.descartarCelebracion).not.toHaveBeenCalled();
+        expect(aLaVista()).toBeTrue();
+      });
+
+      it('al cambiar de alumno con los chips, el botón es el suyo o ninguno; y lo que se repetía se corta', async () => {
+        familia();
+        area.poner('celebraciones:2', { cumpleanos: CUMPLE(true), ascensos: [] });
+        area.poner('celebraciones:1', { cumpleanos: null, ascensos: [] });
+        pintar();
+        await respira();
+        expect(aLaVista()).toBeTrue();
+        ver()!.click();
+        await respira();
+        const { guion } = director.salidas[0];
+        area.elegir(1);
+        pintar();
+        await respira();
+        expect(guion.vigente()).toBeFalse();
+        expect(director.cancela).toHaveBeenCalled();
+        expect(ver()).toBeNull();
+        area.elegir(2);
+        pintar();
+        await respira();
+        expect(aLaVista()).toBeTrue();
+        expect(limpio(ver()!.textContent)).toBe('Ver otra vez su cumpleaños');
+      });
     });
 
     it('en la vista previa del panel no se piden', async () => {

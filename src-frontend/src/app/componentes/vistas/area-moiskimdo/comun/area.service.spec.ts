@@ -582,7 +582,7 @@ describe('AreaService (estado común del área de familias)', () => {
       peticion.flush({ cumpleanos: { anio: 2026, vista: false }, ascensos: [{ id: 12, deporte: 'TAEKWONDO', gradoAnterior: null, gradoNuevo: 'VERDE' }] });
       expect(recurso.estado()).toEqual({
         estado: 'listo',
-        datos: { cumpleanos: { anio: 2026, vista: false }, ascensos: [{ id: 12, deporte: 'TAEKWONDO', gradoAnterior: null, gradoNuevo: 'VERDE' }] },
+        datos: { cumpleanos: { anio: 2026, vista: false }, ascensos: [{ id: 12, deporte: 'TAEKWONDO', gradoAnterior: null, gradoNuevo: 'VERDE', vista: false }] },
       });
       area.celebraciones(3);
       http.expectNone(url(3));

@@ -28,8 +28,18 @@ import { EventosPublicosService } from '../../escaparate-moiskimdo/eventos/event
 import { EscaparateHojaComponent } from '../../escaparate-moiskimdo/interior/escaparate-hoja.component';
 import { AreaBanderinesComponent } from '../celebraciones/banderines.component';
 import { CARGAR_DIRECTOR } from '../celebraciones/cargar-director';
-import { Celebracion, CelebracionesAlumno, colaCelebraciones, textoCumpleanos } from '../celebraciones/celebraciones';
+import {
+  BotonVerOtraVez,
+  Celebracion,
+  CelebracionesAlumno,
+  EntornoCola,
+  botonVerOtraVez,
+  colaCelebraciones,
+  colaRepetible,
+  textoCumpleanos,
+} from '../celebraciones/celebraciones';
 import type { DirectorCelebraciones, GuionCelebracion } from '../celebraciones/director';
+import { AreaVerOtraVezComponent } from '../celebraciones/ver-otra-vez.component';
 import { AreaCabezaComponent, imagenMaki } from '../comun/area-cabeza.component';
 import { AreaService, EstadoCarga, Recurso, TurnoArea } from '../comun/area.service';
 import { AreaAvisoMakiComponent } from '../comun/aviso-maki.component';
@@ -158,6 +168,7 @@ let siguiente = 0;
     AreaCinturonComponent,
     AreaDeporteIconoComponent,
     AreaSelectorPersonaComponent,
+    AreaVerOtraVezComponent,
     EscaparateHojaComponent,
     IconoDeporteComponent,
   ],
@@ -415,10 +426,10 @@ export class AreaInicioComponent {
   /** Al entrar con la fiesta ya vista, Maki asoma con un saltito. */
   readonly asoma = signal(false);
 
-  private readonly cola = computed<readonly Celebracion[]>(() => {
+  private readonly entornoCola = computed<EntornoCola | null>(() => {
     const alumnoId = this.alumnoId();
-    if (alumnoId === null) return [];
-    return colaCelebraciones(this.celebraciones(), {
+    if (alumnoId === null) return null;
+    return {
       alumnoId,
       deportes: this.deportesActivos(),
       sinGrados: (deporte) => this.catalogo.sinGrados(deporte),
@@ -427,12 +438,33 @@ export class AreaInicioComponent {
         return g ? { codigo, nombre: g.nombre, color1: g.color1 ?? null, color2: g.color2 ?? null } : null;
       },
       vista: (tipo, clave) => this.area.celebracionVista(alumnoId, tipo, clave),
-    });
+    };
   });
+
+  private readonly cola = computed<readonly Celebracion[]>(() => {
+    const entorno = this.entornoCola();
+    return entorno ? colaCelebraciones(this.celebraciones(), entorno) : [];
+  });
+
+  /** Lo que repite «Ver otra vez»: lo devuelto, visto o no, en el mismo orden (cinturones y después cumpleaños). */
+  private readonly repetible = computed<readonly Celebracion[]>(() => {
+    const entorno = this.entornoCola();
+    return entorno ? colaRepetible(this.celebraciones(), entorno) : [];
+  });
+
+  /** «Ver otra vez» del alumno elegido; `null` si no tiene nada que repetir. */
+  readonly verOtraVez = computed<BotonVerOtraVez | null>(() =>
+    botonVerOtraVez(this.repetible(), this.area.esCuentaPropia())
+  );
+  /** Mientras sale lo pendiente al entrar, el botón solo guarda su sitio: aparece al terminar el último vuelo. */
+  readonly verOtraVezReservado = computed(() => this.cola().length > 0 || (this.celebrando() && !this.repitiendo()));
+  private readonly refVerOtraVez = viewChild(AreaVerOtraVezComponent);
 
   private readonly cargarDirector = inject(CARGAR_DIRECTOR);
   private director: DirectorCelebraciones | null = null;
   private readonly celebrando = signal(false);
+  /** «Ver otra vez» en marcha. */
+  private readonly repitiendo = signal(false);
   /** Cambia al cancelar: lo que estuviera esperando ya no sigue. */
   private turno = 0;
 
@@ -598,13 +630,54 @@ export class AreaInicioComponent {
       director.cancela();
       this.area.descartarCelebracion(c.alumnoId, c.tipo, c.clave);
     }
-    if (turno === this.turno) this.celebrando.set(false);
+    if (turno !== this.turno) return;
+    this.celebrando.set(false);
+    // Tras el último vuelo, «Ver otra vez» aparece con su entrada y recibe el foco (solo esta vez).
+    if (!this.cola().length && this.verOtraVez()) {
+      afterNextRender(() => this.refVerOtraVez()?.aparece(), { injector: this.injector });
+    }
+  }
+
+  /**
+   * «Ver otra vez»: repite toda la cola del alumno con las mismas escenas y vuelos. No avisa a la API (ya consta como
+   * vista). Al elegir a otra persona se corta.
+   */
+  async repetir(): Promise<void> {
+    const alumnoId = this.alumnoId();
+    const lista = this.repetible();
+    if (alumnoId === null || !lista.length || this.celebrando()) return;
+    const turno = ++this.turno;
+    this.celebrando.set(true);
+    this.repitiendo.set(true);
+    const director = await this.traerDirector();
+    for (const c of lista) {
+      if (!director || turno !== this.turno) break;
+      const guion: GuionCelebracion = {
+        raiz: this.host.nativeElement,
+        persona: { nombre: this.nombre(), propia: this.area.esCuentaPropia() },
+        vigente: () => turno === this.turno && this.alumnoId() === alumnoId,
+        alAparecer: () => undefined,
+        alCubrir: () => {
+          if (c.tipo === 'CINTURON') this.elegirDeporte(c.deporte);
+        },
+      };
+      try {
+        await director.celebra(c, guion);
+      } catch {
+        director.cancela();
+        break;
+      }
+    }
+    if (turno !== this.turno) return;
+    this.celebrando.set(false);
+    this.repitiendo.set(false);
   }
 
   private cancelarCelebracion(): void {
     this.turno++;
     this.director?.cancela();
     this.celebrando.set(false);
+    this.repitiendo.set(false);
     this.asoma.set(false);
   }
 
