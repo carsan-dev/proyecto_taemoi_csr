@@ -291,6 +291,30 @@ class CelebracionesApiIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(json.readTree(NADA), ver(alumno, tMadre));
 	}
 
+	/**
+	 * El día de la subida cuenta en Madrid aunque la JVM vaya en otra zona (UTC en la CI): 00:30 de Madrid del día 8 (primer
+	 * día de la ventana) sale; 23:30 de Madrid del día 7 no. Los momentos se calculan desde el instante de Madrid y se
+	 * guardan en la zona de la JVM, como los escribe la aplicación.
+	 */
+	@Test
+	void vistaALaMedianocheDeMadrid_cuentaElDiaDeMadrid_seaCualSeaLaZonaDeLaJvm() throws Exception {
+		java.time.format.DateTimeFormatter formato = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+		java.time.ZoneId madrid = java.time.ZoneId.of("Europe/Madrid");
+		String primerDia = java.time.ZonedDateTime.of(2026, 12, 8, 0, 30, 0, 0, madrid)
+				.withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().format(formato);
+		String vispera = java.time.ZonedDateTime.of(2026, 12, 7, 23, 30, 0, 0, madrid)
+				.withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().format(formato);
+
+		long dentro = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", primerDia);
+		assertEquals(204, marcar(alumno, "CINTURON", dentro, tMadre));
+		assertEquals(List.of(dentro), ids(ver(alumno, tMadre).get("ascensos")), "00:30 de Madrid del día 8");
+
+		jdbc.update("DELETE FROM celebracion_vista WHERE alumno_id = ?", alumno);
+		jdbc.update("UPDATE ascenso_grado SET momento = ? WHERE id = ?", vispera, dentro);
+		assertEquals(204, marcar(alumno, "CINTURON", dentro, tMadre));
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre), "23:30 de Madrid del día 7");
+	}
+
 	/** Sin ver, sale aunque sea antigua, como antes. */
 	@Test
 	void noVistaAntigua_sigueSaliendoConVistaFalse() throws Exception {
