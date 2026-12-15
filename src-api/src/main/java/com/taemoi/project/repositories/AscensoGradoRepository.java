@@ -30,6 +30,9 @@ public interface AscensoGradoRepository extends JpaRepository<AscensoGrado, Long
 		String getGradoAnterior();
 
 		String getGradoNuevo();
+
+		/** Cuándo se guardó, con el reloj de la JVM; en la carga inicial, el que le dio la carga. */
+		LocalDateTime getMomento();
 	}
 
 	/** La última subida guardada de la inscripción, su momento y los órdenes de sus grados. */
@@ -49,7 +52,7 @@ public interface AscensoGradoRepository extends JpaRepository<AscensoGrado, Long
 	 */
 	@Query("""
 			SELECT s.id AS id, ad.id AS alumnoDeporteId, d.codigo AS deporte, anterior.codigo AS gradoAnterior,
-			       nuevo.codigo AS gradoNuevo
+			       nuevo.codigo AS gradoNuevo, s.momento AS momento
 			FROM AscensoGrado s
 			JOIN AlumnoDeporte ad ON ad.id = s.alumnoDeporteId
 			JOIN ad.disciplina d
