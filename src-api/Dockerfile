@@ -4,10 +4,18 @@ WORKDIR /app
 # Copy pom.xml first for better layer caching
 COPY pom.xml .
 RUN mvn dependency:go-offline -B
+# go-offline misses artifacts the real build needs (some BOM-managed dependencies,
+# the Lombok annotation processor), so run the same build once on a placeholder
+# class and throw the result away. Together these layers hold everything the build
+# needs while pom.xml is unchanged.
+RUN mkdir -p src/main/java \
+    && echo 'class DependencyWarmup { public static void main(String[] args) {} }' > src/main/java/DependencyWarmup.java \
+    && mvn -B clean package -DskipTests \
+    && rm -rf src target
 
-# Copy source and build
+# Copy source and build offline: no Maven Central requests (and no 429) here
 COPY src ./src
-RUN mvn clean package -DskipTests -Dspring-boot.build-image.imageName=taemoi-api
+RUN mvn -B -o clean package -DskipTests -Dspring-boot.build-image.imageName=taemoi-api
 
 # Extract layered JAR
 RUN java -Djarmode=layertools -jar target/Proyecto_TaeMoi_csr-0.2.0-SNAPSHOT.jar extract
