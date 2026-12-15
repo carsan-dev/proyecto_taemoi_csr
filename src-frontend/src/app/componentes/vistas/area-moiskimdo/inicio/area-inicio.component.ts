@@ -612,7 +612,13 @@ export class AreaInicioComponent {
     const turno = ++this.turno;
     this.celebrando.set(true);
     const director = await this.traerDirector();
-    if (!director || turno !== this.turno) return;
+    if (turno !== this.turno) return;
+    if (!director) {
+      // Sin director no hay animación: se vacía la cola (solo sesión) para que «Ver otra vez» quede visible y reintente.
+      this.area.descartarCelebracion(c.alumnoId, c.tipo, c.clave);
+      this.celebrando.set(false);
+      return;
+    }
     const guion: GuionCelebracion = {
       raiz: this.host.nativeElement,
       persona: { nombre: this.nombre(), propia: this.area.esCuentaPropia() },
@@ -671,6 +677,12 @@ export class AreaInicioComponent {
     if (turno !== this.turno) return;
     this.celebrando.set(false);
     this.repitiendo.set(false);
+    afterNextRender(
+      () => {
+        if (turno === this.turno) this.refVerOtraVez()?.enfocar();
+      },
+      { injector: this.injector },
+    );
   }
 
   private cancelarCelebracion(): void {

@@ -1092,6 +1092,9 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
       expect(area.marcarCelebracion).not.toHaveBeenCalled();
       expect(texto('.a-mano')).toBe('¡Hoy es el cumpleaños de Hugo!');
       expect(hay('.rejilla-inicio')).toBeTrue();
+      const ver = raiz().querySelector<HTMLButtonElement>('button.ver-otra');
+      expect(ver).not.toBeNull();
+      expect(ver!.style.visibility).not.toBe('hidden');
     });
 
     it('si la puesta en escena se rompe, se cancela para no dejar la página bloqueada', async () => {
@@ -1295,6 +1298,9 @@ describe('AreaInicioComponent (Inicio, boceto fase3-bloque1)', () => {
         expect(area.marcarCelebracion).not.toHaveBeenCalled();
         expect(area.descartarCelebracion).not.toHaveBeenCalled();
         expect(aLaVista()).toBeTrue();
+        pintar();
+        await respira();
+        expect(document.activeElement).toBe(ver());
       });
 
       it('al cambiar de alumno con los chips, el botón es el suyo o ninguno; y lo que se repetía se corta', async () => {

@@ -9,7 +9,7 @@ export function nombreGradoArea(nombre: string | null | undefined): string {
   return enFrase ? enFrase.charAt(0).toLocaleUpperCase('es') + enFrase.slice(1) : '';
 }
 
-/** El mismo nombre dentro de una frase, con la inicial en minúscula: «cinturón verde», «cinturón negro 1º DAN». */
+/** El mismo nombre dentro de una frase, con la inicial en minúscula, para ir tras «cinturón»: «verde», «negro 1º DAN». */
 export function nombreGradoEnFrase(nombre: string | null | undefined): string {
   return (nombre ?? '')
     .replace(/\s*\/\s*/g, '/')

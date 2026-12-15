@@ -69,6 +69,11 @@ export class AreaVerOtraVezComponent {
    * Tras el último vuelo de la primera entrada: recibe el foco sin desplazar la página y entra una sola vez (sube 6 px y
    * aparece en 320 ms; el icono da un saltito). Sin cambio de color. Con movimiento reducido, solo el foco.
    */
+  /** Devuelve el foco al botón sin desplazar la página (al acabar cada repetición). */
+  enfocar(): void {
+    this.el().nativeElement.focus({ preventScroll: true });
+  }
+
   aparece(): void {
     const b = this.el().nativeElement;
     b.focus({ preventScroll: true });
