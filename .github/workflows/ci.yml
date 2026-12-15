@@ -236,8 +236,9 @@ jobs:
         run: npm ci
 
       # The API image is built here with a GitHub Actions layer cache so the Maven
-      # go-offline layer is reused while pom.xml is unchanged (Maven Central answers 429
-      # when every run downloads all dependencies from scratch).
+      # dependency layers are reused while pom.xml is unchanged (Maven Central answers 429
+      # when every run downloads all dependencies from scratch). The scope is shared with
+      # publish-images: PR runs can read the cache it writes on develop, never the reverse.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -385,3 +386,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Backend only: same layer cache scope as the e2e job (see its comment). mode=max
+          # keeps the build stage with the Maven dependency layers, not only the runtime one.
+          # Kept out of the matrix so the job names do not change.
+          cache-from: ${{ matrix.name == 'backend' && 'type=gha,scope=e2e-api' || '' }}
+          cache-to: ${{ matrix.name == 'backend' && 'type=gha,scope=e2e-api,mode=max' || '' }}
