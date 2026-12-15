@@ -22,6 +22,15 @@
       [elegida]="area.elegida()?.id ?? null"
       (elegir)="area.elegir($event)"
     />
+    <!-- «Ver otra vez» (boceto `volver-a-ver.html`): bajo los chips del alumno elegido, o bajo el saludo en cuenta propia. -->
+    @if (verOtraVez(); as b) {
+      <app-area-ver-otra-vez
+        [boton]="b"
+        [reservado]="verOtraVezReservado()"
+        [trasChips]="area.personas().length > 1"
+        (pulsar)="repetir()"
+      />
+    }
   </app-area-cabeza>
   <div class="contenido">
     <div class="envoltorio">
