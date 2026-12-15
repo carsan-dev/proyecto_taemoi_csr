@@ -61,6 +61,8 @@ import jakarta.servlet.http.Cookie;
 class CelebracionesApiIntegrationTest extends MySqlIntegrationTest {
 
 	private static final String NADA = "{\"cumpleanos\":null,\"ascensos\":[]}";
+	/** Más de 7 días antes de cualquier «hoy» de los tests. */
+	private static final String ANTIGUA = "2026-11-01 12:00:00";
 
 	@Autowired MockMvc mvc;
 	@Autowired ObjectMapper json;
@@ -200,7 +202,7 @@ class CelebracionesApiIntegrationTest extends MySqlIntegrationTest {
 		long inscripcion = inscripcion(alumno, e.disciplina, "VERDE");
 		long subida = subida(inscripcion, "NARANJA", "VERDE");
 		JsonNode esperado = json.readTree("{\"cumpleanos\":null,\"ascensos\":[{\"id\":" + subida
-				+ ",\"deporte\":\"TAEKWONDO\",\"gradoAnterior\":\"NARANJA\",\"gradoNuevo\":\"VERDE\"}]}");
+				+ ",\"deporte\":\"TAEKWONDO\",\"gradoAnterior\":\"NARANJA\",\"gradoNuevo\":\"VERDE\",\"vista\":false}]}");
 		assertEquals(esperado, ver(alumno, tMadre));
 
 		assertEquals(204, marcar(alumno, "CINTURON", subida, tMadre));
@@ -261,6 +263,136 @@ class CelebracionesApiIntegrationTest extends MySqlIntegrationTest {
 		assertEquals(404, marcar(alumno, "CINTURON", delHermano, tMadre));
 		assertEquals(404, marcar(alumno, "CINTURON", 999_999_999L, tMadre));
 		assertEquals(0, vistas(alumno));
+	}
+
+	// ------------------------------------------------------------------ ver otra vez: 7 días desde la subida
+
+	/** Una subida vista sigue saliendo, con {@code vista: true}, el día de la subida y los 6 siguientes. */
+	@Test
+	void vistaDentroDeLaVentana_saleConVistaTrue_ySoloParaLaCuentaQueLaVio() throws Exception {
+		long subida = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", "2026-12-10 12:00:00");
+		assertEquals(204, marcar(alumno, "CINTURON", subida, tMadre));
+
+		JsonNode esperado = json.readTree("{\"cumpleanos\":null,\"ascensos\":[{\"id\":" + subida
+				+ ",\"deporte\":\"TAEKWONDO\",\"gradoAnterior\":\"NARANJA\",\"gradoNuevo\":\"VERDE\",\"vista\":true}]}");
+		assertEquals(esperado, ver(alumno, tMadre));
+		JsonNode deLucia = ver(alumno, tLucia).at("/ascensos/0");
+		assertEquals(subida, deLucia.get("id").asLong());
+		assertEquals(false, deLucia.get("vista").asBoolean(true), "Lucía todavía no la ha visto");
+
+		assertEquals(204, marcar(alumno, "CINTURON", subida, tLucia));
+		assertEquals(true, ver(alumno, tLucia).at("/ascensos/0/vista").asBoolean(false));
+	}
+
+	@Test
+	void vistaFueraDeLaVentana_noSale() throws Exception {
+		long subida = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", "2026-12-01 12:00:00");
+		assertEquals(204, marcar(alumno, "CINTURON", subida, tMadre));
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre));
+	}
+
+	/**
+	 * El día de la subida cuenta en Madrid aunque la JVM vaya en otra zona (UTC en la CI): 00:30 de Madrid del día 8 (primer
+	 * día de la ventana) sale; 23:30 de Madrid del día 7 no. Los momentos se calculan desde el instante de Madrid y se
+	 * guardan en la zona de la JVM, como los escribe la aplicación.
+	 */
+	@Test
+	void vistaALaMedianocheDeMadrid_cuentaElDiaDeMadrid_seaCualSeaLaZonaDeLaJvm() throws Exception {
+		java.time.format.DateTimeFormatter formato = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+		java.time.ZoneId madrid = java.time.ZoneId.of("Europe/Madrid");
+		String primerDia = java.time.ZonedDateTime.of(2026, 12, 8, 0, 30, 0, 0, madrid)
+				.withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().format(formato);
+		String vispera = java.time.ZonedDateTime.of(2026, 12, 7, 23, 30, 0, 0, madrid)
+				.withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().format(formato);
+
+		long dentro = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", primerDia);
+		assertEquals(204, marcar(alumno, "CINTURON", dentro, tMadre));
+		assertEquals(List.of(dentro), ids(ver(alumno, tMadre).get("ascensos")), "00:30 de Madrid del día 8");
+
+		jdbc.update("DELETE FROM celebracion_vista WHERE alumno_id = ?", alumno);
+		jdbc.update("UPDATE ascenso_grado SET momento = ? WHERE id = ?", vispera, dentro);
+		assertEquals(204, marcar(alumno, "CINTURON", dentro, tMadre));
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre), "23:30 de Madrid del día 7");
+	}
+
+	/** Sin ver, sale aunque sea antigua, como antes. */
+	@Test
+	void noVistaAntigua_sigueSaliendoConVistaFalse() throws Exception {
+		long subida = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", "2025-03-01 12:00:00");
+		JsonNode ascensos = ver(alumno, tMadre).get("ascensos");
+		assertEquals(List.of(subida), ids(ascensos));
+		assertEquals(false, ascensos.at("/0/vista").asBoolean(true));
+	}
+
+	/**
+	 * Subida el 8 de diciembre: día 1 el 8, día 7 el 14 (hasta las 23:59:59 de Madrid), y el 15 ya no sale. Es por días de
+	 * Madrid, no por horas: la hora de la subida no cuenta.
+	 */
+	@Test
+	void limiteDeLaVentana_elDia7SaleYElDia8No() throws Exception {
+		long subida = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", "2026-12-08 12:00:00");
+		assertEquals(204, marcar(alumno, "CINTURON", subida, tMadre));
+
+		hoy("2026-12-08T13:00:00");
+		assertEquals(true, ver(alumno, tMadre).at("/ascensos/0/vista").asBoolean(false), "día 1");
+		hoy("2026-12-14T00:00:00");
+		assertEquals(List.of(subida), ids(ver(alumno, tMadre).get("ascensos")), "día 7, a primera hora");
+		hoy("2026-12-14T23:59:59");
+		assertEquals(List.of(subida), ids(ver(alumno, tMadre).get("ascensos")), "día 7, a última hora");
+		hoy("2026-12-15T00:00:00");
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre), "día 8");
+		assertEquals(List.of(subida), ids(ver(alumno, tLucia).get("ascensos")), "sin ver sigue saliendo el día 8");
+	}
+
+	/** El día cambia a la medianoche de Madrid (el servidor va en UTC). */
+	@Test
+	void limiteDeLaVentana_conLaMedianocheDeMadrid() throws Exception {
+		long subida = subida(inscripcion(alumno, e.disciplina, "VERDE"), "NARANJA", "VERDE", "2026-07-03 12:00:00");
+		assertEquals(204, marcar(alumno, "CINTURON", subida, tMadre));
+		when(reloj.instant()).thenReturn(Instant.parse("2026-07-09T21:59:59Z"));
+		assertEquals(List.of(subida), ids(ver(alumno, tMadre).get("ascensos")));
+		when(reloj.instant()).thenReturn(Instant.parse("2026-07-09T22:00:00Z"));
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre));
+	}
+
+	/** Una vieja vista y una nueva vista del mismo deporte: solo la nueva; al salir de la ventana no vuelve la vieja. */
+	@Test
+	void unaPorDeporte_conUnaViejaVistaYUnaNueva() throws Exception {
+		long taekwondo = inscripcion(alumno, e.disciplina, "VERDE");
+		long vieja = subida(taekwondo, "AMARILLO", "VERDE", ANTIGUA);
+		assertEquals(204, marcar(alumno, "CINTURON", vieja, tMadre));
+		jdbc.update("UPDATE alumno_deporte SET grado_id = ? WHERE id = ?", grados.get("NARANJA"), taekwondo);
+		long nueva = subida(taekwondo, "NARANJA", "VERDE", "2026-12-12 12:00:00");
+		jdbc.update("UPDATE alumno_deporte SET grado_id = ? WHERE id = ?", grados.get("VERDE"), taekwondo);
+		long kick = subida(inscripcion(alumno, kickboxing, "AMARILLO"), "BLANCO", "AMARILLO", "2026-12-11 12:00:00");
+
+		JsonNode ascensos = ver(alumno, tMadre).get("ascensos");
+		assertEquals(List.of(nueva, kick), ids(ascensos), "del más antiguo al más nuevo, uno por deporte");
+		assertEquals(false, ascensos.at("/0/vista").asBoolean(true));
+
+		assertEquals(204, marcar(alumno, "CINTURON", nueva, tMadre));
+		assertEquals(204, marcar(alumno, "CINTURON", kick, tMadre));
+		ascensos = ver(alumno, tMadre).get("ascensos");
+		assertEquals(List.of(nueva, kick), ids(ascensos), "vistas, pero dentro de la ventana");
+		assertEquals(true, ascensos.at("/0/vista").asBoolean(false));
+		assertEquals(true, ascensos.at("/1/vista").asBoolean(false));
+
+		hoy("2026-12-18T10:00:00");
+		assertEquals(List.of(nueva), ids(ver(alumno, tMadre).get("ascensos")), "la de kickboxing ya salió de la ventana");
+		hoy("2026-12-25T10:00:00");
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre), "la " + vieja + " no vuelve a salir");
+	}
+
+	/** Una anterior sin ver no sale porque la última del deporte esté vista y dentro de la ventana. */
+	@Test
+	void anteriorSinVer_noSaleNiAlAcabarLaVentanaDeLaUltima() throws Exception {
+		long taekwondo = inscripcion(alumno, e.disciplina, "VERDE");
+		subida(taekwondo, "AMARILLO", "VERDE", ANTIGUA);
+		long ultima = subida(taekwondo, "NARANJA", "VERDE", "2026-12-13 12:00:00");
+		assertEquals(204, marcar(alumno, "CINTURON", ultima, tMadre));
+		assertEquals(List.of(ultima), ids(ver(alumno, tMadre).get("ascensos")));
+		hoy("2026-12-20T10:00:00");
+		assertEquals(json.readTree(NADA), ver(alumno, tMadre));
 	}
 
 	// ------------------------------------------------------------------ petición mal hecha, repetida y simultánea
@@ -413,11 +545,17 @@ class CelebracionesApiIntegrationTest extends MySqlIntegrationTest {
 		return jdbc.queryForObject("SELECT MAX(id) FROM alumno_deporte WHERE alumno_id = ?", Long.class, ficha);
 	}
 
+	/** Una subida antigua, fuera de la ventana de «ver otra vez»: solo sale mientras esa cuenta no la vea. */
 	private long subida(long inscripcion, String anterior, String nuevo) {
+		return subida(inscripcion, anterior, nuevo, ANTIGUA);
+	}
+
+	/** {@code momento} a mediodía: así la zona de la JVM (Madrid en local, UTC en la CI) no cambia el día. */
+	private long subida(long inscripcion, String anterior, String nuevo, String momento) {
 		jdbc.update("""
 				INSERT INTO ascenso_grado (organizacion_id, alumno_deporte_id, grado_anterior_id, grado_nuevo_id, momento)
-				VALUES (?, ?, ?, ?, NOW())""", e.org, inscripcion, anterior == null ? null : grados.get(anterior),
-				grados.get(nuevo));
+				VALUES (?, ?, ?, ?, ?)""", e.org, inscripcion, anterior == null ? null : grados.get(anterior),
+				grados.get(nuevo), momento);
 		return jdbc.queryForObject("SELECT MAX(id) FROM ascenso_grado WHERE alumno_deporte_id = ?", Long.class, inscripcion);
 	}
 

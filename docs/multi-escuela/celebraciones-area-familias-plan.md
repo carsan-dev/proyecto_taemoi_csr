@@ -20,12 +20,14 @@ Sirve para cualquier escuela. Por cuenta vinculada a la ficha (propia o como tut
 ```json
 {
   "cumpleanos": { "anio": 2026, "vista": false },
-  "ascensos": [ { "id": 12, "deporte": "TAEKWONDO", "gradoAnterior": "NARANJA", "gradoNuevo": "VERDE" } ]
+  "ascensos": [ { "id": 12, "deporte": "TAEKWONDO", "gradoAnterior": "NARANJA", "gradoNuevo": "VERDE", "vista": false } ]
 }
 ```
 
 - `cumpleanos` es `null` si hoy no cumple años. `vista`: si esta cuenta ya vio el cartel de este año.
-- `ascensos`: solo los que esta cuenta no ha visto, como mucho uno por deporte activo (el último) y del más antiguo al más nuevo. Lista vacía si no hay.
+- `ascensos`: como mucho uno por deporte activo (el último hasta el grado actual) y del más antiguo al más nuevo. Lista vacía si no hay. Salen los que esta cuenta no ha visto, sin límite de antigüedad, y además los que ya vio durante 7 días para el botón «Ver otra vez» (decisión del propietario del 15/12/2026).
+- `vista` (en cada subida): si esta cuenta ya la vio.
+- **Ventana de «Ver otra vez»:** el día de la subida y los 6 siguientes, en días de Madrid con el reloj de la aplicación (subida el 8, sale hasta el 14 a las 23:59:59; el 15 ya no). Cuenta el día, no la hora, como el cumpleaños. Usa el `momento` de `ascenso_grado`, también en la carga inicial. Que la última de un deporte esté vista y dentro de la ventana no hace salir una anterior.
 - `gradoAnterior` **puede ser `null`**: solo en la carga inicial, cuando no consta. La pantalla debe poder celebrar sin él. (También si se borra ese grado del catálogo.)
 
 `POST /api/auth/user/alumnos/{alumnoId}/celebraciones/vistas` → 204, sin cuerpo

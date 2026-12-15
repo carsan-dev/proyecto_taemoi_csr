@@ -7,7 +7,8 @@ import java.util.List;
  * fecha de nacimiento ni la edad: solo si hoy es su cumpleaños.
  *
  * @param cumpleanos {@code null} si hoy no es su cumpleaños
- * @param ascensos   las subidas de grado que esta cuenta aún no ha visto, como mucho una por deporte
+ * @param ascensos   las subidas de grado que esta cuenta aún no ha visto y las que vio en los 7 días desde la subida (para
+ *                   verlas otra vez), como mucho una por deporte
  */
 public record CelebracionesDTO(Cumpleanos cumpleanos, List<Ascenso> ascensos) {
 
@@ -21,7 +22,8 @@ public record CelebracionesDTO(Cumpleanos cumpleanos, List<Ascenso> ascensos) {
 	/**
 	 * @param id            la clave para darla por vista
 	 * @param gradoAnterior {@code null} si no consta: solo en las subidas de la carga inicial
+	 * @param vista         si esta cuenta ya la vio
 	 */
-	public record Ascenso(Long id, String deporte, String gradoAnterior, String gradoNuevo) {
+	public record Ascenso(Long id, String deporte, String gradoAnterior, String gradoNuevo, boolean vista) {
 	}
 }
