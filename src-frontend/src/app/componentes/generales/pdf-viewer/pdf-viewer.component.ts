@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild, inject } from '@angular/core';
 import { getDocument, GlobalWorkerOptions, PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { ScrollLockRelease, ScrollLockService } from '../../../servicios/generales/scroll-lock.service';
 
@@ -30,6 +30,7 @@ export class PdfViewerComponent implements OnChanges, AfterViewInit, OnDestroy {
   cargandoPaginaPdf = false;
   errorVisorPdf: string | null = null;
   private readonly scrollLock = inject(ScrollLockService);
+  private readonly cdr = inject(ChangeDetectorRef);
   private release?: ScrollLockRelease;
   private loadingTask?: PDFDocumentLoadingTask;
   private pdf?: PDFDocumentProxy;
@@ -75,10 +76,12 @@ export class PdfViewerComponent implements OnChanges, AfterViewInit, OnDestroy {
       this.pdf = pdf;
       this.totalPaginasPdf = pdf.numPages;
       this.programarRender();
+      this.cdr.markForCheck();
     } catch {
       if (version !== this.version) { return; }
       this.errorVisorPdf = 'No se pudo cargar el visor de este PDF.';
       this.cargandoPaginaPdf = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -142,6 +145,7 @@ export class PdfViewerComponent implements OnChanges, AfterViewInit, OnDestroy {
     previous?.cancel();
     this.cargandoPaginaPdf = true;
     this.errorVisorPdf = null;
+    this.cdr.markForCheck();
     try {
       // A cancelled render must settle before the same canvas can be reused.
       await previous?.promise.catch(() => {});
@@ -160,11 +164,12 @@ export class PdfViewerComponent implements OnChanges, AfterViewInit, OnDestroy {
       const task = page.render({ canvasContext: context, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
       this.renderTask = task;
       await task.promise;
-      if (version === this.renderVersion) { this.renderTask = undefined; this.cargandoPaginaPdf = false; }
+      if (version === this.renderVersion) { this.renderTask = undefined; this.cargandoPaginaPdf = false; this.cdr.markForCheck(); }
     } catch (error) {
       if (version !== this.renderVersion || (error as Error)?.name === 'RenderingCancelledException') { return; }
       this.errorVisorPdf = 'No se pudo renderizar la página del documento.';
       this.cargandoPaginaPdf = false;
+      this.cdr.markForCheck();
     }
   }
 }

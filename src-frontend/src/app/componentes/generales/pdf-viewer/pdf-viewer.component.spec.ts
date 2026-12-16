@@ -1,4 +1,6 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { fakeAsync, TestBed, tick, flushMicrotasks } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { PdfViewerComponent } from './pdf-viewer.component';
 import { ScrollLockService } from '../../../servicios/generales/scroll-lock.service';
 
@@ -64,4 +66,48 @@ describe('PdfViewerComponent', () => {
     expect(component.errorVisorPdf).toContain('renderizar'); expect(component.cargandoPaginaPdf).toBeFalse();
     fixture.destroy();
   }));
+});
+
+function pdfMinimo(): Blob {
+  const stream = '0 0 1 rg 10 10 100 100 re f';
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+  ];
+  let out = '%PDF-1.4\n';
+  const offs: number[] = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([out], { type: 'application/pdf' });
+}
+
+@Component({
+  selector: 'app-host-onpush-visor', standalone: true, imports: [PdfViewerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<app-pdf-viewer [blob]="blob" titulo="T" />`,
+})
+class HostOnPushComponent { blob: Blob | null = pdfMinimo(); }
+
+describe('PdfViewerComponent bajo un host OnPush', () => {
+  it('quita el velo de carga cuando la página ya se pintó', async () => {
+    const fixture = TestBed.createComponent(HostOnPushComponent);
+    fixture.detectChanges();
+    const viewer = fixture.debugElement.query(By.directive(PdfViewerComponent)).componentInstance as PdfViewerComponent;
+    const inicio = Date.now();
+    while (Date.now() - inicio < 5000) {
+      if (viewer.errorVisorPdf) { break; }
+      if ((viewer as any).pdf && !viewer.cargandoPaginaPdf) { break; }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    expect(viewer.errorVisorPdf).toBeNull();
+    expect((viewer as any).pdf).toBeTruthy();
+    expect(viewer.cargandoPaginaPdf).toBeFalse();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.pdf-canvas-loading')).toBeNull();
+    fixture.destroy();
+  });
 });
