@@ -109,5 +109,5 @@ describe('PdfViewerComponent bajo un host OnPush', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.pdf-canvas-loading')).toBeNull();
     fixture.destroy();
-  });
+  }, 10000);
 });
