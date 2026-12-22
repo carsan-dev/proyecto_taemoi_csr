@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +28,7 @@ import jakarta.validation.Valid;
 import com.taemoi.project.acceso.SedeInactivaException;
 import com.taemoi.project.dtos.ProductoAlumnoDTO;
 import com.taemoi.project.dtos.response.CuantiaPersonalizadaSuperiorDTO;
+import com.taemoi.project.exceptions.alumno.AlumnoNoEncontradoException;
 import com.taemoi.project.exceptions.producto.MensualidadIncompletaException;
 import com.taemoi.project.services.ProductoAlumnoService;
 import com.taemoi.project.services.ReciboPagoService;
@@ -221,6 +223,9 @@ public class ProductoAlumnoController {
 			// Devuelve un código 409 con un mensaje específico
 			return ResponseEntity.status(HttpStatus.CONFLICT)
 					.body(Map.of("mensaje", ex.getMessage()));
+		} catch (AlumnoNoEncontradoException | ConcurrencyFailureException ex) {
+			// 404 y 409 del GlobalExceptionHandler, como en el resto de la API; antes que el catch genérico (500).
+			throw ex;
 		} catch (Exception ex) {
 			// Manejo genérico de errores
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -258,6 +263,9 @@ public class ProductoAlumnoController {
 					.body(Map.of("mensaje", ex.getMessage(), "accion", "confirmar"));
 		} catch (IllegalArgumentException ex) {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("mensaje", ex.getMessage()));
+		} catch (AlumnoNoEncontradoException | ConcurrencyFailureException ex) {
+			// 404 y 409 del GlobalExceptionHandler, como en el resto de la API; antes que el catch genérico (500).
+			throw ex;
 		} catch (Exception ex) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 					.body(Map.of("mensaje", "Ocurrió un error al crear la licencia.", "detalle", ex.getMessage()));
@@ -309,6 +317,8 @@ public class ProductoAlumnoController {
 					.cargarMensualidadesMultiDeporte(nombreMensualidad);
 			return ResponseEntity.ok(respuestaMasiva(
 				"Mensualidades multi-deporte creadas correctamente para todos los alumnos.", resultado));
+		} catch (ConcurrencyFailureException e) {
+			throw e; // 409 del GlobalExceptionHandler
 		} catch (Exception e) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 				.body(Map.of("mensaje", "Error al crear mensualidades: " + e.getMessage()));
@@ -352,6 +362,9 @@ public class ProductoAlumnoController {
 		} catch (IllegalArgumentException ex) {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(Map.of("mensaje", ex.getMessage()));
+		} catch (AlumnoNoEncontradoException | ConcurrencyFailureException ex) {
+			// 404 y 409 del GlobalExceptionHandler, como en el resto de la API; antes que el catch genérico (500).
+			throw ex;
 		} catch (Exception ex) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 				.body(Map.of("mensaje", "Ocurrió un error al crear la mensualidad.", "detalle", ex.getMessage()));

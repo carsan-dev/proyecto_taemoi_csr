@@ -1657,7 +1657,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			LocalDate fechaAsignacionManual) {
 		MensualidadUtils.formatearNombreMensualidad(mesAno); // valida el formato antes de nada
 		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 		exigirSedeActivaParaCargo(alumno);
 
 		// Obtener todos los deportes activos del alumno
@@ -1822,7 +1822,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	public void cargarLicenciaIndividual(Long alumnoId, int ano, String deporte, boolean forzar,
 			LocalDate fechaAsignacionManual) {
 		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 
 		if (!Boolean.TRUE.equals(alumno.getActivo())) {
 			throw new IllegalArgumentException("El alumno no está activo.");
@@ -2307,7 +2307,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		MensualidadUtils.formatearNombreMensualidad(mesAno); // valida el formato antes de nada
 
 		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 		exigirSedeActivaParaCargo(alumno);
 
 		// Convertir string a Deporte enum
