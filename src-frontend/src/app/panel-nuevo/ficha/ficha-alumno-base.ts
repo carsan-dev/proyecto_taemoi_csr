@@ -64,12 +64,28 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   set alumno(ficha: any) {
     if (ficha && ficha.id !== this.idMostrado) {
       // Otro alumno: nada de lo escrito (ni la foto elegida) para el anterior. Releer el mismo lo conserva.
-      this.cancelBasicInfoChanges();
-      this.imagenPreview = null;
+      this.descartarSinGuardar();
       this.idMostrado = ficha.id;
     }
     this.fichaActual = ficha;
     this.fichaLeida = ficha ? { ...ficha } : null;
+  }
+  /** Lo que se estaba editando sin guardar: datos, lo de cada deporte, formulario y diálogos con campos. */
+  private descartarSinGuardar(): void {
+    this.cancelBasicInfoChanges();
+    this.imagenPreview = null;
+    this.mostrarFormulario = false;
+    // Van por código de deporte: el siguiente alumno puede practicar el mismo.
+    this.pendingTarifaChanges.clear();
+    this.pendingLicenciaChanges.clear();
+    this.pendingCompetidorChanges.clear();
+    this.pendingGradoChanges.clear();
+    this.pendingEstadisticasChanges.clear();
+    this.cerrarModalAgregarDeporte();
+    this.cerrarModalActualizarGrado();
+    this.cerrarModalConvocatorias();
+    this.cerrarModalEliminarConvocatorias();
+    this.deporteParaConvocatoria = '';
   }
   cargando: boolean = true; // Loading state - start as true to show skeleton immediately
   refrescando: boolean = false;
@@ -3122,33 +3138,34 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update grade for a specific sport
    */
   actualizarGradoDeporte(): void {
-    if (!this.deporteParaActualizarGrado || !this.nuevoGradoActualizar || !this.alumnoId) {
+    const id = this.alumnoId;
+    const deporte = this.deporteParaActualizarGrado;
+    const grado = this.nuevoGradoActualizar;
+    const fechaGrado = this.fechaGradoActualizar;
+    if (!deporte && grado) {
+      // El diálogo del panel se aceptó después de pasar a otro alumno: su deporte ya se había vaciado.
+      this.dialogos.fire({
+        title: 'Error',
+        text: 'No se pudo actualizar el grado o la fecha',
+        icon: 'error',
+      });
+      return;
+    }
+    if (!deporte || !grado || !id) {
       return;
     }
 
-    const updates = [
-      this.alumnoService.actualizarGradoPorDeporte(
-        this.alumnoId,
-        this.deporteParaActualizarGrado,
-        this.nuevoGradoActualizar
-      ),
-    ];
+    const updates = [this.alumnoService.actualizarGradoPorDeporte(id, deporte, grado)];
 
-    if (this.fechaGradoActualizar) {
-      updates.push(
-        this.alumnoService.actualizarFechaGrado(
-          this.alumnoId,
-          this.deporteParaActualizarGrado,
-          this.fechaGradoActualizar
-        )
-      );
+    if (fechaGrado) {
+      updates.push(this.alumnoService.actualizarFechaGrado(id, deporte, fechaGrado));
     }
 
     concat(...updates).subscribe({
       complete: () => {
-        const deporteLabel = getDeporteLabel(this.deporteParaActualizarGrado);
-        const gradoNombre = this.getGradoNombre(this.nuevoGradoActualizar, this.deporteParaActualizarGrado);
-        const mensaje = this.fechaGradoActualizar
+        const deporteLabel = getDeporteLabel(deporte);
+        const gradoNombre = this.getGradoNombre(grado, deporte);
+        const mensaje = fechaGrado
           ? `El grado y la fecha para ${deporteLabel} han sido actualizados a ${gradoNombre}`
           : `El grado para ${deporteLabel} ha sido actualizado a ${gradoNombre}`;
 
@@ -3158,9 +3175,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 2000,
         });
+        // Si ya se ve otro alumno, solo el aviso.
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         this.cerrarModalActualizarGrado();
         // Reload sports data while preserving the current active tab
-        this.cargarDeportesDelAlumno(this.alumnoId!, true);
+        this.cargarDeportesDelAlumno(id, true);
       },
       error: (error) => {
         this.dialogos.fire({
