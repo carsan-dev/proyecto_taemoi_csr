@@ -965,6 +965,38 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
     responderRelectura();
   });
 
+  describe('agregar rechazado por el servidor', () => {
+    async function rechazar(cuerpo: object | string, status: number): Promise<void> {
+      cargar();
+      abrir();
+      elegirApto(501);
+      botonEn(bloque(11), 'Agregar alumno').click();
+      pintar();
+      radio('Por antigüedad').click();
+      pintar();
+      botonEn(dialogo()!, 'Agregar').click();
+      await esperar();
+      http.expectOne(`${API}/alumnos/11/alumno/501`).flush(cuerpo, { status, statusText: 'Error' });
+      await esperar();
+    }
+
+    it('409: el motivo que da la API', async () => {
+      const mensaje = 'El alumno ya está inscrito en esta convocatoria.';
+      await rechazar({ mensaje, message: mensaje }, 409);
+      expect(avisos()).toEqual([{ tipo: 'error', texto: mensaje }]);
+    });
+
+    it('sin motivo: el texto de siempre', async () => {
+      await rechazar({}, 409);
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo agregar al alumno.' }]);
+    });
+
+    it('la página de error de un proxy no se enseña', async () => {
+      await rechazar('<html><body>502 Bad Gateway</body></html>', 502);
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo agregar al alumno.' }]);
+    });
+  });
+
   it('«Selecciona el tipo de producto»: «Cancelar», Esc y la X no deciden nada ni envían', async () => {
     cargar();
     abrir();
