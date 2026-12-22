@@ -55,6 +55,15 @@ public final class FichaBloqueada {
 		return bloquear(alumnos, alumnoId, Alumno.ALUMNO_ANONIMIZADO_NO_SE_MODIFICA);
 	}
 
+	/**
+	 * Como {@link #bloquearParaCargo}, para las generaciones masivas: si está anonimizado, vacío en vez de 409, porque se
+	 * salta a ese alumno y se sigue con los demás.
+	 */
+	public static Optional<AlumnoRepository.EstadoSedeAlumno> bloquearSiNoAnonimizado(AlumnoRepository alumnos,
+			Long alumnoId) {
+		return alumnos.bloquearEstadoDeSede(alumnoId).filter(estado -> estado.getAnonimizadoEn() == null);
+	}
+
 	private static Optional<Alumno> paraEditar(AlumnoRepository alumnos, Long alumnoId, String mensajeSiAnonimizado) {
 		return bloquear(alumnos, alumnoId, mensajeSiAnonimizado).isPresent() ? alumnos.releerBloqueado(alumnoId)
 				: Optional.empty();

@@ -72,6 +72,15 @@ public final class ResolutorCuantiaMensualidad {
 	 * alumno que se pone en el cargo, cuya sede fija {@code @PrePersist}).
 	 */
 	public Double cuantiaMensualidad(AlumnoDeporte alumnoDeporte, Alumno alumnoDelCargo, YearMonth mes) {
+		return cuantiaMensualidad(alumnoDeporte, alumnoDelCargo,
+				alumnoDelCargo == null ? null : alumnoDelCargo.getSedePrincipalId(), mes);
+	}
+
+	/**
+	 * Lo mismo, con la sede confirmada del alumno (la del cargo): la de su ficha en la sesión puede ser la de antes de un
+	 * cambio de sede.
+	 */
+	public Double cuantiaMensualidad(AlumnoDeporte alumnoDeporte, Alumno alumnoDelCargo, Long sedeId, YearMonth mes) {
 		if (alumnoDeporte == null) {
 			return null;
 		}
@@ -80,7 +89,6 @@ public final class ResolutorCuantiaMensualidad {
 			return cuantia;
 		}
 		Tarifa tarifa = alumnoDeporte.getTarifa();
-		Long sedeId = alumnoDelCargo == null ? null : alumnoDelCargo.getSedePrincipalId();
 		if (cuantia == null || tarifa == null || tarifa.getId() == null || sedeId == null || mes == null) {
 			return cuantia;
 		}

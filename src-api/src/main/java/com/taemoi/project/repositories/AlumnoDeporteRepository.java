@@ -52,6 +52,15 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	@Query("SELECT ad.activo FROM AlumnoDeporte ad WHERE ad.id = :id")
 	Optional<Boolean> bloquearYLeerActivo(@Param("id") Long id);
 
+	/**
+	 * Las inscripciones activas de la escuela activa con su alumno y la foto de este, por id y en una sola sentencia: las
+	 * generaciones de mensualidades recorren la lista poco a poco, y cargar después a un alumno que otra persona ya ha
+	 * eliminado daría un error.
+	 */
+	@Query("SELECT ad FROM AlumnoDeporte ad JOIN FETCH ad.alumno a LEFT JOIN FETCH a.fotoAlumno WHERE ad.activo = true "
+			+ "ORDER BY ad.id")
+	List<AlumnoDeporte> activasConAlumno();
+
 	/** El grado y el estado confirmados de una inscripción. */
 	interface GradoConfirmado {
 		Long getGradoId();
