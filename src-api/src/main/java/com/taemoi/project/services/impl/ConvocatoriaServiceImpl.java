@@ -285,9 +285,11 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	/**
 	 * Dentro de la transacción de {@link CobroService#enTransaccion}: el grado, su subida y el derecho a examen, juntos.
 	 * Bloquea en el orden común (inscripción → disciplina del alumno → alumno) y decide con lo leído después de bloquear. La
-	 * sesión se vacía antes: con open-in-view podría tener el grado de antes de esperar.
+	 * sesión se vacía antes: con open-in-view podría tener el grado de antes de esperar. Lo pendiente se escribe primero, por
+	 * si el llamador ya tenía una transacción.
 	 */
 	private void cerrarInscripcion(Long inscripcionId, String deporte) {
+		em.flush();
 		em.clear();
 		AlumnoConvocatoriaRepository.GradosDeInscripcion inscripcion = alumnoConvocatoriaRepository
 				.bloquearYLeerGrados(inscripcionId).orElse(null);
@@ -327,8 +329,13 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 			return false;
 		}
 		String grado = alumnoDeporte.getGrado() == null ? null : alumnoDeporte.getGrado().getCodigo();
-		return inscripcion.getGradoActual().equals(grado)
+		boolean sube = inscripcion.getGradoActual().equals(grado)
 				&& progresion.buscarGrado(alumnoDeporte.getDeporte(), inscripcion.getGradoSiguiente()).isPresent();
+		if (!sube) {
+			LOG.info("Cierre de convocatoria: la inscripción {} no sube; grado actual {}, grado de la inscripción {}, grado "
+					+ "siguiente {}", inscripcionId, grado, inscripcion.getGradoActual(), inscripcion.getGradoSiguiente());
+		}
+		return sube;
 	}
 
 	@Override

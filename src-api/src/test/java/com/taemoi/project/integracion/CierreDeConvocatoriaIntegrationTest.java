@@ -3,7 +3,6 @@ package com.taemoi.project.integracion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,8 +23,7 @@ import com.taemoi.project.services.AscensosDeGrado;
 /**
  * Cerrar una convocatoria ({@code PUT /api/convocatorias/{id}/actualizar-grados}) sube a cada inscrito UN grado, el
  * siguiente de su inscripción, aunque se cierre dos veces, falle a mitad y se repita, se cierre a la vez desde dos
- * pantallas o el alumno ya hubiera subido por otro camino. El cierre repetido puede responder 200 o un rechazo (4xx): solo
- * se exige que no sea un 5xx. Datos inventados.
+ * pantallas o el alumno ya hubiera subido por otro camino. El cierre repetido responde 200. Datos inventados.
  *
  * <p>Cada alumno empieza en AMARILLO y se examina de NARANJA; después van VERDE y ROJO. Los menores pasan antes por
  * AMARILLO_NARANJA.
@@ -177,6 +175,53 @@ class CierreDeConvocatoriaIntegrationTest extends CrucesDeFicha {
 			assertEquals("AMARILLO [] derecho=false", situacion(a), columnas);
 			assertEquals(UN_GRADO, situacion(otro), columnas);
 		}
+	}
+
+	@Test
+	void gradoSiguienteQueNoExisteEnLaDisciplina_noSubeNiFalla() throws Exception {
+		Alumno a = alumno();
+		Alumno otro = alumno();
+		Examen examen = examen(a);
+		inscribirEn(examen.convocatoria(), otro);
+		jdbc.update("UPDATE alumno_convocatoria SET grado_siguiente = 'AZUL' WHERE id = ?", examen.inscripcion());
+		assertEquals(0, cuenta("SELECT COUNT(*) FROM grado WHERE sistema_grados_id = ? AND codigo = 'AZUL'", sistema));
+
+		assertEquals(200, estado(cerrar(examen.convocatoria())));
+
+		assertEquals("AMARILLO [] derecho=false", situacion(a));
+		assertEquals(UN_GRADO, situacion(otro));
+	}
+
+	/** Dado de baja en la disciplina después de inscribirse: su examen cuenta igual. */
+	@Test
+	void disciplinaDelAlumnoInactiva_subeIgual() throws Exception {
+		Alumno a = alumno();
+		long convocatoria = examen(a).convocatoria();
+		jdbc.update("UPDATE alumno_deporte SET activo = 0 WHERE id = ?", a.taekwondo());
+
+		assertEquals(200, estado(cerrar(convocatoria)));
+
+		assertEquals(UN_GRADO, situacion(a));
+	}
+
+	/** Para otra escuela la convocatoria no existe: 400 y nada cambia. La suya sí la puede cerrar después. */
+	@Test
+	void convocatoriaDeOtraEscuela_400SinCambiarNada() throws Exception {
+		EscuelaConSedesDePrueba otra = EscuelaConSedesDePrueba.crear(jdbc, grupoService, usuarios, "it-cierre-otra");
+		long cuenta = otra.cuenta(usuarios, "propietario");
+		jdbc.update("INSERT INTO membresia (usuario_id, organizacion_id, rol) VALUES (?, ?, 'PROPIETARIO')", cuenta, otra.org);
+		Alumno a = alumno();
+		Examen examen = examen(a);
+		assertEquals(200, estado(pagar(examen)));
+		Map<String, Object> antes = todoLoDe(a);
+
+		assertEquals(400, peticion(cerrar(examen.convocatoria()), otra.token(jwtService, usuarios, cuenta)).getResponse()
+				.getStatus());
+
+		assertEquals(antes, todoLoDe(a));
+		assertEquals("AMARILLO [] derecho=true", situacion(a));
+		assertEquals(200, estado(cerrar(examen.convocatoria())));
+		assertEquals(UN_GRADO, situacion(a));
 	}
 
 	/** La sesión de la petición ya tenía cargado al alumno en AMARILLO y otra persona lo subió: vale lo confirmado. */
@@ -436,9 +481,24 @@ class CierreDeConvocatoriaIntegrationTest extends CrucesDeFicha {
 				&& gradoYSubidas(a).equals("NARANJA [AMARILLO > NARANJA]");
 	}
 
-	/** El cierre espera a la anonimización y lo relee: si entró antes, no le cambia nada. */
+	/**
+	 * El cierre espera a la anonimización y lo relee: si entró antes, no le cambia nada. Si entró después, borra la subida
+	 * que guardó el cierre.
+	 */
 	@Test
 	void cerrarMientrasLoAnonimizan() throws Exception {
+		sinInterbloqueos("cerrar, antes que anonimizar, en orden", () -> {
+			Alumno a = persona();
+			Examen examen = examen(a);
+			try (Cruce cruce = new Cruce("alumno_deporte", a.taekwondo())) {
+				Future<Integer> cierre = cruce.lanzar(cerrar(examen.convocatoria()));
+				Future<Integer> anonimizar = cruce.lanzar(anonimizar(a));
+				cruce.soltar();
+				List<Integer> estados = List.of(resultado(cierre), resultado(anonimizar));
+				return cruce.resultado(estados.equals(List.of(200, 200)) && estadoDe(a).equals("anonimizado")
+						&& gradoYSubidas(a).equals("NARANJA []"), estados, estadoDe(a), gradoYSubidas(a));
+			}
+		});
 		sinInterbloqueos("anonimizar, antes que cerrar, en orden", () -> {
 			Alumno a = persona();
 			Examen examen = examen(a);
@@ -467,10 +527,9 @@ class CierreDeConvocatoriaIntegrationTest extends CrucesDeFicha {
 		return put("/api/convocatorias/" + convocatoria + "/actualizar-grados");
 	}
 
-	/** Un cierre en el que ya no queda nada que subir: 200 o un rechazo, sin 5xx. */
+	/** Un cierre en el que ya no queda nada que subir. */
 	private void repetirCierre(long convocatoria) throws Exception {
-		int estado = estado(cerrar(convocatoria));
-		assertTrue(estado < 500, "cierre repetido: " + estado);
+		assertEquals(200, estado(cerrar(convocatoria)), "cierre repetido");
 	}
 
 	static MockHttpServletRequestBuilder grado(Alumno a, String codigo) {
