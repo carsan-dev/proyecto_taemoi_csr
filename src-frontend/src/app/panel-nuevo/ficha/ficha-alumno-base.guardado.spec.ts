@@ -112,13 +112,17 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
     ficha.alternarFormulario(ficha.alumno);
   }
 
-  async function subirFoto(): Promise<TestRequest> {
+  function elegirFoto(): Promise<void> {
     const entrada = document.createElement('input');
     entrada.type = 'file';
     const lista = new DataTransfer();
     lista.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'foto-ficticia.jpg', { type: 'image/jpeg' }));
     entrada.files = lista.files;
-    await ficha.onFileSelected({ target: entrada } as unknown as Event);
+    return ficha.onFileSelected({ target: entrada } as unknown as Event);
+  }
+
+  async function subirFoto(): Promise<TestRequest> {
+    await elegirFoto();
     return peticion('PUT');
   }
 
@@ -279,6 +283,152 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       expect(ficha.editingBasicInfo).toBeTrue();
     });
   }
+
+  describe('al pasar a otro alumno', () => {
+    const URL_OTRO = `${environment.apiUrl}/alumnos/8`;
+    const OTRO = FICHA({ id: 8, nombre: 'Berta', email: 'berta@ejemplo.test', telefono: '655555555' });
+
+    /** Como el cambio de ruta: la ficha queda en nulo hasta que llega la pedida. */
+    function irA(id: number): void {
+      ficha.alumnosIds = [7, 8];
+      (ficha as any).alumnosIds$ = of([7, 8]);
+      (ficha as any).procesarParametroRuta(id);
+    }
+
+    function pasarAlOtro(): void {
+      irA(8);
+      http.expectOne({ method: 'GET', url: URL_OTRO }).flush(OTRO);
+      expect(ficha.alumno.id).toBe(8);
+      expect(ficha.alumnoId).toBe(8);
+    }
+
+    function editarEmailDelOtro(): void {
+      ficha.toggleEditBasicInfo();
+      escribir('email', 'berta-nuevo@ejemplo.test');
+    }
+
+    function sigueEditandoElOtro(): void {
+      expect(ficha.editingBasicInfo).toBeTrue();
+      expect(ficha.pendingBasicInfoChanges).toEqual({ email: 'berta-nuevo@ejemplo.test' });
+      http.expectNone(URL_FICHA);
+      ficha.applyBasicInfoChanges();
+      const r = http.expectOne({ method: 'PUT', url: URL_OTRO });
+      expect(parte(r, 'alumnoLeido').nombre).toBe('Berta');
+      expect(cambiados(r)).toEqual({ email: 'berta-nuevo@ejemplo.test' });
+    }
+
+    it('lo escrito, sus errores, la edición y la foto del anterior no pasan al nuevo', () => {
+      ficha.toggleEditBasicInfo();
+      escribir('telefono', '611111111');
+      escribir('email', 'no-es-un-correo');
+      ficha.imagenPreview = 'data:image/jpeg;base64,ficticia';
+      pasarAlOtro();
+      expect(ficha.editingBasicInfo).toBeFalse();
+      expect(ficha.pendingBasicInfoChanges).toEqual({});
+      expect(ficha.hasBasicInfoErrors()).toBeFalse();
+      expect(ficha.imagenPreview).toBeNull();
+      expect(ficha.getDisplayedBasicInfo('email')).toBe('berta@ejemplo.test');
+      ficha.applyBasicInfoChanges();
+      http.expectNone((r) => r.method === 'PUT');
+      editarEmailDelOtro();
+      sigueEditandoElOtro();
+    });
+
+    for (const [caso, releer] of [
+      ['al recargarla', () => ficha.cargarAlumno(7)],
+      ['pasando por la ficha en nulo', () => irA(7)],
+    ] as const) {
+      it(`releer al MISMO alumno ${caso} conserva lo que se está escribiendo`, () => {
+        ficha.toggleEditBasicInfo();
+        escribir('telefono', '611111111');
+        escribir('email', 'no-es-un-correo');
+        releer();
+        leer(FICHA({ telefono: '+34699999999' }));
+        expect(ficha.editingBasicInfo).toBeTrue();
+        expect(ficha.pendingBasicInfoChanges).toEqual({ telefono: '611111111', email: 'no-es-un-correo' });
+        expect(ficha.hasBasicInfoError('email')).toBeTrue();
+        escribir('email', 'ruben@ejemplo.test');
+        ficha.applyBasicInfoChanges();
+        const r = peticion('PUT');
+        expect(parte(r, 'alumnoLeido').telefono).withContext('lo leído al empezar').toBe('+34600000000');
+        expect(cambiados(r)).toEqual({ telefono: '611111111' });
+      });
+    }
+
+    it('mientras carga el nuevo no se envía lo escrito para el anterior', () => {
+      ficha.toggleEditBasicInfo();
+      escribir('telefono', '611111111');
+      irA(8);
+      ficha.applyBasicInfoChanges();
+      http.expectNone((r) => r.method === 'PUT');
+    });
+
+    it('si `alumnoId` ya es el del nuevo, los datos y la foto van al alumno del que son', async () => {
+      ficha.alumnoId = 8;
+      expect(cambiados(guardarTelefono())).toEqual({ telefono: '611111111' });
+      expect(parte(await subirFoto(), 'alumnoLeido').nombre).toBe('Rubén');
+      http.expectNone(URL_OTRO);
+    });
+
+    it('datos: el guardado del anterior que acaba bien solo avisa', () => {
+      const r = guardarTelefono();
+      pasarAlOtro();
+      editarEmailDelOtro();
+      r.flush({});
+      expect(avisos.lista().map((a) => a.texto)).toEqual(['Información actualizada correctamente']);
+      sigueEditandoElOtro();
+    });
+
+    it('datos: el guardado del anterior que falla avisa y no toca lo del nuevo', () => {
+      const r = guardarTelefono();
+      pasarAlOtro();
+      editarEmailDelOtro();
+      r.flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
+      unSoloAviso(MENSAJE);
+      sigueEditandoElOtro();
+    });
+
+    it('datos: si acaba mientras carga el nuevo, no relee al anterior y su edición queda cerrada', () => {
+      const r = guardarTelefono();
+      irA(8);
+      r.flush({});
+      http.expectNone(URL_FICHA);
+      expect(ficha.editingBasicInfo).toBeFalse();
+      expect(ficha.pendingBasicInfoChanges).toEqual({});
+    });
+
+    it('formulario: el guardado del anterior que acaba bien no cierra el del nuevo ni relee', () => {
+      abrirFormulario();
+      ficha.actualizarAlumno(7);
+      const r = peticion('PUT');
+      ficha.mostrarFormulario = false;
+      pasarAlOtro();
+      abrirFormulario();
+      r.flush({});
+      expect(ficha.mostrarFormulario).toBeTrue();
+      expect(ficha.alumno.id).toBe(8);
+      http.expectNone(URL_FICHA);
+    });
+
+    it('foto: si al terminar de leerla ya se ve otro, no se envía y se avisa', async () => {
+      const eleccion = elegirFoto();
+      pasarAlOtro();
+      await eleccion;
+      http.expectNone((r) => r.method === 'PUT');
+      expect(ficha.imagenPreview).toBeNull();
+      unSoloAviso('No se pudo actualizar la imagen');
+    });
+
+    it('foto: la subida del anterior que acaba después no cambia la vista previa del nuevo ni relee', async () => {
+      const r = await subirFoto();
+      pasarAlOtro();
+      r.flush({});
+      // Margen para que el lector de la vista previa termine.
+      await new Promise((listo) => setTimeout(listo, 50));
+      expect(ficha.imagenPreview).toBeNull();
+      http.expectNone(URL_FICHA);
+    });
+  });
 
   describe('eliminar al alumno', () => {
     async function eliminar(cuerpo: object): Promise<void> {

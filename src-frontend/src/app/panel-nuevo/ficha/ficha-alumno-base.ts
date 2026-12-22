@@ -54,12 +54,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private fichaLeida: any = null;
   /** `fichaLeida` al empezar la edición en línea: releer a mitad no la cambia, así un cambio ajeno da 409. */
   private leidaAlEditar: any = null;
+  /** El último alumno enseñado: de él es lo que se está escribiendo, también con la ficha en nulo mientras carga otra. */
+  private idMostrado: number | null = null;
   get alumno(): any {
     return this.fichaActual;
   }
   set alumno(ficha: any) {
-    if (ficha?.id !== this.fichaActual?.id) {
-      this.leidaAlEditar = null;
+    if (ficha && ficha.id !== this.idMostrado) {
+      // Otro alumno: nada de lo escrito (ni la foto elegida) para el anterior. Releer el mismo lo conserva.
+      this.cancelBasicInfoChanges();
+      this.imagenPreview = null;
+      this.idMostrado = ficha.id;
     }
     this.fichaActual = ficha;
     this.fichaLeida = ficha ? { ...ficha } : null;
@@ -1047,6 +1052,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 2000,
         });
+        // Si ya se ve otro alumno, solo el aviso.
+        if (this.alumno?.id !== id) {
+          return;
+        }
         this.mostrarFormulario = false;
         this.confirmarFichaLeida(id, leida, nueva);
         // Volvemos a recargar este mismo alumno
@@ -1525,6 +1534,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       reiniciarSelectorArchivo(entrada);
       return;
     }
+    // De quién es la foto se fija al elegirla: durante la espera se puede pasar a otro alumno.
+    const id = this.alumno.id;
+    const leida = this.fichaLeida;
     // Copia en memoria al elegirla: en Android leer el content:// al enviar falla.
     const preparado = await prepararFicheroParaSubida(elegido, SUBIDA_IMAGEN);
     reiniciarSelectorArchivo(entrada);
@@ -1537,26 +1549,36 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       });
       return;
     }
+    if (this.alumno?.id !== id) {
+      this.dialogos.toastError('No se pudo actualizar la imagen');
+      return;
+    }
     const file = preparado.file;
     this.alumnoEditado.fotoAlumno = file;
 
     const reader = new FileReader();
     reader.onload = (e: any) => {
-      this.imagenPreview = e.target.result;
+      if (this.alumno?.id === id) {
+        this.imagenPreview = e.target.result;
+      }
     };
     reader.readAsDataURL(file);
 
     // Sin cambios en la ficha: solo la foto.
-    const { formData } = this.prepararEnvioFicha(this.fichaLeida);
+    const { formData } = this.prepararEnvioFicha(leida);
     formData.append('file', file);
 
-    this.endpointsService.actualizarAlumno(this.alumnoId, formData).subscribe({
+    this.endpointsService.actualizarAlumno(id, formData).subscribe({
       next: () => {
         this.dialogos.toastExito('Imagen actualizada');
-        this.cargarAlumno(this.alumnoId!);
+        if (this.alumno?.id === id) {
+          this.cargarAlumno(id);
+        }
       },
       error: (error) => {
-        this.imagenPreview = null;
+        if (this.idMostrado === id) {
+          this.imagenPreview = null;
+        }
         this.dialogos.toastError(mensajeErrorSubida(error, 'No se pudo actualizar la imagen'));
       },
     });
@@ -4919,7 +4941,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     const scrollSnapshot = this.scrollService.captureSnapshot('alumno-informacion-personal');
 
-    const id = this.alumnoId;
+    // Del mismo sitio que los datos: `alumnoId` se puede fijar aparte.
+    const id = this.alumno.id;
     const { formData, leida, nueva } = this.prepararEnvioFicha(
       this.leidaAlEditar ?? this.fichaLeida,
       this.pendingBasicInfoChanges
@@ -4928,12 +4951,18 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.endpointsService.actualizarAlumno(id, formData).subscribe({
       next: () => {
         this.dialogos.toastExito('Información actualizada correctamente');
-        this.pendingBasicInfoChanges = {};
-        this.editingBasicInfo = false;
-        this.leidaAlEditar = null;
+        // Con otro alumno ya en pantalla, lo que se esté escribiendo es suyo: no se toca.
+        if (this.idMostrado === id) {
+          this.pendingBasicInfoChanges = {};
+          this.editingBasicInfo = false;
+          this.leidaAlEditar = null;
+        }
+        if (this.alumno?.id !== id) {
+          return;
+        }
         this.confirmarFichaLeida(id, leida, nueva);
         // Reload alumno data
-        this.cargarAlumno(this.alumnoId!, () => {
+        this.cargarAlumno(id, () => {
           void this.scrollService.restoreSnapshotAfterNextRender(scrollSnapshot, 'auto');
         });
       },
