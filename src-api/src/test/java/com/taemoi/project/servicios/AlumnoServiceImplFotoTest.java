@@ -1,20 +1,22 @@
 package com.taemoi.project.servicios;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
-import java.util.Optional;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -22,6 +24,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.taemoi.project.services.FichaBloqueadaDePrueba;
 import com.taemoi.project.acceso.GestionPorSede;
@@ -36,8 +40,8 @@ import com.taemoi.project.services.impl.AlumnoServiceImpl;
 import com.taemoi.project.utils.DocumentoSecurityUtils;
 
 /**
- * Cambiar la foto al editar un alumno: la foto anterior solo se borra cuando la nueva ya se ha guardado. Si la nueva
- * no vale (HEIC, no es una imagen), el alumno conserva la suya, en disco y en base de datos.
+ * Cambiar la foto al editar un alumno: la foto anterior solo se borra del disco cuando el cambio está confirmado, y
+ * la nueva, si se deshizo. Si la nueva no vale (HEIC, no es una imagen), el alumno conserva la suya, en disco y en base de datos.
  */
 @ExtendWith(MockitoExtension.class)
 class AlumnoServiceImplFotoTest {
@@ -66,6 +70,22 @@ class AlumnoServiceImplFotoTest {
 	@InjectMocks
 	private AlumnoServiceImpl alumnoService;
 
+	private final Imagen anterior = new Imagen("vieja.webp", "image/webp", "/imagenes/org-1/alumnos/vieja.webp",
+			"org-1/alumnos/vieja.webp");
+	private final Imagen nueva = new Imagen("nueva.webp", "image/webp", "/imagenes/org-1/alumnos/nueva.webp",
+			"org-1/alumnos/nueva.webp");
+	private final MockMultipartFile jpg = new MockMultipartFile("file", "foto.jpg", "image/jpeg", new byte[] { 1, 2 });
+
+	@BeforeEach
+	void enTransaccion() {
+		TransactionSynchronizationManager.initSynchronization();
+	}
+
+	@AfterEach
+	void finDeLaTransaccion() {
+		TransactionSynchronizationManager.clearSynchronization();
+	}
+
 	@Test
 	void fotoNuevaNoValidaNoBorraLaAnterior() throws Exception {
 		MockMultipartFile heic = new MockMultipartFile("file", "IMG_0001.HEIC", "image/heic", new byte[] { 1, 2 });
@@ -83,13 +103,8 @@ class AlumnoServiceImplFotoTest {
 	}
 
 	@Test
-	void fotoNuevaValidaSustituyeALaAnteriorDespuesDeGuardarla() throws Exception {
-		Imagen anterior = new Imagen("vieja.webp", "image/webp", "/imagenes/org-1/alumnos/vieja.webp",
-				"org-1/alumnos/vieja.webp");
-		Imagen nueva = new Imagen("nueva.webp", "image/webp", "/imagenes/org-1/alumnos/nueva.webp",
-				"org-1/alumnos/nueva.webp");
+	void laFotoAnteriorSeBorraDelDiscoSoloConElCambioConfirmado() throws Exception {
 		Alumno alumno = alumnoConFoto(anterior);
-		MockMultipartFile jpg = new MockMultipartFile("file", "foto.jpg", "image/jpeg", new byte[] { 1, 2 });
 		when(imagenService.guardarImagen(jpg)).thenReturn(nueva);
 		when(alumnoRepository.save(alumno)).thenReturn(alumno);
 
@@ -98,56 +113,76 @@ class AlumnoServiceImplFotoTest {
 		InOrder orden = inOrder(imagenService, alumnoRepository, imagenRepository);
 		orden.verify(imagenService).guardarImagen(jpg);
 		orden.verify(alumnoRepository).bloquearEstadoDeSede(ALUMNO_ID);
-		orden.verify(imagenService).eliminarImagenDeSistema(anterior);
 		orden.verify(imagenRepository).delete(anterior);
+		orden.verify(alumnoRepository).save(alumno);
+		orden.verify(alumnoRepository).flush();
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
+		assertSame(nueva, alumno.getFotoAlumno());
+
+		acabar(TransactionSynchronization.STATUS_COMMITTED);
+		verify(imagenService).eliminarImagenDeSistema(anterior);
+		verify(imagenService, never()).eliminarImagenDeSistema(nueva);
+	}
+
+	@Test
+	void siNoSePuedeBorrarElFicheroAnterior_elCambioYaEstaHecho() throws Exception {
+		Alumno alumno = alumnoConFoto(anterior);
+		when(imagenService.guardarImagen(jpg)).thenReturn(nueva);
+		doThrow(new RuntimeException("Error al eliminar el archivo de imagen")).when(imagenService)
+				.eliminarImagenDeSistema(anterior);
+
+		alumnoService.actualizarAlumno(ALUMNO_ID, new AlumnoDTO(), new Date(), jpg);
+
+		assertDoesNotThrow(() -> acabar(TransactionSynchronization.STATUS_COMMITTED));
+		verify(imagenService, never()).eliminarImagenDeSistema(nueva);
 		assertSame(nueva, alumno.getFotoAlumno());
 	}
 
 	@Test
-	void siNoSePuedeBorrarLaAnteriorSeBorraLaNuevaYSeRelanza() throws Exception {
-		Imagen anterior = new Imagen("vieja.webp", "image/webp", "/imagenes/org-1/alumnos/vieja.webp",
-				"org-1/alumnos/vieja.webp");
-		Imagen nueva = new Imagen("nueva.webp", "image/webp", "/imagenes/org-1/alumnos/nueva.webp",
-				"org-1/alumnos/nueva.webp");
-		Alumno alumno = alumnoConFoto(anterior);
-		MockMultipartFile jpg = new MockMultipartFile("file", "foto.jpg", "image/jpeg", new byte[] { 1, 2 });
+	void siFallaElGuardado_seBorraLaNueva_sigueLaAnterior_ySeConservaElError() throws Exception {
+		alumnoConFoto(anterior);
 		when(imagenService.guardarImagen(jpg)).thenReturn(nueva);
-		RuntimeException fallo = new RuntimeException("Error al eliminar el archivo de imagen");
-		doThrow(fallo).when(imagenService).eliminarImagenDeSistema(anterior);
+		RuntimeException fallo = new RuntimeException("no se pudo guardar");
+		doThrow(fallo).when(alumnoRepository).flush();
+		doThrow(new RuntimeException("tampoco")).when(imagenService).eliminarImagenDeSistema(nueva);
 
 		RuntimeException error = assertThrows(RuntimeException.class,
 				() -> alumnoService.actualizarAlumno(ALUMNO_ID, new AlumnoDTO(), new Date(), jpg));
 
 		assertSame(fallo, error);
+		assertDoesNotThrow(() -> acabar(TransactionSynchronization.STATUS_ROLLED_BACK));
 		verify(imagenService).eliminarImagenDeSistema(nueva);
-		verify(imagenRepository, never()).delete(any());
-		verify(alumnoRepository, never()).save(any(Alumno.class));
-		assertSame(anterior, alumno.getFotoAlumno());
+		verify(imagenService, never()).eliminarImagenDeSistema(anterior);
+	}
+
+	/** Se cortó la conexión al confirmar: la ficha puede apuntar a cualquiera de las dos. */
+	@Test
+	void siNoSeSabeSiSeConfirmo_noSeBorraNinguna() throws Exception {
+		alumnoConFoto(anterior);
+		when(imagenService.guardarImagen(jpg)).thenReturn(nueva);
+
+		alumnoService.actualizarAlumno(ALUMNO_ID, new AlumnoDTO(), new Date(), jpg);
+
+		acabar(TransactionSynchronization.STATUS_UNKNOWN);
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
 	}
 
 	@Test
-	void siFallaBorrarLaFilaAnteriorTambienSeBorraLaNuevaYSeConservaElPrimerError() throws Exception {
-		Imagen anterior = new Imagen("vieja.webp", "image/webp", "/imagenes/org-1/alumnos/vieja.webp",
-				"org-1/alumnos/vieja.webp");
-		Imagen nueva = new Imagen("nueva.webp", "image/webp", "/imagenes/org-1/alumnos/nueva.webp",
-				"org-1/alumnos/nueva.webp");
-		nueva.setId(77L);
+	void quitarLaFoto_borraElFicheroSoloConElCambioConfirmado() {
 		Alumno alumno = alumnoConFoto(anterior);
-		MockMultipartFile jpg = new MockMultipartFile("file", "foto.jpg", "image/jpeg", new byte[] { 1, 2 });
-		when(imagenService.guardarImagen(jpg)).thenReturn(nueva);
-		RuntimeException fallo = new RuntimeException("fila bloqueada");
-		// lenient: el mismo método se llama luego con la nueva (sin stub), y eso es lo que se comprueba.
-		lenient().doThrow(fallo).when(imagenRepository).delete(anterior);
-		RuntimeException falloAlLimpiar = new RuntimeException("tampoco");
-		lenient().doThrow(falloAlLimpiar).when(imagenService).eliminarImagenDeSistema(nueva);
 
-		RuntimeException error = assertThrows(RuntimeException.class,
-				() -> alumnoService.actualizarAlumno(ALUMNO_ID, new AlumnoDTO(), new Date(), jpg));
+		alumnoService.eliminarImagenAlumno(ALUMNO_ID);
 
-		assertSame(fallo, error);
-		assertSame(falloAlLimpiar, error.getSuppressed()[0]);
-		verify(imagenRepository).delete(nueva);
-		assertSame(anterior, alumno.getFotoAlumno());
+		assertNull(alumno.getFotoAlumno());
+		verify(imagenRepository).delete(anterior);
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
+		acabar(TransactionSynchronization.STATUS_COMMITTED);
+		verify(imagenService).eliminarImagenDeSistema(anterior);
+	}
+
+	/** Lo que hace la transacción al terminar. */
+	private static void acabar(int estado) {
+		TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(estado));
 	}
 
 	private Alumno alumnoConFoto(Imagen foto) {

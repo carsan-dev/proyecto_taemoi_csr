@@ -30,6 +30,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.taemoi.project.dtos.AlumnoDTO;
@@ -823,15 +825,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 			MultipartFile nuevaImagen) {
 		// Antes de bloquear la ficha: procesar una imagen tarda. Si no vale (HEIC, no es una imagen), no se cambia nada.
 		Imagen fotoNueva = guardarFotoNueva(nuevaImagen);
-		try {
-			return actualizarFicha(id, alumnoActualizado, nuevaFechaNacimiento, nuevaImagen, fotoNueva);
-		} catch (RuntimeException e) {
-			// No se guardó la ficha: se deshace la foto nueva para no dejarla huérfana.
-			if (fotoNueva != null) {
-				descartarImagenNueva(fotoNueva, e);
-			}
-			throw e;
-		}
+		return actualizarFicha(id, alumnoActualizado, nuevaFechaNacimiento, nuevaImagen, fotoNueva);
 	}
 
 	/** La foto que llega con la ficha, ya guardada; nulo si no llega ninguna o se pide quitar la que hay ({@code null}). */
@@ -840,9 +834,45 @@ public class AlumnoServiceImpl implements AlumnoService {
 			return null;
 		}
 		try {
-			return imagenService.guardarImagen(foto);
+			Imagen nueva = imagenService.guardarImagen(foto);
+			borrarFicheroSiAcaba(TransactionSynchronization.STATUS_ROLLED_BACK, nueva);
+			return nueva;
 		} catch (IOException e) {
 			throw new RuntimeException("Error al procesar la imagen", e);
+		}
+	}
+
+	/**
+	 * Los ficheros siguen a la base de datos: la foto que se quita solo se borra del disco con el cambio confirmado
+	 * ({@code STATUS_COMMITTED}), y la nueva, si se deshizo ({@code STATUS_ROLLED_BACK}). Si no se sabe cómo acabó (se cortó
+	 * la conexión al confirmar) no se borra ninguna: puede sobrar un fichero, pero la ficha nunca apunta a uno borrado. Ya
+	 * no se puede deshacer nada, así que un fallo al borrar solo se avisa.
+	 */
+	private void borrarFicheroSiAcaba(int comoAcaba, Imagen imagen) {
+		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+			// Sin transacción (no debería pasar: quien llama es transaccional), cada escritura ya está confirmada.
+			if (comoAcaba == TransactionSynchronization.STATUS_COMMITTED) {
+				borrarFicheroSinFallar(imagen);
+			}
+			return;
+		}
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCompletion(int estado) {
+				if (estado == comoAcaba) {
+					borrarFicheroSinFallar(imagen);
+				}
+			}
+		});
+	}
+
+	private void borrarFicheroSinFallar(Imagen imagen) {
+		try {
+			imagenService.eliminarImagenDeSistema(imagen);
+		} catch (RuntimeException e) {
+			// La clase y no el mensaje: lleva la ruta del fichero.
+			logger.warn("No se ha podido borrar el fichero de la imagen {}: {}", imagen.getId(),
+					e.getClass().getSimpleName());
 		}
 	}
 
@@ -956,33 +986,21 @@ public class AlumnoServiceImpl implements AlumnoService {
 				// Llega una foto nueva, o 'null' para quitar la que hay
 				Imagen imagenAnterior = alumnoExistente.getFotoAlumno();
 				if (imagenAnterior != null) {
-					// Eliminar la imagen del sistema de archivos y de la base de datos
-					imagenService.eliminarImagenDeSistema(imagenAnterior);
 					imagenRepository.delete(imagenAnterior);
+					borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagenAnterior);
 				}
 				alumnoExistente.setFotoAlumno(fotoNueva);
 			}
 
 			// Guardar los cambios en el alumno en la base de datos
-			return alumnoRepository.save(alumnoExistente);
+			Alumno guardado = alumnoRepository.save(alumnoExistente);
+			if (fotoNueva != null) {
+				// Lo que no se pueda guardar falla aquí y no al confirmar, donde no siempre se sabe si se deshizo.
+				alumnoRepository.flush();
+			}
+			return guardado;
 		} else {
 			throw new RuntimeException("No se encontro el alumno con ID: " + id);
-		}
-	}
-
-	/** Borra la imagen recién guardada (fichero y, si ya tiene fila, la fila); sus fallos quedan como suprimidos. */
-	private void descartarImagenNueva(Imagen nueva, RuntimeException causa) {
-		try {
-			imagenService.eliminarImagenDeSistema(nueva);
-		} catch (RuntimeException e) {
-			causa.addSuppressed(e);
-		}
-		if (nueva.getId() != null) {
-			try {
-				imagenRepository.delete(nueva);
-			} catch (RuntimeException e) {
-				causa.addSuppressed(e);
-			}
 		}
 	}
 
@@ -999,8 +1017,7 @@ public class AlumnoServiceImpl implements AlumnoService {
 	 * Elimina la imagen asociada a un alumno especificado por su ID.
 	 * 
 	 * @param id El ID del alumno cuya imagen se eliminará.
-	 * @throws RuntimeException Si no se encuentra el alumno con el ID especificado
-	 *                          o si el alumno no tiene una imagen asociada.
+	 * @throws RuntimeException Si no se encuentra el alumno con el ID especificado.
 	 */
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -1009,15 +1026,12 @@ public class AlumnoServiceImpl implements AlumnoService {
 		if (optionalAlumno.isPresent()) {
 			Alumno alumno = optionalAlumno.get();
 			Imagen imagen = alumno.getFotoAlumno();
+			// Sin foto no hay nada que hacer: es lo que se pide (también si otra persona la acaba de quitar).
 			if (imagen != null) {
-
-				imagenService.eliminarImagenDeSistema(imagen);
-
 				alumno.setFotoAlumno(null);
 				alumnoRepository.save(alumno);
 				imagenRepository.delete(imagen);
-			} else {
-				throw new RuntimeException("El alumno no tiene una imagen asociada.");
+				borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagen);
 			}
 		} else {
 			throw new RuntimeException("No se encontró el alumno con ID: " + id);
