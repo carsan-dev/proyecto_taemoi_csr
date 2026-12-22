@@ -106,6 +106,16 @@ public interface AlumnoService {
 	Alumno actualizarAlumno(@Valid @NonNull Long id, AlumnoDTO alumnoActualizado, Date nuevaFechaNacimiento,
 			MultipartFile nuevaImagen);
 
+	/**
+	 * Como {@link #actualizarAlumno(Long, AlumnoDTO, Date, MultipartFile)}, con lo que la pantalla leyó: solo guarda lo que
+	 * la persona cambió. Con {@code leido} nulo (pantallas viejas), la ficha entera.
+	 *
+	 * @throws com.taemoi.project.exceptions.EdicionSimultaneaException si otra persona cambió a la vez alguno de esos datos;
+	 *                                                                 no se guarda nada, tampoco la foto
+	 */
+	Alumno actualizarAlumno(@NonNull Long id, AlumnoDTO alumnoActualizado, AlumnoDTO leido, Date nuevaFechaNacimiento,
+			MultipartFile imagen);
+
 	void eliminarImagenAlumno(@NonNull Long id);
 
 	boolean eliminarAlumno(@Valid @NonNull Long id);
