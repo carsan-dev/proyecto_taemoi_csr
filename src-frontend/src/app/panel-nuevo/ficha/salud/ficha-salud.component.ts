@@ -102,15 +102,17 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
   }
   editar(): void {
     if (!this.salud || this.soloLectura || this.anonimizado) return;
-    const s = this.salud;
-    this.formulario = {
+    this.formulario = this.formularioDe(this.salud);
+    this.editando = true;
+    this.intentado = false;
+    this.error = null;
+  }
+  private formularioDe(s: SaludAlumno): FormularioSalud {
+    return {
       tieneDiscapacidad: s.tieneDiscapacidad, discapacidadTipos: [...s.discapacidadTipos], discapacidadOtra: s.discapacidadOtra ?? '',
       lesionEnfermedad: s.lesionEnfermedad, descripcion: s.descripcion ?? '',
       impideActividad: s.impideActividad, impideDetalle: s.impideDetalle ?? '', alergias: s.alergias ?? '',
     };
-    this.editando = true;
-    this.intentado = false;
-    this.error = null;
   }
   descartarEdicion(): void {
     if (this.guardando) return;
@@ -138,14 +140,11 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
       + Number(!iguales([f.impideActividad, this.texto(f.impideDetalle)], [s.impideActividad, this.texto(s.impideDetalle)]))
       + Number(this.texto(f.alergias) !== this.texto(s.alergias));
   }
-  guardar(): void {
-    const f = this.formulario, s = this.salud;
-    if (!f || !s || this.guardando || this.soloLectura || this.anonimizado || !this.cambios) return;
-    this.intentado = true;
-    if (this.otraVacia) return;
-    const cuerpo: GuardarSalud = {
+  /** Lo nuevo y lo leído (`antes`) salen de aquí: así recortar textos u ordenar tipos no parece un cambio. */
+  private cuerpoSalud(f: FormularioSalud, s: SaludAlumno): GuardarSalud {
+    return {
       tieneDiscapacidad: f.tieneDiscapacidad,
-      discapacidadTipos: f.tieneDiscapacidad === true ? [...f.discapacidadTipos] : [],
+      discapacidadTipos: f.tieneDiscapacidad === true ? ORDEN_DISCAPACIDAD.filter(t => f.discapacidadTipos.includes(t)) : [],
       discapacidadOtra: f.tieneDiscapacidad === true && f.discapacidadTipos.length > 0 ? this.texto(f.discapacidadOtra) : null,
       lesionEnfermedad: f.lesionEnfermedad,
       descripcion: this.textoLigado(f.lesionEnfermedad, s.lesionEnfermedad, f.descripcion, s.descripcion),
@@ -153,6 +152,13 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
       impideDetalle: this.textoLigado(f.impideActividad, s.impideActividad, f.impideDetalle, s.impideDetalle),
       alergias: this.texto(f.alergias),
     };
+  }
+  guardar(): void {
+    const f = this.formulario, s = this.salud;
+    if (!f || !s || this.guardando || this.soloLectura || this.anonimizado || !this.cambios) return;
+    this.intentado = true;
+    if (this.otraVacia) return;
+    const cuerpo = { ...this.cuerpoSalud(f, s), antes: this.cuerpoSalud(this.formularioDe(s), s) };
     const id = this.alumnoId, revision = ++this.revision;
     this.guardando = true;
     this.error = null;

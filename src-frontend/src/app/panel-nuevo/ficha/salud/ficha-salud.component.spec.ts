@@ -15,6 +15,11 @@ const DTO: SaludAlumno = {
   alumnoId: 7, registrado: true, tieneDiscapacidad: true, discapacidadTipos: ['FISICA'], discapacidadOtra: null,
   lesionEnfermedad: true, descripcion: 'Descripción ficticia', impideActividad: true, impideDetalle: 'Detalle ficticio', alergias: 'Alergia ficticia',
 };
+/** Lo que va en `antes`: los campos de salud leídos, sin metadatos. */
+const LEIDO = {
+  tieneDiscapacidad: true, discapacidadTipos: ['FISICA'], discapacidadOtra: null, lesionEnfermedad: true, descripcion: 'Descripción ficticia',
+  impideActividad: true, impideDetalle: 'Detalle ficticio', alergias: 'Alergia ficticia',
+};
 
 describe('FichaSaludComponent', () => {
   let fixture: ComponentFixture<FichaSaludComponent>;
@@ -145,7 +150,7 @@ describe('FichaSaludComponent', () => {
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ tieneDiscapacidad: false, discapacidadTipos: [], discapacidadOtra: null,
-      lesionEnfermedad: true, descripcion: DTO.descripcion, impideActividad: true, impideDetalle: DTO.impideDetalle, alergias: DTO.alergias });
+      lesionEnfermedad: true, descripcion: DTO.descripcion, impideActividad: true, impideDetalle: DTO.impideDetalle, alergias: DTO.alergias, antes: LEIDO });
     expect(c.guardando).toBeTrue();
     c.guardar(); http.expectNone(URL);
     req.flush({ ...DTO, tieneDiscapacidad: false, discapacidadTipos: [] });
@@ -182,6 +187,40 @@ describe('FichaSaludComponent', () => {
     expect(c.editando).toBeTrue(); expect(c.formulario!.alergias).toBe('No perder');
     expect(avisos.error).toHaveBeenCalledWith('No se pudo guardar.'); expect(c.guardando).toBeFalse();
   });
+  it('cambiar un dato solo cambia ese: lo demás es igual en lo nuevo y en lo leído, aunque se reordenen los tipos', () => {
+    abrir({ ...DTO, discapacidadTipos: ['AUDITIVA', 'FISICA'], discapacidadOtra: ' Detalle ', descripcion: ' Con espacios ' });
+    c.editar(); c.formulario!.discapacidadTipos = ['FISICA', 'AUDITIVA']; c.formulario!.alergias = 'Otra'; c.guardar();
+    const req = http.expectOne(URL), { antes, ...nuevo } = req.request.body;
+    expect(antes.alergias).toBe('Alergia ficticia');
+    expect(nuevo).toEqual({ ...antes, alergias: 'Otra' });
+    req.flush({ ...DTO, alergias: 'Otra' });
+  });
+  it('textos de papel sin un «Sí» van igual en lo nuevo y en lo leído', () => {
+    abrir({ ...DTO, lesionEnfermedad: null, descripcion: ' Texto de papel ', impideActividad: false, impideDetalle: 'Detalle de papel' });
+    c.editar(); c.formulario!.alergias = 'Otra'; c.guardar();
+    const req = http.expectOne(URL), { antes, ...nuevo } = req.request.body;
+    expect(antes.descripcion).toBe(' Texto de papel ');
+    expect(nuevo).toEqual({ ...antes, alergias: 'Otra' });
+    req.flush(DTO);
+  });
+  it('tras guardar, lo leído es lo que devolvió el servidor', () => {
+    abrir(); c.editar(); c.formulario!.alergias = 'Segunda'; c.guardar();
+    http.expectOne(URL).flush({ ...DTO, alergias: 'Segunda', descripcion: 'De otra persona' });
+    c.editar(); c.formulario!.alergias = 'Tercera'; c.guardar();
+    const req = http.expectOne(URL);
+    expect(req.request.body.antes).toEqual({ ...LEIDO, alergias: 'Segunda', descripcion: 'De otra persona' });
+    req.flush(DTO);
+  });
+  it('409 de edición simultánea: el mensaje una sola vez, lo escrito sigue y no se relee', () => {
+    abrir(); c.editar(); c.formulario!.alergias = 'No perder'; c.guardar();
+    http.expectOne(URL).flush(
+      { mensaje: 'Otra persona ha cambiado las alergias.', codigo: 'EDICION_SIMULTANEA', campos: ['alergias'] },
+      { status: 409, statusText: 'Conflict' }
+    );
+    expect(avisos.error).toHaveBeenCalledOnceWith('Otra persona ha cambiado las alergias.');
+    expect(c.editando).toBeTrue(); expect(c.formulario!.alergias).toBe('No perder');
+    http.expectNone(URL);
+  });
   it('error de lectura permite reintentar sin conservar datos', () => {
     c.conmutarSalud(); http.expectOne(URL).flush({}, { status: 500, statusText: 'Error' }); fixture.detectChanges();
     expect(el().querySelector('pn-bloque-error')!.textContent).toContain('No se han podido leer los datos de salud.');
@@ -209,7 +248,7 @@ describe('FichaSaludComponent', () => {
     const CUERPO = { tieneDiscapacidad: true, discapacidadTipos: ['FISICA'], discapacidadOtra: null, alergias: 'Otra' };
     function guardarCuerpo(): unknown {
       c.formulario!.alergias = 'Otra'; c.guardar();
-      const req = http.expectOne(URL), cuerpo = req.request.body;
+      const req = http.expectOne(URL), { antes: _antes, ...cuerpo } = req.request.body;
       req.flush(DTO);
       return cuerpo;
     }
