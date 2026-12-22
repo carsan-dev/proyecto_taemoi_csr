@@ -208,8 +208,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	}
 
 	/**
-	 * Guarda un cargo de una generación masiva, en su propia transacción y con el orden común (disciplina → alumno). Todo se
-	 * decide con lo confirmado tras bloquear, no con lo que la generación leyó al empezar:
+	 * Guarda un cargo de una generación masiva, en su propia transacción y con el orden común (disciplina → alumno). El estado, la sede y el duplicado se
+	 * deciden con lo confirmado tras bloquear; la tarifa, la cuantía y las sedes inactivas, con lo leído al empezar:
 	 * <ul>
 	 * <li>Sin la disciplina, con ella inactiva, sin el alumno o anonimizado: se salta y la generación sigue.</li>
 	 * <li>En una sede inactiva: se salta y cuenta como omitido (D6-17).</li>
@@ -1630,7 +1630,6 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 					String claveTarifa = alumno.getId() + "-" + conceptoTarifaCompetidor.toUpperCase(Locale.ROOT);
 					if (!conceptosExistentes.contains(claveTarifa)) {
 						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, lote);
-						conceptosExistentes.add(claveTarifa);
 					}
 				}
 			}
@@ -1704,7 +1703,6 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 					String claveTarifa = alumno.getId() + "-" + conceptoTarifaCompetidor.toUpperCase(Locale.ROOT);
 					if (!conceptosExistentes.contains(claveTarifa)) {
 						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, lote);
-						conceptosExistentes.add(claveTarifa);
 					}
 				}
 			}

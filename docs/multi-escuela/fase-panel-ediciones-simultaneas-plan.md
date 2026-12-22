@@ -293,6 +293,7 @@ Arreglado después, el 14/12/2026 (sin migración; `CargosDelAlumnoIntegrationTe
 Queda pendiente, ya pasaba antes:
 
 - **El alta individual** comprueba si el cargo ya existe antes de bloquear: si una generación lo crea justo en medio, sale dos veces.
+- **El importe del alta individual** se calcula con la sede de antes de bloquear: con un cambio de sede a la vez, el cargo va a la sede nueva con el importe de la antigua. Solo si hay tarifas por sede.
 - **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
