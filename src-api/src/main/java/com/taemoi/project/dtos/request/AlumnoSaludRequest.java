@@ -12,6 +12,9 @@ import com.taemoi.project.entities.TipoDiscapacidad;
  * <p>Discapacidad: {@code tieneDiscapacidad} nulo = no se cambia ni el booleano del alumno ni los tipos (quien no conoce
  * estos campos no borra nada); las reglas están en {@code AlumnoSaludService#guardar}.
  *
+ * <p>{@code antes} (opcional): los mismos campos con lo que la pantalla leyó. Con él solo se guarda lo que la persona
+ * cambió, y si otra cambió esa misma respuesta, 409. Sin él (alta de alumno, pantallas viejas), sustituye lo guardado.
+ *
  * <p>Sin anotaciones de Bean Validation a propósito: los límites (4000 caracteres por texto) los
  * comprueba {@code AlumnoSaludService} con mensajes que no repiten el valor rechazado. Sin contenido
  * en {@link #toString()}: tampoco los campos de discapacidad, ni el booleano.
@@ -25,9 +28,18 @@ public record AlumnoSaludRequest(
 		OrigenDato origen,
 		Boolean tieneDiscapacidad,
 		List<TipoDiscapacidad> discapacidadTipos,
-		String discapacidadOtra) {
+		String discapacidadOtra,
+		AlumnoSaludRequest antes) {
 
 	public static final int MAX_TEXTO = 4000;
+
+	/** Sin lo que la pantalla leyó. */
+	public AlumnoSaludRequest(Boolean lesionEnfermedad, String descripcion, Boolean impideActividad, String impideDetalle,
+			String alergias, OrigenDato origen, Boolean tieneDiscapacidad, List<TipoDiscapacidad> discapacidadTipos,
+			String discapacidadOtra) {
+		this(lesionEnfermedad, descripcion, impideActividad, impideDetalle, alergias, origen, tieneDiscapacidad,
+				discapacidadTipos, discapacidadOtra, null);
+	}
 
 	@Override
 	public String toString() {

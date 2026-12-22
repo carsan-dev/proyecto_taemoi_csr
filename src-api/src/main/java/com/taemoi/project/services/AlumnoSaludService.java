@@ -91,6 +91,9 @@ public class AlumnoSaludService {
 	 * <p>Lo primero es bloquear la fila del alumno, igual que {@code AlumnoService#anonimizarAlumno}: las dos operaciones se
 	 * serializan. Sin ello, una anonimización confirmada entre la comprobación y la escritura se desharía entera.
 	 *
+	 * <p>Si la petición trae lo que la pantalla leyó ({@code antes}), solo cambia lo que la persona cambió: {@link
+	 * #guardarLoCambiado}. Lo que sigue vale sin él.
+	 *
 	 * <p>Nunca descifra lo almacenado: la respuesta solo lleva lo que vino en la petición ya validado y el booleano del
 	 * alumno. Devolver lo guardado sería una lectura sin auditar: con {@code tieneDiscapacidad} nulo, los tipos salen vacíos y
 	 * el texto del detalle nulo, aunque haya guardados.
@@ -110,6 +113,9 @@ public class AlumnoSaludService {
 		String impideDetalle = texto(datos.impideDetalle(), "El detalle de lo que impide la actividad");
 		String alergias = texto(datos.alergias(), "Las alergias");
 		Discapacidad discapacidad = discapacidad(datos);
+		if (datos.antes() != null) {
+			return guardarLoCambiado(alumno, alumnoId, datos, discapacidad);
+		}
 
 		AlumnoSalud registro = salud.findById(alumnoId).orElseGet(() -> new AlumnoSalud(alumnoId));
 		registro.setLesionEnfermedad(datos.lesionEnfermedad());
@@ -126,6 +132,94 @@ public class AlumnoSaludService {
 		registro.setActualizadoEn(Instant.now());
 		return AlumnoSaludDTO.de(salud.saveAndFlush(registro), descripcion, impideDetalle, alergias,
 				alumno.getTieneDiscapacidad(), discapacidad.tipos(), discapacidad.otra());
+	}
+
+	/**
+	 * Compara lo enviado, lo que la pantalla leyó y lo guardado, respuesta a respuesta, cada una con su texto. Si otra
+	 * persona cambió una que esta también cambió, 409 sin guardar nada. Si no hay nada que cambiar, no escribe. La ficha ya
+	 * está bloqueada y los datos, validados.
+	 *
+	 * <p>Devuelve lo que queda guardado, porque la pantalla lo enseña: si incluye algo que otra persona escribió y esta no
+	 * había leído, es una lectura y se registra como tal en la misma transacción.
+	 */
+	private AlumnoSaludDTO guardarLoCambiado(Alumno alumno, Long alumnoId, AlumnoSaludRequest datos,
+			Discapacidad discapacidad) {
+		AlumnoSaludRequest antes = datos.antes();
+		AlumnoSalud guardado = salud.findById(alumnoId).orElse(null);
+		AlumnoSaludDTO actual = guardado == null ? AlumnoSaludDTO.vacio(alumnoId, alumno.getTieneDiscapacidad())
+				: aDto(guardado, alumno);
+
+		Object discapacidadLeida = respuestaDiscapacidad(antes.tieneDiscapacidad(), antes.discapacidadTipos(),
+				antes.discapacidadOtra());
+		DatoEditado editaDiscapacidad = new DatoEditado("la respuesta a «¿Tiene discapacidad?»",
+				List.of("tieneDiscapacidad", "discapacidadTipos", "discapacidadOtra"), discapacidadLeida,
+				// Nulo: no se cambia, como sin «antes».
+				datos.tieneDiscapacidad() == null ? discapacidadLeida
+						: respuestaDiscapacidad(datos.tieneDiscapacidad(), datos.discapacidadTipos(), datos.discapacidadOtra()),
+				respuestaDiscapacidad(actual.tieneDiscapacidad(), actual.discapacidadTipos(), actual.discapacidadOtra()));
+		DatoEditado editaLesion = new DatoEditado("la respuesta a «Lesión o enfermedad»",
+				List.of("lesionEnfermedad", "descripcion"), respuesta(antes.lesionEnfermedad(), antes.descripcion()),
+				respuesta(datos.lesionEnfermedad(), datos.descripcion()),
+				respuesta(actual.lesionEnfermedad(), actual.descripcion()));
+		DatoEditado editaImpide = new DatoEditado("la respuesta a «¿Le impide alguna actividad?»",
+				List.of("impideActividad", "impideDetalle"), respuesta(antes.impideActividad(), antes.impideDetalle()),
+				respuesta(datos.impideActividad(), datos.impideDetalle()),
+				respuesta(actual.impideActividad(), actual.impideDetalle()));
+		DatoEditado editaAlergias = new DatoEditado("las alergias", List.of("alergias"), comparable(antes.alergias()),
+				comparable(datos.alergias()), comparable(actual.alergias()));
+		List<DatoEditado> respuestas = List.of(editaDiscapacidad, editaLesion, editaImpide, editaAlergias);
+		DatoEditado.exigirSinConflictos(respuestas);
+
+		if (respuestas.stream().anyMatch(DatoEditado::porGuardar)) {
+			AlumnoSalud registro = guardado == null ? new AlumnoSalud(alumnoId) : guardado;
+			if (editaDiscapacidad.porGuardar()) {
+				alumno.setTieneDiscapacidad(datos.tieneDiscapacidad());
+				registro.setDiscapacidadTiposCifrados(cifrador.cifrar(discapacidad.tiposEnClaro(), contexto(TIPOS, alumnoId)));
+				registro.setDiscapacidadOtraCifrada(cifrador.cifrar(discapacidad.otra(), contexto(OTRA, alumnoId)));
+			}
+			if (editaLesion.porGuardar()) {
+				registro.setLesionEnfermedad(datos.lesionEnfermedad());
+				registro.setDescripcionCifrada(
+						cifrador.cifrar(texto(datos.descripcion(), "La descripción"), contexto("descripcion", alumnoId)));
+			}
+			if (editaImpide.porGuardar()) {
+				registro.setImpideActividad(datos.impideActividad());
+				registro.setImpideDetalleCifrado(
+						cifrador.cifrar(texto(datos.impideDetalle(), "El detalle de lo que impide la actividad"),
+								contexto("impide_detalle", alumnoId)));
+			}
+			if (editaAlergias.porGuardar()) {
+				registro.setAlergiasCifradas(
+						cifrador.cifrar(texto(datos.alergias(), "Las alergias"), contexto("alergias", alumnoId)));
+			}
+			registro.setOrigen(datos.origen() != null ? datos.origen() : OrigenDato.APP);
+			registro.setActualizadoEn(Instant.now());
+			actual = aDto(salud.saveAndFlush(registro), alumno);
+		}
+		if (respuestas.stream().anyMatch(DatoEditado::cambiadoPorOtra)) {
+			auditoria.registrarAccesoSensible(AuditoriaAccion.READ, MODULO_AUDITORIA, ruta(alumnoId), alumnoId,
+					"Lectura de datos de salud del alumno #" + alumnoId);
+		}
+		return actual;
+	}
+
+	/** Una respuesta con su texto, para compararla. */
+	private static Object respuesta(Boolean valor, String texto) {
+		return Arrays.asList(valor, comparable(texto));
+	}
+
+	/** La discapacidad con sus tipos, en cualquier orden, y su detalle; sin discapacidad o sin tipos, no hay detalle. */
+	private static Object respuestaDiscapacidad(Boolean tiene, List<TipoDiscapacidad> tipos, String otra) {
+		EnumSet<TipoDiscapacidad> elegidos = EnumSet.noneOf(TipoDiscapacidad.class);
+		if (Boolean.TRUE.equals(tiene) && tipos != null) {
+			tipos.stream().filter(Objects::nonNull).forEach(elegidos::add);
+		}
+		return Arrays.asList(tiene, elegidos, elegidos.isEmpty() ? null : comparable(otra));
+	}
+
+	/** Vacío y nulo son lo mismo; ni los espacios de los extremos ni el tipo de salto de línea son un cambio. */
+	private static String comparable(String texto) {
+		return texto == null || texto.isBlank() ? null : texto.strip().replace("\r\n", "\n");
 	}
 
 	/**
