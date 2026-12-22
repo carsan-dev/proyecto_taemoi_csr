@@ -102,6 +102,8 @@ class ProductoAlumnoServiceImplTest {
 		// Crear un cargo bloquea antes al alumno y toma su sede: aquí, existe, sin anonimizar y sin sede.
 		org.mockito.Mockito.lenient().when(alumnoRepository.bloquearEstadoDeSede(any()))
 				.thenReturn(Optional.of(org.mockito.Mockito.mock(AlumnoRepository.EstadoSedeAlumno.class)));
+		// Y las generaciones masivas, antes, su disciplina: aquí, activa.
+		org.mockito.Mockito.lenient().when(alumnoDeporteRepository.bloquearYLeerActivo(any())).thenReturn(Optional.of(true));
 		com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria memoria = new com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria();
 		org.springframework.test.util.ReflectionTestUtils.setField(productoAlumnoService, "catalogoDisciplinas",
 				memoria.catalogo());
@@ -410,10 +412,9 @@ class ProductoAlumnoServiceImplTest {
 		mensualidad.setId(30L);
 		mensualidad.setConcepto("MENSUALIDAD");
 		when(productoRepository.findFirstByConcepto("MENSUALIDAD")).thenReturn(Optional.of(mensualidad));
-		when(productoAlumnoRepository.findAll()).thenReturn(List.of());
 		AlumnoDeporte activa = inscripcionEnSede(1L, 1L);
 		AlumnoDeporte inactiva = inscripcionEnSede(2L, 9L);
-		when(alumnoDeporteRepository.findAll()).thenReturn(List.of(activa, inactiva));
+		when(alumnoDeporteRepository.activasConAlumno()).thenReturn(List.of(activa, inactiva));
 
 		// Todas las sedes activas (Moiskimdo): se generan las dos y no se omite nadie.
 		when(gestionPorSede.sedesInactivas()).thenReturn(java.util.Set.of());
@@ -422,7 +423,6 @@ class ProductoAlumnoServiceImplTest {
 
 		// Sede 9 inactiva: solo la de la sede activa; un alumno omitido.
 		org.mockito.Mockito.clearInvocations(productoAlumnoRepository);
-		when(productoAlumnoRepository.findAll()).thenReturn(List.of());
 		when(gestionPorSede.sedesInactivas()).thenReturn(java.util.Set.of(9L));
 		assertEquals(1, productoAlumnoService.cargarMensualidadesGenerales("2026-06", null).alumnosOmitidosSedeInactiva());
 		ArgumentCaptor<ProductoAlumno> captor = ArgumentCaptor.forClass(ProductoAlumno.class);
@@ -578,7 +578,6 @@ class ProductoAlumnoServiceImplTest {
 		when(productoRepository.findFirstByConcepto("MENSUALIDAD")).thenReturn(Optional.of(productoMensualidad));
 		when(productoRepository.findFirstByConcepto("TARIFA COMPETIDOR TAEKWONDO"))
 				.thenReturn(Optional.of(productoTarifa));
-		when(productoAlumnoRepository.findByAlumnoId(alumnoId)).thenReturn(List.of());
 		when(productoAlumnoRepository.save(any(ProductoAlumno.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
 		productoAlumnoService.cargarMensualidadIndividualPorDeporte(

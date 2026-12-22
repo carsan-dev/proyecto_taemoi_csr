@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -17,6 +18,8 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -153,7 +156,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	 * en la misma transacción registra su cobro (pieza 6b-1): ese dinero se cobró al crearlo.
 	 *
 	 * <p>Antes bloquea al alumno ({@link #bloquearAlumnoDelCargo}): si lo eliminaron anonimizando, 409 y no hay cargo; si lo
-	 * cambiaron de sede, el cargo nace en la nueva. Las generaciones masivas no pasan por aquí.
+	 * cambiaron de sede, el cargo nace en la nueva. Las generaciones masivas, por {@link #guardarCargoDeLote}.
 	 */
 	private ProductoAlumno guardarCargoNuevo(ProductoAlumno cargo, MetodoPago metodo) {
 		return guardarCargoNuevo(cargo, metodo, OrigenCobro.TESORERIA);
@@ -182,6 +185,67 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		}
 		cargo.setSedeId(FichaBloqueada.bloquearParaCargo(alumnoRepository, cargo.getAlumno().getId())
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado")).getSedePrincipalId());
+	}
+
+	/**
+	 * Lo que comparten los cargos de una generación masiva: las sedes que se saltan, los alumnos omitidos por eso, cómo se
+	 * comparan los conceptos y las claves alumno-concepto que ya ha creado ella misma.
+	 */
+	private record Lote(Set<Long> sedesInactivas, Set<Long> omitidos, UnaryOperator<String> comparable,
+			Set<String> creados) {
+
+		static Lote sinDistinguirMayusculas(Set<Long> sedesInactivas) {
+			return new Lote(sedesInactivas, new HashSet<>(), concepto -> concepto.toUpperCase(Locale.ROOT), new HashSet<>());
+		}
+
+		static Lote conConceptoExacto(Set<Long> sedesInactivas) {
+			return new Lote(sedesInactivas, new HashSet<>(), UnaryOperator.identity(), new HashSet<>());
+		}
+	}
+
+	private enum EnLote {
+		CREADO, YA_EXISTIA, SALTADO
+	}
+
+	/**
+	 * Guarda un cargo de una generación masiva, en su propia transacción y con el orden común (disciplina → alumno). El estado, la sede y el duplicado se
+	 * deciden con lo confirmado tras bloquear; la tarifa, la cuantía y las sedes inactivas, con lo leído al empezar:
+	 * <ul>
+	 * <li>Sin la disciplina, con ella inactiva, sin el alumno o anonimizado: se salta y la generación sigue.</li>
+	 * <li>En una sede inactiva: se salta y cuenta como omitido (D6-17).</li>
+	 * <li>La sede del cargo y su importe son los de la sede confirmada.</li>
+	 * <li>Si otra persona le creó ese concepto mientras tanto, no se repite. Los que creó esta misma generación no cuentan:
+	 * dos disciplinas con la licencia llamada igual siguen recibiendo una cada una.</li>
+	 * </ul>
+	 */
+	private EnLote guardarCargoDeLote(ProductoAlumno cargo, Lote lote, Function<Long, Double> importeEnSede) {
+		Long alumnoId = cargo.getAlumno().getId();
+		String concepto = lote.comparable().apply(cargo.getConcepto());
+		String clave = alumnoId + "-" + concepto;
+		return cobros.enTransaccion(() -> {
+			if (!alumnoDeporteRepository.bloquearYLeerActivo(cargo.getAlumnoDeporte().getId()).orElse(false)) {
+				return EnLote.SALTADO;
+			}
+			AlumnoRepository.EstadoSedeAlumno alumno = FichaBloqueada.bloquearSiNoAnonimizado(alumnoRepository, alumnoId)
+					.orElse(null);
+			if (alumno == null) {
+				return EnLote.SALTADO;
+			}
+			Long sedeId = alumno.getSedePrincipalId();
+			if (sedeId != null && lote.sedesInactivas().contains(sedeId)) {
+				lote.omitidos().add(alumnoId);
+				return EnLote.SALTADO;
+			}
+			if (!lote.creados().contains(clave) && productoAlumnoRepository.conceptosDelAlumno(alumnoId).stream()
+					.map(lote.comparable()).anyMatch(concepto::equals)) {
+				return EnLote.YA_EXISTIA;
+			}
+			cargo.setSedeId(sedeId);
+			cargo.setPrecio(importeEnSede.apply(sedeId));
+			productoAlumnoRepository.save(cargo);
+			lote.creados().add(clave);
+			return EnLote.CREADO;
+		});
 	}
 
 	private String normalizarConcepto(String concepto) {
@@ -1518,25 +1582,22 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		YearMonth mes = YearMonth.parse(mesAno);
 
 		// Obtener todos los AlumnoDeporte activos
-		List<AlumnoDeporte> alumnosDeportes = alumnoDeporteRepository.findAll().stream()
-				.filter(ad -> Boolean.TRUE.equals(ad.getActivo()))
-				.collect(Collectors.toList());
+		List<AlumnoDeporte> alumnosDeportes = alumnoDeporteRepository.activasConAlumno();
 		Map<String, Producto> productosMensualidad = resolverProductosMensualidad(alumnosDeportes);
 
 		// Cargos existentes en lote (sin N+1): se buscan por clave exacta alumno-CONCEPTO
 		Set<String> conceptosExistentes = clavesDeCargosExistentes();
 
 		Date fechaAsignacion = resolverFechaAsignacion(fechaAsignacionManual);
-		Set<Long> sedesInactivas = gestionPorSede.sedesInactivas();
+		Lote lote = Lote.sinDistinguirMayusculas(gestionPorSede.sedesInactivas());
 		ResolutorCuantiaMensualidad cuantias = tarifaSede.preparar();
-		Set<Long> omitidos = new java.util.HashSet<>();
 		for (AlumnoDeporte alumnoDeporte : alumnosDeportes) {
 			Alumno alumno = alumnoDeporte.getAlumno();
 			if (anonimizado(alumno)) {
 				continue;
 			}
-			if (enSedeInactiva(alumno, sedesInactivas)) {
-				omitidos.add(alumno.getId());
+			if (enSedeInactiva(alumno, lote.sedesInactivas())) {
+				lote.omitidos().add(alumno.getId());
 				continue;
 			}
 			Producto productoMensualidad = productosMensualidad.get(codigoDisciplina(alumnoDeporte));
@@ -1547,19 +1608,19 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			// Verificar si ya existe esta mensualidad para este alumno y deporte
 			boolean mensualidadExiste = conceptosExistentes.contains(claveUnica);
 			if (!mensualidadExiste) {
-				Double precioMensualidad = cuantias.cuantiaMensualidad(alumnoDeporte, alumno, mes);
-
 				ProductoAlumno productoAlumno = new ProductoAlumno();
 				productoAlumno.setAlumno(alumno);
 				productoAlumno.setProducto(productoMensualidad);
 				productoAlumno.setAlumnoDeporte(alumnoDeporte);
 				productoAlumno.setConcepto(conceptoCompleto);
-				productoAlumno.setPrecio(precioMensualidad);
 				productoAlumno.setFechaAsignacion(fechaAsignacion);
 				productoAlumno.setCantidad(1);
 				productoAlumno.setPagado(false);
 
-				productoAlumnoRepository.save(productoAlumno);
+				if (guardarCargoDeLote(productoAlumno, lote,
+						sede -> cuantias.cuantiaMensualidad(alumnoDeporte, alumno, sede, mes)) == EnLote.SALTADO) {
+					continue;
+				}
 				conceptosExistentes.add(claveUnica);
 			}
 
@@ -1568,13 +1629,12 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				if (conceptoTarifaCompetidor != null) {
 					String claveTarifa = alumno.getId() + "-" + conceptoTarifaCompetidor.toUpperCase(Locale.ROOT);
 					if (!conceptosExistentes.contains(claveTarifa)) {
-						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, false);
-						conceptosExistentes.add(claveTarifa);
+						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, lote);
 					}
 				}
 			}
 		}
-		return new ResultadoGeneracionMensualidades(omitidos.size(), cuantias.personalizadasSuperiores());
+		return new ResultadoGeneracionMensualidades(lote.omitidos().size(), cuantias.personalizadasSuperiores());
 	}
 
 	@Override
@@ -1595,8 +1655,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		Producto productoMensualidad = resolverProductoMensualidad(deporteEnum);
 
 		// Obtener todos los AlumnoDeporte activos del deporte especificado
-		List<AlumnoDeporte> alumnosDeportes = alumnoDeporteRepository.findAll().stream()
-				.filter(ad -> Boolean.TRUE.equals(ad.getActivo()) && java.util.Objects.equals(ad.getDeporte(), deporteEnum))
+		List<AlumnoDeporte> alumnosDeportes = alumnoDeporteRepository.activasConAlumno().stream()
+				.filter(ad -> Objects.equals(ad.getDeporte(), deporteEnum))
 				.collect(Collectors.toList());
 
 		String conceptoCompleto = nombreMensualidad(productoMensualidad, mesAno) + " - " + deporteEnum;
@@ -1605,16 +1665,15 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		Set<String> conceptosExistentes = clavesDeCargosExistentes();
 
 		Date fechaAsignacion = resolverFechaAsignacion(fechaAsignacionManual);
-		Set<Long> sedesInactivas = gestionPorSede.sedesInactivas();
+		Lote lote = Lote.sinDistinguirMayusculas(gestionPorSede.sedesInactivas());
 		ResolutorCuantiaMensualidad cuantias = tarifaSede.preparar();
-		Set<Long> omitidos = new java.util.HashSet<>();
 		for (AlumnoDeporte alumnoDeporte : alumnosDeportes) {
 			Alumno alumno = alumnoDeporte.getAlumno();
 			if (anonimizado(alumno)) {
 				continue;
 			}
-			if (enSedeInactiva(alumno, sedesInactivas)) {
-				omitidos.add(alumno.getId());
+			if (enSedeInactiva(alumno, lote.sedesInactivas())) {
+				lote.omitidos().add(alumno.getId());
 				continue;
 			}
 
@@ -1622,19 +1681,19 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			boolean mensualidadExiste = conceptosExistentes.contains(claveMensualidad);
 
 			if (!mensualidadExiste) {
-				Double precioMensualidad = cuantias.cuantiaMensualidad(alumnoDeporte, alumno, mes);
-
 				ProductoAlumno productoAlumno = new ProductoAlumno();
 				productoAlumno.setAlumno(alumno);
 				productoAlumno.setProducto(productoMensualidad);
 				productoAlumno.setAlumnoDeporte(alumnoDeporte);
 				productoAlumno.setConcepto(conceptoCompleto);
-				productoAlumno.setPrecio(precioMensualidad);
 				productoAlumno.setFechaAsignacion(fechaAsignacion);
 				productoAlumno.setCantidad(1);
 				productoAlumno.setPagado(false);
 
-				productoAlumnoRepository.save(productoAlumno);
+				if (guardarCargoDeLote(productoAlumno, lote,
+						sede -> cuantias.cuantiaMensualidad(alumnoDeporte, alumno, sede, mes)) == EnLote.SALTADO) {
+					continue;
+				}
 				conceptosExistentes.add(claveMensualidad);
 			}
 
@@ -1643,13 +1702,12 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				if (conceptoTarifaCompetidor != null) {
 					String claveTarifa = alumno.getId() + "-" + conceptoTarifaCompetidor.toUpperCase(Locale.ROOT);
 					if (!conceptosExistentes.contains(claveTarifa)) {
-						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, false);
-						conceptosExistentes.add(claveTarifa);
+						asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, lote);
 					}
 				}
 			}
 		}
-		return new ResultadoGeneracionMensualidades(omitidos.size(), cuantias.personalizadasSuperiores());
+		return new ResultadoGeneracionMensualidades(lote.omitidos().size(), cuantias.personalizadasSuperiores());
 	}
 
 	@Override
@@ -1657,7 +1715,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			LocalDate fechaAsignacionManual) {
 		MensualidadUtils.formatearNombreMensualidad(mesAno); // valida el formato antes de nada
 		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 		exigirSedeActivaParaCargo(alumno);
 
 		// Obtener todos los deportes activos del alumno
@@ -1758,7 +1816,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				boolean tarifaExiste = conceptoTarifaCompetidor != null
 						&& conceptosExistentes.contains(conceptoTarifaCompetidor.toUpperCase(Locale.ROOT));
 				if (!tarifaExiste) {
-					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, true);
+					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, null);
 					tarifaCreada = true;
 				}
 			}
@@ -1781,15 +1839,14 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		Set<String> conceptosExistentes = obtenerConceptosLicenciaExistentes();
 		Date fechaAsignacion = resolverFechaAsignacion(fechaAsignacionManual);
 
-		Set<Long> sedesInactivas = gestionPorSede.sedesInactivas();
-		Set<Long> omitidos = new java.util.HashSet<>();
+		Lote lote = Lote.conConceptoExacto(gestionPorSede.sedesInactivas());
 		for (AlumnoDeporte alumnoDeporte : alumnosDeportes) {
 			Alumno alumno = alumnoDeporte.getAlumno();
 			if (anonimizado(alumno)) {
 				continue;
 			}
-			if (enSedeInactiva(alumno, sedesInactivas)) {
-				omitidos.add(alumno.getId());
+			if (enSedeInactiva(alumno, lote.sedesInactivas())) {
+				lote.omitidos().add(alumno.getId());
 				continue;
 			}
 			Producto productoLicencia = obtenerProductoLicencia(alumno, esSegundaMitadDelAno, alumnoDeporte.getDeporte(), ano);
@@ -1808,21 +1865,20 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setAlumnoDeporte(alumnoDeporte);
 			productoAlumno.setProducto(productoLicencia);
 			productoAlumno.setConcepto(concepto);
-			productoAlumno.setPrecio(productoLicencia.getPrecio());
 			productoAlumno.setFechaAsignacion(fechaAsignacion);
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			productoAlumnoRepository.save(productoAlumno);
+			guardarCargoDeLote(productoAlumno, lote, sede -> productoLicencia.getPrecio());
 		}
-		return omitidos.size();
+		return lote.omitidos().size();
 	}
 
 	@Override
 	public void cargarLicenciaIndividual(Long alumnoId, int ano, String deporte, boolean forzar,
 			LocalDate fechaAsignacionManual) {
 		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 
 		if (!Boolean.TRUE.equals(alumno.getActivo())) {
 			throw new IllegalArgumentException("El alumno no está activo.");
@@ -2140,19 +2196,9 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	 * hace falta filtrar por el nombre del producto (el de otra organización puede ser distinto).
 	 */
 	private Set<String> obtenerConceptosLicenciaExistentes() {
-		return productoAlumnoRepository.findAll().stream()
-				.filter(pa -> pa.getConcepto() != null)
-				.map(pa -> {
-					Long alumnoId = obtenerAlumnoIdProducto(pa);
-					return alumnoId != null ? alumnoId + "-" + pa.getConcepto() : null;
-				})
-				.filter(Objects::nonNull)
+		return productoAlumnoRepository.conceptosPorAlumno().stream()
+				.map(cargo -> cargo.getAlumnoId() + "-" + cargo.getConcepto())
 				.collect(Collectors.toSet());
-	}
-
-	private Long obtenerAlumnoIdProducto(ProductoAlumno productoAlumno) {
-		Alumno alumno = productoAlumno.alumnoEfectivo();
-		return alumno != null ? alumno.getId() : null;
 	}
 
 	private ProductoAlumnoDTO convertirADTO(ProductoAlumno productoAlumno) {
@@ -2250,23 +2296,19 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		YearMonth mes = YearMonth.parse(mesAno);
 
 		// Obtener todos los AlumnoDeporte activos
-		List<com.taemoi.project.entities.AlumnoDeporte> alumnosDeportes =
-			alumnoDeporteRepository.findAll().stream()
-				.filter(ad -> ad.getActivo() != null && ad.getActivo())
-				.collect(Collectors.toList());
+		List<AlumnoDeporte> alumnosDeportes = alumnoDeporteRepository.activasConAlumno();
 		Map<String, Producto> productosMensualidad = resolverProductosMensualidad(alumnosDeportes);
 
 		Date fechaAsignacion = new Date();
-		Set<Long> sedesInactivas = gestionPorSede.sedesInactivas();
+		Lote lote = Lote.sinDistinguirMayusculas(gestionPorSede.sedesInactivas());
 		ResolutorCuantiaMensualidad cuantias = tarifaSede.preparar();
-		Set<Long> omitidos = new java.util.HashSet<>();
 		for (com.taemoi.project.entities.AlumnoDeporte alumnoDeporte : alumnosDeportes) {
 			Alumno alumno = alumnoDeporte.getAlumno();
 			if (anonimizado(alumno)) {
 				continue;
 			}
-			if (enSedeInactiva(alumno, sedesInactivas)) {
-				omitidos.add(alumno.getId());
+			if (enSedeInactiva(alumno, lote.sedesInactivas())) {
+				lote.omitidos().add(alumno.getId());
 				continue;
 			}
 			Producto productoMensualidad = productosMensualidad.get(codigoDisciplina(alumnoDeporte));
@@ -2274,31 +2316,29 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 					+ alumnoDeporte.getDeporte();
 
 			// Verificar si ya existe esta mensualidad para este deporte
-			boolean yaExiste = productoAlumnoRepository.findByAlumnoId(alumno.getId()).stream()
-					.anyMatch(pa -> pa.getConcepto().equalsIgnoreCase(conceptoCompleto));
+			boolean yaExiste = productoAlumnoRepository.conceptosDelAlumno(alumno.getId()).stream()
+					.anyMatch(conceptoCompleto::equalsIgnoreCase);
 
 			if (!yaExiste) {
-				Double precioMensualidad = cuantias.cuantiaMensualidad(alumnoDeporte, alumno, mes);
-
 				ProductoAlumno productoAlumno = new ProductoAlumno();
 				productoAlumno.setAlumno(alumno);
 				productoAlumno.setProducto(productoMensualidad);
 				productoAlumno.setAlumnoDeporte(alumnoDeporte);
 				productoAlumno.setConcepto(conceptoCompleto);
-				productoAlumno.setPrecio(precioMensualidad);
 				productoAlumno.setFechaAsignacion(fechaAsignacion);
 				productoAlumno.setCantidad(1);
 				productoAlumno.setPagado(false);
 
-				productoAlumnoRepository.save(productoAlumno);
+				EnLote resultado = guardarCargoDeLote(productoAlumno, lote,
+						sede -> cuantias.cuantiaMensualidad(alumnoDeporte, alumno, sede, mes));
 
 				// Añadir tarifa competidor si la disciplina admite competidores y lo es
-				if (aplicaTarifaCompetidor(alumnoDeporte)) {
-					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, false);
+				if (resultado == EnLote.CREADO && aplicaTarifaCompetidor(alumnoDeporte)) {
+					asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, lote);
 				}
 			}
 		}
-		return new ResultadoGeneracionMensualidades(omitidos.size(), cuantias.personalizadasSuperiores());
+		return new ResultadoGeneracionMensualidades(lote.omitidos().size(), cuantias.personalizadasSuperiores());
 	}
 
 	@Override
@@ -2307,7 +2347,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		MensualidadUtils.formatearNombreMensualidad(mesAno); // valida el formato antes de nada
 
 		Alumno alumno = alumnoRepository.findById(alumnoId)
-				.orElseThrow(() -> new IllegalArgumentException("Alumno no encontrado"));
+				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 		exigirSedeActivaParaCargo(alumno);
 
 		// Convertir string a Deporte enum
@@ -2390,7 +2430,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		}
 
 		if (tarifaAplica && !tarifaExiste) {
-			asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, true);
+			asignarTarifaCompetidorPorDeporte(alumno, alumnoDeporte, mesAno, fechaAsignacion, null);
 			tarifaCreada = true;
 		}
 
@@ -2434,19 +2474,19 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	/**
 	 * Asigna la tarifa competidor a un alumno para un deporte (el producto de competidor de su
 	 * disciplina, que se crea como antes si no existe). Importe: 20 € para el código heredado (como antes);
-	 * el precio del producto para códigos propios. Con {@code unSoloAlumno}, por {@link #guardarCargoNuevo}; las
-	 * generaciones masivas, no.
+	 * el precio del producto para códigos propios. En una generación masiva ({@code lote}), por
+	 * {@link #guardarCargoDeLote}; a un solo alumno ({@code null}), por {@link #guardarCargoNuevo}.
 	 */
 	private void asignarTarifaCompetidorPorDeporte(Alumno alumno, AlumnoDeporte alumnoDeporte,
-			String mesAno, Date fechaAsignacion, boolean unSoloAlumno) {
+			String mesAno, Date fechaAsignacion, Lote lote) {
 		String conceptoTarifaCompetidor = construirConceptoTarifaCompetidor(alumnoDeporte.getDeporte(), mesAno);
 		if (conceptoTarifaCompetidor == null) {
 			return;
 		}
 
 		// Verificar si ya existe esta tarifa competidor para este mes
-		boolean yaExiste = productoAlumnoRepository.findByAlumnoId(alumno.getId()).stream()
-				.anyMatch(pa -> pa.getConcepto().equalsIgnoreCase(conceptoTarifaCompetidor));
+		boolean yaExiste = productoAlumnoRepository.conceptosDelAlumno(alumno.getId()).stream()
+				.anyMatch(conceptoTarifaCompetidor::equalsIgnoreCase);
 
 		if (!yaExiste) {
 			Producto productoTarifaCompetidor = productosCatalogo
@@ -2477,10 +2517,10 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			if (unSoloAlumno) {
+			if (lote == null) {
 				guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
 			} else {
-				productoAlumnoRepository.save(productoAlumno);
+				guardarCargoDeLote(productoAlumno, lote, sede -> productoAlumno.getPrecio());
 			}
 		}
 	}
@@ -2538,13 +2578,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 	/** Claves alumno-CONCEPTO (mayúsculas) de todos los cargos, para comprobar existencias exactas. */
 	private Set<String> clavesDeCargosExistentes() {
-		return productoAlumnoRepository.findAll().stream()
-				.filter(pa -> pa.getConcepto() != null)
-				.map(pa -> {
-					Long alumnoId = obtenerAlumnoIdProducto(pa);
-					return alumnoId != null ? alumnoId + "-" + pa.getConcepto().toUpperCase(Locale.ROOT) : null;
-				})
-				.filter(Objects::nonNull)
+		return productoAlumnoRepository.conceptosPorAlumno().stream()
+				.map(cargo -> cargo.getAlumnoId() + "-" + cargo.getConcepto().toUpperCase(Locale.ROOT))
 				.collect(Collectors.toSet());
 	}
 }
