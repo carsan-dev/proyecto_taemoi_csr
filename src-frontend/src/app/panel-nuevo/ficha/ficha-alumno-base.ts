@@ -56,6 +56,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private leidaAlEditar: any = null;
   /** El último alumno enseñado: de él es lo que se está escribiendo, también con la ficha en nulo mientras carga otra. */
   private idMostrado: number | null = null;
+  /** El alumno de la ruta: el que se ve o el que se está abriendo. En nulo si la ficha no se ha abierto por la ruta. */
+  private idRuta: number | null = null;
   get alumno(): any {
     return this.fichaActual;
   }
@@ -396,8 +398,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * its position in that list is known, as before.
    */
   private procesarParametroRuta(idParam: number): void {
+    this.idRuta = idParam;
     // Set loading to true and clear alumno data immediately when route changes
     this.cargando = true;
+    this.refrescando = false;
     this.alumno = null;
 
     const alumno$ = this.endpointsService.obtenerAlumnoPorId(idParam).pipe(
@@ -407,6 +411,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     forkJoin([this.alumnosIds$!, alumno$]).subscribe({
       next: ([, resultado]) => {
+        // Llega tarde: la ruta ya es de otro alumno.
+        if (this.esDeOtraRuta(idParam)) {
+          return;
+        }
         // Check if this alumno ID exists in our current list
         const pageIndex = this.alumnosIds.indexOf(idParam);
 
@@ -512,21 +520,43 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.refrescando = false;
   }
 
+  /** Si la ruta ya es de otro alumno: lo que llegue de este no se enseña. */
+  private esDeOtraRuta(id: number): boolean {
+    return this.idRuta !== null && this.idRuta !== id;
+  }
+
+  /** Si ya no se ve a ese alumno: se ve otro o se está abriendo. */
+  private yaNoSeVe(id: number | null): boolean {
+    return (this.alumno?.id ?? id) !== id || (this.idRuta ?? id) !== id;
+  }
+
   cargarAlumno(id: number, afterLoad?: () => void): void {
+    if (this.esDeOtraRuta(id)) {
+      return;
+    }
     const cargaInicial = !this.alumno || Number(this.alumno.id) !== id;
     this.cargando = cargaInicial;
     this.refrescando = !cargaInicial;
     this.endpointsService.obtenerAlumnoPorId(id)
       .pipe(finalize(() => {
+        // `cargando` y `refrescando` ya son de la carga del otro alumno: los quita ella.
+        if (this.esDeOtraRuta(id)) {
+          return;
+        }
         this.cargando = false;
         this.refrescando = false;
         afterLoad?.();
       }))
       .subscribe({
         next: (alumnoResponse: any) => {
-          this.aplicarAlumnoCargado(alumnoResponse);
+          if (!this.esDeOtraRuta(id)) {
+            this.aplicarAlumnoCargado(alumnoResponse);
+          }
         },
         error: (error) => {
+          if (this.esDeOtraRuta(id)) {
+            return;
+          }
           this.dialogos.fire({
             title: 'Error',
             text: `No se pudo cargar el alumno con ID ${id}`,
@@ -1076,6 +1106,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     const elegido = entrada?.files?.[0];
     if (!elegido) return;
 
+    // De quién es el documento se fija al elegirlo: durante la espera se puede pasar a otro alumno.
+    const id = this.alumno?.id ?? this.alumnoId;
     // Copia en memoria al elegirlo: en Android leer el content:// al enviar falla.
     const preparado = await prepararFicheroParaSubida(elegido, SUBIDA_DOCUMENTO);
     reiniciarSelectorArchivo(entrada);
@@ -1088,7 +1120,16 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
-    this.endpointsService.subirDocumentoAlumno(this.alumnoId!, preparado.file).subscribe({
+    if (this.yaNoSeVe(id)) {
+      this.dialogos.fire({
+        title: 'Error',
+        text: 'No se pudo subir el documento',
+        icon: 'error',
+      });
+      return;
+    }
+
+    this.endpointsService.subirDocumentoAlumno(id, preparado.file).subscribe({
       next: (doc) => {
         this.dialogos.fire({
           title: 'Documento subido',
@@ -1096,7 +1137,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 2000,
         });
-        this.cargarDocumentosAlumno(this.alumnoId!);
+        if (!this.yaNoSeVe(id)) {
+          this.cargarDocumentosAlumno(id);
+        }
       },
       error: (err) => {
         this.dialogos.fire({
@@ -1114,6 +1157,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   eliminarFoto(id: number) {
     this.endpointsService.eliminarImagenAlumno(id).subscribe({
       next: () => {
+        // Si ya se ve otro alumno, solo el aviso.
+        if (this.yaNoSeVe(id)) {
+          this.dialogos.toastExito('Imagen eliminada');
+          return;
+        }
         this.inputFile.nativeElement.value = '';
         this.alumnoEditado.fotoAlumno = null;
         this.imagenPreview = '../../../../assets/media/default.webp';
@@ -4678,12 +4726,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.guardandoObservaciones = true;
+    // Del mismo sitio que el texto: `alumnoId` se puede fijar aparte.
+    const id = this.alumno.id;
     const observaciones = this.observacionesDraft ?? '';
-    this.endpointsService.actualizarObservacionesAlumno(this.alumnoId, observaciones)
+    this.endpointsService.actualizarObservacionesAlumno(id, observaciones)
       .pipe(finalize(() => (this.guardandoObservaciones = false)))
       .subscribe({
         next: () => {
           this.dialogos.toastExito('Observaciones actualizadas');
+          if (this.alumno?.id !== id) {
+            return;
+          }
           this.alumno.observaciones = observaciones;
           this.fichaLeida = { ...this.fichaLeida, observaciones };
         },

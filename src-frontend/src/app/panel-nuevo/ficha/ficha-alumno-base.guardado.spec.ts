@@ -112,13 +112,17 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
     ficha.alternarFormulario(ficha.alumno);
   }
 
-  function elegirFoto(): Promise<void> {
+  function eventoConJpg(): Event {
     const entrada = document.createElement('input');
     entrada.type = 'file';
     const lista = new DataTransfer();
     lista.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'foto-ficticia.jpg', { type: 'image/jpeg' }));
     entrada.files = lista.files;
-    return ficha.onFileSelected({ target: entrada } as unknown as Event);
+    return { target: entrada } as unknown as Event;
+  }
+
+  function elegirFoto(): Promise<void> {
+    return ficha.onFileSelected(eventoConJpg());
   }
 
   async function subirFoto(): Promise<TestRequest> {
@@ -425,6 +429,94 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       r.flush({});
       // Margen para que el lector de la vista previa termine.
       await new Promise((listo) => setTimeout(listo, 50));
+      expect(ficha.imagenPreview).toBeNull();
+      http.expectNone(URL_FICHA);
+    });
+
+    it('documento: si al terminar de leerlo ya se ve otro, no se sube y se avisa', async () => {
+      const eleccion = ficha.onDocumentoSelected(eventoConJpg());
+      pasarAlOtro();
+      await eleccion;
+      http.expectNone((r) => r.method === 'POST');
+      unSoloAviso('No se pudo subir el documento');
+    });
+
+    it('documento: la subida del anterior que acaba después no toca los documentos del nuevo', async () => {
+      await ficha.onDocumentoSelected(eventoConJpg());
+      const r = http.expectOne({ method: 'POST', url: `${URL_FICHA}/documentos` });
+      pasarAlOtro();
+      const releerDocumentos = (ficha as any).cargarDocumentosAlumno as jasmine.Spy;
+      releerDocumentos.calls.reset();
+      r.flush({ id: 1 });
+      expect(releerDocumentos).not.toHaveBeenCalled();
+      expect(avisos.lista().length).toBe(1);
+    });
+
+    it('relectura del anterior que llega con el nuevo en pantalla: se descarta y no borra lo escrito', () => {
+      ficha.cargarAlumno(7);
+      const tardia = peticion('GET');
+      pasarAlOtro();
+      editarEmailDelOtro();
+      tardia.flush(FICHA());
+      // Pedirla cuando ya se ve otro, tampoco.
+      ficha.cargarAlumno(7);
+      expect(ficha.alumno.id).toBe(8);
+      expect(ficha.alumnoId).toBe(8);
+      expect(ficha.cargando).toBeFalse();
+      expect(ficha.refrescando).toBeFalse();
+      sigueEditandoElOtro();
+    });
+
+    it('relectura del anterior que falla mientras carga el nuevo: ni avisa ni quita su carga', () => {
+      ficha.cargarAlumno(7);
+      const tardia = peticion('GET');
+      irA(8);
+      tardia.flush({}, { status: 500, statusText: 'Error' });
+      expect(avisos.lista()).toEqual([]);
+      expect(ficha.cargando).toBeTrue();
+      http.expectOne({ method: 'GET', url: URL_OTRO }).flush(OTRO);
+      expect(ficha.alumno.id).toBe(8);
+      expect(ficha.cargando).toBeFalse();
+      expect(ficha.refrescando).toBeFalse();
+    });
+
+    it('ir y volver: se ve el de la ruta, aunque el otro llegue después', () => {
+      ficha.cargarAlumno(7);
+      const relectura = peticion('GET');
+      irA(8);
+      const delOtro = http.expectOne({ method: 'GET', url: URL_OTRO });
+      irA(7);
+      const vuelta = peticion('GET');
+      relectura.flush(FICHA());
+      expect(ficha.alumno.id).toBe(7);
+      delOtro.flush(OTRO);
+      expect(ficha.alumno.id).toBe(7);
+      vuelta.flush(FICHA({ telefono: '+34699999999' }));
+      expect(ficha.alumno.telefono).toBe('+34699999999');
+      expect(ficha.cargando).toBeFalse();
+      expect(ficha.refrescando).toBeFalse();
+    });
+
+    it('observaciones: el guardado del anterior que acaba después solo avisa', () => {
+      ficha.observacionesDraft = 'Nota ficticia';
+      ficha.guardarObservaciones();
+      const r = http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+      pasarAlOtro();
+      r.flush({});
+      expect(avisos.lista().map((a) => a.texto)).toEqual(['Observaciones actualizadas']);
+      expect(ficha.alumno.observaciones).toBeNull();
+      expect(ficha.guardandoObservaciones).toBeFalse();
+      editarEmailDelOtro();
+      sigueEditandoElOtro();
+    });
+
+    it('quitar la foto: si acaba después, solo avisa', () => {
+      ficha.inputFile = { nativeElement: { value: '' } };
+      ficha.eliminarFoto(7);
+      const r = http.expectOne({ method: 'DELETE', url: `${URL_FICHA}/imagen` });
+      pasarAlOtro();
+      r.flush({});
+      expect(avisos.lista().map((a) => a.texto)).toEqual(['Imagen eliminada']);
       expect(ficha.imagenPreview).toBeNull();
       http.expectNone(URL_FICHA);
     });
