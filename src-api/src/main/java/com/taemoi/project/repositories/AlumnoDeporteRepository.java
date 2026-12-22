@@ -32,6 +32,10 @@ public interface AlumnoDeporteRepository extends JpaRepository<AlumnoDeporte, Lo
 	@Query("SELECT ad FROM AlumnoDeporte ad WHERE ad.alumno.id = :alumnoId AND ad.disciplina.codigo = :deporte")
 	Optional<AlumnoDeporte> findByAlumnoIdAndDeporte(@Param("alumnoId") Long alumnoId, @Param("deporte") String deporte);
 
+	/** Como {@link #findByAlumnoIdAndDeporte}, solo el id: sin cargar la entidad antes de bloquear su fila. */
+	@Query("SELECT ad.id FROM AlumnoDeporte ad WHERE ad.alumno.id = :alumnoId AND ad.disciplina.codigo = :deporte")
+	Optional<Long> idPorAlumnoYDeporte(@Param("alumnoId") Long alumnoId, @Param("deporte") String deporte);
+
 	/**
 	 * Bloquea (SELECT ... FOR UPDATE) la inscripción por id, sin joins (no bloquea la disciplina ni el alumno). Solo en
 	 * transacción; pieza E7-3 (D7-17): el pase del profesor la bloquea antes de buscar un pase pendiente.

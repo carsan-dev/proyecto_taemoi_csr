@@ -23,9 +23,11 @@ import com.taemoi.project.entities.OrigenCobro;
 import com.taemoi.project.entities.ProductoAlumno;
 import com.taemoi.project.exceptions.EdicionSimultaneaException;
 import com.taemoi.project.repositories.AlumnoConvocatoriaRepository;
+import com.taemoi.project.repositories.AlumnoDeporteRepository;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.ConvocatoriaRepository;
 import com.taemoi.project.repositories.ProductoAlumnoRepository;
+import com.taemoi.project.services.AscensosDeGrado;
 import com.taemoi.project.services.CatalogoDisciplinasService;
 import com.taemoi.project.services.CobroService;
 import com.taemoi.project.services.ConvocatoriaService;
@@ -49,6 +51,12 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 
 	@Autowired
 	private AlumnoRepository alumnoRepository;
+
+	@Autowired
+	private AlumnoDeporteRepository alumnoDeporteRepository;
+
+	@Autowired
+	private AscensosDeGrado ascensos;
 
 	@Autowired
 	private CatalogoDisciplinasService catalogo;
@@ -256,45 +264,71 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 				.map(Alumno::getId).distinct().toList();
 	}
 
+	/**
+	 * Cierra la convocatoria: sube a cada inscrito al grado de su examen ({@code grado_siguiente}) y le quita el derecho a
+	 * examen que ha gastado. Se puede repetir: solo sube quien sigue en el grado con el que se inscribió
+	 * ({@code grado_actual}). Cada inscrito va en su propia transacción; si uno falla, sale el error, los anteriores quedan
+	 * hechos y otro cierre completa el resto.
+	 */
 	@Override
 	public void actualizarGradosDeConvocatoria(Long convocatoriaId) {
-	    Convocatoria convocatoria = convocatoriaRepository.findById(convocatoriaId)
-	        .orElseThrow(() -> new IllegalArgumentException("Convocatoria no encontrada"));
+		String deporte = convocatoriaRepository.findById(convocatoriaId)
+				.orElseThrow(() -> new IllegalArgumentException("Convocatoria no encontrada")).getDeporte();
+		for (Long inscripcionId : alumnoConvocatoriaRepository.idsDeConvocatoria(convocatoriaId)) {
+			cobros.enTransaccion(() -> {
+				cerrarInscripcion(inscripcionId, deporte);
+				return null;
+			});
+		}
+	}
 
-	    for (AlumnoConvocatoria ac : convocatoria.getAlumnosConvocatoria()) {
-	        // 8b-3l bis (decisión 287): al alumno eliminado anonimizando no se le cambia nada.
-	        if (ac.getAlumno() != null && ac.getAlumno().estaAnonimizado()) {
-	        	continue;
-	        }
-	        AlumnoDeporte alumnoDeporte = ac.getAlumnoDeporte();
-	        if (alumnoDeporte == null && ac.getAlumno() != null) {
-	        	alumnoDeporte = alumnoDeporteService.obtenerDeportesDelAlumno(ac.getAlumno().getId()).stream()
-	        			.filter(ad -> java.util.Objects.equals(ad.getDeporte(), convocatoria.getDeporte()))
-	        			.findFirst()
-	        			.orElse(null);
-	        }
+	/**
+	 * Dentro de la transacción de {@link CobroService#enTransaccion}: el grado, su subida y el derecho a examen, juntos.
+	 * Bloquea en el orden común (inscripción → disciplina del alumno → alumno) y decide con lo leído después de bloquear. La
+	 * sesión se vacía antes: con open-in-view podría tener el grado de antes de esperar.
+	 */
+	private void cerrarInscripcion(Long inscripcionId, String deporte) {
+		em.clear();
+		AlumnoConvocatoriaRepository.GradosDeInscripcion inscripcion = alumnoConvocatoriaRepository
+				.bloquearYLeerGrados(inscripcionId).orElse(null);
+		if (inscripcion == null) {
+			// Lo han quitado de la convocatoria mientras se cerraba.
+			return;
+		}
+		Long alumnoDeporteId = inscripcion.getAlumnoDeporteId() != null ? inscripcion.getAlumnoDeporteId()
+				: alumnoDeporteRepository.idPorAlumnoYDeporte(inscripcion.getAlumnoId(), deporte).orElse(null);
+		if (alumnoDeporteId == null || ascensos.bloquear(alumnoDeporteId).isEmpty()) {
+			return;
+		}
+		AlumnoDeporte alumnoDeporte = em.find(AlumnoDeporte.class, alumnoDeporteId);
+		Long alumnoId = alumnoDeporte.getAlumno().getId();
+		// 8b-3l bis (decisión 287): al alumno eliminado anonimizando no se le cambia nada.
+		if (alumnoRepository.bloquearEstadoDeSede(alumnoId).filter(estado -> estado.getAnonimizadoEn() == null).isEmpty()) {
+			return;
+		}
 
-	        if (alumnoDeporte == null) {
-	        	continue;
-	        }
+		boolean sube = leTocaSubir(inscripcionId, inscripcion, alumnoDeporte);
+		if (sube) {
+			alumnoDeporteService.actualizarGradoPorCodigo(alumnoId, alumnoDeporte.getDeporte(),
+					inscripcion.getGradoSiguiente());
+		}
+		// Si no sube, este cierre es repetido o ya subió por otro camino: su derecho puede ser de otra convocatoria.
+		if (sube || !alumnoConvocatoriaRepository.tieneOtroExamenPagadoPorHacer(alumnoId, inscripcionId)) {
+			alumnoRepository.fijarDerechoExamen(alumnoId, false);
+		}
+	}
 
-	        String nuevoTipo = alumnoDeporteService.calcularSiguienteGrado(alumnoDeporte);
-	        if (nuevoTipo != null) {
-	        	// El siguiente grado debe existir en el sistema de grados de la disciplina
-	        	if (progresion.buscarGrado(alumnoDeporte.getDeporte(), nuevoTipo).isPresent()) {
-	        		alumnoDeporteService.actualizarGradoPorDeporte(
-	        				alumnoDeporte.getAlumno().getId(),
-	        				alumnoDeporte.getDeporte(),
-	        				nuevoTipo
-	        		);
-	        	}
-	        }
-
-	        Alumno alumno = alumnoDeporte.getAlumno();
-	        if (alumno != null) {
-	        	alumnoRepository.fijarDerechoExamen(alumno.getId(), false);
-	        }
-	    }
+	/** Si sigue en el grado con el que se inscribió y el de su examen existe en el sistema de grados de la disciplina. */
+	private boolean leTocaSubir(Long inscripcionId, AlumnoConvocatoriaRepository.GradosDeInscripcion inscripcion,
+			AlumnoDeporte alumnoDeporte) {
+		if (inscripcion.getGradoActual() == null || inscripcion.getGradoSiguiente() == null) {
+			LOG.warn("Cierre de convocatoria: la inscripción {} (disciplina del alumno {}) no tiene el grado actual o el "
+					+ "siguiente; no se sube", inscripcionId, alumnoDeporte.getId());
+			return false;
+		}
+		String grado = alumnoDeporte.getGrado() == null ? null : alumnoDeporte.getGrado().getCodigo();
+		return inscripcion.getGradoActual().equals(grado)
+				&& progresion.buscarGrado(alumnoDeporte.getDeporte(), inscripcion.getGradoSiguiente()).isPresent();
 	}
 
 	@Override
