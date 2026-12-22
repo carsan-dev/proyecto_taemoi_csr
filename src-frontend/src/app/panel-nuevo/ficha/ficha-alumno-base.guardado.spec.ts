@@ -1,0 +1,272 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormBuilder } from '@angular/forms';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import Swal from 'sweetalert2';
+
+import { environment } from '../../../environments/environment';
+import { errorInterceptor } from '../../core/interceptors/error.interceptor';
+import { proveerCatalogoTesting } from '../../features/catalogo/testing/catalogo-service.testing';
+import { CATALOGO_TAEMOI } from '../../features/catalogo/testing/catalogo.fixtures';
+import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
+import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
+import { AvisosService } from '../avisos/avisos.service';
+import { estilosPanelGuard } from '../estilos-panel.guard';
+import { EstilosPanelService } from '../estilos-panel.service';
+import { DIALOGOS_FICHA } from './dialogos-ficha.port';
+import { DialogosFichaPanel } from './dialogos/dialogos-ficha-panel';
+import { FichaAlumnoBase } from './ficha-alumno-base';
+
+@Component({ standalone: true, template: '<p>Ficha</p>' })
+class PantallaFicha {}
+
+const URL_FICHA = `${environment.apiUrl}/alumnos/7`;
+const MENSAJE = 'Otra persona ha cambiado el teléfono mientras editabas.';
+const CONFLICTO = { mensaje: MENSAJE, codigo: 'EDICION_SIMULTANEA', campos: ['telefono'] };
+
+/** Como la API: fechas en milisegundos o con hora, teléfonos como texto y datos vacíos en nulo. */
+const FICHA = (cambios: object = {}) => ({
+  id: 7, nombre: 'Rubén', apellidos: 'Prueba Ficticia', direccion: 'Calle Inventada 1', fechaNacimiento: new Date(2018, 2, 5).getTime(),
+  nif: '12345678z', email: 'ruben@ejemplo.test', telefono: '+34600000000', telefono2: null, responsableLegalNombre: null,
+  responsableLegalNif: null, autorizacionWeb: true, fechaBaja: null, observaciones: null, tipoTarifa: 'INFANTIL', cuantiaTarifa: 28,
+  rolFamiliar: null, grupoFamiliar: null, fechaAlta: '2022-10-08T12:00:00', fechaAltaInicial: null, fotoAlumno: null, activo: true,
+  ...cambios,
+});
+
+/** Los `PUT` de la ficha llevan lo leído y sus errores se dicen una vez: con el interceptor y los avisos de verdad. */
+describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () => {
+  let ficha: FichaAlumnoBase;
+  let http: HttpTestingController;
+  let avisos: AvisosService;
+
+  beforeEach(async () => {
+    // Sin animación, para que cerrar el SweetAlert2 del interceptor sea inmediato.
+    const abrir = Swal.fire as any;
+    spyOn(Swal, 'fire').and.callFake(((opciones: object) =>
+      abrir.call(Swal, { ...opciones, showClass: { popup: '' }, hideClass: { popup: '' } })) as any);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'alumnosEditar/:id', canMatch: [estilosPanelGuard], component: PantallaFicha }]),
+        { provide: PermisosSesionService, useValue: { tiene: () => false, obtener: () => of({}) } },
+        { provide: EstilosPanelService, useValue: { cargar: () => Promise.resolve() } },
+        { provide: DIALOGOS_FICHA, useClass: DialogosFichaPanel },
+        proveerCatalogoTesting(CATALOGO_TAEMOI),
+      ],
+    });
+    await (await RouterTestingHarness.create()).navigateByUrl('/alumnosEditar/7');
+    http = TestBed.inject(HttpTestingController);
+    avisos = TestBed.inject(AvisosService);
+    const scroll = { captureSnapshot: () => null, restoreSnapshotAfterNextRender: () => Promise.resolve(true) };
+    ficha = TestBed.runInInjectionContext(
+      () =>
+        new FichaAlumnoBase(
+          TestBed.inject(EndpointsService), {} as any, new FormBuilder(), {} as any, {} as any, {} as any, scroll as any
+        )
+    );
+    // Las demás lecturas de la ficha quedan fuera de estas pruebas.
+    for (const metodo of [
+      'cargarCatalogoGruposYTurnos', 'cargarDocumentosAlumno', 'obtenerProductosAlumno', 'cargarConvocatoriasDelAlumno',
+      'cargarDeportesDelAlumno', 'cargarGruposYTurnos',
+    ]) {
+      spyOn<any>(ficha, metodo);
+    }
+    ficha.cargarAlumno(7);
+    leer(FICHA());
+  });
+
+  afterEach(() => {
+    avisos.cerrarTodos();
+    Swal.close();
+    document.querySelectorAll('.swal2-container, pn-avisos, pn-dialogo').forEach((n) => n.remove());
+  });
+
+  const peticion = (metodo: string): TestRequest => http.expectOne({ method: metodo, url: URL_FICHA });
+  const leer = (datos: object): void => peticion('GET').flush(datos);
+  const parte = (r: TestRequest, nombre: string): any => JSON.parse((r.request.body as FormData).get(nombre) as string);
+  const escribir = (campo: string, value: string): void =>
+    ficha.onBasicInfoChange(campo, { target: { type: 'text', value } } as unknown as Event);
+
+  /** Los campos que la API verá cambiados: lo nuevo que difiere de lo leído. */
+  function cambiados(r: TestRequest): Record<string, unknown> {
+    const leido = parte(r, 'alumnoLeido');
+    const nuevo = parte(r, 'alumnoEditado');
+    expect(Object.keys(nuevo)).withContext('misma forma').toEqual(Object.keys(leido));
+    return Object.fromEntries(Object.entries(nuevo).filter(([campo, valor]) => valor !== leido[campo]));
+  }
+
+  /** Edita el teléfono y guarda; devuelve el `PUT`, sin responder. */
+  function guardarTelefono(valor = '611111111'): TestRequest {
+    ficha.editingBasicInfo = true;
+    escribir('telefono', valor);
+    ficha.applyBasicInfoChanges();
+    return peticion('PUT');
+  }
+
+  function abrirFormulario(): void {
+    ficha.alternarFormulario(ficha.alumno);
+  }
+
+  async function subirFoto(): Promise<TestRequest> {
+    const entrada = document.createElement('input');
+    entrada.type = 'file';
+    const lista = new DataTransfer();
+    lista.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'foto-ficticia.jpg', { type: 'image/jpeg' }));
+    entrada.files = lista.files;
+    await ficha.onFileSelected({ target: entrada } as unknown as Event);
+    return peticion('PUT');
+  }
+
+  function unSoloAviso(texto: string): void {
+    expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([['error', texto]]);
+    expect(Swal.isVisible()).withContext('SweetAlert2 del interceptor').toBeFalse();
+  }
+
+  it('datos: lo leído sale de la API y editar un campo solo cambia ese', () => {
+    const r = guardarTelefono();
+    expect(cambiados(r)).toEqual({ telefono: '611111111' });
+    expect(parte(r, 'alumnoLeido')).toEqual({
+      nombre: 'Rubén', apellidos: 'Prueba Ficticia', direccion: 'Calle Inventada 1', fechaNacimiento: '2018-03-05', nif: '12345678Z',
+      email: 'ruben@ejemplo.test', telefono: '+34600000000', telefono2: null, responsableLegalNombre: null, responsableLegalNif: null,
+      autorizacionWeb: true, fechaBaja: null, observaciones: '', tipoTarifa: 'INFANTIL', cuantiaTarifa: 28, rolFamiliar: null,
+      grupoFamiliar: null, fechaAlta: '2022-10-08', fechaAltaInicial: null,
+    });
+  });
+
+  it('datos: escribir lo mismo con otro formato, o vaciar lo vacío, no es un cambio', () => {
+    escribir('nif', ' 12345678Z ');
+    escribir('telefono2', '');
+    escribir('fechaBaja', '');
+    escribir('fechaNacimiento', '2018-03-05');
+    escribir('responsableLegalNif', '');
+    ficha.applyBasicInfoChanges();
+    expect(cambiados(peticion('PUT'))).toEqual({});
+  });
+
+  it('datos: quitar la fecha de baja se envía como cambio', () => {
+    ficha.cargarAlumno(7);
+    leer(FICHA({ fechaBaja: '2026-11-30T12:00:00' }));
+    escribir('fechaBaja', '');
+    ficha.applyBasicInfoChanges();
+    const r = peticion('PUT');
+    expect(parte(r, 'alumnoLeido').fechaBaja).toBe('2026-11-30');
+    expect(cambiados(r)).toEqual({ fechaBaja: null });
+  });
+
+  it('formulario: abrir y guardar no cambia nada; editar un campo solo cambia ese', () => {
+    abrirFormulario();
+    ficha.actualizarAlumno(7);
+    expect(cambiados(peticion('PUT'))).toEqual({});
+    ficha.alumnoForm.patchValue({ email: 'nuevo@ejemplo.test' });
+    ficha.actualizarAlumno(7);
+    expect(cambiados(peticion('PUT'))).toEqual({ email: 'nuevo@ejemplo.test' });
+  });
+
+  it('formulario: si la ficha se relee con él abierto, sus campos viejos no parecen cambios', () => {
+    abrirFormulario();
+    ficha.cargarAlumno(7);
+    leer(FICHA({ email: 'otra-persona@ejemplo.test' }));
+    ficha.alumnoForm.patchValue({ nombre: 'Rubén Ficticio' });
+    ficha.actualizarAlumno(7);
+    expect(cambiados(peticion('PUT'))).toEqual({ nombre: 'Rubén Ficticio' });
+  });
+
+  it('foto: no marca ningún campo como cambiado, ni con datos a medio editar', async () => {
+    escribir('nombre', 'Sin guardar');
+    const r = await subirFoto();
+    expect(cambiados(r)).toEqual({});
+    expect(parte(r, 'alumnoLeido').nombre).toBe('Rubén');
+    expect((r.request.body as FormData).get('file')).toEqual(jasmine.any(File));
+  });
+
+  it('cambiar en memoria el alumno que se enseña no cambia lo leído', () => {
+    ficha.alumno.email = 'en-memoria@ejemplo.test';
+    expect(parte(guardarTelefono(), 'alumnoLeido').email).toBe('ruben@ejemplo.test');
+  });
+
+  it('tras guardar, lo leído se renueva: con lo guardado al momento y con la relectura después', () => {
+    guardarTelefono('611111111').flush({});
+    const relectura = peticion('GET');
+    const segundo = guardarTelefono('622222222');
+    expect(parte(segundo, 'alumnoLeido').telefono).toBe('611111111');
+    relectura.flush(FICHA({ telefono: '611111111', email: 'otra-persona@ejemplo.test' }));
+    const tercero = guardarTelefono('633333333');
+    expect(parte(tercero, 'alumnoLeido').email).toBe('otra-persona@ejemplo.test');
+    expect(cambiados(tercero)).toEqual({ telefono: '633333333' });
+  });
+
+  it('guardar las observaciones aparte también renueva lo leído', () => {
+    ficha.observacionesDraft = 'Nota ficticia';
+    ficha.guardarObservaciones();
+    http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` }).flush({});
+    const r = guardarTelefono();
+    expect(parte(r, 'alumnoLeido').observaciones).toBe('Nota ficticia');
+    expect(cambiados(r)).toEqual({ telefono: '611111111' });
+  });
+
+  it('409 en los datos: el mensaje una sola vez, lo escrito sigue y la ficha no se relee', () => {
+    guardarTelefono().flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
+    unSoloAviso(MENSAJE);
+    expect(ficha.editingBasicInfo).toBeTrue();
+    expect(ficha.getDisplayedBasicInfo('telefono')).toBe('611111111');
+    http.expectNone(URL_FICHA);
+    expect(parte(guardarTelefono(), 'alumnoLeido').telefono).withContext('lo leído no cambia').toBe('+34600000000');
+  });
+
+  it('409 en el formulario: el mensaje una sola vez y sigue abierto con lo escrito', () => {
+    abrirFormulario();
+    ficha.alumnoForm.patchValue({ telefono: '611111111' });
+    ficha.actualizarAlumno(7);
+    peticion('PUT').flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
+    unSoloAviso(`Error al actualizar. ${MENSAJE}`);
+    expect(ficha.mostrarFormulario).toBeTrue();
+    expect(ficha.alumnoForm.value.telefono).toBe('611111111');
+    http.expectNone(URL_FICHA);
+  });
+
+  it('un motivo que llega como texto también se enseña', () => {
+    guardarTelefono().flush('El alumno con NIF ficticio ya existe.', { status: 409, statusText: 'Conflict' });
+    unSoloAviso('El alumno con NIF ficticio ya existe.');
+  });
+
+  for (const [caso, cuerpo, status] of [
+    ['sin mensaje', {}, 500],
+    ['con la página de un proxy', '<html><body>502 Bad Gateway</body></html>', 502],
+  ] as const) {
+    it(`error ${caso}: el texto de siempre, una sola vez`, () => {
+      guardarTelefono().flush(cuerpo, { status, statusText: 'Error' });
+      unSoloAviso('Error al actualizar la información');
+      expect(ficha.editingBasicInfo).toBeTrue();
+    });
+  }
+
+  describe('eliminar al alumno', () => {
+    async function eliminar(cuerpo: object): Promise<void> {
+      const dialogos = TestBed.inject(DIALOGOS_FICHA);
+      const avisar = dialogos.fire.bind(dialogos);
+      // La confirmación se acepta sola; los avisos, los de verdad.
+      spyOn(dialogos, 'fire').and.callFake((opciones, id) =>
+        opciones.showCancelButton ? Promise.resolve({ isConfirmed: true, isDenied: false, isDismissed: false }) : avisar(opciones, id)
+      );
+      (ficha as any).eliminarAlumnoCompletamente();
+      await Promise.resolve();
+      await Promise.resolve();
+      peticion('DELETE').flush(cuerpo, { status: 409, statusText: 'Conflict' });
+    }
+
+    it('409: enseña el motivo de la API, una sola vez', async () => {
+      await eliminar({ mensaje: 'El alumno tiene cobros y no se puede eliminar.' });
+      unSoloAviso('El alumno tiene cobros y no se puede eliminar.');
+    });
+
+    it('sin motivo: el texto de siempre', async () => {
+      await eliminar({});
+      unSoloAviso('No se pudo eliminar al alumno');
+    });
+  });
+});

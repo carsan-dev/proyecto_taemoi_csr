@@ -49,7 +49,16 @@ interface ResultadoCargaAlumno {
  */
 @Directive()
 export class FichaAlumnoBase implements OnInit, OnDestroy {
-  alumno: any = null;
+  private fichaActual: any = null;
+  /** La ficha tal como llegó de la API: va en `alumnoLeido` al guardar. Es una copia, lo que cambie `alumno` no la toca. */
+  private fichaLeida: any = null;
+  get alumno(): any {
+    return this.fichaActual;
+  }
+  set alumno(ficha: any) {
+    this.fichaActual = ficha;
+    this.fichaLeida = ficha ? { ...ficha } : null;
+  }
   cargando: boolean = true; // Loading state - start as true to show skeleton immediately
   refrescando: boolean = false;
 
@@ -1014,12 +1023,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Llamada final al servicio para actualizar en el backend.
    */
   actualizarAlumno(id: number) {
-    const formData = new FormData();
-    const alumnoEditado = { ...this.alumnoForm.value };
-    const nifNormalizado =
-      typeof alumnoEditado.nif === 'string' ? alumnoEditado.nif.trim().toUpperCase() : alumnoEditado.nif;
-    alumnoEditado.nif = nifNormalizado === '' ? null : nifNormalizado;
-    formData.append('alumnoEditado', JSON.stringify(alumnoEditado));
+    // Lo leído es la copia hecha al abrir el formulario: la ficha pudo releerse después sin cambiar sus campos.
+    const { formData, leida, nueva } = this.prepararEnvioFicha(this.alumnoEditado, this.alumnoForm.value);
 
     // Si el usuario ha eliminado la imagen (o nunca la tuvo), gestionamos el file 'null'
     if (this.alumnoEditado.fotoAlumno === null) {
@@ -1038,13 +1043,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           timer: 2000,
         });
         this.mostrarFormulario = false;
+        this.confirmarFichaLeida(id, leida, nueva);
         // Volvemos a recargar este mismo alumno
         this.cargarAlumno(id);
       },
-      error: () => {
+      error: (error) => {
         this.dialogos.fire({
           title: 'Error al actualizar',
-          text: 'Error al actualizar al alumno',
+          text: this.motivoDelServidor(error, 'Error al actualizar al alumno'),
           icon: 'error',
         });
       },
@@ -1535,8 +1541,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     };
     reader.readAsDataURL(file);
 
-    const formData = new FormData();
-    formData.append('alumnoEditado', JSON.stringify(this.buildAlumnoUpdatePayloadForImage()));
+    // Sin cambios en la ficha: solo la foto.
+    const { formData } = this.prepararEnvioFicha(this.fichaLeida);
     formData.append('file', file);
 
     this.endpointsService.actualizarAlumno(this.alumnoId, formData).subscribe({
@@ -1551,27 +1557,67 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     });
   }
 
-  private buildAlumnoUpdatePayloadForImage(): any {
+  /**
+   * El `PUT` de la ficha lleva lo nuevo (`alumnoEditado`) y lo que se había leído (`alumnoLeido`): la API guarda solo lo
+   * que cambia entre los dos y no pisa lo que otra persona haya cambiado mientras tanto.
+   */
+  private prepararEnvioFicha(
+    leidaDeLaApi: any,
+    cambios: object = {}
+  ): { formData: FormData; leida: Record<string, unknown>; nueva: Record<string, unknown> } {
+    const leida = this.cuerpoFicha(leidaDeLaApi);
+    const nueva = this.cuerpoFicha({ ...leidaDeLaApi, ...cambios });
+    const formData = new FormData();
+    formData.append('alumnoEditado', JSON.stringify(nueva));
+    formData.append('alumnoLeido', JSON.stringify(leida));
+    return { formData, leida, nueva };
+  }
+
+  /** La única forma de construir lo leído y lo nuevo: así el formato (fechas, NIF, vacíos) no parece un cambio. */
+  private cuerpoFicha(ficha: any): Record<string, unknown> {
+    const texto = (valor: unknown): string | null => String(valor ?? '').trim() || null;
+    const nif = (valor: unknown): string | null => texto(valor)?.toUpperCase() ?? null;
+    // Un campo de fecha ya da AAAA-MM-DD; la API, milisegundos o fecha con hora.
+    const dia = (valor: any): string | null =>
+      !valor ? null : typeof valor === 'string' && /^\d{4,}-\d{2}-\d{2}$/.test(valor) ? valor : formatDate(valor);
     return {
-      nombre: this.alumno.nombre,
-      apellidos: this.alumno.apellidos,
-      fechaNacimiento: this.alumno.fechaNacimiento ? formatDate(this.alumno.fechaNacimiento) : null,
-      nif: this.alumno.nif,
-      direccion: this.alumno.direccion,
-      email: this.alumno.email,
-      telefono: this.alumno.telefono,
-      telefono2: this.alumno.telefono2,
-      responsableLegalNombre: this.alumno.responsableLegalNombre,
-      responsableLegalNif: this.alumno.responsableLegalNif,
-      tipoTarifa: this.alumno.tipoTarifa,
-      cuantiaTarifa: this.alumno.cuantiaTarifa,
-      rolFamiliar: this.alumno.rolFamiliar,
-      grupoFamiliar: this.alumno.grupoFamiliar,
-      fechaAlta: this.alumno.fechaAlta ? formatDate(this.alumno.fechaAlta) : null,
-      fechaAltaInicial: this.alumno.fechaAltaInicial ? formatDate(this.alumno.fechaAltaInicial) : null,
-      fechaBaja: this.alumno.fechaBaja ? formatDate(this.alumno.fechaBaja) : null,
-      autorizacionWeb: this.alumno.autorizacionWeb,
+      nombre: ficha.nombre,
+      apellidos: ficha.apellidos,
+      direccion: ficha.direccion,
+      fechaNacimiento: dia(ficha.fechaNacimiento),
+      nif: nif(ficha.nif),
+      email: ficha.email,
+      // Como texto: convertirlo a número perdería el prefijo o los ceros de delante.
+      telefono: texto(ficha.telefono),
+      telefono2: texto(ficha.telefono2),
+      responsableLegalNombre: ficha.responsableLegalNombre,
+      responsableLegalNif: nif(ficha.responsableLegalNif),
+      autorizacionWeb: ficha.autorizacionWeb,
+      fechaBaja: dia(ficha.fechaBaja),
+      observaciones: ficha.observaciones ?? '',
+      // No se editan aquí, pero la API los valida.
+      tipoTarifa: ficha.tipoTarifa,
+      cuantiaTarifa: ficha.cuantiaTarifa,
+      rolFamiliar: ficha.rolFamiliar,
+      grupoFamiliar: ficha.grupoFamiliar,
+      fechaAlta: dia(ficha.fechaAlta),
+      fechaAltaInicial: dia(ficha.fechaAltaInicial),
     };
+  }
+
+  /** El motivo que da la API, en `mensaje` o como texto; nunca la página HTML de un proxy. */
+  private motivoDelServidor(error: unknown, porDefecto: string): string {
+    const motivo = mensajeDeError(error);
+    return motivo && !motivo.startsWith('<') ? motivo : porDefecto;
+  }
+
+  /** Guardado: lo que cambió ya es lo leído, aunque la relectura tarde o falle. Lo demás lo dirá la relectura. */
+  private confirmarFichaLeida(id: number, leida: Record<string, unknown>, nueva: Record<string, unknown>): void {
+    if (this.alumno?.id !== id) {
+      return;
+    }
+    const guardado = Object.entries(nueva).filter(([campo, valor]) => valor !== leida[campo]);
+    this.fichaLeida = { ...this.fichaLeida, ...Object.fromEntries(guardado) };
   }
 
   /**
@@ -2777,7 +2823,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           error: (error) => {
             this.dialogos.fire({
               title: 'Error',
-              text: error.error?.message || 'No se pudo eliminar al alumno',
+              text: this.motivoDelServidor(error, 'No se pudo eliminar al alumno'),
               icon: 'error',
             });
           },
@@ -4609,6 +4655,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         next: () => {
           this.dialogos.toastExito('Observaciones actualizadas');
           this.alumno.observaciones = observaciones;
+          this.fichaLeida = { ...this.fichaLeida, observaciones };
         },
         error: () => {
           this.dialogos.toastError('Error al actualizar las observaciones');
@@ -4852,7 +4899,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Apply pending basic info changes
    */
   applyBasicInfoChanges(): void {
-    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId) {
+    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId || !this.alumno) {
       return;
     }
 
@@ -4864,70 +4911,23 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     const scrollSnapshot = this.scrollService.captureSnapshot('alumno-informacion-personal');
 
-    // Get telefono value - ensure it's a number
-    const telefonoValue = this.pendingBasicInfoChanges.telefono ?? this.alumno.telefono;
-    const telefonoInt = typeof telefonoValue === 'string'
-      ? Number.parseInt(telefonoValue, 10)
-      : telefonoValue;
+    const id = this.alumnoId;
+    const { formData, leida, nueva } = this.prepararEnvioFicha(this.fichaLeida, this.pendingBasicInfoChanges);
 
-    // Get telefono2 value - ensure it's a number or null
-    const telefono2Value = this.pendingBasicInfoChanges.telefono2 ?? this.alumno.telefono2;
-    let telefono2Int: number | null = null;
-    if (telefono2Value !== null && telefono2Value !== undefined && telefono2Value !== '') {
-      const telefono2Number =
-        typeof telefono2Value === 'string'
-          ? Number.parseInt(telefono2Value, 10)
-          : Number(telefono2Value);
-      telefono2Int = Number.isNaN(telefono2Number) ? null : telefono2Number;
-    }
-
-    // Format fechaBaja - use null if empty string
-    const fechaBajaValue = this.pendingBasicInfoChanges.fechaBaja ?? (this.alumno.fechaBaja ? formatDate(this.alumno.fechaBaja) : null);
-    const fechaBaja = fechaBajaValue === '' ? null : fechaBajaValue;
-    const nifRawValue = this.pendingBasicInfoChanges.nif ?? this.alumno.nif;
-    const nifNormalizado =
-      typeof nifRawValue === 'string' ? nifRawValue.trim().toUpperCase() : nifRawValue;
-    const nif = nifNormalizado === '' ? null : nifNormalizado;
-
-    // Merge pending changes with current alumno data - include ALL required fields for backend validation
-    const updatedData = {
-      // Basic info fields (editable)
-      nombre: this.pendingBasicInfoChanges.nombre ?? this.alumno.nombre,
-      apellidos: this.pendingBasicInfoChanges.apellidos ?? this.alumno.apellidos,
-      direccion: this.pendingBasicInfoChanges.direccion ?? this.alumno.direccion,
-      fechaNacimiento: this.pendingBasicInfoChanges.fechaNacimiento ?? formatDate(this.alumno.fechaNacimiento),
-      nif: nif,
-      email: this.pendingBasicInfoChanges.email ?? this.alumno.email,
-      telefono: telefonoInt,
-      telefono2: telefono2Int,
-      responsableLegalNombre: this.pendingBasicInfoChanges.responsableLegalNombre ?? this.alumno.responsableLegalNombre,
-      responsableLegalNif: (this.pendingBasicInfoChanges.responsableLegalNif ?? this.alumno.responsableLegalNif)?.trim().toUpperCase() || null,
-      autorizacionWeb: this.pendingBasicInfoChanges.autorizacionWeb ?? this.alumno.autorizacionWeb,
-      fechaBaja: fechaBaja,
-      observaciones: this.pendingBasicInfoChanges.observaciones ?? this.alumno.observaciones,
-      // Required fields for backend validation (preserve current values)
-      tipoTarifa: this.alumno.tipoTarifa,
-      fechaAlta: this.alumno.fechaAlta ? formatDate(this.alumno.fechaAlta) : null,
-      cuantiaTarifa: this.alumno.cuantiaTarifa,
-      rolFamiliar: this.alumno.rolFamiliar,
-      grupoFamiliar: this.alumno.grupoFamiliar,
-    };
-
-    const formData = new FormData();
-    formData.append('alumnoEditado', JSON.stringify(updatedData));
-
-    this.endpointsService.actualizarAlumno(this.alumnoId, formData).subscribe({
+    this.endpointsService.actualizarAlumno(id, formData).subscribe({
       next: () => {
         this.dialogos.toastExito('Información actualizada correctamente');
         this.pendingBasicInfoChanges = {};
         this.editingBasicInfo = false;
+        this.confirmarFichaLeida(id, leida, nueva);
         // Reload alumno data
         this.cargarAlumno(this.alumnoId!, () => {
           void this.scrollService.restoreSnapshotAfterNextRender(scrollSnapshot, 'auto');
         });
       },
       error: (error) => {
-        this.dialogos.toastError('Error al actualizar la información');
+        // Lo escrito sigue en la pantalla: ni se relee la ficha ni se cierra la edición.
+        this.dialogos.toastError(this.motivoDelServidor(error, 'Error al actualizar la información'));
       },
     });
   }
