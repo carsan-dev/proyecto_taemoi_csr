@@ -546,6 +546,31 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     return (this.alumno?.id ?? id) !== id || (this.idRuta ?? id) !== id;
   }
 
+  /** El alumno al que se refiere un diálogo: se fija al abrirlo, porque sigue abierto si se pasa a otro. */
+  private idEnPantalla(): number {
+    return this.alumno?.id ?? this.alumnoId;
+  }
+
+  /** Al aceptar un diálogo abierto para `id`: si ya no se ve a ese alumno, avisa y no hay que enviar nada. */
+  private avisarSiYaNoSeVe(id: number, texto: string): boolean {
+    // Con la ficha en nulo aún se está cargando, aunque sea la suya de vuelta.
+    const seVe = !this.yaNoSeVe(id) && (this.alumno || this.idRuta === null);
+    if (seVe) {
+      return false;
+    }
+    this.dialogos.fire({ title: 'Error', text: texto, icon: 'error' });
+    return true;
+  }
+
+  /** Tras cambiar los deportes o el estado de un alumno: se relee, si aún se le ve. */
+  private releerFichaYDeportes(id: number): void {
+    if (this.yaNoSeVe(id)) {
+      return;
+    }
+    this.cargarAlumno(id);
+    this.cargarDeportesDelAlumno(id);
+  }
+
   cargarAlumno(id: number, afterLoad?: () => void): void {
     if (this.esDeOtraRuta(id)) {
       return;
@@ -1191,6 +1216,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   eliminarDocumento(documentoId: number) {
+    const id = this.idEnPantalla();
     this.dialogos.fire({
       title: '¿Estás seguro?',
       text: 'Eliminarás este documento permanentemente',
@@ -1201,9 +1227,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí, eliminar',
       cancelButtonText: 'Cancelar',
     }).then((result) => {
-      if (result.isConfirmed) {
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar el documento.')) {
         this.endpointsService
-          .eliminarDocumentoAlumno(this.alumnoId!, documentoId)
+          .eliminarDocumentoAlumno(id, documentoId)
           .subscribe({
             next: () => {
               this.dialogos.fire({
@@ -1397,6 +1423,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     // Si hay dos telefonos, mostrar selector
+    const id = this.idEnPantalla();
     this.dialogos.fire({
       title: 'Seleccionar telefono',
       text: 'A qué número deseas enviar el mensaje de WhatsApp?',
@@ -1409,6 +1436,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#25D366',
       denyButtonColor: '#128C7E',
     }).then((result) => {
+      if ((result.isConfirmed || result.isDenied) && this.avisarSiYaNoSeVe(id, 'No se pudo seleccionar teléfono')) {
+        return;
+      }
       if (result.isConfirmed) {
         this.abrirModalWhatsapp(telefono1);
       } else if (result.isDenied) {
@@ -2125,6 +2155,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   eliminarDeConvocatoriaSeleccionada(convocatoria: any): void {
     if (!this.alumnoId) return;
 
+    const id = this.idEnPantalla();
     this.cerrarModalEliminarConvocatorias();
     this.dialogos.fire({
       title: '¿Estás seguro?',
@@ -2137,9 +2168,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       cancelButtonColor: '#d33',
       cancelButtonText: 'Cancelar',
     }).then((result) => {
-      if (result.isConfirmed) {
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno de la convocatoria.')) {
         this.endpointsService
-          .eliminarAlumnoDeConvocatoria(this.alumnoId!, convocatoria.id)
+          .eliminarAlumnoDeConvocatoria(id, convocatoria.id)
           .subscribe({
             next: () => {
               this.dialogos.fire({
@@ -2148,8 +2179,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
                 icon: 'success',
                 timer: 2000,
               });
-              this.cargarConvocatoriasDelAlumno(this.alumnoId!);
-              this.obtenerProductosAlumno(this.alumnoId!);
+              if (!this.yaNoSeVe(id)) {
+                this.cargarConvocatoriasDelAlumno(id);
+                this.obtenerProductosAlumno(id);
+              }
             },
             error: (e) => {
               this.dialogos.fire({
@@ -2549,6 +2582,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
+    if (!id) {
+      return;
+    }
+
     // Verificar si el deporte está activo o inactivo
     const deporteItem = this.deportesDelAlumno.find(d => d.deporte === deporte);
     const estaInactivo = deporteItem?.activo === false;
@@ -2568,8 +2606,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         confirmButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'eliminar-deporte').then((result) => {
-        if (result.isConfirmed && this.alumnoId) {
-          this.ejecutarEliminacionDeporte(deporte);
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar el deporte')) {
+          this.ejecutarEliminacionDeporte(id, deporte);
         }
       });
     } else {
@@ -2593,9 +2631,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         denyButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'desactivar-o-eliminar-deporte').then((result) => {
-        if (result.isConfirmed && this.alumnoId) {
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo desactivar el deporte')) {
           // Desactivar (soft delete)
-          this.alumnoService.desactivarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+          this.alumnoService.desactivarDeporteDeAlumno(id, deporte).subscribe({
             next: () => {
               this.dialogos.fire({
                 title: '¡Desactivado!',
@@ -2603,8 +2641,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
                 icon: 'success',
                 timer: 2000,
               });
-              this.cargarAlumno(this.alumnoId!);
-              this.cargarDeportesDelAlumno(this.alumnoId!);
+              this.releerFichaYDeportes(id);
             },
             error: (error) => {
               this.dialogos.fire({
@@ -2614,15 +2651,15 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               });
             },
           });
-        } else if (result.isDenied && this.alumnoId) {
-          this.ejecutarEliminacionDeporte(deporte);
+        } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar el deporte')) {
+          this.ejecutarEliminacionDeporte(id, deporte);
         }
       });
     }
   }
 
-  private ejecutarEliminacionDeporte(deporte: string): void {
-    this.alumnoService.removerDeporteDeAlumno(this.alumnoId!, deporte).subscribe({
+  private ejecutarEliminacionDeporte(id: number, deporte: string): void {
+    this.alumnoService.removerDeporteDeAlumno(id, deporte).subscribe({
       next: () => {
         this.dialogos.fire({
           title: '¡Eliminado!',
@@ -2631,6 +2668,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           timer: 2000,
         });
 
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         // If we removed the active sport, switch to the first remaining one
         if (this.deporteActivo === deporte && this.deportesDelAlumno.length > 1) {
           const otherDeporte = this.deportesDelAlumno.find(d => d.deporte !== deporte);
@@ -2639,8 +2679,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           }
         }
 
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
       error: (error) => {
         this.dialogos.fire({
@@ -2659,6 +2698,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (!this.alumnoId) {
       return;
     }
+    const id = this.idEnPantalla();
 
     this.dialogos.fire({
       title: '¿Activar deporte?',
@@ -2670,8 +2710,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#28a745',
       cancelButtonColor: '#6c757d',
     }).then((result) => {
-      if (result.isConfirmed && this.alumnoId) {
-        this.alumnoService.activarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo activar el deporte')) {
+        this.alumnoService.activarDeporteDeAlumno(id, deporte).subscribe({
           next: () => {
             this.dialogos.fire({
               title: '¡Activado!',
@@ -2679,8 +2719,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             });
-            this.cargarAlumno(this.alumnoId!);
-            this.cargarDeportesDelAlumno(this.alumnoId!);
+            this.releerFichaYDeportes(id);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -2701,6 +2740,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (!this.alumnoId) {
       return;
     }
+    const id = this.idEnPantalla();
 
     // Verificar que hay más de un deporte activo
     if (this.getDeportesActivosCount() <= 1) {
@@ -2722,8 +2762,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#ffa500',
       cancelButtonColor: '#6c757d',
     }).then((result) => {
-      if (result.isConfirmed && this.alumnoId) {
-        this.alumnoService.desactivarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo desactivar el deporte')) {
+        this.alumnoService.desactivarDeporteDeAlumno(id, deporte).subscribe({
           next: () => {
             this.dialogos.fire({
               title: '¡Desactivado!',
@@ -2731,8 +2771,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             });
-            this.cargarAlumno(this.alumnoId!);
-            this.cargarDeportesDelAlumno(this.alumnoId!);
+            this.releerFichaYDeportes(id);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -2760,6 +2799,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
+    const deportes = this.deportesDelAlumno;
     const alumnoActivo = this.isAlumnoActivo();
     const puedeEliminar = this.accionesDeGestion;
     const opcionEliminar = puedeEliminar
@@ -2787,12 +2828,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         denyButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'baja-o-eliminar').then((result) => {
-        if (result.isConfirmed) {
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo dar de baja al alumno')) {
           // Dar de baja (soft delete)
-          this.darDeBajaAlumno();
-        } else if (result.isDenied) {
+          this.darDeBajaAlumno(id, deportes);
+        } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno')) {
           // Eliminar completamente (hard delete)
-          this.eliminarAlumnoCompletamente();
+          this.eliminarAlumnoCompletamente(id);
         }
       });
     } else {
@@ -2816,12 +2857,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         denyButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'alta-o-eliminar').then((result) => {
-        if (result.isConfirmed) {
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo activar el deporte')) {
           // Dar de alta
-          this.darDeAltaAlumno();
-        } else if (result.isDenied) {
+          this.darDeAltaAlumno(id, deportes);
+        } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno')) {
           // Eliminar completamente (hard delete)
-          this.eliminarAlumnoCompletamente();
+          this.eliminarAlumnoCompletamente(id);
         }
       });
     }
@@ -2831,13 +2872,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Dar de baja al alumno (soft delete)
    * Usa el endpoint del backend que maneja correctamente la desactivación de todos los deportes
    */
-  private darDeBajaAlumno(): void {
-    if (!this.alumnoId) {
+  private darDeBajaAlumno(id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
+    if (!id) {
       return;
     }
 
     // Obtener todos los deportes activos para mostrar feedback
-    const deportesActivos = this.deportesDelAlumno.filter(d => d.activo !== false);
+    const deportesActivos = deportes.filter(d => d.activo !== false);
 
     if (deportesActivos.length === 0) {
       this.dialogos.fire({
@@ -2849,7 +2890,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     // Usar el endpoint del backend que maneja la lógica completa de dar de baja
-    this.endpointsService.darDeBajaAlumno(this.alumnoId).subscribe({
+    this.endpointsService.darDeBajaAlumno(id).subscribe({
       next: () => {
         this.dialogos.fire({
           title: '¡Dado de baja!',
@@ -2857,8 +2898,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 3000,
         });
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
       error: (error: any) => {
         this.dialogos.fire({
@@ -2873,8 +2913,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Eliminar completamente al alumno (hard delete)
    */
-  private eliminarAlumnoCompletamente(): void {
-    if (!this.alumnoId) {
+  private eliminarAlumnoCompletamente(id = this.idEnPantalla()): void {
+    if (!id) {
       return;
     }
 
@@ -2899,8 +2939,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#d33',
       cancelButtonColor: '#6c757d',
     }, 'eliminar-alumno').then((result) => {
-      if (result.isConfirmed) {
-        this.endpointsService.eliminarAlumnos(this.alumnoId!).subscribe({
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno')) {
+        this.endpointsService.eliminarAlumnos(id).subscribe({
           next: () => {
             this.dialogos.fire({
               title: '¡Eliminado!',
@@ -2908,7 +2948,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             }).then(() => {
-              this.router.navigate(['/alumnosListar']);
+              // Si ya se ve otro alumno, no se sale de su ficha.
+              if (!this.yaNoSeVe(id)) {
+                this.router.navigate(['/alumnosListar']);
+              }
             });
           },
           error: (error) => {
@@ -2927,13 +2970,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Dar de alta al alumno
    * Permite elegir qué deporte activar si tiene varios inactivos
    */
-  private darDeAltaAlumno(): void {
-    if (!this.alumnoId) {
+  private darDeAltaAlumno(id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
+    if (!id) {
       return;
     }
 
     // Obtener todos los deportes inactivos
-    const deportesInactivos = this.deportesDelAlumno.filter(d => d.activo === false);
+    const deportesInactivos = deportes.filter(d => d.activo === false);
 
     if (deportesInactivos.length === 0) {
       this.dialogos.fire({
@@ -2946,7 +2989,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     // Si tiene un solo deporte, activarlo directamente
     if (deportesInactivos.length === 1) {
-      this.activarDeporteYLimpiarFechas(deportesInactivos[0].deporte);
+      this.activarDeporteYLimpiarFechas(id, deportesInactivos[0].deporte);
       return;
     }
 
@@ -2984,11 +3027,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         return deporteSelect.value;
       },
     }, 'alta-deporte').then((result) => {
-      if (result.isConfirmed && result.value) {
+      if (result.isConfirmed && result.value && !this.avisarSiYaNoSeVe(id, 'No se pudo activar el deporte')) {
         if (result.value === 'TODOS') {
-          this.activarTodosLosDeportesYLimpiarFechas(deportesInactivos);
+          this.activarTodosLosDeportesYLimpiarFechas(id, deportesInactivos);
         } else {
-          this.activarDeporteYLimpiarFechas(result.value);
+          this.activarDeporteYLimpiarFechas(id, result.value);
         }
       }
     });
@@ -2997,13 +3040,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Activa un deporte específico y limpia las fechas de baja
    */
-  private activarDeporteYLimpiarFechas(deporte: string): void {
-    if (!this.alumnoId) {
-      return;
-    }
-
+  private activarDeporteYLimpiarFechas(id: number, deporte: string): void {
     // Activar el deporte seleccionado - el backend ya actualiza el alumno automáticamente
-    this.alumnoService.activarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+    this.alumnoService.activarDeporteDeAlumno(id, deporte).subscribe({
       next: () => {
         this.dialogos.fire({
           title: '¡Dado de alta!',
@@ -3011,8 +3050,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 3000,
         });
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
       error: (error) => {
         this.dialogos.fire({
@@ -3027,14 +3065,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Activa todos los deportes inactivos y limpia las fechas de baja
    */
-  private activarTodosLosDeportesYLimpiarFechas(deportesInactivos: AlumnoDeporteDTO[]): void {
-    if (!this.alumnoId || deportesInactivos.length === 0) {
+  private activarTodosLosDeportesYLimpiarFechas(id: number, deportesInactivos: AlumnoDeporteDTO[]): void {
+    if (deportesInactivos.length === 0) {
       return;
     }
 
     // Crear array de observables para activar cada deporte
     const activarDeportesObservables = deportesInactivos.map(deporte =>
-      this.alumnoService.activarDeporteDeAlumno(this.alumnoId!, deporte.deporte)
+      this.alumnoService.activarDeporteDeAlumno(id, deporte.deporte)
     );
 
     // Ejecutar todas las activaciones secuencialmente
@@ -3059,8 +3097,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 3000,
         });
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
     });
   }
@@ -3660,10 +3697,16 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
+    const deportes = this.deportesDelAlumno;
     this.deporteParaConvocatoria = deporte;
 
     this.endpointsService.obtenerConvocatorias(deporte).subscribe({
       next: (convocatorias: any[]) => {
+        // Llega tarde: ya se ve otro alumno.
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         const convocatoriasOrdenadas = [...convocatorias].sort((a, b) =>
           new Date(b.fechaConvocatoria).getTime() - new Date(a.fechaConvocatoria).getTime()
         );
@@ -3677,7 +3720,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             });
             return;
           }
-          this.abrirSwalCrearConvocatoria(deporte);
+          this.abrirSwalCrearConvocatoria(deporte, id, deportes);
           return;
         }
 
@@ -3718,10 +3761,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               (conv) => String(conv.id) === String(result.value)
             );
             if (convocatoriaSeleccionada) {
-              this.agregarAConvocatoriaPorDeporte(convocatoriaSeleccionada);
+              this.agregarAConvocatoriaPorDeporte(convocatoriaSeleccionada, id, deportes);
             }
-          } else if (result.isDenied) {
-            this.abrirSwalCrearConvocatoria(deporte);
+          } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo crear la convocatoria')) {
+            this.abrirSwalCrearConvocatoria(deporte, id, deportes);
           }
         });
       },
@@ -3779,14 +3822,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Add alumno to convocatoria for a specific sport
    */
-  agregarAConvocatoriaPorDeporte(convocatoria: any): void {
-    if (!this.alumnoId) {
+  agregarAConvocatoriaPorDeporte(convocatoria: any, id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
+    if (!id || this.avisarSiYaNoSeVe(id, 'No se pudo agregar a la convocatoria')) {
       return;
     }
 
     // Find the AlumnoDeporte ID for the selected sport
     const deporteSeleccionado = this.deporteParaConvocatoria || convocatoria.deporte;
-    const deporteData = this.deportesDelAlumno.find(
+    const deporteData = deportes.find(
       (d) => d.deporte === deporteSeleccionado
     );
 
@@ -3804,7 +3847,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     const agregarAlumno = (rojoBordado: boolean) => {
       const alumnoConvocatoriaData = {
-        alumno: { id: this.alumnoId },
+        alumno: { id },
         convocatoria: { id: convocatoria.id },
         alumnoDeporte: { id: deporteData.id }, // Link to the specific sport
       };
@@ -3826,9 +3869,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             });
+            // Si ya se ve otro alumno, solo el aviso.
+            if (this.yaNoSeVe(id)) {
+              return;
+            }
             this.cerrarModalConvocatorias();
-            this.cargarConvocatoriasDelAlumno(this.alumnoId!);
-            this.obtenerProductosAlumno(this.alumnoId!);
+            this.cargarConvocatoriasDelAlumno(id);
+            this.obtenerProductosAlumno(id);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -3846,7 +3893,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         `Selecciona cinturon ${colorGradoRojo(deporteSeleccionado)}`,
         `El alumno pasara a ${colorGradoRojo(deporteSeleccionado)} en ${getDeporteLabel(deporteSeleccionado)}. Selecciona el tipo de cinturon.`
       ).then((rojoBordado) => {
-        if (rojoBordado === null) {
+        if (rojoBordado === null || this.avisarSiYaNoSeVe(id, 'No se pudo agregar a la convocatoria')) {
           return;
         }
         agregarAlumno(rojoBordado);
@@ -4770,7 +4817,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Crea una nueva convocatoria desde un swal y agrega al alumno directamente
    */
-  private abrirSwalCrearConvocatoria(deporte: string): void {
+  private abrirSwalCrearConvocatoria(deporte: string, id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
     this.deporteParaConvocatoria = deporte;
     this.dialogos.fire({
       title: `Nueva convocatoria (${this.getDeporteLabel(deporte)})`,
@@ -4787,7 +4834,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         return null;
       },
     }).then((result) => {
-      if (result.isConfirmed && result.value) {
+      if (result.isConfirmed && result.value && !this.avisarSiYaNoSeVe(id, 'No se pudo crear la convocatoria')) {
         const nuevaConvocatoria = {
           fechaConvocatoria: result.value,
           deporte,
@@ -4795,7 +4842,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
         this.endpointsService.crearConvocatoria(nuevaConvocatoria).subscribe({
           next: (convocatoriaCreada) => {
-            this.agregarAConvocatoriaPorDeporte(convocatoriaCreada);
+            this.agregarAConvocatoriaPorDeporte(convocatoriaCreada, id, deportes);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -4817,8 +4864,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
     const ejecutarPase = (rojoBordado: boolean) => {
-      this.endpointsService.pasarGradoPorRecompensa(this.alumnoId!, deporte, rojoBordado).subscribe({
+      if (this.avisarSiYaNoSeVe(id, 'No se pudo pasar de grado por recompensa')) {
+        return;
+      }
+      this.endpointsService.pasarGradoPorRecompensa(id, deporte, rojoBordado).subscribe({
         next: () => {
           this.dialogos.fire({
             title: 'Grado actualizado!',
@@ -4826,8 +4877,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'success',
             timer: 2000,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
-          this.obtenerProductosAlumno(this.alumnoId!);
+          if (!this.yaNoSeVe(id)) {
+            this.cargarDeportesDelAlumno(id, true);
+            this.obtenerProductosAlumno(id);
+          }
         },
         error: (error) => {
           this.dialogos.fire({
@@ -4880,8 +4933,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
     const ejecutarPase = (rojoBordado: boolean) => {
-      this.endpointsService.pasarGradoConDerechoExamen(this.alumnoId!, deporte, rojoBordado).subscribe({
+      if (this.avisarSiYaNoSeVe(id, 'No se pudo añadir el derecho de examen')) {
+        return;
+      }
+      this.endpointsService.pasarGradoConDerechoExamen(id, deporte, rojoBordado).subscribe({
         next: () => {
           this.dialogos.fire({
             title: 'Derecho de examen añadido',
@@ -4889,8 +4946,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'success',
             timer: 3000,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
-          this.obtenerProductosAlumno(this.alumnoId!);
+          if (!this.yaNoSeVe(id)) {
+            this.cargarDeportesDelAlumno(id, true);
+            this.obtenerProductosAlumno(id);
+          }
         },
         error: (error) => {
           this.dialogos.fire({
