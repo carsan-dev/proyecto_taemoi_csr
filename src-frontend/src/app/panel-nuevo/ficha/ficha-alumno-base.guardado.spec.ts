@@ -195,9 +195,44 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
     const segundo = guardarTelefono('622222222');
     expect(parte(segundo, 'alumnoLeido').telefono).toBe('611111111');
     relectura.flush(FICHA({ telefono: '611111111', email: 'otra-persona@ejemplo.test' }));
+    // La segunda edición sigue abierta con su copia: la nueva es la que parte de la relectura.
+    ficha.cancelBasicInfoChanges();
     const tercero = guardarTelefono('633333333');
     expect(parte(tercero, 'alumnoLeido').email).toBe('otra-persona@ejemplo.test');
     expect(cambiados(tercero)).toEqual({ telefono: '633333333' });
+  });
+
+  it('datos: si la ficha se relee a media edición, lo leído es lo del principio; al volver a editar, lo nuevo', () => {
+    ficha.toggleEditBasicInfo();
+    escribir('telefono', '611111111');
+    ficha.cargarAlumno(7);
+    leer(FICHA({ telefono: '+34699999999' }));
+    ficha.applyBasicInfoChanges();
+    expect(parte(peticion('PUT'), 'alumnoLeido').telefono).toBe('+34600000000');
+
+    ficha.cancelBasicInfoChanges();
+    ficha.toggleEditBasicInfo();
+    escribir('telefono', '611111111');
+    ficha.applyBasicInfoChanges();
+    expect(parte(peticion('PUT'), 'alumnoLeido').telefono).toBe('+34699999999');
+  });
+
+  it('dar de baja: enseña el motivo de la API, una sola vez', () => {
+    ficha.deportesDelAlumno = [{ id: 3, deporte: 'TAEKWONDO', activo: true }] as any;
+    (ficha as any).darDeBajaAlumno();
+    http
+      .expectOne({ method: 'PUT', url: `${URL_FICHA}/baja` })
+      .flush({ mensaje: 'El alumno tiene cargos pendientes.' }, { status: 409, statusText: 'Conflict' });
+    unSoloAviso('El alumno tiene cargos pendientes.');
+  });
+
+  it('convocatoria desde la ficha: enseña el motivo de la API, una sola vez', () => {
+    ficha.deportesDelAlumno = [{ id: 3, deporte: 'TAEKWONDO', grado: 'BLANCO', activo: true }] as any;
+    ficha.agregarAConvocatoriaPorDeporte({ id: 9, deporte: 'TAEKWONDO' });
+    http
+      .expectOne((r) => r.method === 'POST' && r.url.endsWith('/9/alumno/7'))
+      .flush({ mensaje: 'El alumno ya está en la convocatoria.' }, { status: 409, statusText: 'Conflict' });
+    unSoloAviso('El alumno ya está en la convocatoria.');
   });
 
   it('guardar las observaciones aparte también renueva lo leído', () => {

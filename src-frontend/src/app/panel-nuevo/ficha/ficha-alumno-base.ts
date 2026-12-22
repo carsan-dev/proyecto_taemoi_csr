@@ -52,10 +52,15 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private fichaActual: any = null;
   /** La ficha tal como llegó de la API: va en `alumnoLeido` al guardar. Es una copia, lo que cambie `alumno` no la toca. */
   private fichaLeida: any = null;
+  /** `fichaLeida` al empezar la edición en línea: releer a mitad no la cambia, así un cambio ajeno da 409. */
+  private leidaAlEditar: any = null;
   get alumno(): any {
     return this.fichaActual;
   }
   set alumno(ficha: any) {
+    if (ficha?.id !== this.fichaActual?.id) {
+      this.leidaAlEditar = null;
+    }
     this.fichaActual = ficha;
     this.fichaLeida = ficha ? { ...ficha } : null;
   }
@@ -2772,7 +2777,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       error: (error: any) => {
         this.dialogos.fire({
           title: 'Error',
-          text: error.error?.message || 'No se pudo dar de baja al alumno',
+          text: this.motivoDelServidor(error, 'No se pudo dar de baja al alumno'),
           icon: 'error',
         });
       },
@@ -3737,7 +3742,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           error: (error) => {
             this.dialogos.fire({
               title: 'Error',
-              text: error.error?.message || 'No se pudo agregar a la convocatoria',
+              text: this.motivoDelServidor(error, 'No se pudo agregar a la convocatoria'),
               icon: 'error',
             });
           },
@@ -4581,6 +4586,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       // Entering edit mode - initialize pending changes with current values
       this.editingBasicInfo = true;
       this.pendingBasicInfoChanges = {};
+      this.leidaAlEditar = this.fichaLeida;
     }
   }
 
@@ -4609,6 +4615,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       value = target.value;
     }
 
+    // Por si el primer cambio llega sin haber pasado por «Editar».
+    this.leidaAlEditar ??= this.fichaLeida;
     (this.pendingBasicInfoChanges as any)[field] = value;
     this.validateBasicInfoField(field, value);
   }
@@ -4912,13 +4920,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     const scrollSnapshot = this.scrollService.captureSnapshot('alumno-informacion-personal');
 
     const id = this.alumnoId;
-    const { formData, leida, nueva } = this.prepararEnvioFicha(this.fichaLeida, this.pendingBasicInfoChanges);
+    const { formData, leida, nueva } = this.prepararEnvioFicha(
+      this.leidaAlEditar ?? this.fichaLeida,
+      this.pendingBasicInfoChanges
+    );
 
     this.endpointsService.actualizarAlumno(id, formData).subscribe({
       next: () => {
         this.dialogos.toastExito('Información actualizada correctamente');
         this.pendingBasicInfoChanges = {};
         this.editingBasicInfo = false;
+        this.leidaAlEditar = null;
         this.confirmarFichaLeida(id, leida, nueva);
         // Reload alumno data
         this.cargarAlumno(this.alumnoId!, () => {
@@ -4939,6 +4951,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.pendingBasicInfoChanges = {};
     this.basicInfoErrors = {};
     this.editingBasicInfo = false;
+    this.leidaAlEditar = null;
   }
 }
 
