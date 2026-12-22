@@ -275,9 +275,24 @@ Arreglado después, el 14/12/2026 (sin migración; `CargosDelAlumnoIntegrationTe
 - **Crear un cargo a un solo alumno** (asignar un producto, también en una disciplina o ya pagado; reservar plaza; mensualidad y licencia individuales; renovar la licencia; venta y encargo del profesor). Bloquea la disciplina del cargo, si la lleva, y al alumno antes de guardarlo. Si lo anonimizaron mientras tanto, 409 y no hay cargo; antes quedaba vivo.
 - **La sede del cargo nuevo** es la confirmada tras bloquear al alumno, también al inscribir en una convocatoria y en el pase de grado. Antes, si el alumno cambiaba de sede a la vez, el cargo quedaba en la antigua.
 
+**ES-3b, hecha el 22/12/2026.** Sin migración. Las cuatro generaciones masivas de cargos (mensualidades de todos, de un deporte y multi-deporte, y licencias) siguen creando cada cargo en su transacción, pero ahora bloquean la disciplina y al alumno, como el cargo de un solo alumno, y deciden con lo confirmado tras bloquear (`ProductoAlumnoServiceImpl.guardarCargoDeLote`). Medido con `GeneracionesMasivasIntegrationTest`: 10 vueltas con cada orden forzado y 40 a la vez, en cada una de las cuatro.
+
+| Mientras se genera, otra persona… | Antes | Ahora |
+|---|---|---|
+| Anonimiza al alumno | Cargos pendientes en un anonimizado (10 de 10 / 40 de 40) y, si llega después, interbloqueo | Se salta |
+| Lo cambia de sede | Cargo en la sede antigua y con su importe (10 de 10) | Sede e importe de la nueva |
+| Lo elimina | 500 y los alumnos siguientes, sin cargo (10 de 10 / 40 de 40) | Se salta y sigue |
+| Le da de baja | Cargos a un alumno ya de baja (10 de 10); si la baja llega después, interbloqueo y 409 | Se salta |
+| Le asigna un producto en su disciplina o le da un pase | Interbloqueo si llega después (10 de 10): 409 a esa persona | Los dos |
+| Lanza otra generación igual | Cargos duplicados (10 de 10 / 40 de 40) | Una vez cada uno |
+| Le crea antes el mismo cargo a mano | Duplicado, o 500 | Una vez |
+
+- Importes, conceptos, fechas y respuesta no cambian. Los cargos existentes se leen sin cargar las entidades, y la lista de disciplinas, con su alumno en una sola sentencia.
+- **404 y 409 en las altas individuales.** Mensualidad, mensualidad de una disciplina y licencia respondían 500 a un alumno eliminado a la vez y a un conflicto de concurrencia. La multi-deporte, 500 al conflicto.
+
 Queda pendiente, ya pasaba antes:
 
-- **Las generaciones masivas** (mensualidades y licencias de toda la escuela) no bloquean al alumno. Leen la lista al empezar, así que un alumno que se anonimiza o cambia de sede mientras duran puede recibir un cargo pendiente o en la sede antigua.
+- **El alta individual** comprueba si el cargo ya existe antes de bloquear: si una generación lo crea justo en medio, sale dos veces.
 - **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
