@@ -1,7 +1,7 @@
 import { Directive, ElementRef, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
 import { Location } from '@angular/common';
-import { Observable, ReplaySubject, Subscription, concat, forkJoin, of, throwError } from 'rxjs';
-import { finalize, catchError, map, share, tap } from 'rxjs/operators';
+import { EMPTY, Observable, ReplaySubject, Subject, Subscription, concat, defer, forkJoin, of, throwError } from 'rxjs';
+import { finalize, catchError, filter, map, share, takeUntil, tap } from 'rxjs/operators';
 import {
   FormBuilder,
   FormGroup,
@@ -58,17 +58,41 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private idMostrado: number | null = null;
   /** El alumno de la ruta: el que se ve o el que se está abriendo. En nulo si la ficha no se ha abierto por la ruta. */
   private idRuta: number | null = null;
+  /** Se pasa a otro alumno: cambia la ruta o se enseña el otro. */
+  private readonly cambioDeAlumno = new Subject<void>();
   get alumno(): any {
     return this.fichaActual;
   }
   set alumno(ficha: any) {
-    if (ficha && ficha.id !== this.idMostrado) {
+    const esOtro = !!ficha && ficha.id !== this.idMostrado;
+    if (esOtro) {
       // Otro alumno: nada de lo escrito (ni la foto elegida) para el anterior. Releer el mismo lo conserva.
       this.descartarSinGuardar();
+      if (this.idMostrado !== null) {
+        this.vaciarListas();
+      }
       this.idMostrado = ficha.id;
     }
     this.fichaActual = ficha;
     this.fichaLeida = ficha ? { ...ficha } : null;
+    if (esOtro) {
+      this.cambioDeAlumno.next();
+    }
+  }
+  /** Las listas del alumno anterior: si las del nuevo tardan o fallan, no se queda con sus cargos ni sus deportes. */
+  private vaciarListas(): void {
+    this.documentosAlumno = [];
+    this.productosAlumno = [];
+    this.productosPaginados = [];
+    this.paginaActualProductos = 1;
+    this.totalPaginasProductos = 0;
+    this.convocatoriasDelAlumno = [];
+    this.recalcularResumenConvocatoriasPorDeporte();
+    this.deportesDelAlumno = [];
+    this.deporteActivo = '';
+    this.deportesDisponibles = [];
+    this.gruposDelAlumno = [];
+    this.turnosDelAlumno = [];
   }
   /** Lo que se estaba editando sin guardar: datos, lo de cada deporte, formulario y diálogos con campos. */
   private descartarSinGuardar(): void {
@@ -419,6 +443,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.cargando = true;
     this.refrescando = false;
     this.alumno = null;
+    this.cambioDeAlumno.next();
 
     const alumno$ = this.endpointsService.obtenerAlumnoPorId(idParam).pipe(
       map((alumno: any): ResultadoCargaAlumno => ({ alumno, error: false })),
@@ -503,6 +528,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Navigates to a specific alumno by ID, updating the page number accordingly
    */
   private navegarAAlumno(alumnoId: number, alumnoCargado: any): void {
+    // La lista llega tarde: la ruta ya es de otro alumno.
+    if (this.esDeOtraRuta(alumnoId)) {
+      return;
+    }
     const pageIndex = this.alumnosIds.indexOf(alumnoId);
     if (pageIndex === -1) {
       // Still not found after refresh - navigate to first alumno if available
@@ -544,6 +573,16 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /** Si ya no se ve a ese alumno: se ve otro o se está abriendo. */
   private yaNoSeVe(id: number | null): boolean {
     return (this.alumno?.id ?? id) !== id || (this.idRuta ?? id) !== id;
+  }
+
+  /**
+   * Una lectura de las listas de un alumno, solo mientras se le ve: al pasar a otro se anula la petición, así que ni se
+   * pinta ni se avisa de su fallo (tampoco el interceptor de errores).
+   */
+  private leerMientrasSeVea<T>(id: number, leer: () => Observable<T>): Observable<T> {
+    return defer(() => (this.yaNoSeVe(id) ? EMPTY : leer())).pipe(
+      takeUntil(this.cambioDeAlumno.pipe(filter(() => this.yaNoSeVe(id))))
+    );
   }
 
   /** El alumno al que se refiere un diálogo: se fija al abrirlo, porque sigue abierto si se pasa a otro. */
@@ -624,7 +663,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   private cargarDocumentosAlumno(alumnoId: number): void {
-    this.endpointsService.obtenerDocumentosDeAlumno(alumnoId)
+    this.leerMientrasSeVea(alumnoId, () => this.endpointsService.obtenerDocumentosDeAlumno(alumnoId))
       .subscribe({
         next: (docs) => {
           this.documentosAlumno = docs;
@@ -656,7 +695,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   obtenerProductosAlumno(alumnoId: number) {
-    this.endpointsService.obtenerProductosDelAlumno(alumnoId).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.endpointsService.obtenerProductosDelAlumno(alumnoId)).subscribe({
       next: (productos) => {
         // Reverse order to show most recent products first
         const productosOrdenados = [...productos].reverse();
@@ -753,7 +792,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Carga la lista de convocatorias a las que pertenece el alumno.
    */
   cargarConvocatoriasDelAlumno(alumnoId: number): void {
-    this.endpointsService.obtenerConvocatoriasDeAlumno(alumnoId).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.endpointsService.obtenerConvocatoriasDeAlumno(alumnoId)).subscribe({
       next: (convocatorias) => {
         this.convocatoriasDelAlumno = convocatorias;
         this.recalcularResumenConvocatoriasPorDeporte();
@@ -829,14 +868,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   cargarGruposYTurnos(alumnoId: number): void {
     this.cargarCatalogoGruposYTurnos();
 
-    forkJoin({
+    this.leerMientrasSeVea(alumnoId, () => forkJoin({
       grupos: this.endpointsService
         .obtenerGruposDelAlumnoObservable(alumnoId)
         .pipe(catchError(() => of([]))),
       turnos: this.endpointsService
         .obtenerTurnosDelAlumnoObservable(alumnoId)
         .pipe(catchError(() => of([]))),
-    }).subscribe({
+    })).subscribe({
       next: ({ grupos, turnos }) => {
         this.gruposDelAlumno = grupos || [];
         this.turnosDelAlumno = turnos || [];
@@ -2310,7 +2349,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     // Save the current active sport before reloading
     const currentActiveDeporte = this.deporteActivo;
 
-    this.alumnoService.obtenerDeportesDelAlumno(alumnoId).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.alumnoService.obtenerDeportesDelAlumno(alumnoId)).subscribe({
       next: (deportes: AlumnoDeporteDTO[]) => {
         const deportesOrdenados = this.ordenarDeportesPorPrincipal(deportes);
         this.deportesDelAlumno = deportesOrdenados;
@@ -3769,6 +3808,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         });
       },
       error: () => {
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         this.dialogos.fire({
           title: 'Error',
           text: 'No se pudieron cargar las convocatorias',

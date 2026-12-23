@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
-import { NEVER, Subject, of } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 
 import { proveerCatalogoTesting } from '../../features/catalogo/testing/catalogo-service.testing';
 import { CATALOGO_TAEMOI } from '../../features/catalogo/testing/catalogo.fixtures';
@@ -18,7 +18,12 @@ const ESCRITURAS_ALUMNO = [
   'actualizarNumeroLicenciaDeporte', 'actualizarFechaLicenciaDeporte', 'actualizarDatosCompetidor', 'actualizarGradoPorDeporte',
   'actualizarFechaGrado', 'actualizarFechaAltaDeporte', 'actualizarFechaBajaDeporte', 'actualizarFechaAltaInicialDeporte',
 ];
-/** Lecturas secundarias de la ficha: fuera de estas pruebas, salvo para ver si se piden. */
+/** Lo que lee cada servicio para las listas de la ficha. */
+const LECTURAS_ENDPOINTS = [
+  'obtenerDocumentosDeAlumno', 'obtenerProductosDelAlumno', 'obtenerConvocatoriasDeAlumno', 'obtenerGruposDelAlumnoObservable',
+  'obtenerTurnosDelAlumnoObservable',
+];
+/** Lecturas secundarias de la ficha: solo se mira si se piden, salvo en los grupos con «lecturas de verdad». */
 const LECTURAS = [
   'cargarCatalogoGruposYTurnos', 'cargarDocumentosAlumno', 'obtenerProductosAlumno', 'cargarConvocatoriasDelAlumno',
   'cargarDeportesDelAlumno', 'cargarGruposYTurnos',
@@ -65,7 +70,10 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
     TestBed.configureTestingModule({
       providers: [proveerCatalogoTesting(CATALOGO_TAEMOI), { provide: DIALOGOS_FICHA, useValue: dialogos }],
     });
-    endpoints = jasmine.createSpyObj('EndpointsService', [...ESCRITURAS_ENDPOINTS, 'obtenerAlumnoPorId', 'obtenerConvocatorias']);
+    endpoints = jasmine.createSpyObj('EndpointsService', [
+      ...ESCRITURAS_ENDPOINTS, ...LECTURAS_ENDPOINTS, 'obtenerAlumnoPorId', 'obtenerConvocatorias', 'obtenerIdsAlumnos',
+      'obtenerResumenGrupos', 'obtenerTurnosDTO',
+    ]);
     alumnos = jasmine.createSpyObj('AlumnoService', [...ESCRITURAS_ALUMNO, 'obtenerDeportesDelAlumno']);
     router = jasmine.createSpyObj('Router', ['navigate']);
     for (const espia of escrituras()) {
@@ -73,14 +81,18 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
     }
     endpoints.obtenerAlumnoPorId.and.callFake((id: number) => of(FICHA(id)));
     alumnos.obtenerDeportesDelAlumno.and.callFake((id: number) => of(DEPORTES(id)));
-    ficha = TestBed.runInInjectionContext(
-      () => new FichaAlumnoBase(endpoints as any, alumnos as any, new FormBuilder(), router as any, {} as any, {} as any, {} as any)
-    );
+    ficha = nuevaFicha();
     for (const metodo of LECTURAS) {
       spyOn<any>(ficha, metodo);
     }
     irA(7);
   });
+
+  function nuevaFicha(): FichaAlumnoBase {
+    return TestBed.runInInjectionContext(
+      () => new FichaAlumnoBase(endpoints as any, alumnos as any, new FormBuilder(), router as any, {} as any, {} as any, {} as any)
+    );
+  }
 
   function escrituras(): jasmine.Spy[] {
     return [...ESCRITURAS_ENDPOINTS.map((m) => endpoints[m]), ...ESCRITURAS_ALUMNO.map((m) => alumnos[m])];
@@ -88,13 +100,17 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
 
   /** Como el cambio de ruta: la ficha queda en nulo hasta que llega la pedida, y con ella sus deportes. */
   function irA(id: number): void {
-    ficha.alumnosIds = [7, 8];
-    (ficha as any).alumnosIds$ = of([7, 8]);
-    (ficha as any).procesarParametroRuta(id);
+    abrirRuta(id);
     if (ficha.alumno) {
       expect(ficha.alumno.id).toBe(id);
       ficha.deportesDelAlumno = DEPORTES(id);
     }
+  }
+
+  function abrirRuta(id: number): void {
+    ficha.alumnosIds = [7, 8];
+    (ficha as any).alumnosIds$ = of([7, 8]);
+    (ficha as any).procesarParametroRuta(id);
   }
 
   function nadaEnviado(): void {
@@ -412,6 +428,15 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
       });
     }
 
+    it('las convocatorias que fallan con otro alumno en pantalla no avisan', () => {
+      const lista = new Subject<object[]>();
+      endpoints.obtenerConvocatorias.and.returnValue(lista);
+      ficha.abrirModalConvocatoriasPorDeporte('KICKBOXING');
+      irA(8);
+      lista.error({ status: 500 });
+      expect(avisos).toEqual([]);
+    });
+
     it('mientras carga el otro (la ficha en nulo) tampoco se envía', async () => {
       endpoints.obtenerAlumnoPorId.and.returnValue(NEVER);
       ficha.pasarGradoConDerechoExamen('KICKBOXING');
@@ -472,6 +497,239 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
       await responder(NEGAR);
       expect(ficha.whatsappTelefonoSeleccionado).toBe('611111118');
       expect(ficha.whatsappMensaje).toContain('Berta');
+    });
+  });
+
+  describe('con las lecturas de verdad', () => {
+    /** Lo que contesta la API a cada lectura de las listas; en cada una, un identificador que dice de quién es. */
+    const DATOS: Record<string, (id: number) => any[]> = {
+      obtenerDocumentosDeAlumno: (id) => [{ id: id * 1000 }],
+      obtenerProductosDelAlumno: (id) => [5, 4, 3, 2, 1].map((n) => ({ id: id * 1000 + n, concepto: 'Mensualidad', pagado: false })),
+      obtenerConvocatoriasDeAlumno: (id) => [{ id: id * 1000, deporte: 'TAEKWONDO', fechaConvocatoria: '2099-01-15' }],
+      obtenerGruposDelAlumnoObservable: (id) => [{ id: id * 1000, deporte: 'TAEKWONDO' }],
+      obtenerTurnosDelAlumnoObservable: (id) => [{ id: id * 1000, grupoId: id * 1000 }],
+      obtenerDeportesDelAlumno: DEPORTES,
+    };
+    const lectura = (nombre: string): jasmine.Spy => endpoints[nombre] ?? alumnos[nombre];
+
+    beforeEach(() => {
+      endpoints.obtenerResumenGrupos.and.returnValue(of([]));
+      endpoints.obtenerTurnosDTO.and.returnValue(of([]));
+      lecturasSegun((nombre, id) => of(DATOS[nombre](id)));
+      deVerdad();
+      abrirRuta(7);
+      expect(listas()).toEqual(DE(7));
+    });
+
+    function deVerdad(): void {
+      for (const metodo of LECTURAS) {
+        const espia = (ficha as any)[metodo];
+        if (jasmine.isSpy(espia)) {
+          espia.and.callThrough();
+        }
+      }
+    }
+
+    function lecturasSegun(respuesta: (nombre: string, id: number) => Observable<any>): void {
+      for (const nombre of Object.keys(DATOS)) {
+        lectura(nombre).and.callFake((id: number) => respuesta(nombre, id));
+      }
+    }
+
+    /** Todo lo que la ficha enseña de las listas del alumno. */
+    function listas(): object {
+      const ids = (lista: any[]) => lista.map((x) => x.id);
+      return {
+        documentos: ids(ficha.documentosAlumno),
+        productos: ids(ficha.productosAlumno),
+        enPagina: ids(ficha.productosPaginados),
+        pagina: [ficha.paginaActualProductos, ficha.totalPaginasProductos],
+        convocatorias: ids(ficha.convocatoriasDelAlumno),
+        proxima: ficha.getProximaConvocatoriaPorDeporte('TAEKWONDO')?.id ?? null,
+        proximas: ficha.getCantidadConvocatoriasProximasPorDeporte('TAEKWONDO'),
+        deportes: ids(ficha.deportesDelAlumno),
+        activo: ficha.deporteActivo,
+        disponibles: ficha.deportesDisponibles,
+        grupos: ids(ficha.gruposDelAlumno),
+        turnos: ids(ficha.turnosDelAlumno),
+      };
+    }
+
+    const DE = (id: number) => ({
+      documentos: [id * 1000],
+      productos: [1, 2, 3, 4, 5].map((n) => id * 1000 + n),
+      enPagina: [1, 2, 3, 4].map((n) => id * 1000 + n),
+      pagina: [1, 2],
+      convocatorias: [id * 1000],
+      proxima: id * 1000,
+      proximas: 1,
+      deportes: [id * 10, id * 10 + 1, id * 10 + 2],
+      activo: 'TAEKWONDO',
+      disponibles: ['DEFENSA_PERSONAL_FEMENINA'],
+      grupos: [id * 1000],
+      turnos: [id * 1000],
+    });
+    const VACIAS = {
+      documentos: [], productos: [], enPagina: [], pagina: [1, 0], convocatorias: [], proxima: null, proximas: 0, deportes: [], activo: '',
+      disponibles: [], grupos: [], turnos: [],
+    };
+
+    /** Pasa al 8: hasta verlo, o solo hasta que empieza a cargar. */
+    const PASOS_AL_8: [cuando: string, pasar: () => void, seVe: object][] = [
+      ['con el otro en pantalla', () => abrirRuta(8), DE(8)],
+      ['con el otro aún cargando', () => empezarAAbrir8(), DE(7)],
+    ];
+
+    function empezarAAbrir8(): Subject<object> {
+      const carga = new Subject<object>();
+      endpoints.obtenerAlumnoPorId.and.returnValue(carga);
+      abrirRuta(8);
+      endpoints.obtenerAlumnoPorId.and.callFake((id: number) => of(FICHA(id)));
+      expect(ficha.alumno).toBeNull();
+      return carga;
+    }
+
+    describe('respuestas tardías', () => {
+      const CARGAS: [nombre: string, metodo: string, lecturas: string[]][] = [
+        ['documentos', 'cargarDocumentosAlumno', ['obtenerDocumentosDeAlumno']],
+        ['productos', 'obtenerProductosAlumno', ['obtenerProductosDelAlumno']],
+        ['convocatorias', 'cargarConvocatoriasDelAlumno', ['obtenerConvocatoriasDeAlumno']],
+        ['deportes', 'cargarDeportesDelAlumno', ['obtenerDeportesDelAlumno']],
+        ['grupos y turnos', 'cargarGruposYTurnos', ['obtenerGruposDelAlumnoObservable', 'obtenerTurnosDelAlumnoObservable']],
+      ];
+
+      for (const [nombre, metodo, lecturas] of CARGAS) {
+        /** Relee al 7 y deja esas lecturas sin contestar. */
+        const releerSinRespuesta = (): Subject<any[]>[] => {
+          const enVuelo = lecturas.map((l) => {
+            const respuesta = new Subject<any[]>();
+            lectura(l).and.returnValue(respuesta);
+            return respuesta;
+          });
+          (ficha as any)[metodo](7);
+          lecturasSegun((l, id) => of(DATOS[l](id)));
+          return enVuelo;
+        };
+
+        for (const [cuando, pasar, seVe] of PASOS_AL_8) {
+          it(`${nombre}: la del anterior que llega ${cuando} no se pinta`, () => {
+            const enVuelo = releerSinRespuesta();
+            pasar();
+            enVuelo.forEach((respuesta, i) => {
+              respuesta.next(DATOS[lecturas[i]](9));
+              respuesta.complete();
+            });
+            expect(listas()).toEqual(seVe);
+            expect(avisos).toEqual([]);
+          });
+
+          it(`${nombre}: el fallo del anterior que llega ${cuando} ni vacía ni avisa`, () => {
+            const enVuelo = releerSinRespuesta();
+            pasar();
+            // Anulada la petición, tampoco avisa el interceptor de errores.
+            expect(enVuelo.map((respuesta) => respuesta.observed)).toEqual(enVuelo.map(() => false));
+            enVuelo.forEach((respuesta) => respuesta.error({ status: 500 }));
+            expect(listas()).toEqual(seVe);
+            expect(avisos).toEqual([]);
+          });
+
+          it(`${nombre}: pedir las del anterior ${cuando} no pide nada`, () => {
+            pasar();
+            lecturas.forEach((l) => lectura(l).calls.reset());
+            (ficha as any)[metodo](7);
+            lecturas.forEach((l) => expect(lectura(l)).not.toHaveBeenCalled());
+          });
+        }
+
+        it(`${nombre}: ir a otro y volver las relee`, () => {
+          releerSinRespuesta();
+          empezarAAbrir8();
+          abrirRuta(7);
+          expect(listas()).toEqual(DE(7));
+        });
+
+        it(`${nombre}: sin ruta, la del anterior tampoco se pinta en el que se abre después`, () => {
+          ficha = nuevaFicha();
+          ficha.cargarAlumno(7);
+          const enVuelo = releerSinRespuesta();
+          ficha.cargarAlumno(8);
+          enVuelo.forEach((respuesta, i) => {
+            respuesta.next(DATOS[lecturas[i]](9));
+            respuesta.complete();
+          });
+          expect(listas()).toEqual(DE(8));
+        });
+
+        it(`${nombre}: sin ruta y sin ficha todavía, se pintan`, () => {
+          ficha = nuevaFicha();
+          const [respuesta, ...resto] = releerSinRespuesta();
+          [respuesta, ...resto].forEach((r, i) => {
+            r.next(DATOS[lecturas[i]](7));
+            r.complete();
+          });
+          const claves = Object.keys(DE(7)) as (keyof ReturnType<typeof DE>)[];
+          const pintadas = claves.filter((c) => JSON.stringify((listas() as any)[c]) !== JSON.stringify((VACIAS as any)[c]));
+          expect(pintadas.length).toBeGreaterThan(0);
+          for (const clave of pintadas) {
+            expect((listas() as any)[clave]).toEqual(DE(7)[clave]);
+          }
+        });
+      }
+
+      it('una ficha abierta sin ruta carga entera, y al pasar a otro solo queda lo del otro', () => {
+        ficha = nuevaFicha();
+        ficha.cargarAlumno(7);
+        expect(listas()).toEqual(DE(7));
+        ficha.cargarAlumno(8);
+        expect(listas()).toEqual(DE(8));
+        expect(avisos).toEqual([]);
+      });
+
+      it('un alumno que se estaba buscando fuera de la lista no aparece al pasar a otro', () => {
+        const ids = new Subject<number[]>();
+        endpoints.obtenerIdsAlumnos.and.returnValue(ids);
+        (ficha as any).escuchandoRuta = true;
+        ficha.alumnosIds = [8];
+        (ficha as any).alumnosIds$ = of([8]);
+        (ficha as any).procesarParametroRuta(7);
+        expect(endpoints.obtenerIdsAlumnos).toHaveBeenCalledTimes(1);
+        abrirRuta(8);
+        ids.next([7, 8]);
+        expect(ficha.alumno.id).toBe(8);
+        expect(listas()).toEqual(DE(8));
+        expect(router.navigate).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('las listas del anterior', () => {
+      it('no quedan en el nuevo mientras llegan las suyas', () => {
+        ficha.cambiarPaginaProductos(2);
+        lecturasSegun(() => NEVER);
+        abrirRuta(8);
+        expect(ficha.alumno.id).toBe(8);
+        expect(listas()).toEqual(VACIAS);
+      });
+
+      it('ni si las suyas fallan', () => {
+        lecturasSegun(() => throwError(() => ({ status: 500 })));
+        abrirRuta(8);
+        expect(listas()).toEqual(VACIAS);
+        expect(avisos).toEqual([
+          ['error', 'No se pudieron obtener los productos del alumno.'],
+          ['error', 'No se pudieron cargar los deportes del alumno'],
+        ]);
+      });
+
+      for (const [caso, releer] of [
+        ['al recargarlo', () => ficha.cargarAlumno(7)],
+        ['pasando por la ficha en nulo', () => abrirRuta(7)],
+      ] as const) {
+        it(`releer al MISMO alumno ${caso} las conserva`, () => {
+          lecturasSegun(() => NEVER);
+          releer();
+          expect(listas()).toEqual(DE(7));
+        });
+      }
     });
   });
 });
