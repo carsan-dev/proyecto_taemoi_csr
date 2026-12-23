@@ -199,6 +199,18 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
       nadaEnviado();
     });
 
+    it('el mensaje de WhatsApp del anterior se cierra y no queda nada de él', () => {
+      (ficha as any).abrirModalWhatsapp('600000007');
+      ficha.toggleWhatsappDocumento(7000, { target: { checked: true } } as any);
+      ficha.cargarAlumno(7);
+      expect(ficha.mostrarModalWhatsapp).withContext('releer al mismo no lo cierra').toBeTrue();
+      irA(8);
+      expect(ficha.mostrarModalWhatsapp).toBeFalse();
+      expect(ficha.whatsappTelefonoSeleccionado).toBeNull();
+      expect(ficha.whatsappMensaje).toBe('');
+      expect(ficha.whatsappDocumentosSeleccionados.size).toBe(0);
+    });
+
     it('«Actualizar grado» aceptado después de pasar a otro no se envía y avisa', () => {
       ficha.abrirModalActualizarGrado('TAEKWONDO');
       irA(8);

@@ -110,6 +110,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.cerrarModalConvocatorias();
     this.cerrarModalEliminarConvocatorias();
     this.deporteParaConvocatoria = '';
+    this.cerrarModalWhatsapp();
+    this.whatsappTelefonoSeleccionado = null;
+    this.whatsappMensaje = '';
+    this.whatsappDocumentosSeleccionados = new Set<number>();
   }
   cargando: boolean = true; // Loading state - start as true to show skeleton immediately
   refrescando: boolean = false;
