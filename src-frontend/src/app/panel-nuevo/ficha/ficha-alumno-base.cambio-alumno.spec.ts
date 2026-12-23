@@ -11,13 +11,15 @@ import { FichaAlumnoBase } from './ficha-alumno-base';
 const ESCRITURAS_ENDPOINTS = [
   'actualizarAlumno', 'eliminarDocumentoAlumno', 'eliminarAlumnoDeConvocatoria', 'darDeBajaAlumno', 'eliminarAlumnos', 'crearConvocatoria',
   'agregarAlumnoAConvocatoriaMultiDeporte', 'pasarGradoPorRecompensa', 'pasarGradoConDerechoExamen',
-  'reservarPlazaPorDeporte', 'actualizarProductoAlumno',
+  'reservarPlazaPorDeporte', 'actualizarProductoAlumno', 'asignarAlumnoAGrupo', 'removerAlumnoDeGrupo', 'asignarAlumnoATurno',
+  'removerAlumnoDeTurno', 'agregarAlumnoAConvocatoria',
 ];
 const ESCRITURAS_ALUMNO = [
   'desactivarDeporteDeAlumno', 'activarDeporteDeAlumno', 'removerDeporteDeAlumno', 'agregarDeporteAAlumno', 'actualizarTipoTarifaDeporte',
   'actualizarCuantiaTarifaDeporte', 'actualizarRolFamiliarDeporte', 'actualizarGrupoFamiliarDeporte', 'actualizarTieneLicenciaDeporte',
   'actualizarNumeroLicenciaDeporte', 'actualizarFechaLicenciaDeporte', 'actualizarDatosCompetidor', 'actualizarGradoPorDeporte',
   'actualizarFechaGrado', 'actualizarFechaAltaDeporte', 'actualizarFechaBajaDeporte', 'actualizarFechaAltaInicialDeporte',
+  'establecerDeportePrincipal', 'actualizarAptoParaExamen', 'actualizarCompetidorDeporte', 'actualizarPesoDeporte', 'actualizarFechaPesoDeporte',
 ];
 /** Lo que lee cada servicio para las listas de la ficha. */
 const LECTURAS_ENDPOINTS = [
@@ -940,6 +942,93 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
         expect(avisos.map(([icono]) => icono)).toEqual(['success']);
         expect(listas()).toEqual(DE(8));
         expect(ficha.pendingCompetidorChanges.get('TAEKWONDO')).toEqual({ peso: 60 });
+      });
+    });
+
+    describe('otros guardados que releen al acabar', () => {
+      const GUARDADOS: [accion: string, guardar: () => void, envia: () => jasmine.Spy, relee: string][] = [
+        ['añadir un grupo', () => ficha.agregarGrupoAlumno(3), () => endpoints.asignarAlumnoAGrupo, 'obtenerGruposDelAlumnoObservable'],
+        ['quitar un grupo', () => ficha.eliminarGrupoAlumno(3), () => endpoints.removerAlumnoDeGrupo, 'obtenerGruposDelAlumnoObservable'],
+        ['añadir un turno', () => ficha.agregarTurnoAlumno(3), () => endpoints.asignarAlumnoATurno, 'obtenerTurnosDelAlumnoObservable'],
+        ['quitar un turno', () => ficha.eliminarTurnoAlumno(3), () => endpoints.removerAlumnoDeTurno, 'obtenerTurnosDelAlumnoObservable'],
+        [
+          'agregar a una convocatoria concreta', () => ficha.agregarAConvocatoriaEspecifica({ id: 60 }),
+          () => endpoints.agregarAlumnoAConvocatoria, 'obtenerConvocatoriasDeAlumno',
+        ],
+        ['agregar un deporte', () => agregarDeporte(), () => alumnos.agregarDeporteAAlumno, 'obtenerDeportesDelAlumno'],
+        [
+          'marcar el deporte principal', () => ficha.marcarDeportePrincipal('KICKBOXING'), () => alumnos.establecerDeportePrincipal,
+          'obtenerDeportesDelAlumno',
+        ],
+        [
+          'apto para examen', () => ficha.actualizarAptoParaExamen('TAEKWONDO', evento(true)), () => alumnos.actualizarAptoParaExamen,
+          'obtenerDeportesDelAlumno',
+        ],
+        [
+          'fecha de grado', () => ficha.actualizarFechaGrado('TAEKWONDO', evento('2026-01-15')), () => alumnos.actualizarFechaGrado,
+          'obtenerDeportesDelAlumno',
+        ],
+        [
+          'fecha de alta inicial', () => ficha.actualizarFechaAltaInicial('TAEKWONDO', evento('2020-01-15')),
+          () => alumnos.actualizarFechaAltaInicialDeporte, 'obtenerDeportesDelAlumno',
+        ],
+        [
+          'número de licencia', () => ficha.actualizarNumeroLicencia('TAEKWONDO', evento('99')), () => alumnos.actualizarNumeroLicenciaDeporte,
+          'obtenerDeportesDelAlumno',
+        ],
+        [
+          'fecha de licencia', () => ficha.actualizarFechaLicencia('TAEKWONDO', evento('2026-01-15')),
+          () => alumnos.actualizarFechaLicenciaDeporte, 'obtenerDeportesDelAlumno',
+        ],
+        [
+          'competidor', () => ficha.actualizarCompetidor('TAEKWONDO', evento(true)), () => alumnos.actualizarCompetidorDeporte,
+          'obtenerDeportesDelAlumno',
+        ],
+        ['peso', () => ficha.actualizarPeso('TAEKWONDO', evento('55')), () => alumnos.actualizarPesoDeporte, 'obtenerDeportesDelAlumno'],
+        [
+          'fecha de peso', () => ficha.actualizarFechaPeso('TAEKWONDO', evento('2026-01-15')), () => alumnos.actualizarFechaPesoDeporte,
+          'obtenerDeportesDelAlumno',
+        ],
+      ];
+
+      function agregarDeporte(): void {
+        ficha.abrirModalAgregarDeporte();
+        ficha.agregarDeporte();
+      }
+
+      for (const [accion, guardar, envia, relee] of GUARDADOS) {
+        it(`${accion}: sin cambiar de alumno se relee al mismo`, () => {
+          lectura(relee).calls.reset();
+          guardar();
+          expect(envia().calls.mostRecent().args[0]).toBe(7);
+          expect(lectura(relee)).toHaveBeenCalledOnceWith(7);
+        });
+
+        for (const [cuando, pasar, seVe] of PASOS_AL_8) {
+          it(`${accion}: acabado ${cuando}, solo avisa`, () => {
+            const guardado = new Subject<object>();
+            envia().and.returnValue(guardado);
+            guardar();
+            pasar();
+            lectura(relee).calls.reset();
+            guardado.next({});
+            guardado.complete();
+            expect(avisos.map(([icono]) => icono)).toEqual(['success']);
+            expect(lectura(relee)).not.toHaveBeenCalled();
+            expect(listas()).toEqual(seVe);
+          });
+        }
+      }
+
+      it('agregar un deporte: al acabar con otro en pantalla no cierra el formulario del otro', () => {
+        const guardado = new Subject<object>();
+        alumnos.agregarDeporteAAlumno.and.returnValue(guardado);
+        agregarDeporte();
+        abrirRuta(8);
+        ficha.abrirModalAgregarDeporte();
+        guardado.next({});
+        expect(ficha.mostrarModalAgregarDeporte).toBeTrue();
+        expect(ficha.nuevoDeporte).toBe('DEFENSA_PERSONAL_FEMENINA');
       });
     });
   });
