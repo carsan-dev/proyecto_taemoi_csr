@@ -11,6 +11,7 @@ import { FichaAlumnoBase } from './ficha-alumno-base';
 const ESCRITURAS_ENDPOINTS = [
   'actualizarAlumno', 'eliminarDocumentoAlumno', 'eliminarAlumnoDeConvocatoria', 'darDeBajaAlumno', 'eliminarAlumnos', 'crearConvocatoria',
   'agregarAlumnoAConvocatoriaMultiDeporte', 'pasarGradoPorRecompensa', 'pasarGradoConDerechoExamen',
+  'reservarPlazaPorDeporte', 'actualizarProductoAlumno',
 ];
 const ESCRITURAS_ALUMNO = [
   'desactivarDeporteDeAlumno', 'activarDeporteDeAlumno', 'removerDeporteDeAlumno', 'agregarDeporteAAlumno', 'actualizarTipoTarifaDeporte',
@@ -258,6 +259,8 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
     const NO_CREAR = 'No se pudo crear la convocatoria';
     const NO_RECOMPENSA = 'No se pudo pasar de grado por recompensa';
     const NO_DERECHO = 'No se pudo añadir el derecho de examen';
+    const NO_RESERVA = 'No se pudo crear la reserva.';
+    const RECOMPENSA: any = { id: 500, concepto: 'Recompensa de grado', pagado: false, fechaPago: '2026-12-01' };
 
     const CASOS: Caso[] = [
       {
@@ -346,6 +349,20 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
         accion: 'añadir derecho de examen eligiendo el cinturón', abrir: () => ficha.pasarGradoConDerechoExamen('TAEKWONDO'),
         pasos: [[elegir('bordado'), NO_DERECHO]], envia: () => endpoints.pasarGradoConDerechoExamen, con: [[7, 'TAEKWONDO', true]],
       },
+      {
+        accion: 'reservar plaza en un deporte', abrir: () => ficha.reservarPlaza(7),
+        pasos: [[elegir('KICKBOXING'), NO_RESERVA], [SI, NO_RESERVA], [SI, NO_RESERVA]],
+        envia: () => endpoints.reservarPlazaPorDeporte, con: [[7, 'KICKBOXING', true]],
+      },
+      {
+        accion: 'reservar plaza en todos', abrir: () => ficha.reservarPlaza(7),
+        pasos: [[elegir('TODOS'), NO_RESERVA], [SI, NO_RESERVA], [NEGAR, NO_RESERVA]],
+        envia: () => endpoints.reservarPlazaPorDeporte, con: [[7, 'TAEKWONDO', false], [7, 'KICKBOXING', false]],
+      },
+      {
+        accion: 'marcar un cargo como pagado', abrir: () => ficha.pagarProducto(RECOMPENSA), pasos: [[SI, 'No se pudo marcar como pagado']],
+        envia: () => endpoints.actualizarProductoAlumno, con: [[500, { ...RECOMPENSA, pagado: true }]],
+      },
     ];
 
     beforeEach(() => {
@@ -427,6 +444,69 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
         expect(router.navigate).not.toHaveBeenCalled();
       });
     }
+
+    it('reservar plaza y marcar como pagado, sin cambiar de alumno, releen lo suyo', async () => {
+      ficha.deportesDelAlumno = DEPORTES(7).slice(0, 1);
+      ficha.reservarPlaza(7);
+      lecturasACero();
+      await responder(SI);
+      await responder(SI);
+      expect(ficha.obtenerProductosAlumno).toHaveBeenCalledOnceWith(7);
+      endpoints.actualizarProductoAlumno.and.callFake((_id: number, producto: object) => of(producto));
+      ficha.pagarProducto(RECOMPENSA);
+      await responder(SI);
+      expect(ficha.cargarDeportesDelAlumno).toHaveBeenCalledOnceWith(7, true);
+    });
+
+    describe('reserva que ya existe (409)', () => {
+      const YA_EXISTE = { status: 409 };
+      let respuesta$: Subject<object>;
+
+      beforeEach(async () => {
+        respuesta$ = new Subject<object>();
+        endpoints.reservarPlazaPorDeporte.and.returnValue(respuesta$);
+        ficha.deportesDelAlumno = DEPORTES(7).slice(0, 1);
+        ficha.reservarPlaza(7);
+        await responder(SI);
+        await responder(SI);
+      });
+
+      it('sin cambiar de alumno pregunta, la fuerza y relee', async () => {
+        respuesta$.error(YA_EXISTE);
+        endpoints.reservarPlazaPorDeporte.and.returnValue(of({}));
+        lecturasACero();
+        await responder(SI);
+        expect(endpoints.reservarPlazaPorDeporte.calls.mostRecent().args).toEqual([7, 'TAEKWONDO', true, true]);
+        expect(ficha.obtenerProductosAlumno).toHaveBeenCalledOnceWith(7);
+      });
+
+      it('si llega con otro en pantalla no pregunta: avisa', () => {
+        irA(8);
+        respuesta$.error(YA_EXISTE);
+        expect(abiertos).toEqual([]);
+        expect(avisos).toEqual([['error', NO_RESERVA]]);
+      });
+
+      it('aceptar después de pasar a otro no la fuerza', async () => {
+        respuesta$.error(YA_EXISTE);
+        irA(8);
+        await responder(SI);
+        expect(endpoints.reservarPlazaPorDeporte).toHaveBeenCalledTimes(1);
+        expect(avisos).toEqual([['error', NO_RESERVA]]);
+      });
+
+      it('forzada y acabada con otro en pantalla: solo el aviso', async () => {
+        respuesta$.error(YA_EXISTE);
+        const forzada = new Subject<object>();
+        endpoints.reservarPlazaPorDeporte.and.returnValue(forzada);
+        await responder(SI);
+        irA(8);
+        lecturasACero();
+        forzada.next({});
+        nadaReleido();
+        expect(avisos.map(([icono]) => icono)).toEqual(['success']);
+      });
+    });
 
     it('las convocatorias que fallan con otro alumno en pantalla no avisan', () => {
       const lista = new Subject<object[]>();

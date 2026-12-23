@@ -727,6 +727,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
     this.dialogos.fire({
       title: 'Marcar como pagado',
       text: `¿Quieres marcar como pagado "${producto.concepto}"?`,
@@ -738,7 +739,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       focusConfirm: false,
       returnFocus: false,
     }).then((result) => {
-      if (!result.isConfirmed) {
+      if (!result.isConfirmed || this.avisarSiYaNoSeVe(id, 'No se pudo marcar como pagado')) {
         return;
       }
 
@@ -756,8 +757,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           next: (respuesta) => {
             const productoFinal = respuesta ?? productoActualizado;
             this.actualizarProductoEnListas(productoFinal);
-            if (this.alumnoId && this.isProductoQueAfectaGrado(productoFinal)) {
-              this.cargarDeportesDelAlumno(this.alumnoId, true);
+            if (id && !this.yaNoSeVe(id) && this.isProductoQueAfectaGrado(productoFinal)) {
+              this.cargarDeportesDelAlumno(id, true);
             }
             this.dialogos.toastExito('Producto marcado como pagado y grado actualizado');
           },
@@ -1888,7 +1889,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         return 'Debes seleccionar un deporte';
       }
     }).then((resultado) => {
-      if (resultado.isConfirmed && resultado.value) {
+      if (resultado.isConfirmed && resultado.value && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         if (resultado.value === 'TODOS') {
           // Reserve for all sports
           this.reservarPlazaTodosDeportes(alumnoId, deportesActivos, anoActual, proximoAno);
@@ -1911,7 +1912,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí',
       cancelButtonText: 'No',
     }).then((resultado) => {
-      if (resultado.isConfirmed) {
+      if (resultado.isConfirmed && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         this.confirmarPagoReservaDeporte(alumnoId, deporte);
       }
     });
@@ -1929,7 +1930,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí',
       cancelButtonText: 'No',
     }).then((resultado) => {
-      if (resultado.isConfirmed) {
+      if (resultado.isConfirmed && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         this.confirmarPagoReservaTodosDeportes(alumnoId, deportes);
       }
     });
@@ -1952,6 +1953,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       if (!resultadoPago.isConfirmed && !resultadoPago.isDenied) {
         return;
       }
+      if (this.avisarReservaSiYaNoSeVe(alumnoId)) {
+        return;
+      }
       const pagado = resultadoPago.isConfirmed;
       this.crearReservasParaDeportes(alumnoId, deportes, pagado);
     });
@@ -1970,14 +1974,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           completadas++;
           if (completadas + errores === deportes.length) {
             this.mostrarResultadoReservasMultiples(completadas, errores);
-            this.obtenerProductosAlumno(alumnoId);
+            this.releerProductosTrasReservar(alumnoId);
           }
         },
         error: () => {
           errores++;
           if (completadas + errores === deportes.length) {
             this.mostrarResultadoReservasMultiples(completadas, errores);
-            this.obtenerProductosAlumno(alumnoId);
+            this.releerProductosTrasReservar(alumnoId);
           }
         },
       });
@@ -2021,6 +2025,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       if (!resultadoPago.isConfirmed && !resultadoPago.isDenied) {
         return;
       }
+      if (this.avisarReservaSiYaNoSeVe(alumnoId)) {
+        return;
+      }
       const pagado = resultadoPago.isConfirmed;
       this.intentarCrearReservaDeporte(alumnoId, deporte, pagado);
     });
@@ -2033,7 +2040,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.endpointsService.reservarPlazaPorDeporte(alumnoId, deporte, pagado).subscribe({
       next: () => {
         this.mostrarReservaExitosa(deporte);
-        this.obtenerProductosAlumno(alumnoId);
+        this.releerProductosTrasReservar(alumnoId);
       },
       error: (err) => {
         this.manejarErrorReservaDeporte(err, alumnoId, deporte, pagado);
@@ -2046,7 +2053,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    */
   private manejarErrorReservaDeporte(err: any, alumnoId: number, deporte: string, pagado: boolean): void {
     if (err.status === 409) {
-      this.confirmarReservaForzadaDeporte(alumnoId, deporte, pagado);
+      // Con otro alumno en pantalla no se pregunta por una reserva del anterior.
+      if (!this.avisarReservaSiYaNoSeVe(alumnoId)) {
+        this.confirmarReservaForzadaDeporte(alumnoId, deporte, pagado);
+      }
     } else {
       this.mostrarErrorReserva();
     }
@@ -2064,7 +2074,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí, proceder',
       cancelButtonText: 'No',
     }).then((respuesta) => {
-      if (respuesta.isConfirmed) {
+      if (respuesta.isConfirmed && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         this.crearReservaForzadaDeporte(alumnoId, deporte, pagado);
       }
     });
@@ -2077,12 +2087,23 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.endpointsService.reservarPlazaPorDeporte(alumnoId, deporte, pagado, true).subscribe({
       next: () => {
         this.mostrarReservaExitosa(deporte);
-        this.obtenerProductosAlumno(alumnoId);
+        this.releerProductosTrasReservar(alumnoId);
       },
       error: () => {
         this.mostrarErrorReserva();
       },
     });
+  }
+
+  /** Los diálogos de la reserva van encadenados: cada uno comprueba que se sigue viendo al alumno. */
+  private avisarReservaSiYaNoSeVe(alumnoId: number): boolean {
+    return this.avisarSiYaNoSeVe(alumnoId, 'No se pudo crear la reserva.');
+  }
+
+  private releerProductosTrasReservar(alumnoId: number): void {
+    if (!this.yaNoSeVe(alumnoId)) {
+      this.obtenerProductosAlumno(alumnoId);
+    }
   }
 
   /**
