@@ -811,5 +811,136 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
         });
       }
     });
+
+    describe('aplicar los cambios de un deporte', () => {
+      interface Caja {
+        nombre: string;
+        escribir: (n: number) => void;
+        aplicar: () => void;
+        envia: () => jasmine.Spy;
+        pendientes: () => Map<string, object>;
+        escrito: (n: number) => object;
+        /** Las que no paran en el error: avisan de él y, además, de que han acabado. */
+        sigueTrasError?: boolean;
+      }
+
+      const CAJAS: Caja[] = [
+        {
+          nombre: 'tarifa', escribir: (n) => ficha.onCuantiaTarifaModelChange('TAEKWONDO', n), aplicar: () => ficha.applyTarifaChanges('TAEKWONDO'),
+          envia: () => alumnos.actualizarCuantiaTarifaDeporte, pendientes: () => ficha.pendingTarifaChanges, escrito: (n) => ({ cuantiaTarifa: n }),
+        },
+        {
+          nombre: 'licencia', escribir: (n) => ficha.onNumeroLicenciaChange('TAEKWONDO', evento(`${n}`)),
+          aplicar: () => ficha.applyLicenciaChanges('TAEKWONDO'), envia: () => alumnos.actualizarNumeroLicenciaDeporte,
+          pendientes: () => ficha.pendingLicenciaChanges, escrito: (n) => ({ numeroLicencia: n }), sigueTrasError: true,
+        },
+        {
+          nombre: 'competidor', escribir: (n) => ficha.onPesoChange('TAEKWONDO', evento(`${n}`)),
+          aplicar: () => ficha.applyCompetidorChanges('TAEKWONDO'), envia: () => alumnos.actualizarDatosCompetidor,
+          pendientes: () => ficha.pendingCompetidorChanges, escrito: (n) => ({ peso: n }),
+        },
+        {
+          nombre: 'grado', escribir: (n) => ficha.onFechaGradoChange('TAEKWONDO', evento(`2026-01-${n}`)),
+          aplicar: () => ficha.applyGradoChanges('TAEKWONDO'), envia: () => alumnos.actualizarFechaGrado,
+          pendientes: () => ficha.pendingGradoChanges, escrito: (n) => ({ fechaGrado: `2026-01-${n}` }),
+        },
+        {
+          nombre: 'estadísticas', escribir: (n) => ficha.onFechaAltaChange('TAEKWONDO', evento(`2026-01-${n}`)),
+          aplicar: () => ficha.applyEstadisticasChanges('TAEKWONDO'), envia: () => alumnos.actualizarFechaAltaDeporte,
+          pendientes: () => ficha.pendingEstadisticasChanges, escrito: (n) => ({ fechaAlta: `2026-01-${n}` }), sigueTrasError: true,
+        },
+      ];
+
+      for (const caja of CAJAS) {
+        describe(caja.nombre, () => {
+          let guardado: Subject<object>;
+          const iconos = () => avisos.map(([icono]) => icono);
+          const releidos = () => alumnos.obtenerDeportesDelAlumno.calls.allArgs().map(([id]: [number]) => id);
+
+          beforeEach(() => {
+            guardado = new Subject<object>();
+            caja.envia().and.returnValue(guardado);
+            caja.escribir(21);
+            caja.aplicar();
+            expect(caja.envia().calls.mostRecent().args[0]).toBe(7);
+            alumnos.obtenerDeportesDelAlumno.calls.reset();
+          });
+
+          function acabar(): void {
+            guardado.next({});
+            guardado.complete();
+          }
+
+          it('sin cambiar de alumno: quita lo enviado, avisa y relee', () => {
+            acabar();
+            expect(caja.pendientes().size).toBe(0);
+            expect(iconos()).toEqual(['success']);
+            expect(releidos()).toEqual([7]);
+          });
+
+          it('si falla sin cambiar de alumno, avisa como hasta ahora', () => {
+            guardado.error({ error: 'No' });
+            expect(iconos()).toEqual(caja.sigueTrasError ? ['error', 'success'] : ['error']);
+            expect(caja.pendientes().size).toBe(caja.sigueTrasError ? 0 : 1);
+          });
+
+          it('acabado con otro en pantalla: solo avisa, y lo que se escribe en el otro sigue', () => {
+            abrirRuta(8);
+            caja.escribir(22);
+            alumnos.obtenerDeportesDelAlumno.calls.reset();
+            acabar();
+            expect(iconos()).toEqual(['success']);
+            expect(caja.pendientes().get('TAEKWONDO')).toEqual(caja.escrito(22));
+            expect(releidos()).toEqual([]);
+            expect(listas()).toEqual(DE(8));
+          });
+
+          it('si falla con otro en pantalla, avisa sin releer ni tocar lo suyo', () => {
+            abrirRuta(8);
+            caja.escribir(22);
+            alumnos.obtenerDeportesDelAlumno.calls.reset();
+            guardado.error({ error: 'No' });
+            expect(iconos()[0]).toBe('error');
+            expect(caja.pendientes().get('TAEKWONDO')).toEqual(caja.escrito(22));
+            expect(releidos()).toEqual([]);
+          });
+
+          it('acabado con el otro aún cargando: solo avisa, y al volver no queda como pendiente', () => {
+            empezarAAbrir8();
+            acabar();
+            expect(iconos()).toEqual(['success']);
+            expect(releidos()).toEqual([]);
+            abrirRuta(7);
+            expect(caja.pendientes().size).toBe(0);
+          });
+
+          it('ir a otro y volver: no quita lo escrito después', () => {
+            abrirRuta(8);
+            abrirRuta(7);
+            caja.escribir(23);
+            acabar();
+            expect(caja.pendientes().get('TAEKWONDO')).toEqual(caja.escrito(23));
+            expect(iconos()).toEqual(['success']);
+            expect(ficha.alumno.id).toBe(7);
+          });
+        });
+      }
+
+      it('competidor: si se pasa a otro durante la relectura, avisa y no la pinta', () => {
+        const relectura = new Subject<any[]>();
+        ficha.onPesoChange('TAEKWONDO', evento('55'));
+        alumnos.obtenerDeportesDelAlumno.and.returnValue(relectura);
+        ficha.applyCompetidorChanges('TAEKWONDO');
+        expect(avisos).toEqual([]);
+        lecturasSegun((nombre, id) => of(DATOS[nombre](id)));
+        abrirRuta(8);
+        ficha.onPesoChange('TAEKWONDO', evento('60'));
+        relectura.next(DEPORTES(7));
+        relectura.complete();
+        expect(avisos.map(([icono]) => icono)).toEqual(['success']);
+        expect(listas()).toEqual(DE(8));
+        expect(ficha.pendingCompetidorChanges.get('TAEKWONDO')).toEqual({ peso: 60 });
+      });
+    });
   });
 });

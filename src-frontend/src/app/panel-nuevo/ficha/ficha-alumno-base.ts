@@ -4308,20 +4308,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     // Execute updates sequentially using concat; the first error stops the rest.
     if (updates.length > 0) {
       concat(...updates).subscribe({
-        complete: () => this.onAllTarifaUpdatesComplete(deporte),
+        complete: () => this.onAllTarifaUpdatesComplete(alumnoId, deporte, pending),
         error: (fallo: { campo: string; error: unknown }) => {
           this.handleUpdateError(fallo.campo, fallo.error);
-          const id = this.alumnoId;
-          if (id) {
-            this.cargarDeportesDelAlumno(id, true);
-          }
+          this.cargarDeportesDelAlumno(alumnoId, true);
         },
       });
     }
   }
 
-  private onAllTarifaUpdatesComplete(deporte: string): void {
-    this.pendingTarifaChanges.delete(deporte);
+  private onAllTarifaUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
+    this.quitarEnviado(this.pendingTarifaChanges, deporte, enviado);
     this.dialogos.fire({
       title: 'Tarifa actualizada',
       text: `Información de tarifa actualizada en ${getDeporteLabel(deporte)}`,
@@ -4329,10 +4326,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       timer: 1500,
       showConfirmButton: false,
     });
-    const alumnoId = this.alumnoId;
-    if (alumnoId) {
-      this.cargarDeportesDelAlumno(alumnoId, true);
-    }
+    this.cargarDeportesDelAlumno(alumnoId, true);
   }
 
   /**
@@ -4391,13 +4385,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     // Execute updates sequentially using concat
     if (updates.length > 0) {
       concat(...updates).pipe(
-        finalize(() => this.onAllLicenciaUpdatesComplete(deporte))
+        finalize(() => this.onAllLicenciaUpdatesComplete(alumnoId, deporte, pending))
       ).subscribe();
     }
   }
 
-  private onAllLicenciaUpdatesComplete(deporte: string): void {
-    this.pendingLicenciaChanges.delete(deporte);
+  private onAllLicenciaUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
+    this.quitarEnviado(this.pendingLicenciaChanges, deporte, enviado);
     this.dialogos.fire({
       title: 'Licencia actualizada',
       text: `Información de licencia actualizada en ${getDeporteLabel(deporte)}`,
@@ -4405,10 +4399,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       timer: 1500,
       showConfirmButton: false,
     });
-    const alumnoId = this.alumnoId;
-    if (alumnoId) {
-      this.cargarDeportesDelAlumno(alumnoId, true);
-    }
+    this.cargarDeportesDelAlumno(alumnoId, true);
   }
 
   /**
@@ -4471,7 +4462,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       .actualizarDatosCompetidor(alumnoId, deporte, datosCompetidor)
       .subscribe({
         next: () => {
-          this.onAllCompetidorUpdatesComplete(deporte);
+          this.onAllCompetidorUpdatesComplete(alumnoId, deporte, pending);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -4484,12 +4475,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       });
   }
 
-  private onAllCompetidorUpdatesComplete(deporte: string): void {
+  private onAllCompetidorUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
     // Reload the data first, then delete pending changes in the callback
     // This ensures the checkbox doesn't reset to old value during reload
     const currentActiveDeporte = this.deporteActivo;
 
-    this.alumnoService.obtenerDeportesDelAlumno(this.alumnoId!).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.alumnoService.obtenerDeportesDelAlumno(alumnoId)).subscribe({
       next: (deportes: AlumnoDeporteDTO[]) => {
         this.deportesDelAlumno = this.ordenarDeportesPorPrincipal(deportes);
 
@@ -4500,9 +4491,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         } else if (this.deportesDelAlumno.length > 0) {
           this.deporteActivo = this.deportesDelAlumno[0].deporte;
         }
-
+      },
+      // También si se pasa a otro alumno: entonces no se relee y queda solo el aviso.
+      complete: () => {
         // NOW delete pending changes after data has been reloaded
-        this.pendingCompetidorChanges.delete(deporte);
+        this.quitarEnviado(this.pendingCompetidorChanges, deporte, enviado);
 
         this.dialogos.fire({
           title: 'Competidor actualizado',
@@ -4515,7 +4508,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       error: (error) => {
         console.error('Error reloading deportes after competidor update:', error);
         // Still delete pending changes even if reload fails
-        this.pendingCompetidorChanges.delete(deporte);
+        this.quitarEnviado(this.pendingCompetidorChanges, deporte, enviado);
       }
     });
   }
@@ -4573,7 +4566,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   applyGradoChanges(deporte: string): void {
-    if (!this.alumnoId || !this.hasPendingGradoChanges(deporte)) {
+    const alumnoId = this.alumnoId;
+    if (!alumnoId || !this.hasPendingGradoChanges(deporte)) {
       return;
     }
 
@@ -4581,10 +4575,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     if (pending.fechaGrado !== undefined) {
       this.alumnoService
-        .actualizarFechaGrado(this.alumnoId, deporte, pending.fechaGrado)
+        .actualizarFechaGrado(alumnoId, deporte, pending.fechaGrado)
         .subscribe({
           next: () => {
-            this.pendingGradoChanges.delete(deporte);
+            this.quitarEnviado(this.pendingGradoChanges, deporte, pending);
             this.dialogos.fire({
               title: 'Fecha de grado actualizada',
               text: `Fecha de grado actualizada en ${getDeporteLabel(deporte)}`,
@@ -4592,7 +4586,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               timer: 1500,
               showConfirmButton: false,
             });
-            this.cargarDeportesDelAlumno(this.alumnoId!, true);
+            this.cargarDeportesDelAlumno(alumnoId, true);
           },
           error: this.handleUpdateError.bind(this, 'fecha de grado'),
         });
@@ -4667,7 +4661,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   applyEstadisticasChanges(deporte: string): void {
-    if (!this.alumnoId || !this.hasPendingEstadisticasChanges(deporte)) {
+    const alumnoId = this.alumnoId;
+    if (!alumnoId || !this.hasPendingEstadisticasChanges(deporte)) {
       return;
     }
 
@@ -4679,7 +4674,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       const fechaAltaValue = pending.fechaAlta === '' ? null : pending.fechaAlta;
       updates.push(
         this.alumnoService
-          .actualizarFechaAltaDeporte(this.alumnoId, deporte, fechaAltaValue)
+          .actualizarFechaAltaDeporte(alumnoId, deporte, fechaAltaValue)
           .pipe(
             catchError((error) => {
               this.handleUpdateError('fecha de alta', error);
@@ -4693,7 +4688,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       const fechaBajaValue = pending.fechaBaja === '' ? null : pending.fechaBaja;
       updates.push(
         this.alumnoService
-          .actualizarFechaBajaDeporte(this.alumnoId, deporte, fechaBajaValue)
+          .actualizarFechaBajaDeporte(alumnoId, deporte, fechaBajaValue)
           .pipe(
             catchError((error) => {
               this.handleUpdateError('fecha de baja', error);
@@ -4706,7 +4701,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (pending.fechaAltaInicial !== undefined) {
       updates.push(
         this.alumnoService
-          .actualizarFechaAltaInicialDeporte(this.alumnoId, deporte, pending.fechaAltaInicial)
+          .actualizarFechaAltaInicialDeporte(alumnoId, deporte, pending.fechaAltaInicial)
           .pipe(
             catchError((error) => {
               this.handleUpdateError('fecha de alta inicial', error);
@@ -4718,13 +4713,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     if (updates.length > 0) {
       concat(...updates)
-        .pipe(finalize(() => this.onAllEstadisticasUpdatesComplete(deporte)))
+        .pipe(finalize(() => this.onAllEstadisticasUpdatesComplete(alumnoId, deporte, pending)))
         .subscribe();
     }
   }
 
-  private onAllEstadisticasUpdatesComplete(deporte: string): void {
-    this.pendingEstadisticasChanges.delete(deporte);
+  private onAllEstadisticasUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
+    this.quitarEnviado(this.pendingEstadisticasChanges, deporte, enviado);
     this.dialogos.fire({
       title: 'Fechas actualizadas',
       text: `Estadísticas actualizadas en ${getDeporteLabel(deporte)}`,
@@ -4732,7 +4727,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       timer: 1500,
       showConfirmButton: false,
     });
-    this.cargarDeportesDelAlumno(this.alumnoId!, true);
+    this.cargarDeportesDelAlumno(alumnoId, true);
+  }
+
+  /** Quita lo pendiente que se envió, no lo escrito después (en otro alumno, o al volver a este). */
+  private quitarEnviado<T>(pendientes: Map<string, T>, deporte: string, enviado: T): void {
+    if (pendientes.get(deporte) === enviado) {
+      pendientes.delete(deporte);
+    }
   }
 
   private handleUpdateError(fieldName: string, error: any): void {
