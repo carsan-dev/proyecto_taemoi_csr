@@ -1,6 +1,7 @@
 package com.taemoi.project.services.impl;
 
 import java.text.Normalizer;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -31,6 +32,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.taemoi.project.config.ValidacionRelojConfig;
 import com.taemoi.project.dtos.ProductoAlumnoDTO;
 import com.taemoi.project.dtos.response.CuantiaPersonalizadaSuperiorDTO;
 import com.taemoi.project.entities.Alumno;
@@ -147,6 +149,9 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	/** Pieza 6c-5: si el cargo es el de un encargo en curso (guardas de cancelar y borrar). Solo lectura. */
 	@Autowired
 	private com.taemoi.project.repositories.SolicitudRepository solicitudRepository;
+
+	/** «Hoy» de las cargas de licencias: Madrid, no la zona de la JVM (en producción, UTC). Los tests lo fijan. */
+	private Clock reloj = Clock.system(ValidacionRelojConfig.ZONA);
 
 	/** Motivo de la anulación del cobro al revertir el pago por el PUT del cargo sin {@code motivoCambio}. */
 	private static final String MOTIVO_REVERSION = "pago revertido";
@@ -1831,7 +1836,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 	@Override
 	public int cargarLicenciasGenerales(int ano, String deporte, LocalDate fechaAsignacionManual) {
-		boolean esSegundaMitadDelAno = esSegundaMitadDelAno();
+		boolean esSegundaMitadDelAno = esSegundaMitadDelAno(ano);
 		LocalDate fechaInicio = obtenerFechaInicioLicencia(ano, esSegundaMitadDelAno);
 		LocalDate fechaFin = LocalDate.of(ano, 12, 31);
 
@@ -1890,7 +1895,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			throw new IllegalArgumentException("El alumno no tiene deportes activos con licencia federativa en los deportes seleccionados.");
 		}
 
-		boolean esSegundaMitadDelAno = esSegundaMitadDelAno();
+		boolean esSegundaMitadDelAno = esSegundaMitadDelAno(ano);
 		LocalDate fechaInicio = obtenerFechaInicioLicencia(ano, esSegundaMitadDelAno);
 		LocalDate fechaFin = LocalDate.of(ano, 12, 31);
 		Date fechaAsignacion = resolverFechaAsignacion(fechaAsignacionManual);
@@ -2082,8 +2087,13 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		return Date.from(fechaAsignacion.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant());
 	}
 
-	private boolean esSegundaMitadDelAno() {
-		return LocalDate.now().getMonthValue() >= MES_CORTE_LICENCIA;
+	/**
+	 * Si la licencia de ese año va por la parte proporcional (desde el 1 de septiembre): solo si es el año en curso y ya es
+	 * septiembre. La de cualquier otro año (la del siguiente, cargada en diciembre) es la completa, desde el 1 de enero.
+	 */
+	private boolean esSegundaMitadDelAno(int ano) {
+		LocalDate hoy = LocalDate.ofInstant(reloj.instant(), ValidacionRelojConfig.ZONA);
+		return hoy.getYear() == ano && hoy.getMonthValue() >= MES_CORTE_LICENCIA;
 	}
 
 	private LocalDate obtenerFechaInicioLicencia(int ano, boolean esSegundaMitadDelAno) {
