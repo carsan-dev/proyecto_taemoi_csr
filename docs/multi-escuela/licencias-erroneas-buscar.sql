@@ -24,7 +24,10 @@
 --   1. Candidatas por año, concepto y precio (recuento, importe y primer y último id).
 --   2. Las demás licencias con esos periodos, con el motivo por el que NO se borran. Cada una sale una vez, con el
 --      primer motivo que cumple.
---   3. De esas, los ids de las que sí tienen fecha de asignación 2027-01-01: hay que mirarlas a mano.
+--   3. De esas, los ids que hay que mirar a mano: las que tienen fecha de asignación 2027-01-01 y todas las de 2027, sea
+--      cual sea su fecha. Las de 2027 (columna aviso) hay que resolverlas ANTES de volver a cargar 2027: el borrado no
+--      las toca, y la carga general solo se salta a quien ya tiene el mismo concepto. El de estas es otro («DEL
+--      01/09/2027 AL 31/12/2027»), así que esos alumnos recibirían además la completa. cobrada = SIN_DATO: pagado NULL.
 --   4. esperado_2026 y esperado_2027: los números que recibe el script de borrado.
 --   5. referencias_no_previstas = 0. Si no, hay tablas nuevas que apuntan a producto_alumno y el borrado para.
 -- Sin nombres ni datos personales: solo ids.
@@ -54,7 +57,8 @@ ORDER BY anio, pa.concepto, pa.precio, pa.cantidad;
 WITH periodo AS (
   SELECT pa.id, pa.precio, IF(pa.concepto LIKE '%2026', 2026, 2027) AS anio,
     CASE
-      WHEN pa.pagado IS NULL OR pa.pagado <> FALSE THEN 'cobrada'
+      WHEN pa.pagado IS NULL THEN 'pagado_sin_dato'
+      WHEN pa.pagado <> FALSE THEN 'cobrada'
       WHEN EXISTS (SELECT 1 FROM cobro c WHERE c.producto_alumno_id = pa.id) THEN 'con_filas_en_cobro'
       WHEN pa.cancelado_en IS NOT NULL THEN 'cancelada'
       WHEN EXISTS (SELECT 1 FROM alumno_convocatoria ac WHERE ac.producto_alumno_id = pa.id)
@@ -79,22 +83,27 @@ WHERE motivo IS NOT NULL
 GROUP BY anio, motivo
 ORDER BY anio, motivo;
 
--- 3. Con la fecha de las cargas (2027-01-01) pero que NO son candidatas: para mirarlas a mano
+-- 3. NO son candidatas, pero tienen la fecha de las cargas (2027-01-01) o son de 2027: para mirarlas a mano
 SELECT pa.id AS cargo_id, IF(pa.concepto LIKE '%2026', 2026, 2027) AS anio, p.tipo AS tipo_producto,
-       IF(pa.pagado = FALSE, 'NO', 'SI') AS cobrada, IF(pa.cancelado_en IS NULL, 'NO', 'SI') AS cancelada,
+       DATE(pa.fecha_asignacion) AS asignada,
+       CASE WHEN pa.pagado IS NULL THEN 'SIN_DATO' WHEN pa.pagado = FALSE THEN 'NO' ELSE 'SI' END AS cobrada,
+       IF(pa.cancelado_en IS NULL, 'NO', 'SI') AS cancelada,
        (SELECT COUNT(*) FROM cobro c WHERE c.producto_alumno_id = pa.id) AS cobros,
        (SELECT COUNT(*) FROM alumno_convocatoria ac WHERE ac.producto_alumno_id = pa.id) AS convocatorias,
        (SELECT COUNT(*) FROM movimiento_caja mc WHERE mc.producto_alumno_id = pa.id) AS movimientos_caja,
-       (SELECT COUNT(*) FROM solicitud s WHERE s.producto_alumno_id = pa.id) AS solicitudes
+       (SELECT COUNT(*) FROM solicitud s WHERE s.producto_alumno_id = pa.id) AS solicitudes,
+       IF(pa.concepto LIKE '%2027', 'RESOLVER ANTES DE RECARGAR 2027', '') AS aviso
 FROM producto_alumno pa
 LEFT JOIN producto p ON p.id = pa.producto_id
 WHERE pa.organizacion_id = 1
   AND (pa.concepto LIKE '%DEL 01/09/2026 AL 31/12/2026' OR pa.concepto LIKE '%DEL 01/09/2027 AL 31/12/2027')
-  AND pa.fecha_asignacion >= '2027-01-01' AND pa.fecha_asignacion < '2027-01-02'
+  AND (pa.concepto LIKE '%2027'
+       OR (pa.fecha_asignacion >= '2027-01-01' AND pa.fecha_asignacion < '2027-01-02'))
   AND (p.id IS NULL OR p.tipo <> 'LICENCIA'
        OR pa.concepto NOT LIKE '%LICENCIA FEDERATIVA% DEL 01/09/%'
        OR pa.pagado IS NULL OR pa.pagado <> FALSE
        OR pa.cancelado_en IS NOT NULL
+       OR pa.fecha_asignacion IS NULL OR pa.fecha_asignacion < '2027-01-01' OR pa.fecha_asignacion >= '2027-01-02'
        OR EXISTS (SELECT 1 FROM cobro c WHERE c.producto_alumno_id = pa.id)
        OR EXISTS (SELECT 1 FROM alumno_convocatoria ac WHERE ac.producto_alumno_id = pa.id)
        OR EXISTS (SELECT 1 FROM movimiento_caja mc WHERE mc.producto_alumno_id = pa.id)

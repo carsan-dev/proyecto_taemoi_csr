@@ -5,9 +5,9 @@
 -- deja un evento por cargo en auditoria_evento y las borra de producto_alumno. No toca ninguna otra tabla y no
 -- desactiva las claves ajenas.
 --
--- Tablas que apuntan a producto_alumno: alumno_convocatoria y cobro (clave ajena sin ON DELETE), y movimiento_caja y
--- solicitud (ON DELETE SET NULL: borrar el cargo perdería el enlace sin avisar). Una licencia con una fila en
--- cualquiera de las cuatro no es candidata.
+-- Tablas que apuntan a producto_alumno: alumno_convocatoria (clave ajena sin ON DELETE: impediría el borrado), y cobro,
+-- movimiento_caja y solicitud (ON DELETE SET NULL: borrar el cargo perdería el enlace sin avisar). Una licencia con una
+-- fila en cualquiera de las cuatro no es candidata.
 --
 -- Guardas: antes de borrar nada, el script se DETIENE con un error «Table '...licencias_parada_<motivo>' doesn't exist»
 -- (el cliente mysql en batch para en el primer error y la transacción, sin COMMIT, se deshace al cerrar) si:
@@ -23,15 +23,25 @@
 -- misma transacción, con « script=licencias-erroneas» detrás, el script como endpoint y sin usuario (no se atribuye a
 -- nadie). Por no llevar usuario, se ve en la auditoría completa pero no en el «Registro de acciones» del propietario.
 --
--- Cómo se ejecuta (bash, desde /opt/taemoi). Mejor sin nadie cobrando: mientras dura, los cargos quedan bloqueados.
+-- Cómo se ejecuta (bash, desde /opt/taemoi). Lánzalo sin nadie cobrando ni cargando cuotas: producto_alumno no tiene
+-- índice por concepto ni por fecha, así que el bloqueo puede alcanzar a muchos más cargos que los candidatos, y quien
+-- toque uno espera hasta que acabe. Si es el script el que espera demasiado, se detiene con «Lock wait timeout exceeded»
+-- sin cambiar nada: se repite más tarde.
 -- Los literales no llevan tildes: no hace falta --default-character-set.
 --   1. licencias-erroneas-buscar.sql, para tener A (esperado_2026) y B (esperado_2027).
 --   2. Copia de los cargos con esa fecha de asignación, fuera del repositorio:
---      docker exec taemoi-mysql-prod sh -c 'mysqldump --no-create-info --hex-blob --insert-ignore --complete-insert --single-transaction --no-tablespaces -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD --where="fecha_asignacion >= 20270101 AND fecha_asignacion < 20270102" $MYSQL_DATABASE producto_alumno' > ~/cargos-antes-de-borrar-licencias.sql
---      Comprueba que tiene contenido: grep -c "INSERT" ~/cargos-antes-de-borrar-licencias.sql (1 o más).
+--      docker exec taemoi-mysql-prod sh -c 'mysqldump --no-create-info --hex-blob --insert-ignore --complete-insert --single-transaction --set-gtid-purged=OFF --no-tablespaces -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD --where="fecha_asignacion >= 20270101 AND fecha_asignacion < 20270102" $MYSQL_DATABASE producto_alumno' > ~/cargos-antes-de-borrar-licencias.sql
+--      Comprueba que tiene contenido y que está entera; si no, no sigas:
+--      grep -c "^INSERT" ~/cargos-antes-de-borrar-licencias.sql (1 o más)
+--      tail -n 1 ~/cargos-antes-de-borrar-licencias.sql (debe ser «-- Dump completed on ...»)
 --   3. El borrado:
 --      { echo "SET @esperado_2026 := A; SET @esperado_2027 := B;"; cat docs/multi-escuela/licencias-erroneas-borrar.sql; } | docker exec -i taemoi-mysql-prod sh -c 'mysql -t -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE'
--- Vuelve a cargar las licencias de 2027 solo con el arreglo de la aplicación ya desplegado: antes, saldrían igual de mal.
+--
+-- Antes de volver a cargar las licencias de 2027:
+--   - El arreglo de la aplicación tiene que estar desplegado: si no, saldrían igual de mal.
+--   - Resuelve los ids de 2027 que lista el buscador en la consulta 3 (cobradas, canceladas, referenciadas o con otra
+--     fecha). Este script no las borra, y su concepto no es el de la licencia completa, así que la carga general no se
+--     salta a esos alumnos: recibirían además la completa.
 --
 -- Qué debe dar: «guardas superadas»; «antes» con candidatas = A + B; «borradas» con cargos = eventos = A + B; «despues»
 -- con candidatas = 0, cargos bajado en A + B y las cuatro tablas de referencia igual; «recuentos cuadran» y «COMMIT
@@ -40,7 +50,7 @@
 -- Vuelta atrás: hasta el COMMIT, automática (cualquier error deshace la transacción). Después, con la copia del paso 2,
 -- que repone los cargos con su id y se salta los que sigan existiendo:
 --   docker exec -i taemoi-mysql-prod sh -c 'mysql -h 127.0.0.1 -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE' < ~/cargos-antes-de-borrar-licencias.sql
--- Los eventos de auditoría se quedan.
+-- Después, el buscador tiene que volver a dar A y B. Los eventos de auditoría se quedan.
 
 -- Tablas de trabajo de esta conexión (desaparecen al cerrarla)
 CREATE TEMPORARY TABLE lic_bloqueadas (id BIGINT NOT NULL PRIMARY KEY);
