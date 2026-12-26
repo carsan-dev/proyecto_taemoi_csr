@@ -12,6 +12,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -22,6 +24,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -629,6 +633,91 @@ class ProductoAlumnoServiceImplTest {
 		verify(productoAlumnoRepository).save(captor.capture());
 		assertEquals(42.0, captor.getValue().getPrecio());
 		assertEquals(kickboxing, captor.getValue().getAlumnoDeporte());
+	}
+
+	// ----- Licencias: la parte proporcional es solo del año en curso y desde el 1 de septiembre (26/12/2026)
+
+	/** Hoy (instante, con el cambio de día en Madrid), año que se carga y si toca la parte proporcional. */
+	private static final String CASOS_DE_LICENCIA = """
+			2026-12-26T10:00:00Z | 2026 | true
+			2026-12-26T10:00:00Z | 2027 | false
+			2026-12-26T10:00:00Z | 2025 | false
+			2026-03-10T10:00:00Z | 2026 | false
+			2026-08-31T21:59:59Z | 2026 | false
+			2026-08-31T22:00:00Z | 2026 | true
+			2026-08-31T22:00:00Z | 2027 | false
+			2026-12-31T22:59:59Z | 2027 | false
+			2026-12-31T23:00:00Z | 2027 | false
+			""";
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = CASOS_DE_LICENCIA)
+	void licenciasGenerales_proporcionalSoloEnElAnoEnCursoDesdeSeptiembre(String hoy, int ano, boolean proporcional) {
+		List<AlumnoDeporte> inscripciones = prepararLicencias(hoy);
+		when(alumnoDeporteRepository.findActivosByDeporteIn(any())).thenReturn(inscripciones);
+
+		productoAlumnoService.cargarLicenciasGenerales(ano, "TODOS", LocalDate.of(2027, 1, 1));
+
+		comprobarLicencias(ano, proporcional);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = CASOS_DE_LICENCIA)
+	void licenciaIndividual_proporcionalSoloEnElAnoEnCursoDesdeSeptiembre(String hoy, int ano, boolean proporcional) {
+		List<AlumnoDeporte> inscripciones = prepararLicencias(hoy);
+		when(alumnoRepository.findById(10L)).thenReturn(Optional.of(inscripciones.get(0).getAlumno()));
+		when(alumnoDeporteRepository.findByAlumnoId(10L)).thenReturn(inscripciones);
+
+		productoAlumnoService.cargarLicenciaIndividual(10L, ano, "TODOS", false, LocalDate.of(2027, 1, 1));
+
+		comprobarLicencias(ano, proporcional);
+	}
+
+	/** Fija «hoy» y deja un alumno infantil con taekwondo y kickboxing, y los productos de licencia del catálogo. */
+	private List<AlumnoDeporte> prepararLicencias(String hoy) {
+		org.springframework.test.util.ReflectionTestUtils.setField(productoAlumnoService, "reloj",
+				Clock.fixed(Instant.parse(hoy), ZoneId.of("UTC")));
+		productoDeLicencia("LICENCIA FEDERATIVA TAEKWONDO INFANTIL", 40.0);
+		productoDeLicencia("PARTE PROPORCIONAL LICENCIA FEDERATIVA TAEKWONDO INFANTIL", 25.0);
+		productoDeLicencia("LICENCIA FEDERATIVA KICKBOXING INFANTIL", 31.0);
+		Alumno alumno = new Alumno();
+		alumno.setId(10L);
+		alumno.setActivo(true);
+		alumno.setFechaNacimiento(Date.from(LocalDate.of(2019, 5, 5).atTime(12, 0).atZone(ZoneId.of("UTC")).toInstant()));
+		when(productoAlumnoRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+		return List.of(inscripcionActiva(alumno, Deporte.TAEKWONDO), inscripcionActiva(alumno, Deporte.KICKBOXING));
+	}
+
+	private void productoDeLicencia(String concepto, double precio) {
+		Producto producto = new Producto();
+		producto.setConcepto(concepto);
+		producto.setPrecio(precio);
+		org.mockito.Mockito.lenient().when(productoRepository.findFirstByConcepto(concepto))
+				.thenReturn(Optional.of(producto));
+	}
+
+	private static AlumnoDeporte inscripcionActiva(Alumno alumno, Deporte deporte) {
+		AlumnoDeporte inscripcion = new AlumnoDeporte();
+		inscripcion.setAlumno(alumno);
+		inscripcion.setActivo(true);
+		inscripcion.setDisciplina(com.taemoi.project.catalogo.CatalogoTaemoiEnMemoria.disciplinaTaemoi(deporte.name()));
+		return inscripcion;
+	}
+
+	/** Concepto, producto y precio de las dos licencias. Kickboxing no tiene producto proporcional: solo cambia el periodo. */
+	private void comprobarLicencias(int ano, boolean proporcional) {
+		ArgumentCaptor<ProductoAlumno> captor = ArgumentCaptor.forClass(ProductoAlumno.class);
+		verify(productoAlumnoRepository, times(2)).save(captor.capture());
+		String periodo = " DEL " + (proporcional ? "01/09/" : "01/01/") + ano + " AL 31/12/" + ano;
+		String taekwondo = (proporcional ? "PARTE PROPORCIONAL " : "") + "LICENCIA FEDERATIVA TAEKWONDO INFANTIL";
+		ProductoAlumno cargoTaekwondo = captor.getAllValues().get(0);
+		assertEquals(taekwondo + periodo, cargoTaekwondo.getConcepto());
+		assertEquals(taekwondo, cargoTaekwondo.getProducto().getConcepto());
+		assertEquals(proporcional ? 25.0 : 40.0, cargoTaekwondo.getPrecio());
+		assertFalse(cargoTaekwondo.getPagado());
+		ProductoAlumno cargoKickboxing = captor.getAllValues().get(1);
+		assertEquals("LICENCIA FEDERATIVA KICKBOXING INFANTIL" + periodo, cargoKickboxing.getConcepto());
+		assertEquals(31.0, cargoKickboxing.getPrecio());
 	}
 
 	@Test
