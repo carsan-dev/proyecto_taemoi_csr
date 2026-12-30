@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, inject } f
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, Subscription } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { takeUntil, tap } from 'rxjs/operators';
 
 import { Producto } from '../../interfaces/producto';
 import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
@@ -15,11 +15,13 @@ import { LecturasPanelService } from '../carga/lecturas-panel.service';
 import { numero } from '../formato/formato-es';
 import {
   CampoProducto,
+  ProductoLeido,
   ProductoPanel,
   cuerpoProducto,
   importeParaCampo,
   leerImporte,
   mensajesError,
+  productoLeido,
   validarPrecio,
 } from './productos-vista';
 
@@ -38,7 +40,8 @@ const IDS: Record<CampoProducto, string> = { concepto: 'producto-concepto', prec
  * de hoy) y «Lo puede vender el profesor», con etiquetas «obligatorio», resumen de errores arriba con enlaces a cada
  * campo y barra fija abajo con «Cancelar» y la acción (con errores, `aria-disabled`; «Guardando…» sin doble envío). Las
  * MISMAS peticiones que `CrearProductoComponent` y `EditarProductoComponent`: `POST /productos` y `PUT /productos/{id}`
- * con `{concepto, precio, vendibleProfesor}`, el precio como número (el mismo de hoy). Sin SweetAlert2 ni cargador
+ * con `{concepto, precio, vendibleProfesor}`, el precio como número (el mismo de hoy). El `PUT` lleva además `antes`, lo
+ * que se leyó: la API solo guarda lo que cambió y da 409 si otra persona cambió lo mismo. Sin SweetAlert2 ni cargador
  * global. Va en su propio chunk detrás de `estilosPanelGuard` (`productosCrear` y `productosEditar/:id`).
  */
 @Component({
@@ -74,6 +77,8 @@ export class ProductoFormularioComponent implements OnInit, OnDestroy {
   /** Se pulsó la acción con errores: el resumen se ve y cada error, bajo su campo. */
   intentado = false;
 
+  /** El producto como lo devolvió la API la última vez (al abrir o al guardar), no como está en el formulario. */
+  private leido: ProductoLeido | null = null;
   private lectura?: Subscription;
   private readonly destroy$ = new Subject<void>();
   /** Guardar no se cancela al salir; la navegación de después, sí. */
@@ -129,14 +134,11 @@ export class ProductoFormularioComponent implements OnInit, OnDestroy {
       return;
     }
     this.lectura?.unsubscribe();
+    this.leido = null;
     this.estado = 'cargando';
     this.lectura = this.lecturas.producto(this.productoId).subscribe({
       next: (producto: ProductoPanel) => {
-        this.form.reset({
-          concepto: producto?.concepto ?? '',
-          precio: importeParaCampo(producto?.precio),
-          vendibleProfesor: !!producto?.vendibleProfesor,
-        });
+        this.ponerLeido(producto);
         this.estado = 'listo';
         this.cdr.markForCheck();
       },
@@ -144,6 +146,16 @@ export class ProductoFormularioComponent implements OnInit, OnDestroy {
         this.estado = 'error';
         this.cdr.markForCheck();
       },
+    });
+  }
+
+  /** El formulario y lo leído salen siempre de la misma respuesta: si no, guardar repondría un precio anterior. */
+  private ponerLeido(producto: ProductoPanel): void {
+    this.leido = productoLeido(producto);
+    this.form.reset({
+      concepto: producto?.concepto ?? '',
+      precio: importeParaCampo(producto?.precio),
+      vendibleProfesor: !!producto?.vendibleProfesor,
     });
   }
 
@@ -221,9 +233,17 @@ export class ProductoFormularioComponent implements OnInit, OnDestroy {
     if (this.modo === 'crear') {
       this.enviar(this.endpoints.crearProducto(cuerpo as unknown as Producto), 'Producto creado correctamente.', 'No se pudo crear el producto.');
     } else if (this.productoId !== null) {
-      // El método de hoy declara `FormData`, pero hoy recibe el `productoForm.value` (JSON): el mismo cuerpo.
+      const antes = this.leido;
+      // El método de hoy declara `FormData`, pero recibe JSON: el `productoForm.value` de hoy y lo leído.
       this.enviar(
-        this.endpoints.actualizarProducto(this.productoId, cuerpo as unknown as FormData),
+        this.endpoints.actualizarProducto(this.productoId, { ...cuerpo, antes } as unknown as FormData).pipe(
+          tap((guardado: ProductoPanel | null) => {
+            // Si mientras tanto se leyó otro producto, esta respuesta ya no es la suya.
+            if (this.leido === antes && typeof guardado?.id === 'number') {
+              this.ponerLeido(guardado);
+            }
+          })
+        ),
         'Producto actualizado correctamente.',
         'No se pudo actualizar el producto.'
       );

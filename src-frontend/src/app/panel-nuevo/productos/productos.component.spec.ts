@@ -683,6 +683,20 @@ describe('ProductosComponent (8b-3g, listado de Productos del panel nuevo, P2 ag
     expect(avisos()[1]).toEqual({ tipo: 'otro', texto: '«Camiseta del club»: ya no sale en Mi caja.' });
   });
 
+  it('interruptor «Mi caja»: de la respuesta solo se toma la marca (en un cruce puede traer el nombre y el precio anteriores)', async () => {
+    cargar();
+    interruptor(19).click();
+    fixture.detectChanges();
+    http
+      .expectOne(`${API}/productos/19/vendible-profesor`)
+      .flush({ id: 19, concepto: 'Nombre anterior', precio: 777.77, vendibleProfesor: true });
+    await esperar();
+    expect(interruptor(19).getAttribute('aria-checked')).toBe('true');
+    expect(el().textContent).toContain('Viaje al campeonato');
+    expect(el().textContent).not.toContain('Nombre anterior');
+    expect(el().textContent).not.toContain('777,77');
+  });
+
   it('interruptor «Mi caja»: un error deja el valor de antes y avisa con el mensaje del servidor (o el de hoy)', async () => {
     cargar();
     interruptor(17).click();

@@ -322,6 +322,14 @@ Queda pendiente, ya pasaba antes:
 - La misma comparación para nombre, precio y marca del producto, y para importe y activa de la tarifa.
 - `ProductoServiceImpl:105` recibe la propia entidad: necesita un objeto de petición, sin cambiar el JSON actual.
 - Tests: un precio viejo no pisa el nuevo; editar el nombre desde una pantalla vieja conserva el precio nuevo.
+- **API, hecha el 30/12/2026**. Sin migración.
+  - `PUT /api/productos/{id}` admite `antes: {concepto, precio, vendibleProfesor}`, y cada tarifa de `PUT /api/admin/tarifas`, `antes: {importe, importePadre, importeHijo, activa}`. Sin `antes`, como hasta ahora.
+  - Producto: se bloquea y se relee antes de comparar. Las reglas del nombre y del precio solo valen para lo que la persona cambia. Borrarlo bloquea primero sus cargos y después el producto; editarlo, solo el producto.
+  - Tarifas: se bloquean por id y se releen. Un conflicto en una no guarda ninguna. «Activa solo con precio» se comprueba sobre lo que queda: si otra persona quitó el precio, activarla da 400. El registro apunta solo lo que cambia, desde el valor actual.
+  - El 409 nombra el producto o la tarifa, sin importes.
+  - Marcar «Lo puede vender el profesor» desde la lista, uno o en bloque, sigue sin bloquear ni comparar, pero solo escribe la marca (`@DynamicUpdate` en `Producto`): no repone un precio ni un nombre anterior.
+  - Las tarifas por sede (`POST /api/tarifas-sede`) quedan fuera: solo se crean o se borran, y una repetida ya da 409.
+- **Panel, hecho el 30/12/2026:** el formulario de producto y Escuela › Tarifas ya envían `antes` con lo que devolvió la API; tras guardar, lo leído pasa a ser la respuesta.
 - Grupos, turnos, eventos, sedes, datos de la escuela, festivos y tutores quedan fuera por ahora: se editan poco y el daño se ve y se corrige. Con la misma función, cada uno sería una PR pequeña.
 
 ### Pieza 7. Retirar el camino antiguo (API)

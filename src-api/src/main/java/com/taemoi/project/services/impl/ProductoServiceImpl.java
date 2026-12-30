@@ -19,13 +19,17 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.Predicate;
 
+import com.taemoi.project.dtos.request.ProductoRequest;
 import com.taemoi.project.entities.Producto;
 import com.taemoi.project.entities.TipoProducto;
 import com.taemoi.project.repositories.ProductoAlumnoRepository;
 import com.taemoi.project.repositories.ProductoRepository;
 import com.taemoi.project.services.CatalogoLegadoTaemoi;
+import com.taemoi.project.services.DatoEditado;
 import com.taemoi.project.services.ProductoService;
 import com.taemoi.project.utils.ImporteCargo;
 
@@ -40,6 +44,9 @@ public class ProductoServiceImpl implements ProductoService {
 
 	@Autowired
 	private com.taemoi.project.services.ComportamientoLegadoService comportamientoLegado;
+
+	@PersistenceContext
+	private EntityManager entityManager;
 
 	@Override
 	public List<Producto> obtenerTodosLosProductos() {
@@ -101,28 +108,53 @@ public class ProductoServiceImpl implements ProductoService {
 		return productoRepository.save(producto);
 	}
 
+	/** Con el producto bloqueado y releído: la sesión de la petición puede tener una copia anterior. */
 	@Override
-	public Producto actualizarProducto(Long id, Producto productoDetalles) {
-		Optional<Producto> productoActual = productoRepository.findById(id);
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public Producto actualizarProducto(Long id, ProductoRequest peticion) {
+		Producto producto = productoRepository.bloquearPorId(id).flatMap(productoRepository::findById)
+				.orElseThrow(() -> new RuntimeException("Producto no encontrado con id " + id));
+		entityManager.refresh(producto);
+		ProductoRequest datos = peticion.antes() == null ? peticion : soloLoCambiado(peticion, producto);
 
-		if (productoActual.isPresent()) {
-			Producto producto = productoActual.get();
-			validarCambioDeNombre(producto, productoDetalles.getConcepto());
-			// Decisión 297 (ronda 2): un precio nuevo, con 2 decimales como mucho y no negativo (400).
-			ImporteCargo.exigirPrecioValidoSiCambia(productoDetalles.getPrecio(), producto.getPrecio());
-			// Actualiza los campos necesarios
-			producto.setConcepto(productoDetalles.getConcepto());
-			producto.setPrecio(productoDetalles.getPrecio());
-			// Pieza 6b-3b-1: sin el campo (cliente anterior) se conserva la marca; solo un valor explícito la cambia.
-			if (productoDetalles.getVendibleProfesor() != null) {
-				producto.setVendibleProfesor(productoDetalles.getVendibleProfesor());
-			}
-
-			return productoRepository.save(producto);
-		} else {
-			// Maneja el caso cuando el producto no existe
-			throw new RuntimeException("Producto no encontrado con id " + id);
+		validarCambioDeNombre(producto, datos.concepto());
+		// Decisión 297 (ronda 2): un precio nuevo, con 2 decimales como mucho y no negativo (400).
+		ImporteCargo.exigirPrecioValidoSiCambia(datos.precio(), producto.getPrecio());
+		producto.setConcepto(datos.concepto());
+		producto.setPrecio(datos.precio());
+		// Pieza 6b-3b-1: sin el campo (cliente anterior) se conserva la marca; solo un valor explícito la cambia.
+		if (datos.vendibleProfesor() != null) {
+			producto.setVendibleProfesor(datos.vendibleProfesor());
 		}
+		return productoRepository.save(producto);
+	}
+
+	/**
+	 * Lo que queda del producto: lo que la persona cambió y, en lo demás, lo que hay ahora. 409 si otra persona cambió
+	 * también alguno de esos datos. El mensaje lleva el nombre que la persona leyó, que es el que reconoce.
+	 */
+	private static ProductoRequest soloLoCambiado(ProductoRequest peticion, Producto actual) {
+		ProductoRequest.Leido antes = peticion.antes();
+		DatoEditado nombre = new DatoEditado("el nombre", List.of("concepto"), antes.concepto(), peticion.concepto(),
+				actual.getConcepto());
+		DatoEditado precio = new DatoEditado("el precio", List.of("precio"), comparable(antes.precio()),
+				comparable(peticion.precio()), comparable(actual.getPrecio()));
+		DatoEditado marca = new DatoEditado("la marca «Lo puede vender el profesor»", List.of("vendibleProfesor"),
+				antes.vendibleProfesor(),
+				// Nula: no se cambia, como sin «antes».
+				peticion.vendibleProfesor() == null ? antes.vendibleProfesor() : peticion.vendibleProfesor(),
+				actual.getVendibleProfesor());
+		DatoEditado.exigirSinConflictos(List.of(nombre, precio, marca),
+				(antes.concepto() == null || antes.concepto().isBlank() ? "de este producto"
+						: "del producto «" + antes.concepto() + "»") + " mientras lo tenías abierto");
+		return new ProductoRequest(nombre.porGuardar() ? peticion.concepto() : actual.getConcepto(),
+				precio.porGuardar() ? peticion.precio() : actual.getPrecio(),
+				marca.porGuardar() ? peticion.vendibleProfesor() : actual.getVendibleProfesor(), null);
+	}
+
+	/** Por valor: 15, 15.0 y 15.00 ya son el mismo {@code Double}; sumar 0 iguala también -0 y 0. */
+	private static Double comparable(Double precio) {
+		return precio == null ? null : Double.valueOf(precio + 0.0);
 	}
 
 	/**

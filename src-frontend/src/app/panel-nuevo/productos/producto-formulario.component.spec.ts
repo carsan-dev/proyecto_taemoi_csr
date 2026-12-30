@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { valorDeHoy } from '../../testing/oraculo-hoy';
@@ -37,6 +37,8 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
   let quitarTokens: () => void;
   /** El id de la ruta (sin él, crear): lo leen las dos pantallas, la de hoy por `snapshot` y la nueva por `params`. */
   let idRuta: string | undefined;
+  /** Para cambiar de producto sin salir de la pantalla; sin él, los de `idRuta`. */
+  let paramsVivos: Subject<{ id: string }> | undefined;
   let navegar: jasmine.Spy;
   let atras: jasmine.Spy;
 
@@ -112,7 +114,7 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
           provide: ActivatedRoute,
           useValue: {
             get params() {
-              return of(idRuta === undefined ? {} : { id: idRuta });
+              return paramsVivos ?? of(idRuta === undefined ? {} : { id: idRuta });
             },
             get snapshot() {
               return { params: idRuta === undefined ? {} : { id: idRuta } };
@@ -125,6 +127,7 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
       ],
     }).compileComponents();
     idRuta = undefined;
+    paramsVivos = undefined;
     http = TestBed.inject(HttpTestingController);
     navegar = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
     atras = spyOn(TestBed.inject(Location), 'back');
@@ -356,8 +359,11 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     for (const cambios of casos) {
       idRuta = '7';
       const nueva = editarConLaNueva(cambios);
-      expect(forma(nueva)).withContext(JSON.stringify(cambios)).toEqual(valorDeHoy(HOY));
-      expect(Object.keys(nueva.request.body)).toEqual(['concepto', 'precio', 'vendibleProfesor']);
+      // Lo de hoy, tal cual, y además lo que se leyó.
+      const { antes, ...deHoy } = nueva.request.body;
+      expect({ ...forma(nueva), cuerpo: JSON.stringify(deHoy) }).withContext(JSON.stringify(cambios)).toEqual(valorDeHoy(HOY));
+      expect(antes).toEqual({ concepto: 'Viaje al campeonato', precio: 1010.5, vendibleProfesor: true });
+      expect(Object.keys(nueva.request.body)).toEqual(['concepto', 'precio', 'vendibleProfesor', 'antes']);
       nueva.flush({});
       fixture.destroy();
     }
@@ -379,6 +385,127 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     await esperar();
     expect(avisos()[1]).toEqual({ tipo: 'otro', texto: 'Producto actualizado correctamente.' });
     expect(navegar).toHaveBeenCalledOnceWith(['/productosListar']);
+  });
+
+  // ------------------------------------------------------------------ lo leído (ediciones simultáneas)
+
+  /** Pulsa «Guardar cambios» y devuelve el `PUT`. */
+  function enviar(): TestRequest {
+    guardar().click();
+    fixture.detectChanges();
+    return http.expectOne((r) => r.method === 'PUT' && r.url === `${API}/productos/7`);
+  }
+
+  const CONFLICTO = {
+    mensaje:
+      'Otra persona ha cambiado el precio del producto «Viaje al campeonato» mientras lo tenías abierto. No se ha guardado nada: copia lo que hayas escrito y recarga la página.',
+    codigo: 'EDICION_SIMULTANEA',
+    campos: ['precio'],
+  };
+
+  it('editar: solo el nombre: van también el precio y la marca, y en «antes» lo que se leyó (la API conserva el precio nuevo de otra persona)', () => {
+    editar();
+    escribir('producto-concepto', 'Viaje al nacional');
+    expect(JSON.stringify(enviar().request.body)).toBe(
+      '{"concepto":"Viaje al nacional","precio":1010.5,"vendibleProfesor":true,' +
+        '"antes":{"concepto":"Viaje al campeonato","precio":1010.5,"vendibleProfesor":true}}'
+    );
+  });
+
+  it('editar: un producto sin precio ni nombre se leyó vacío: «antes» los lleva nulos, no como 0 ni «»', () => {
+    editar({ id: 7, concepto: null, precio: null, vendibleProfesor: false });
+    escribir('producto-concepto', 'Seguro');
+    escribir('producto-precio', '0');
+    expect(JSON.stringify(enviar().request.body)).toBe(
+      '{"concepto":"Seguro","precio":0,"vendibleProfesor":false,"antes":{"concepto":null,"precio":null,"vendibleProfesor":false}}'
+    );
+  });
+
+  it('editar: «antes» es el precio del servidor, con todos sus decimales, y no cambia al escribir ni si cambia el objeto leído', () => {
+    const leido = { id: 7, concepto: 'Seguro', precio: 12.345, vendibleProfesor: false };
+    editar(leido);
+    leido.precio = 99;
+    escribir('producto-precio', '20');
+    escribir('producto-precio', '12,345');
+    vendible().click();
+    fixture.detectChanges();
+    expect(enviar().request.body).toEqual({
+      concepto: 'Seguro',
+      precio: 12.345,
+      vendibleProfesor: true,
+      antes: { concepto: 'Seguro', precio: 12.345, vendibleProfesor: false },
+    });
+  });
+
+  it('editar: tras guardar, el formulario y lo leído pasan a ser la respuesta: un segundo guardado no repone el precio anterior', async () => {
+    editar();
+    escribir('producto-concepto', 'Viaje al nacional');
+    // Otra persona había subido el precio: la API lo conserva y lo devuelve.
+    enviar().flush({ id: 7, concepto: 'Viaje al nacional', precio: 1200, vendibleProfesor: true });
+    await esperar();
+    expect(precio().value).toBe('1.200,00');
+    vendible().click();
+    fixture.detectChanges();
+    expect(enviar().request.body).toEqual({
+      concepto: 'Viaje al nacional',
+      precio: 1200,
+      vendibleProfesor: false,
+      antes: { concepto: 'Viaje al nacional', precio: 1200, vendibleProfesor: true },
+    });
+  });
+
+  it('editar: un 409 enseña el motivo, conserva lo escrito, no da nada por guardado y no cambia lo leído', async () => {
+    editar();
+    escribir('producto-concepto', 'Viaje al nacional');
+    escribir('producto-precio', '900');
+    vendible().click();
+    fixture.detectChanges();
+    const primero = enviar();
+    const cuerpo = {
+      concepto: 'Viaje al nacional',
+      precio: 900,
+      vendibleProfesor: false,
+      antes: { concepto: 'Viaje al campeonato', precio: 1010.5, vendibleProfesor: true },
+    };
+    expect(primero.request.body).toEqual(cuerpo);
+    primero.flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
+    await esperar();
+    expect(avisos()).toEqual([{ tipo: 'error', texto: CONFLICTO.mensaje }]);
+    expect(navegar).not.toHaveBeenCalled();
+    expect(el().querySelector<HTMLInputElement>('#producto-concepto')!.value).toBe('Viaje al nacional');
+    expect(precio().value).toBe('900,00');
+    expect(vendible().checked).toBeFalse();
+    expect(guardar().getAttribute('aria-busy')).toBeNull();
+    expect(texto(guardar())).toBe('Guardar cambios');
+    // Repetir no se salta el conflicto: sigue comparando con lo que se leyó.
+    expect(enviar().request.body).toEqual(cuerpo);
+  });
+
+  it('editar: si mientras se guarda se abre otro producto, la respuesta del primero no cambia lo leído del segundo', async () => {
+    const params = (paramsVivos = new Subject<{ id: string }>());
+    fixture = TestBed.createComponent(ProductoFormularioComponent);
+    fixture.detectChanges();
+    params.next({ id: '7' });
+    http.expectOne(`${API}/productos/7`).flush(PRODUCTO);
+    fixture.detectChanges();
+    const primero = enviar();
+    params.next({ id: '8' });
+    http.expectOne(`${API}/productos/8`).flush({ id: 8, concepto: 'Camiseta', precio: 12, vendibleProfesor: false });
+    primero.flush(PRODUCTO);
+    await esperar();
+    expect(precio().value).toBe('12,00');
+    guardar().click();
+    expect(http.expectOne((r) => r.method === 'PUT' && r.url === `${API}/productos/8`).request.body).toEqual({
+      concepto: 'Camiseta',
+      precio: 12,
+      vendibleProfesor: false,
+      antes: { concepto: 'Camiseta', precio: 12, vendibleProfesor: false },
+    });
+  });
+
+  it('crear: no lleva «antes»', () => {
+    const r = crearConLaNueva('Camiseta', '12', false);
+    expect(Object.keys(r.request.body)).toEqual(['concepto', 'precio', 'vendibleProfesor']);
   });
 
   it('editar: esqueleto y, si la lectura falla, bloque de error con «Reintentar» (no SweetAlert2)', () => {

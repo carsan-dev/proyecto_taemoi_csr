@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -57,6 +57,9 @@ function escuelaEnMarcha(): TarifasDeDeporte[] {
     },
   ];
 }
+
+/** Lo leído de una tarifa sin precio y desactivada. */
+const SIN_PRECIO = { importe: null, importePadre: null, importeHijo: null, activa: false };
 
 describe('tarifas-escuela (lógica)', () => {
   it('importes con coma o punto, hasta dos decimales; vacío es sin precio', () => {
@@ -212,8 +215,8 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual([
-      { id: 1, importe: 30.5, importePadre: null, importeHijo: null, activa: true },
-      { id: 4, importe: null, importePadre: 28, importeHijo: null, activa: false },
+      { id: 1, importe: 30.5, importePadre: null, importeHijo: null, activa: true, antes: SIN_PRECIO },
+      { id: 4, importe: null, importePadre: 28, importeHijo: null, activa: false, antes: SIN_PRECIO },
     ]);
     const devuelto = escuelaNueva();
     devuelto[0].tarifas[0] = { ...devuelto[0].tarifas[0], importe: 30.5, activa: true };
@@ -225,6 +228,91 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
     expect(catalogo.recargar).toHaveBeenCalledTimes(1);
     expect(barra()).toBeNull();
     expect(campo(1).value).toBe('30,50');
+  });
+
+  /** Pulsa «Guardar» y devuelve el `PUT`. */
+  function enviar(): TestRequest {
+    pulsar(el().querySelector<HTMLButtonElement>('[data-guardar]')!);
+    const req = http.expectOne(URL);
+    expect(req.request.method).toBe('PUT');
+    return req;
+  }
+
+  it('cada tarifa cambiada lleva lo que se leyó de ella: precio, los dos de Padres e hijos y activa', () => {
+    const lista = escuelaEnMarcha();
+    // El general de una tarifa por rol solo se lee: va igual en los dos lados.
+    lista[0].tarifas[3] = { ...lista[0].tarifas[3], importe: 27.5 };
+    abrir(lista);
+    escribir(campo(1), '40');
+    escribir(campo(1), '35');
+    pulsar(interruptor('FAMILIAR'));
+    escribir(campo(4, 'importeHijo'), '');
+    escribir(campo(4, 'importeHijo'), '24,5');
+    expect(JSON.stringify(enviar().request.body)).toBe(
+      JSON.stringify([
+        {
+          id: 1, importe: 35, importePadre: null, importeHijo: null, activa: true,
+          antes: { importe: 32, importePadre: null, importeHijo: null, activa: true },
+        },
+        {
+          id: 2, importe: 0, importePadre: null, importeHijo: null, activa: false,
+          antes: { importe: 0, importePadre: null, importeHijo: null, activa: true },
+        },
+        {
+          id: 4, importe: 27.5, importePadre: 28, importeHijo: 24.5, activa: true,
+          antes: { importe: 27.5, importePadre: 28, importeHijo: 26, activa: true },
+        },
+      ])
+    );
+  });
+
+  it('tras guardar, lo leído es la respuesta: el segundo guardado compara con ella y no repone el precio anterior', () => {
+    abrir(escuelaEnMarcha());
+    pulsar(interruptor('ADULTO'));
+    const devuelto = escuelaEnMarcha();
+    // Otra persona había subido el precio de Adulto y el de Infantil.
+    devuelto[0].tarifas[0] = { ...devuelto[0].tarifas[0], importe: 36, activa: false };
+    devuelto[0].tarifas[2] = { ...devuelto[0].tarifas[2], importe: 33 };
+    enviar().flush(devuelto);
+    fixture.detectChanges();
+    expect(barra()).toBeNull();
+    expect(campo(1).value).toBe('36,00');
+    pulsar(interruptor('ADULTO'));
+    expect(enviar().request.body).toEqual([
+      {
+        id: 1, importe: 36, importePadre: null, importeHijo: null, activa: true,
+        antes: { importe: 36, importePadre: null, importeHijo: null, activa: false },
+      },
+    ]);
+  });
+
+  it('un 409 enseña el motivo, conserva lo escrito en todas las tarifas y no cambia lo leído', () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    pulsar(interruptor('INFANTIL'));
+    escribir(campo(4, 'importePadre'), '29');
+    const primero = enviar();
+    const cuerpo = JSON.stringify(primero.request.body);
+    expect(primero.request.body.map((t: { antes: unknown }) => t.antes)).toEqual([
+      { importe: 32, importePadre: null, importeHijo: null, activa: true },
+      { importe: 30, importePadre: null, importeHijo: null, activa: true },
+      { importe: null, importePadre: 28, importeHijo: 26, activa: true },
+    ]);
+    const mensaje =
+      'Otra persona ha cambiado el precio de la tarifa «Adulto» mientras la tenías abierta. No se ha guardado nada: copia lo que hayas escrito y recarga la página.';
+    primero.flush({ mensaje, codigo: 'EDICION_SIMULTANEA', campos: ['importe'] }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(avisos.error).toHaveBeenCalledOnceWith(mensaje);
+    expect(avisos.exito).not.toHaveBeenCalled();
+    expect(catalogo.recargar).not.toHaveBeenCalled();
+    expect(campo(1).value).toBe('35');
+    expect(campo(1).disabled).toBeFalse();
+    expect(interruptor('INFANTIL').getAttribute('aria-checked')).toBe('false');
+    expect(campo(4, 'importePadre').value).toBe('29');
+    expect(texto(barra()!.querySelector('strong'))).toBe('3 cambios sin guardar');
+    expect(fixture.componentInstance.guardando).toBeFalse();
+    // Repetir no se salta el conflicto: sigue comparando con lo que se leyó.
+    expect(JSON.stringify(enviar().request.body)).toBe(cuerpo);
   });
 
   it('un precio mal escrito o una activa sin precio no se envían', fakeAsync(() => {

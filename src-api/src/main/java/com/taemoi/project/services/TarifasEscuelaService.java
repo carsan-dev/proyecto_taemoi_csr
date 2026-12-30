@@ -8,9 +8,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.taemoi.project.dtos.response.TarifasEscuelaDTOs;
@@ -115,14 +117,19 @@ public class TarifasEscuelaService {
 	 * importe negativo, con más de dos decimales o fuera de DECIMAL(8,2), precios de rol en una tarifa que no es por rol
 	 * o activa sin precio → 400 sin cambiar nada. Una tarifa de otra escuela, sin deporte o de un deporte que no imparte
 	 * → 404. Las que no cambian no se escriben ni se registran. Devuelve la lista completa, como {@link #listar()}.
+	 *
+	 * <p>Las tarifas indicadas se bloquean por id y se releen antes de nada. Si una lleva lo que la pantalla leyó
+	 * ({@code antes}), solo se guarda lo que la persona cambió, y las reglas valen para lo que queda; si otra persona cambió
+	 * lo mismo, {@link com.taemoi.project.exceptions.EdicionSimultaneaException} (409) sin guardar ninguna.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public List<TarifasEscuelaDTOs.Deporte> guardar(List<TarifasEscuelaDTOs.TarifaRequest> cambios) {
 		if (cambios == null || cambios.isEmpty()) {
 			throw new IllegalArgumentException(NADA_QUE_GUARDAR);
 		}
 		Map<Long, Tarifa> visibles = new HashMap<>();
 		tarifasPorDisciplina(disciplinasActivas()).values().forEach(l -> l.forEach(t -> visibles.put(t.getId(), t)));
+		bloquearYReleer(cambios, visibles);
 
 		// 1. Validar todo antes de escribir nada.
 		Set<Long> vistas = new HashSet<>();
@@ -141,24 +148,26 @@ public class TarifasEscuelaService {
 			if (cambio.activa() == null) {
 				throw new TarifaNoValidaException(ACTIVA_OBLIGATORIA, tarifa);
 			}
-			boolean activa = cambio.activa();
+			Estado pedido;
 			if (porRol(tarifa)) {
 				BigDecimal padre = importe(cambio.importePadre(), tarifa);
 				BigDecimal hijo = importe(cambio.importeHijo(), tarifa);
-				if (activa && (padre == null || hijo == null)) {
-					throw new TarifaNoValidaException(SIN_PRECIOS_ROL, tarifa);
-				}
-				estados.add(new Estado(tarifa, tarifa.getImporte(), padre, hijo, activa));
+				pedido = new Estado(tarifa, tarifa.getImporte(), padre, hijo, cambio.activa());
 			} else {
 				if (cambio.importePadre() != null || cambio.importeHijo() != null) {
 					throw new TarifaNoValidaException(NO_ES_POR_ROL, tarifa);
 				}
 				BigDecimal importe = importe(cambio.importe(), tarifa);
-				if (activa && importe == null) {
-					throw new TarifaNoValidaException(SIN_PRECIO, tarifa);
-				}
-				estados.add(new Estado(tarifa, importe, tarifa.getImporteAdulto(), tarifa.getImporteMenor(), activa));
+				pedido = new Estado(tarifa, importe, tarifa.getImporteAdulto(), tarifa.getImporteMenor(), cambio.activa());
 			}
+			Estado estado = cambio.antes() == null ? pedido : soloLoCambiado(pedido, cambio.antes());
+			if (estado.activa() && porRol(tarifa) && (estado.importePadre() == null || estado.importeHijo() == null)) {
+				throw new TarifaNoValidaException(SIN_PRECIOS_ROL, tarifa);
+			}
+			if (estado.activa() && !porRol(tarifa) && estado.importe() == null) {
+				throw new TarifaNoValidaException(SIN_PRECIO, tarifa);
+			}
+			estados.add(estado);
 		}
 
 		// 2. Escribir y registrar solo lo que cambia (solo la fila de la tarifa: ninguna cuota de alumno).
@@ -196,6 +205,53 @@ public class TarifasEscuelaService {
 	/** Lo que queda de una tarifa tras el cambio. */
 	private record Estado(Tarifa tarifa, BigDecimal importe, BigDecimal importePadre, BigDecimal importeHijo,
 			boolean activa) {
+	}
+
+	/**
+	 * Bloquea por id las tarifas indicadas y las relee: la sesión de la petición tiene la copia de antes de esperar. La que
+	 * ya no existe deja de estar en la lista.
+	 */
+	private void bloquearYReleer(List<TarifasEscuelaDTOs.TarifaRequest> cambios, Map<Long, Tarifa> visibles) {
+		List<Long> ids = cambios.stream().filter(Objects::nonNull).map(TarifasEscuelaDTOs.TarifaRequest::id)
+				.filter(visibles::containsKey).distinct().sorted().toList();
+		for (Long id : ids) {
+			if (tarifas.bloquearPorId(id).isPresent()) {
+				em.refresh(visibles.get(id));
+			} else {
+				visibles.remove(id);
+			}
+		}
+	}
+
+	/**
+	 * Lo que la persona cambió y, en lo demás, lo que hay ahora. 409 si otra persona cambió también alguno de esos datos. El
+	 * importe que no se edita en esa tarifa llega ya como está, así que nunca cuenta como cambio.
+	 */
+	private static Estado soloLoCambiado(Estado pedido, TarifasEscuelaDTOs.TarifaLeida antes) {
+		Tarifa t = pedido.tarifa();
+		boolean estaActiva = Boolean.TRUE.equals(t.getActiva());
+		DatoEditado importe = precio("el precio", "importe", antes.importe(), pedido.importe(), t.getImporte());
+		DatoEditado padre = precio("el precio del padre o la madre", "importePadre", antes.importePadre(),
+				pedido.importePadre(), t.getImporteAdulto());
+		DatoEditado hijo = precio("el precio del hijo o la hija", "importeHijo", antes.importeHijo(), pedido.importeHijo(),
+				t.getImporteMenor());
+		DatoEditado activa = new DatoEditado("el estado", List.of("activa"), antes.activa(), pedido.activa(), estaActiva);
+		DatoEditado.exigirSinConflictos(List.of(importe, padre, hijo, activa),
+				"de la tarifa «" + t.getNombre() + "» mientras la tenías abierta");
+		return new Estado(t, importe.porGuardar() ? pedido.importe() : t.getImporte(),
+				padre.porGuardar() ? pedido.importePadre() : t.getImporteAdulto(),
+				hijo.porGuardar() ? pedido.importeHijo() : t.getImporteMenor(),
+				activa.porGuardar() ? pedido.activa() : estaActiva);
+	}
+
+	/** Los importes se comparan por valor: 15, 15.0 y 15.00 son el mismo. */
+	private static DatoEditado precio(String enPantalla, String campo, BigDecimal leido, BigDecimal nuevo,
+			BigDecimal actual) {
+		return new DatoEditado(enPantalla, List.of(campo), comparable(leido), comparable(nuevo), comparable(actual));
+	}
+
+	private static BigDecimal comparable(BigDecimal importe) {
+		return importe == null ? null : importe.stripTrailingZeros();
 	}
 
 	/**

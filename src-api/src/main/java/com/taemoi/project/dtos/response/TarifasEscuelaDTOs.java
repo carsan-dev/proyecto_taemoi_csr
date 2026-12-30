@@ -39,8 +39,15 @@ public final class TarifasEscuelaDTOs {
 	 * Lo que se guarda de una tarifa: su estado completo (la pantalla manda solo las que cambian). Un importe nulo es
 	 * «sin precio». En las tarifas por rol se guardan {@code importePadre} e {@code importeHijo} y {@code importe} se
 	 * ignora (el general no se toca); en las demás, {@code importe}, y los de rol tienen que venir nulos.
+	 *
+	 * @param antes (opcional) lo que la pantalla leyó. Con él solo se guarda lo que la persona cambió y, si otra persona
+	 *              cambió lo mismo mientras tanto, 409. Sin él (pantallas viejas), se guarda todo lo enviado
 	 */
 	public record TarifaRequest(Long id, BigDecimal importe, BigDecimal importePadre, BigDecimal importeHijo,
-			Boolean activa) {
+			Boolean activa, TarifaLeida antes) {
+	}
+
+	/** Una tarifa como la leyó la pantalla. Un importe nulo o ausente es «sin precio». */
+	public record TarifaLeida(BigDecimal importe, BigDecimal importePadre, BigDecimal importeHijo, Boolean activa) {
 	}
 }

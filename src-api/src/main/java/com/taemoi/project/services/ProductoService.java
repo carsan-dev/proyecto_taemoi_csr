@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.taemoi.project.dtos.request.ProductoRequest;
 import com.taemoi.project.entities.Producto;
 import com.taemoi.project.entities.TipoProducto;
 
@@ -30,7 +31,14 @@ public interface ProductoService {
 
 	void eliminarProducto(Long id);
 
-	Producto actualizarProducto(Long id, Producto productoDetalles);
+	/**
+	 * Guarda el nombre, el precio y la marca de un producto de la escuela activa; con {@code antes}, solo lo que la persona
+	 * cambió.
+	 *
+	 * @throws com.taemoi.project.exceptions.EdicionSimultaneaException si otra persona cambió a la vez alguno de esos datos;
+	 *                                                                  no se guarda ninguno
+	 */
+	Producto actualizarProducto(Long id, ProductoRequest peticion);
 
 	/** Máximo de productos distintos que se marcan o desmarcan en un bloque (pieza 6b-3c). */
 	int MAX_IDS_VENDIBLE_PROFESOR = 200;
