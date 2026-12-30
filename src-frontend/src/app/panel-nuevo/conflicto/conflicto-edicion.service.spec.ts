@@ -242,6 +242,27 @@ describe('ConflictoEdicionService (pieza 5)', () => {
     expect(textos()).toEqual(['35 €', '38 €']);
   });
 
+  itSinReloj('«Ha vuelto a cambiar» solo sale tras elegir y otro 409: ni al principio, ni tras un reenvío sin preguntar', async () => {
+    const intro = () => el('.conflicto__intro').textContent;
+    const HA_VUELTO = 'Ha vuelto a cambiar mientras elegías.';
+    empezar({ ...LEIDO, precio: 35 });
+    await releido({ ...LEIDO, precio: 38 });
+    expect(intro()).withContext('primer 409').not.toContain(HA_VUELTO);
+    suscripcion.unsubscribe();
+
+    empezar({ ...LEIDO, precio: 35 });
+    await releido({ ...LEIDO, notas: 'Suya' });
+    await rechazado(2);
+    await releido({ ...LEIDO, notas: 'Suya', precio: 38 });
+    expect(intro()).withContext('segundo 409 sin haber elegido').not.toContain(HA_VUELTO);
+
+    elegir('Precio', 0);
+    guardar().click();
+    await rechazado(3);
+    await releido({ ...LEIDO, notas: 'Suya', precio: 39 });
+    expect(intro()).withContext('otro 409 después de elegir').toContain(HA_VUELTO);
+  });
+
   itSinReloj('no reenvía sin preguntar más de una vez por pulsación: al segundo 409 sin conflicto, error', async () => {
     empezar({ ...LEIDO, precio: 35 });
     await releido({ ...LEIDO, notas: 'Una' });

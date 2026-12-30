@@ -819,6 +819,16 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     });
   }
 
+  it('otro producto abierto cuando llega el guardado del primero: avisa y no navega', async () => {
+    const abrirElOcho = editarConParametros();
+    const primero = enviar();
+    abrirElOcho();
+    primero.flush({ ...PRODUCTO, precio: 900 });
+    await esperar();
+    expect(avisos()).toEqual([{ tipo: 'otro', texto: 'Producto actualizado correctamente.' }]);
+    comprobarElOcho();
+  });
+
   it('otro producto abierto cuando llega el 409: sin relectura ni ventana, pero con el aviso', async () => {
     const abrirElOcho = editarConParametros();
     const primero = enviar();

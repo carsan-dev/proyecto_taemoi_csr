@@ -3,7 +3,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
-import { provideRouter } from '@angular/router';
+import { ResolveEnd, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import Swal from 'sweetalert2';
@@ -12,6 +12,7 @@ import { environment } from '../../../environments/environment';
 import { errorInterceptor } from '../../core/interceptors/error.interceptor';
 import { proveerCatalogoTesting } from '../../features/catalogo/testing/catalogo-service.testing';
 import { CATALOGO_TAEMOI } from '../../features/catalogo/testing/catalogo.fixtures';
+import { AuthenticationService } from '../../servicios/authentication/authentication.service';
 import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
 import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
 import { AvisosService } from '../avisos/avisos.service';
@@ -39,13 +40,48 @@ const FICHA = (cambios: object = {}) => ({
   ...cambios,
 });
 
+const URL_OTRO = `${environment.apiUrl}/alumnos/8`;
+const OTRO = FICHA({ id: 8, nombre: 'Berta', email: 'berta@ejemplo.test', telefono: '655555555' });
+
+const EXITO = 'Observaciones actualizadas';
+const MOTIVO = 'Otra persona ha cambiado las observaciones de este alumno mientras lo tenías abierto.';
+const ERROR_500 = { status: 500, statusText: 'Error' };
+
+/** El 409 de las observaciones cuando otra persona las cambió a la vez. */
+const rechazar = (r: TestRequest): void =>
+  r.flush(
+    { mensaje: MOTIVO, codigo: 'EDICION_SIMULTANEA', campos: ['observaciones'] },
+    { status: 409, statusText: 'Conflict' }
+  );
+
+/** Los fallos que no son de edición simultánea, con el motivo que da la API (nulo: el texto de siempre). */
+const FALLOS: readonly [string, string | null, (r: TestRequest) => void][] = [
+  ['400 con motivo', 'Ese dato no vale.', (r) => r.flush({ mensaje: 'Ese dato no vale.' }, { status: 400, statusText: 'Bad Request' })],
+  ['403 sin cuerpo', null, (r) => r.flush(null, { status: 403, statusText: 'Forbidden' })],
+  ['404 sin cuerpo', null, (r) => r.flush(null, { status: 404, statusText: 'Not Found' })],
+  [
+    '409 de otro tipo',
+    'El alumno está dado de baja.',
+    (r) => r.flush({ mensaje: 'El alumno está dado de baja.' }, { status: 409, statusText: 'Conflict' }),
+  ],
+  [
+    '413 con la página del proxy',
+    null,
+    (r) => r.flush('<html><body>413 Request Entity Too Large</body></html>', { status: 413, statusText: 'Payload Too Large' }),
+  ],
+  ['500 sin motivo', null, (r) => r.flush({}, ERROR_500)],
+  ['sin conexión', null, (r) => r.error(new ProgressEvent('error'))],
+];
+
 /** Los `PUT` de la ficha llevan lo leído y sus errores se dicen una vez: con el interceptor y los avisos de verdad. */
 describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () => {
   let ficha: FichaAlumnoBase;
   let http: HttpTestingController;
   let avisos: AvisosService;
+  let sesion: { viva: boolean; cierres: number };
 
   beforeEach(async () => {
+    sesion = { viva: false, cierres: 0 };
     // Sin animación, para que cerrar el SweetAlert2 del interceptor sea inmediato.
     const abrir = Swal.fire as any;
     spyOn(Swal, 'fire').and.callFake(((opciones: object) =>
@@ -56,6 +92,14 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
         provideHttpClientTesting(),
         provideRouter([{ path: 'alumnosEditar/:id', canMatch: [estilosPanelGuard], component: PantallaFicha }]),
         { provide: PermisosSesionService, useValue: { tiene: () => false, obtener: () => of({}) } },
+        {
+          provide: AuthenticationService,
+          useValue: {
+            comprobarLogueado: () => sesion.viva,
+            rolesEstanCargados: () => sesion.viva,
+            forzarCierreSesion: () => (sesion.cierres++, Promise.resolve()),
+          },
+        },
         { provide: EstilosPanelService, useValue: { cargar: () => Promise.resolve() } },
         { provide: DIALOGOS_FICHA, useClass: DialogosFichaPanel },
         proveerCatalogoTesting(CATALOGO_TAEMOI),
@@ -64,6 +108,9 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
     await (await RouterTestingHarness.create()).navigateByUrl('/alumnosEditar/7');
     http = TestBed.inject(HttpTestingController);
     avisos = TestBed.inject(AvisosService);
+    // La ventana, ya cargada: el `import()` del navegador tarda más que `asentar()`.
+    const conflictos = TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> };
+    conflictos.cargarComponente = () => Promise.resolve(DialogoConflictoComponent);
     const scroll = { captureSnapshot: () => null, restoreSnapshotAfterNextRender: () => Promise.resolve(true) };
     ficha = TestBed.runInInjectionContext(
       () =>
@@ -135,6 +182,66 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
   function unSoloAviso(texto: string): void {
     expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([['error', texto]]);
     expect(Swal.isVisible()).withContext('SweetAlert2 del interceptor').toBeFalse();
+  }
+
+  /** Ni un instante: el aviso de la ficha cierra el SweetAlert2 del interceptor, así que mirar si se ve no basta. */
+  const sinModalDelInterceptor = (): void => expect(Swal.fire).not.toHaveBeenCalled();
+  const putObservaciones = (): TestRequest => http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+  const sinPutObservaciones = (): void => http.expectNone({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+  const unSoloExito = (): void => expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([['exito', EXITO]]);
+  const ventana = (): HTMLElement | null => document.querySelector<HTMLElement>('pn-dialogo-conflicto');
+  const pulsar = (selector: string): void => ventana()!.querySelector<HTMLElement>(selector)!.click();
+
+  /** Escribe y guarda; devuelve el `PUT`, sin responder. */
+  function guardarObservaciones(texto: string): TestRequest {
+    ficha.observacionesDraft = texto;
+    ficha.guardarObservaciones();
+    return putObservaciones();
+  }
+
+  /** Lo que se ve y lo leído son `texto`, y se puede volver a guardar. */
+  function quedan(texto: string): void {
+    expect(ficha.observacionesDraft).toBe(texto);
+    expect(ficha.alumno.observaciones).toBe(texto);
+    expect(ficha.guardandoObservaciones).toBeFalse();
+    expect(ficha.resolviendoConflicto).toBeFalse();
+    expect(guardarObservaciones('Después').request.body.antes).toEqual({ observaciones: texto });
+  }
+
+  async function asentar(): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+  }
+
+  /** Escribo «Lo mío» sobre unas vacías a la vez que otra persona guarda «Lo suyo», y queda la ventana abierta. */
+  async function conVentana(): Promise<void> {
+    rechazar(guardarObservaciones('Lo mío'));
+    expect(ficha.guardandoObservaciones).withContext('releyendo').toBeTrue();
+    leer(FICHA({ observaciones: 'Lo suyo', telefono: '+34699999999' }));
+    await asentar();
+    expect(ventana()).not.toBeNull();
+    expect(Swal.isVisible()).toBeFalse();
+    expect(avisos.lista()).toEqual([]);
+  }
+
+  function elegir(cual: 'mio' | 'ahora'): void {
+    pulsar(`input[value="${cual}"]`);
+    pulsar('.conflicto__guardar');
+  }
+
+  /** Como el cambio de ruta: la ficha queda en nulo hasta que llega la pedida. */
+  function irA(id: number): void {
+    ficha.alumnosIds = [7, 8];
+    (ficha as any).alumnosIds$ = of([7, 8]);
+    (ficha as any).procesarParametroRuta(id);
+  }
+
+  function pasarAlOtro(): void {
+    irA(8);
+    http.expectOne({ method: 'GET', url: URL_OTRO }).flush({ ...OTRO });
+    expect(ficha.alumno.id).toBe(8);
+    expect(ficha.alumnoId).toBe(8);
   }
 
   it('datos: lo leído sale de la API y editar un campo solo cambia ese', () => {
@@ -255,13 +362,6 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
   });
 
   describe('observaciones aparte', () => {
-    /** Escribe y guarda; devuelve el `PUT`, sin responder. */
-    function guardarObservaciones(texto: string): TestRequest {
-      ficha.observacionesDraft = texto;
-      ficha.guardarObservaciones();
-      return http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
-    }
-
     it('envían lo leído: vacío si no había y, tras guardar, lo guardado', () => {
       const primero = guardarObservaciones('Nota ficticia');
       expect(primero.request.body).toEqual({ observaciones: 'Nota ficticia', antes: { observaciones: '' } });
@@ -269,42 +369,15 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       expect(guardarObservaciones('').request.body).toEqual({ observaciones: '', antes: { observaciones: 'Nota ficticia' } });
     });
 
-    const MOTIVO = 'Otra persona ha cambiado las observaciones de este alumno mientras lo tenías abierto.';
-    const ventana = (): HTMLElement | null => document.querySelector<HTMLElement>('pn-dialogo-conflicto');
-    const pulsar = (selector: string): void => ventana()!.querySelector<HTMLElement>(selector)!.click();
-
-    async function asentar(): Promise<void> {
-      for (let i = 0; i < 10; i++) {
-        await Promise.resolve();
-      }
-    }
-
-    /** Escribo «Lo mío» sobre unas vacías a la vez que otra persona guarda «Lo suyo», y queda la ventana abierta. */
-    async function conVentana(): Promise<void> {
-      const conflictos = TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> };
-      conflictos.cargarComponente = () => Promise.resolve(DialogoConflictoComponent);
-      guardarObservaciones('Lo mío').flush(
-        { mensaje: MOTIVO, codigo: 'EDICION_SIMULTANEA', campos: ['observaciones'] },
-        { status: 409, statusText: 'Conflict' }
-      );
-      expect(ficha.guardandoObservaciones).withContext('releyendo').toBeTrue();
-      leer(FICHA({ observaciones: 'Lo suyo', telefono: '+34699999999' }));
-      await asentar();
-      expect(ventana()).not.toBeNull();
-      expect(Swal.isVisible()).toBeFalse();
-      expect(avisos.lista()).toEqual([]);
-    }
-
     it('409: pregunta y, si elijo lo mío, lo reenvía con lo de ahora en «antes»', async () => {
       await conVentana();
-      pulsar('input[value="mio"]');
-      pulsar('.conflicto__guardar');
-      const r = http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+      elegir('mio');
+      const r = putObservaciones();
       expect(r.request.body).toEqual({ observaciones: 'Lo mío', antes: { observaciones: 'Lo suyo' } });
       r.flush({});
       await asentar();
       expect(ventana()).toBeNull();
-      expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([['exito', 'Observaciones actualizadas']]);
+      unSoloExito();
       expect(ficha.hasObservacionesChanges()).toBeFalse();
       expect(guardarObservaciones('Otra').request.body.antes).toEqual({ observaciones: 'Lo mío' });
     });
@@ -334,6 +407,346 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       expect(ficha.hasObservacionesChanges()).toBeFalse();
       expect(guardarObservaciones('Otra').request.body.antes).toEqual({ observaciones: 'Lo de antes de guardar' });
     });
+
+    it('409: si elijo lo de ahora, ni se envía ni se avisa, y la ficha pasa a lo de ahora', async () => {
+      await conVentana();
+      elegir('ahora');
+      await asentar();
+      sinPutObservaciones();
+      expect(ventana()).toBeNull();
+      expect(avisos.lista()).toEqual([]);
+      quedan('Lo suyo');
+    });
+
+    it('409: si la otra persona escribió lo mismo, cuenta como guardado sin volver a enviar', async () => {
+      rechazar(guardarObservaciones('Lo mío\nen dos líneas'));
+      // Para la API es el mismo texto: no cuentan los extremos ni el tipo de salto de línea.
+      leer(FICHA({ observaciones: ' Lo mío\r\nen dos líneas ' }));
+      await asentar();
+      sinPutObservaciones();
+      expect(ventana()).toBeNull();
+      unSoloExito();
+      quedan(' Lo mío\r\nen dos líneas ');
+    });
+
+    for (const [caso, motivo, fallar] of FALLOS) {
+      it(`el reenvío falla (${caso}): cierra la ventana, dice por qué y conserva lo escrito y lo leído`, async () => {
+        await conVentana();
+        elegir('mio');
+        fallar(putObservaciones());
+        await asentar();
+        expect(ventana()).toBeNull();
+        unSoloAviso(motivo ?? 'Error al actualizar las observaciones');
+        sinModalDelInterceptor();
+        expect(ficha.observacionesDraft).toBe('Lo mío');
+        expect(ficha.guardandoObservaciones).toBeFalse();
+        expect(ficha.resolviendoConflicto).toBeFalse();
+        expect(guardarObservaciones('Lo mío').request.body.antes).toEqual({ observaciones: '' });
+      });
+    }
+
+    it('409 y el alumno ya no existe al releer (404): avisa, sin ventana ni reenvío', async () => {
+      rechazar(guardarObservaciones('Lo mío'));
+      peticion('GET').flush(null, { status: 404, statusText: 'Not Found' });
+      await asentar();
+      sinPutObservaciones();
+      expect(ventana()).toBeNull();
+      unSoloAviso('Error al actualizar las observaciones');
+      expect(ficha.observacionesDraft).toBe('Lo mío');
+      expect(ficha.guardandoObservaciones).toBeFalse();
+    });
+
+    it('409 y una respuesta sin el alumno al releer: no parece que lo hayan vaciado, y «Reintentar» sigue', async () => {
+      rechazar(guardarObservaciones('Lo mío'));
+      leer({});
+      await asentar();
+      sinPutObservaciones();
+      expect(ventana()!.querySelector('.conflicto__fallo')).not.toBeNull();
+      pulsar('.conflicto__fallo button');
+      leer(FICHA({ observaciones: 'Lo suyo' }));
+      await asentar();
+      elegir('mio');
+      expect(putObservaciones().request.body.antes).toEqual({ observaciones: 'Lo suyo' });
+    });
+
+    it('segundo 409 tras elegir lo mío: vuelve a preguntar con lo último y lo reenvía con ello en «antes»', async () => {
+      await conVentana();
+      elegir('mio');
+      rechazar(putObservaciones());
+      leer(FICHA({ observaciones: 'Lo suyo, otra vez' }));
+      await asentar();
+      expect(ventana()!.querySelector('.conflicto__intro')!.textContent).toContain('Ha vuelto a cambiar mientras elegías.');
+      elegir('mio');
+      expect(putObservaciones().request.body).toEqual({ observaciones: 'Lo mío', antes: { observaciones: 'Lo suyo, otra vez' } });
+    });
+
+    describe('lo que se escribe después de pulsar no se pisa ni se envía', () => {
+      const DESPUES = 'Lo mío y algo más';
+
+      function sigueSinGuardar(leido: string): void {
+        expect(ficha.observacionesDraft).toBe(DESPUES);
+        expect(ficha.hasObservacionesChanges()).toBeTrue();
+        ficha.guardarObservaciones();
+        expect(putObservaciones().request.body).toEqual({ observaciones: DESPUES, antes: { observaciones: leido } });
+      }
+
+      it('en el primer envío', () => {
+        const r = guardarObservaciones('Lo mío');
+        ficha.observacionesDraft = DESPUES;
+        r.flush({});
+        unSoloExito();
+        sigueSinGuardar('Lo mío');
+      });
+
+      it('en el reenvío de lo mío', async () => {
+        await conVentana();
+        ficha.observacionesDraft = DESPUES;
+        elegir('mio');
+        const r = putObservaciones();
+        expect(r.request.body.observaciones).toBe('Lo mío');
+        r.flush({});
+        await asentar();
+        unSoloExito();
+        sigueSinGuardar('Lo mío');
+      });
+
+      it('al elegir lo de ahora', async () => {
+        await conVentana();
+        ficha.observacionesDraft = DESPUES;
+        elegir('ahora');
+        await asentar();
+        sigueSinGuardar('Lo suyo');
+      });
+    });
+
+    for (const cual of ['ahora', 'mio'] as const) {
+      it(`si la ficha se relee con la ventana abierta y elijo ${cual}, queda lo de esa lectura`, async () => {
+        await conVentana();
+        ficha.cargarAlumno(7);
+        leer(FICHA({ observaciones: 'Lo de la relectura' }));
+        expect(ventana()).withContext('es el mismo alumno').not.toBeNull();
+        elegir(cual);
+        if (cual === 'mio') {
+          const r = putObservaciones();
+          expect(r.request.body).toEqual({ observaciones: 'Lo mío', antes: { observaciones: 'Lo suyo' } });
+          r.flush({});
+        }
+        await asentar();
+        expect(avisos.lista().length).toBe(cual === 'mio' ? 1 : 0);
+        quedan('Lo de la relectura');
+      });
+    }
+
+    it('pulsar otra vez mientras se guarda, se relee, se elige o se reenvía no envía nada más', async () => {
+      const otraVez = (cuando: string): void => {
+        ficha.observacionesDraft = `Escrito ${cuando}`;
+        ficha.guardarObservaciones();
+        sinPutObservaciones();
+      };
+      const primero = guardarObservaciones('Lo mío');
+      otraVez('al guardar');
+      rechazar(primero);
+      otraVez('al releer');
+      expect(ficha.resolviendoConflicto).toBeTrue();
+      leer(FICHA({ observaciones: 'Lo suyo' }));
+      await asentar();
+      expect(ficha.guardandoObservaciones).withContext('la ventana espera a la persona').toBeFalse();
+      otraVez('con la ventana');
+      elegir('mio');
+      pulsar('.conflicto__guardar');
+      const reenvio = putObservaciones();
+      expect(ficha.guardandoObservaciones).toBeTrue();
+      otraVez('al reenviar');
+      reenvio.flush({});
+      await asentar();
+      expect(ficha.resolviendoConflicto).toBeFalse();
+      unSoloExito();
+    });
+
+    describe('al dejar de ver al alumno', () => {
+      /** Ni la ventana ni lo del 7 tocan al 8, y sus observaciones se pueden guardar. */
+      function elOtroSigueIgual(): void {
+        expect(ventana()).toBeNull();
+        expect(ficha.alumno.id).toBe(8);
+        expect(ficha.alumno.observaciones).toBeNull();
+        expect(ficha.observacionesDraft).toBe('');
+        expect(ficha.guardandoObservaciones).toBeFalse();
+        expect(ficha.resolviendoConflicto).toBeFalse();
+        http.expectNone(URL_FICHA);
+        sinPutObservaciones();
+        ficha.observacionesDraft = 'Nota de Berta';
+        ficha.guardarObservaciones();
+        expect(http.expectOne({ method: 'PUT', url: `${URL_OTRO}/observaciones` }).request.body).toEqual({
+          observaciones: 'Nota de Berta',
+          antes: { observaciones: '' },
+        });
+      }
+
+      it('el 409 que llega con otro alumno en pantalla solo avisa: ni relee ni pregunta', async () => {
+        const r = guardarObservaciones('Lo mío');
+        pasarAlOtro();
+        rechazar(r);
+        await asentar();
+        unSoloAviso(MOTIVO);
+        elOtroSigueIgual();
+      });
+
+      it('otro alumno mientras se relee: la lectura se corta y se avisa de que no se guardó', async () => {
+        rechazar(guardarObservaciones('Lo mío'));
+        const lectura = peticion('GET');
+        pasarAlOtro();
+        expect(lectura.cancelled).toBeTrue();
+        await asentar();
+        unSoloAviso(MOTIVO);
+        elOtroSigueIgual();
+      });
+
+      it('otro alumno con la ventana abierta: se cierra ya, sin esperar a que cargue, y se avisa', async () => {
+        await conVentana();
+        irA(8);
+        expect(ventana()).toBeNull();
+        unSoloAviso(MOTIVO);
+        http.expectOne({ method: 'GET', url: URL_OTRO }).flush({ ...OTRO });
+        await asentar();
+        unSoloAviso(MOTIVO);
+        elOtroSigueIgual();
+      });
+
+      for (const [caso, tipo, aviso, responder] of [
+        ['bien', 'exito', EXITO, (r: TestRequest) => r.flush({})],
+        ['con otro 409', 'error', MOTIVO, rechazar],
+        ['con un 500', 'error', 'Error al actualizar las observaciones', (r: TestRequest) => r.flush({}, ERROR_500)],
+      ] as const) {
+        it(`otro alumno durante el reenvío, que acaba ${caso}: solo avisa del resultado`, async () => {
+          await conVentana();
+          elegir('mio');
+          const reenvio = putObservaciones();
+          pasarAlOtro();
+          expect(reenvio.cancelled).toBeFalse();
+          expect(avisos.lista()).withContext('aún no se sabe').toEqual([]);
+          responder(reenvio);
+          await asentar();
+          expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([[tipo, aviso]]);
+          elOtroSigueIgual();
+        });
+
+        it(`ir a otro y volver durante el reenvío, que acaba ${caso}: solo avisa, y quedan las de la última lectura`, async () => {
+          await conVentana();
+          elegir('mio');
+          const reenvio = putObservaciones();
+          irA(8);
+          irA(7);
+          leer(FICHA({ observaciones: 'Las de la vuelta' }));
+          expect(ficha.guardandoObservaciones).toBeFalse();
+          responder(reenvio);
+          await asentar();
+          expect(ventana()).toBeNull();
+          expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([[tipo, aviso]]);
+          http.expectNone(URL_FICHA);
+          quedan('Las de la vuelta');
+        });
+      }
+
+      it('ir a otro y volver antes de que llegue el 409: solo avisa', async () => {
+        const r = guardarObservaciones('Lo mío');
+        irA(8);
+        irA(7);
+        leer(FICHA({ observaciones: 'Las de la vuelta' }));
+        rechazar(r);
+        await asentar();
+        expect(ventana()).toBeNull();
+        unSoloAviso(MOTIVO);
+        http.expectNone(URL_FICHA);
+        quedan('Las de la vuelta');
+      });
+
+      for (const [caso, ruta, dejar] of [
+        ['salir de la ficha', '/otra', () => ficha.ngOnDestroy()],
+        ['pasar a otro alumno', '/alumnosEditar/8', () => irA(8)],
+      ] as const) {
+        it(`${caso} navegando con la ventana abierta: se cierra y el aviso sale al llegar`, async () => {
+          await conVentana();
+          const router = TestBed.inject(Router);
+          router.resetConfig([{ path: 'otra', children: [] }, { path: 'alumnosEditar/:id', children: [] }]);
+          let porElCamino: unknown;
+          const salida = router.events.subscribe((e) => {
+            if (e instanceof ResolveEnd) {
+              dejar();
+              expect(ventana()).toBeNull();
+              porElCamino = avisos.lista();
+            }
+          });
+          await router.navigateByUrl(ruta);
+          salida.unsubscribe();
+          expect(porElCamino).withContext('durante la navegación').toEqual([]);
+          unSoloAviso(MOTIVO);
+          sinPutObservaciones();
+        });
+      }
+
+      it('salir de la ficha durante el reenvío no lo corta: solo avisa del resultado', async () => {
+        await conVentana();
+        elegir('mio');
+        const reenvio = putObservaciones();
+        ficha.ngOnDestroy();
+        expect(reenvio.cancelled).toBeFalse();
+        expect(ventana()).toBeNull();
+        expect(avisos.lista()).toEqual([]);
+        reenvio.flush({});
+        await asentar();
+        unSoloExito();
+      });
+    });
+  });
+
+  describe('fallos de los guardados: siempre con un motivo, una sola vez y sin SweetAlert2', () => {
+    /** Guarda y devuelve el `PUT`, el texto de siempre y lo que va delante del motivo. */
+    const GUARDADOS: readonly [string, string, string, () => TestRequest | Promise<TestRequest>][] = [
+      ['datos', 'Error al actualizar la información', '', () => guardarTelefono()],
+      [
+        'formulario',
+        'Error al actualizar al alumno',
+        'Error al actualizar. ',
+        () => {
+          abrirFormulario();
+          ficha.actualizarAlumno(7);
+          return peticion('PUT');
+        },
+      ],
+      ['foto', 'No se pudo actualizar la imagen', '', () => subirFoto()],
+      ['observaciones', 'Error al actualizar las observaciones', '', () => guardarObservaciones('Lo mío')],
+    ];
+
+    for (const [guardado, porDefecto, delante, guardar] of GUARDADOS) {
+      for (const [caso, motivo, fallar] of FALLOS) {
+        it(`${guardado}: ${caso}`, async () => {
+          fallar(await guardar());
+          await asentar();
+          unSoloAviso(delante + (motivo ?? porDefecto));
+          sinModalDelInterceptor();
+          expect(ventana()).toBeNull();
+          http.expectNone(URL_FICHA);
+          sinPutObservaciones();
+        });
+      }
+
+      it(`${guardado}: el 401 de una sesión caducada la cierra y lleva al login, como el resto de pantallas`, async () => {
+        const r = await guardar();
+        let navegar!: jasmine.Spy;
+        const alLogin = new Promise<void>((listo) => {
+          navegar = spyOn(TestBed.inject(Router), 'navigate').and.callFake(() => (listo(), Promise.resolve(true)));
+        });
+        sesion.viva = true;
+        r.flush({}, { status: 401, statusText: 'Unauthorized' });
+        await asentar();
+        expect(sesion.cierres).toBe(1);
+        expect(Swal.getTitle()?.textContent).toBe('Sesión Expirada');
+        expect(ventana()).toBeNull();
+        Swal.clickConfirm();
+        await alLogin;
+        expect(navegar).toHaveBeenCalledOnceWith(['/login']);
+      });
+    }
   });
 
   it('409 en los datos: el mensaje una sola vez, lo escrito sigue y la ficha no se relee', () => {
@@ -373,23 +786,6 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
   }
 
   describe('al pasar a otro alumno', () => {
-    const URL_OTRO = `${environment.apiUrl}/alumnos/8`;
-    const OTRO = FICHA({ id: 8, nombre: 'Berta', email: 'berta@ejemplo.test', telefono: '655555555' });
-
-    /** Como el cambio de ruta: la ficha queda en nulo hasta que llega la pedida. */
-    function irA(id: number): void {
-      ficha.alumnosIds = [7, 8];
-      (ficha as any).alumnosIds$ = of([7, 8]);
-      (ficha as any).procesarParametroRuta(id);
-    }
-
-    function pasarAlOtro(): void {
-      irA(8);
-      http.expectOne({ method: 'GET', url: URL_OTRO }).flush({ ...OTRO });
-      expect(ficha.alumno.id).toBe(8);
-      expect(ficha.alumnoId).toBe(8);
-    }
-
     function editarEmailDelOtro(): void {
       ficha.toggleEditBasicInfo();
       escribir('email', 'berta-nuevo@ejemplo.test');
