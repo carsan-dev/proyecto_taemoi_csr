@@ -8,10 +8,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -36,11 +38,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.jayway.jsonpath.JsonPath;
 import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
@@ -106,9 +110,9 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 
 	// ================================================================== borrar la convocatoria mientras se cobra
 
-	/** El cobro ya tiene el cargo cuando llega el borrado: el borrado espera, ve el cobro y lo anula. */
+	/** El cobro ya tiene el cargo cuando llega el borrado: el borrado espera, ve el cobro confirmado y no borra nada. */
 	@Test
-	void borrarConvocatoria_mientrasSeCobra_esperaYAnulaEseCobro() throws Exception {
+	void borrarConvocatoria_mientrasSeCobra_espera_409_yElCobroSigueActivo() throws Exception {
 		Examen examen = examen(e.aA);
 		try (Cruce cruce = new Cruce()) {
 			cruce.retener("alumno_convocatoria", examen.inscripcion());
@@ -118,14 +122,11 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 			EsperaDeBloqueo.deTransacciones(2, cobro, borrado);
 			cruce.soltar();
 			assertEquals(200, resultado(cobro));
-			assertEquals(204, resultado(borrado));
+			assertEquals(409, resultado(borrado));
 		}
-		assertBorrado(examen);
+		assertTrue(existe("convocatoria", examen.convocatoria()));
+		assertCuadrado(examen, true, 20.0);
 		assertDineroCuadrado();
-		Map<String, Object> cobro = jdbc.queryForMap(
-				"SELECT * FROM cobro WHERE organizacion_id = ? ORDER BY id DESC LIMIT 1", e.org);
-		assertEquals("ANULADO", cobro.get("estado"));
-		assertEquals("cargo borrado", cobro.get("motivo_anulacion"));
 	}
 
 	/** El borrado llegó antes: el cobro espera al cargo, ya no lo encuentra y no registra nada. */
@@ -175,7 +176,6 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 	void borrarConvocatoria_siUnCargoNoSePuedeBorrar_409_yNoSeBorraNinguno() throws Exception {
 		Examen uno = examen(e.aA);
 		Examen otro = inscribir(uno.convocatoria(), e.aB, cargo(e.aB));
-		assertEquals(200, estado(pagar(uno), berta));
 		jdbc.update("""
 				INSERT INTO solicitud (organizacion_id, sede_id, tipo, estado, solicitado_por_usuario_id, solicitado_en,
 				  motivo, producto_alumno_id, alumno_id, concepto, importe, devolucion_pendiente)
@@ -184,7 +184,7 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 
 		assertEquals(409, estado(borrar(uno), ana));
 		assertTrue(existe("convocatoria", uno.convocatoria()));
-		assertCuadrado(uno, true, 20.0);
+		assertCuadrado(uno, false, 20.0);
 		assertCuadrado(otro, false, 20.0);
 
 		jdbc.update("UPDATE solicitud SET devolucion_pendiente = FALSE WHERE producto_alumno_id = ?", otro.cargo());
@@ -201,12 +201,87 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 			Examen otro = inscribir(uno.convocatoria(), e.aB, cargo(e.aB));
 			List<Integer> estados = aLaVez(() -> estado(borrar(uno), ana), () -> estado(pagar(uno), berta),
 					() -> estado(pagar(otro), berta));
-			assertEquals(204, estados.get(0), "vuelta " + vuelta + ": " + estados);
-			assertTrue(List.of(200, 400).containsAll(estados.subList(1, 3)), "vuelta " + vuelta + ": " + estados);
-			assertBorrado(uno);
-			assertBorrado(otro);
+			if (estados.get(0) == 204) {
+				assertEquals(List.of(400, 400), estados.subList(1, 3), "vuelta " + vuelta);
+				assertBorrado(uno);
+				assertBorrado(otro);
+			} else {
+				// Un cobro llegó antes: no se borra nada y los dos quedan cobrados.
+				assertEquals(List.of(409, 200, 200), estados, "vuelta " + vuelta);
+				assertTrue(existe("convocatoria", uno.convocatoria()));
+				assertCuadrado(uno, true, 20.0);
+				assertCuadrado(otro, true, 20.0);
+			}
 			assertDineroCuadrado();
 		}
+	}
+
+	// ================================================================== borrar la convocatoria con exámenes pagados
+
+	/** Decisión del propietario del 30/12/2026: con un examen pagado no se elimina, y no cambia nada. */
+	@Test
+	void borrarConvocatoria_conUnExamenPagado_409_yTodoIntacto() throws Exception {
+		long alumno = alumnoConDerecho("PAGADO");
+		Examen pagado = examen(alumno);
+		Examen pendiente = inscribir(pagado.convocatoria(), e.aB, cargo(e.aB));
+		assertEquals(200, estado(pagar(pagado), berta));
+		jdbc.update("UPDATE alumno SET tiene_derecho_examen = 1 WHERE id = ?", e.aB);
+		Map<String, Object> antes = todoLoDe(pagado, pendiente);
+
+		assertEquals("409 No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago.", respuesta(borrar(pagado)));
+
+		assertEquals(antes, todoLoDe(pagado, pendiente));
+		assertEquals(true, ficha(alumno).get("tiene_derecho_examen"));
+		assertCuadrado(pagado, true, 20.0);
+		assertCuadrado(pendiente, false, 20.0);
+		assertDineroCuadrado();
+	}
+
+	/** Cuenta los exámenes pagados, no los inscritos ni los cobros: también uno antiguo sin cobro y un cobro sin marcar. */
+	@Test
+	void borrarConvocatoria_conPagadosYPendientes_409_conElNumeroDePagados() throws Exception {
+		Examen conCobro = examen(alumnoConDerecho("CONCOBRO"));
+		Examen sinCobro = otroEn(conCobro, "SINCOBRO");
+		Examen sinMarcar = otroEn(conCobro, "SINMARCAR");
+		Examen pendiente = otroEn(conCobro, "PENDIENTE");
+		Examen revertido = otroEn(conCobro, "REVERTIDO");
+		for (Examen examen : List.of(conCobro, sinMarcar, revertido)) {
+			assertEquals(200, estado(pagar(examen), berta));
+		}
+		assertEquals(200, estado(revertir(revertido), berta));
+		jdbc.update("UPDATE producto_alumno SET pagado = 1 WHERE id = ?", sinCobro.cargo());
+		jdbc.update("UPDATE producto_alumno SET pagado = 0 WHERE id = ?", sinMarcar.cargo());
+		Map<String, Object> antes = todoLoDe(conCobro, sinCobro, sinMarcar, pendiente, revertido);
+
+		assertEquals("409 No se puede eliminar: hay 3 exámenes pagados. Revierte antes esos pagos.",
+				respuesta(borrar(conCobro)));
+
+		assertEquals(antes, todoLoDe(conCobro, sinCobro, sinMarcar, pendiente, revertido));
+	}
+
+	/**
+	 * Un pago revertido con los grados ya actualizados, desde la convocatoria (gestión) o desde la tesorería (propietaria),
+	 * no impide eliminar.
+	 */
+	@Test
+	void borrarConvocatoria_conElPagoRevertido_204_yElCobroSigueAnulado() throws Exception {
+		for (boolean desdeTesoreria : List.of(false, true)) {
+			Examen examen = examen(alumnoConDerecho(desdeTesoreria ? "REVTES" : "REVCONV"));
+			assertEquals(200, estado(pagar(examen), berta));
+			assertEquals(200, estado(put("/api/convocatorias/" + examen.convocatoria() + "/actualizar-grados"), ana));
+			assertEquals(409, estado(borrar(examen), ana));
+			assertEquals(200, estado(desdeTesoreria ? cambiarCargo(examen, "{\"pagado\":false}") : revertir(examen),
+					desdeTesoreria ? ana : berta));
+			Map<String, Object> cobro = jdbc.queryForMap("SELECT * FROM cobro WHERE producto_alumno_id = ?", examen.cargo());
+			assertEquals("ANULADO", cobro.get("estado"));
+
+			assertEquals(204, estado(borrar(examen), ana));
+
+			assertBorrado(examen);
+			cobro.put("producto_alumno_id", null);
+			assertEquals(cobro, jdbc.queryForMap("SELECT * FROM cobro WHERE id = ?", cobro.get("id")));
+		}
+		assertDineroCuadrado();
 	}
 
 	// ================================================================== el derecho a examen al borrar la convocatoria
@@ -491,6 +566,40 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 				e.org, cargo, alumno, e.disciplina);
 		return new Examen(convocatoria, jdbc.queryForObject(
 				"SELECT id FROM alumno_convocatoria WHERE producto_alumno_id = ?", Long.class, cargo), cargo);
+	}
+
+	private Examen otroEn(Examen examen, String nombre) {
+		long alumno = alumnoConDerecho(nombre);
+		return inscribir(examen.convocatoria(), alumno, cargo(alumno));
+	}
+
+	/** Las filas de esos exámenes: convocatoria, inscripción, cargo, cobros y ficha del alumno. */
+	private Map<String, Object> todoLoDe(Examen... examenes) {
+		Map<String, Object> filas = new LinkedHashMap<>();
+		for (Examen examen : examenes) {
+			String de = " " + examen.inscripcion();
+			filas.put("convocatoria" + de, jdbc.queryForList("SELECT * FROM convocatoria WHERE id = ?", examen.convocatoria()));
+			filas.put("inscripción" + de,
+					jdbc.queryForList("SELECT * FROM alumno_convocatoria WHERE id = ?", examen.inscripcion()));
+			filas.put("cargo" + de, jdbc.queryForList("SELECT * FROM producto_alumno WHERE id = ?", examen.cargo()));
+			filas.put("cobros" + de,
+					jdbc.queryForList("SELECT * FROM cobro WHERE producto_alumno_id = ? ORDER BY id", examen.cargo()));
+			filas.put("ficha" + de, jdbc.queryForList(
+					"SELECT a.* FROM alumno a JOIN producto_alumno pa ON pa.alumno_id = a.id WHERE pa.id = ?", examen.cargo()));
+		}
+		return filas;
+	}
+
+	/** El estado y el {@code mensaje} del error, como los recibe Ana. */
+	private String respuesta(MockHttpServletRequestBuilder peticion) throws Exception {
+		MockHttpServletResponse r = mvc.perform(peticion.cookie(new Cookie("jwt", ana))).andReturn().getResponse();
+		String cuerpo = r.getContentAsString(StandardCharsets.UTF_8);
+		return r.getStatus() + (cuerpo.isEmpty() ? "" : " " + JsonPath.read(cuerpo, "$.mensaje"));
+	}
+
+	private static MockHttpServletRequestBuilder revertir(Examen examen) {
+		return cambiarInscripcion(examen,
+				"{\"cuantiaExamen\":20.0,\"pagado\":false,\"antes\":{\"cuantiaExamen\":20.0,\"pagado\":true}}");
 	}
 
 	private static MockHttpServletRequestBuilder borrar(Examen examen) {

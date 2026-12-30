@@ -50,6 +50,7 @@ import com.taemoi.project.entities.Usuario;
 import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.CobroRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
+import com.taemoi.project.services.CobroService;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.JwtService;
 import com.taemoi.project.services.ProductoAlumnoService;
@@ -75,6 +76,7 @@ class CobrosIntegrationTest extends MySqlIntegrationTest {
 	@Autowired UsuarioRepository usuarios;
 	@Autowired GrupoService grupoService;
 	@Autowired CobroRepository cobroRepository;
+	@Autowired CobroService cobroService;
 	@Autowired ProductoAlumnoService productoAlumnoService;
 
 	@MockitoBean JavaMailSender mailSender;
@@ -354,7 +356,7 @@ class CobrosIntegrationTest extends MySqlIntegrationTest {
 	 * Pieza 8b-3l bis, decisión 287 (cambio deliberado): un alumno con pagos no se borra para siempre. Antes daba 200,
 	 * anulaba sus cobros sin entregar («cargo borrado») y dejaba los entregados ACTIVOS sin cargo; ahora da 409 y no
 	 * cambia nada (se da de baja o se elimina anonimizando). La anulación «cargo borrado» de {@code alBorrarCargos} sigue
-	 * cubierta por {@code borrarConvocatoria_…}.
+	 * cubierta por {@code alBorrarCargos_…}.
 	 */
 	@Test
 	void borrarAlumno_conCobros_409_yNoCambiaNada() throws Exception {
@@ -387,7 +389,7 @@ class CobrosIntegrationTest extends MySqlIntegrationTest {
 	 * Pieza 6c-1, decisión 186 (cambio deliberado): sacar de una convocatoria a un alumno con el examen pagado da 409 y no
 	 * cambia nada, con el cobro entregado o no. Antes daba 204, anulaba el cobro («cargo borrado») o, si ya iba en una
 	 * entrega, lo dejaba ACTIVO sin cargo. La anulación «cargo borrado» de {@code alBorrarCargos} sigue cubierta por
-	 * {@code borrarAlumno_…} y {@code borrarConvocatoria_…}, que no cambian.
+	 * {@code alBorrarCargos_…}.
 	 */
 	@Test
 	void sacarAlumnoDeConvocatoria_conExamenPagado_409_yElCobroSigueActivo() throws Exception {
@@ -413,7 +415,7 @@ class CobrosIntegrationTest extends MySqlIntegrationTest {
 	}
 
 	@Test
-	void borrarConvocatoria_anulaLosCobrosDeSusExamenes_yLosEntregadosSiguenActivos() throws Exception {
+	void borrarConvocatoria_conExamenesPagados_409_yLosCobrosSiguenActivos_tambienElEntregado() throws Exception {
 		long inscripcion = inscripcionConCargo(e.aA);
 		long convocatoria = convocatoriaDe(inscripcion);
 		long otra = inscripcionConCargo(e.aB, convocatoria);
@@ -425,10 +427,43 @@ class CobrosIntegrationTest extends MySqlIntegrationTest {
 		long cobroEntregado = idCobro(cargoOtra);
 		meterEnEntrega(cobroEntregado);
 
-		int estado = estado(delete("/api/convocatorias/" + convocatoria), tokenGestor);
-		assertTrue(estado >= 200 && estado < 300, "estado " + estado);
-		assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM convocatoria WHERE id = ?", Long.class,
+		// Decisión del propietario del 30/12/2026 (cambio deliberado): antes 204, y el dinero recibido dejaba de contar.
+		assertEquals(409, estado(delete("/api/convocatorias/" + convocatoria), tokenGestor));
+		assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM convocatoria WHERE id = ?", Long.class,
 				convocatoria));
+		assertActivoConSuCargo(cobro, cargo);
+		assertActivoConSuCargo(cobroEntregado, cargoOtra);
+
+		// Con uno revertido, el entregado lo sigue impidiendo.
+		assertEquals(200, estado(pago(cargo, "{\"pagado\":false}"), tokenPropietario));
+		assertEquals(409, estado(delete("/api/convocatorias/" + convocatoria), tokenGestor));
+		assertActivoConSuCargo(cobroEntregado, cargoOtra);
+	}
+
+	/**
+	 * Ningún borrado llega ya con exámenes o cargos pagados, así que {@code alBorrarCargos} se prueba directamente: el
+	 * cobro sin entregar se anula («cargo borrado») y el entregado sigue ACTIVO, sin cargo al borrarse este.
+	 */
+	@Test
+	void alBorrarCargos_anulaLosCobrosSinEntregar_yLosEntregadosSiguenActivos() throws Exception {
+		long cargo = cargo(e.aA);
+		long cargoOtro = cargo(e.aB);
+		assertEquals(200, estado(pago(cargo, "{\"pagado\":true}"), tokenGestor));
+		assertEquals(200, estado(pago(cargoOtro, "{\"pagado\":true}"), tokenGestor));
+		long cobro = idCobro(cargo);
+		long cobroEntregado = idCobro(cargoOtro);
+		meterEnEntrega(cobroEntregado);
+		Usuario gestor = TenantContext.calcularCon(EscuelaConSedesDePrueba.ORG1,
+				() -> usuarios.findById(e.gestor).orElseThrow());
+		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(gestor, null,
+				List.of(new SimpleGrantedAuthority("ROLE_MANAGER"))));
+
+		TenantContext.calcularCon(e.org, () -> cobroService.enTransaccion(() -> {
+			cobroService.alBorrarCargos(List.of(cargo, cargoOtro));
+			return null;
+		}));
+		jdbc.update("DELETE FROM producto_alumno WHERE id IN (?, ?)", cargo, cargoOtro);
+
 		assertAnuladoPorBorrado(cobro, e.gestor);
 		assertActivoSinCargo(cobroEntregado);
 	}

@@ -718,6 +718,15 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 		return ids.stream().distinct().sorted().map(this::bloquearPorId).flatMap(Optional::stream).toList();
 	}
 
+	/**
+	 * Cuántos de esos cargos están pagados o tienen un cobro ACTIVO. Cuenta en la base, no con las entidades que la sesión
+	 * ya tuviera cargadas: con los cargos bloqueados y READ_COMMITTED, ve lo que otros confirmaron mientras se esperaba.
+	 */
+	@Query("SELECT COUNT(pa.id) FROM ProductoAlumno pa WHERE pa.id IN :ids AND (pa.pagado = TRUE OR EXISTS "
+			+ "(SELECT c.id FROM Cobro c WHERE c.productoAlumnoId = pa.id "
+			+ "AND c.estado = com.taemoi.project.entities.EstadoCobro.ACTIVO))")
+	long contarPagados(@Param("ids") Collection<Long> ids);
+
 	/** Pieza 9-1: lo que el cambio de sede necesita de un cargo; el importe sale de {@link ImporteCargo}. */
 	interface CargoDeCambioDeSede {
 		Long getId();

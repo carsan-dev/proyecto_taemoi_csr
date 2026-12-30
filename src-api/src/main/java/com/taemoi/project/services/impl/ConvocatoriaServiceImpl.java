@@ -231,9 +231,12 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	/**
 	 * Dentro de la transacción de {@link CobroService#enTransaccion}. Lo primero, antes de cargar nada, es bloquear los
 	 * cargos, por id ascendente como las demás operaciones con varios: un cobro en marcha tiene bloqueado el suyo, así que
-	 * aquí se le espera y su cobro se ve y se anula; el que llega después ya no encuentra el cargo. Sin esto se borraba el
-	 * cargo de un cobro que aún no había confirmado, y ese cobro quedaba ACTIVO y sin cargo. Orden: cargos →
+	 * aquí se le espera y su cobro se ve e impide borrar; el que llega después ya no encuentra el cargo. Sin esto se borraba
+	 * el cargo de un cobro que aún no había confirmado, y ese cobro quedaba ACTIVO y sin cargo. Orden: cargos →
 	 * inscripciones → cobros, el del PUT de la inscripción.
+	 *
+	 * <p>Decisión del propietario del 30/12/2026: con algún examen pagado, 409 y no se borra ni se anula nada; antes se
+	 * anulaban sus cobros y el dinero recibido dejaba de contar.
 	 *
 	 * @return los ids de los alumnos que estaban inscritos
 	 */
@@ -255,7 +258,13 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 			throw new org.springframework.dao.OptimisticLockingFailureException(
 					"La convocatoria " + convocatoriaId + " cambió mientras se bloqueaban sus cargos");
 		}
-		// Pieza 6b-1: antes de borrar los cargos, sus cobros ACTIVOS se anulan («cargo borrado»).
+		long pagados = cargoIds.isEmpty() ? 0 : productoAlumnoRepository.contarPagados(cargoIds);
+		if (pagados > 0) {
+			throw new IllegalStateException(pagados == 1
+					? "No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago."
+					: "No se puede eliminar: hay " + pagados + " exámenes pagados. Revierte antes esos pagos.");
+		}
+		// Sin cobros activos que anular: queda el 409 de un encargo con la devolución pendiente.
 		cobros.alBorrarCargos(cargoIds);
 		// La convocatoria arrastra sus inscripciones, que apuntan a los cargos: los cargos, después.
 		convocatoriaRepository.delete(convocatoria);
