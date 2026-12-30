@@ -290,10 +290,13 @@ Arreglado después, el 14/12/2026 (sin migración; `CargosDelAlumnoIntegrationTe
 - Importes, conceptos, fechas y respuesta no cambian. Los cargos existentes se leen sin cargar las entidades, y la lista de disciplinas, con su alumno en una sola sentencia.
 - **404 y 409 en las altas individuales.** Mensualidad, mensualidad de una disciplina y licencia respondían 500 a un alumno eliminado a la vez y a un conflicto de concurrencia. La multi-deporte, 500 al conflicto.
 
+Arreglado después, en la rama `fix/alta-cargo-tras-bloquear`:
+
+- **El alta individual** comprobaba si el cargo ya existe solo antes de bloquear: si otra persona o una generación lo creaba justo en medio, salía dos veces. Ahora lo vuelve a comprobar tras bloquear y responde el 409 de siempre (mensualidades, licencias, reservas y tarifa de competidor). Con «forzar», como antes: licencias y reservas crean otro, y las mensualidades solo completan lo que falta.
+- **El importe del alta individual** se calculaba con la sede de antes de bloquear: con un cambio de sede a la vez, el cargo iba a la sede nueva con el importe de la antigua, si había tarifas por sede. Ahora sale de la sede confirmada.
+
 Queda pendiente, ya pasaba antes:
 
-- **El alta individual** comprueba si el cargo ya existe antes de bloquear: si una generación lo crea justo en medio, sale dos veces.
-- **El importe del alta individual** se calcula con la sede de antes de bloquear: con un cambio de sede a la vez, el cargo va a la sede nueva con el importe de la antigua. Solo si hay tarifas por sede.
 - **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
