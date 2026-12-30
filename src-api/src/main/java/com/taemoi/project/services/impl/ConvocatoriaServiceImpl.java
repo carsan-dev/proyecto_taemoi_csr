@@ -261,17 +261,27 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 		}
 		long pagados = cargoIds.isEmpty() ? 0 : productoAlumnoRepository.contarPagados(cargoIds);
 		if (pagados > 0) {
-			throw new IllegalStateException(pagados == 1
-					? "No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago."
-					: "No se puede eliminar: hay " + pagados + " exámenes pagados. Revierte antes esos pagos.");
+			throw hayExamenesPagados(pagados);
 		}
-		// Sin cobros que anular (los devueltos se conservan): queda el 409 de un encargo con la devolución pendiente.
-		cobros.alBorrarCargos(cargoIds);
+		// Aquí no debería quedar ningún cobro que anular (los devueltos se conservan). Si lo hay, su devolución se anuló
+		// después de contar (la caja no bloquea el cargo) y el examen vuelve a estar pagado: el 409 deshace también esa
+		// anulación. Además, el 409 de un encargo con la devolución pendiente.
+		int anulados = cobros.alBorrarCargos(cargoIds);
+		if (anulados > 0) {
+			throw hayExamenesPagados(anulados);
+		}
 		// La convocatoria arrastra sus inscripciones, que apuntan a los cargos: los cargos, después.
 		convocatoriaRepository.delete(convocatoria);
 		cargos.forEach(productoAlumnoRepository::delete);
 		return inscripciones.stream().map(AlumnoConvocatoria::getAlumno).filter(java.util.Objects::nonNull)
 				.map(Alumno::getId).distinct().toList();
+	}
+
+	/** El 409 que impide eliminar una convocatoria con exámenes pagados. */
+	private static IllegalStateException hayExamenesPagados(long pagados) {
+		return new IllegalStateException(pagados == 1
+				? "No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago."
+				: "No se puede eliminar: hay " + pagados + " exámenes pagados. Revierte antes esos pagos.");
 	}
 
 	/**

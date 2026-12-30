@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -42,12 +45,14 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 import com.taemoi.project.organizacion.TenantContext;
 import com.taemoi.project.repositories.AlumnoRepository;
+import com.taemoi.project.repositories.CobroRepository;
 import com.taemoi.project.repositories.UsuarioRepository;
 import com.taemoi.project.services.GrupoService;
 import com.taemoi.project.services.JwtService;
@@ -76,6 +81,8 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 	@Autowired AlumnoRepository alumnos;
 
 	@MockitoBean JavaMailSender mailSender;
+	/** Solo para colocar otra petición en un punto exacto del borrado; lo demás llega al repositorio real. */
+	@MockitoSpyBean CobroRepository cobroRepository;
 
 	EscuelaConSedesDePrueba e;
 	/** Las dos personas: Ana (propietaria) y Berta (gestora). */
@@ -328,6 +335,39 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 		assertEquals("409 No se puede eliminar: hay 2 exámenes pagados. Revierte antes esos pagos.",
 				respuesta(borrar(pagado)));
 		assertEquals(antes, todoLoDe(devuelto, pagado));
+	}
+
+	/**
+	 * La propietaria anula la devolución cuando el borrado ya ha contado y va a anular los cobros sin devolver: ese examen
+	 * vuelve a estar pagado. 409 y se deshace la anulación del cobro; antes se borraba todo y ese dinero dejaba de contar.
+	 */
+	@Test
+	void borrarConvocatoria_siSeAnulaLaDevolucionTrasContar_409_yTodoIntacto() throws Exception {
+		long alumno = alumnoConDerecho("DEVANULADA");
+		Examen examen = examen(alumno);
+		long cobroId = pagarYDevolver(examen);
+		long devolucion = ((Number) devolucionDe(cobroId).get("id")).longValue();
+		Map<String, Object> antes = todoLoDe(examen);
+		List<Integer> anulaciones = new ArrayList<>();
+		try (Cruce cruce = new Cruce()) {
+			doAnswer(invocacion -> {
+				// En otro hilo, con su propia transacción, y confirmada antes de seguir.
+				anulaciones.add(resultado(cruce.lanzar(post("/api/caja/movimientos/" + devolucion + "/anular")
+						.contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"No se devolvió\"}"), ana)));
+				return mockingDetails(cobroRepository).getMockCreationSettings().getDefaultAnswer().answer(invocacion);
+			}).when(cobroRepository).anularDeCargosBorrados(any(), any(), any(), any());
+
+			assertEquals("409 No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago.",
+					respuesta(borrar(examen)));
+		}
+
+		assertEquals(List.of(200), anulaciones);
+		assertEquals("ANULADO", devolucionDe(cobroId).get("estado"));
+		assertEquals(antes, todoLoDe(examen));
+		assertEquals("ACTIVO", jdbc.queryForObject("SELECT estado FROM cobro WHERE id = ?", String.class, cobroId));
+		assertEquals(true, ficha(alumno).get("tiene_derecho_examen"));
+		assertCuadrado(examen, true, 20.0);
+		assertDineroCuadrado();
 	}
 
 	// ================================================================== el derecho a examen al borrar la convocatoria

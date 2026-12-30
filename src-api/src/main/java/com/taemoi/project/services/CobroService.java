@@ -411,22 +411,27 @@ public class CobroService {
 	}
 
 	/**
-	 * Antes de borrar cargos por caminos que no son el DELETE del cargo (borrar un alumno, sacarlo de una convocatoria,
-	 * borrar una convocatoria), en la misma transacción que el borrado: sus cobros ACTIVOS pasan a ANULADO (motivo «cargo
-	 * borrado», usuario autenticado) y dejan de apuntar al cargo, con un solo UPDATE. Los que ya van en una entrega de
-	 * caja NO bloquean el borrado ni se anulan (ese dinero ya está en una entrega cuadrada): siguen ACTIVOS y la FK ON
-	 * DELETE SET NULL los desvincula; se avisa en el registro. Lista vacía: nada (sin sentencias).
+	 * Antes de borrar cargos por caminos que no son el DELETE del cargo (borrar un alumno, sacarlo de una convocatoria), en
+	 * la misma transacción que el borrado: sus cobros ACTIVOS pasan a ANULADO (motivo «cargo borrado», usuario
+	 * autenticado) y dejan de apuntar al cargo, con un solo UPDATE. Los que ya van en una entrega de caja NO bloquean el
+	 * borrado ni se anulan (ese dinero ya está en una entrega cuadrada): siguen ACTIVOS y la FK ON DELETE SET NULL los
+	 * desvincula; se avisa en el registro. Lista vacía: nada (sin sentencias).
+	 *
+	 * <p>Borrar una convocatoria también pasa por aquí, pero no anula cobros: con exámenes pagados responde 409, y si este
+	 * método anula alguno (su devolución se anuló después de contarlos), también, y se deshace todo.
 	 *
 	 * <p>Pieza 6c-6 (153): los cobros con una DEVOLUCION ACTIVA tampoco se anulan (el cobro y su devolución quedan en el
 	 * historial; siguen ACTIVOS y la FK los desvincula, como los entregados). Si algún cargo es de un encargo con la
 	 * devolución pendiente, 409 {@link EjecucionSolicitud#DEVOLUCION_PENDIENTE} sin borrar nada (no hay dos caminos para
 	 * ese dinero).
+	 *
+	 * @return cuántos cobros ha anulado
 	 */
-	public void alBorrarCargos(Collection<Long> cargoIds) {
+	public int alBorrarCargos(Collection<Long> cargoIds) {
 		List<Long> ids = cargoIds == null ? List.of()
 				: cargoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
 		if (ids.isEmpty()) {
-			return;
+			return 0;
 		}
 		exigirSinDevolucionPendiente(null, ids);
 		List<Long> entregados = cobros.idsActivosEntregadosDeCargos(ids);
@@ -439,7 +444,7 @@ public class CobroService {
 			LOG.info("Se borran cargos con cobros devueltos; esos cobros y su devolución siguen activos sin cargo: {}",
 					devueltos);
 		}
-		cobros.anularDeCargosBorrados(ids, usuarioActualId(), LocalDateTime.now(), MOTIVO_CARGO_BORRADO);
+		return cobros.anularDeCargosBorrados(ids, usuarioActualId(), LocalDateTime.now(), MOTIVO_CARGO_BORRADO);
 	}
 
 	// ------------------------------------------------------------------ utilidades
