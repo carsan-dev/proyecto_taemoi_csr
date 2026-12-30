@@ -191,10 +191,10 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 	/**
 	 * Como {@link #guardarCargoNuevo(ProductoAlumno, MetodoPago)}, salvo que el alumno ya tenga un cargo (cancelados
-	 * incluidos) cuyo concepto cumpla {@code repetido}: entonces no guarda nada y devuelve falso. El duplicado y el importe se
-	 * deciden con lo confirmado tras bloquear: lo leído antes puede ser anterior a que otra persona creara el mismo cargo o
-	 * cambiara al alumno de sede. El error lo lanza quien llama, ya fuera de la transacción: un rollback vaciaría la sesión
-	 * de la petición.
+	 * incluidos) cuyo concepto cumpla {@code repetido}: entonces no guarda nada y devuelve falso. El duplicado se decide con lo
+	 * confirmado tras bloquear: lo leído antes puede ser anterior a que otra persona creara el mismo cargo. Del importe, lo
+	 * confirmado tras bloquear es solo la sede; la tarifa, la cuantía y el rol salen de lo leído antes. El error lo lanza
+	 * quien llama, ya fuera de la transacción: un rollback vaciaría la sesión de la petición.
 	 */
 	private boolean guardarCargoSinRepetir(ProductoAlumno cargo, Predicate<String> repetido,
 			Function<Long, Double> importeEnSede) {

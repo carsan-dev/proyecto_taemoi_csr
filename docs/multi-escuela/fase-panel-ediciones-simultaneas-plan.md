@@ -292,12 +292,13 @@ Arreglado después, el 14/12/2026 (sin migración; `CargosDelAlumnoIntegrationTe
 
 Arreglado después, en la rama `fix/alta-cargo-tras-bloquear`:
 
-- **El alta individual** comprobaba si el cargo ya existe solo antes de bloquear: si otra persona o una generación lo creaba justo en medio, salía dos veces. Ahora lo vuelve a comprobar tras bloquear y responde el 409 de siempre (mensualidades, licencias, reservas y tarifa de competidor). Con «forzar», como antes: licencias y reservas crean otro, y las mensualidades solo completan lo que falta.
+- **El alta individual** comprobaba si el cargo ya existe solo antes de bloquear: si otra persona o una generación lo creaba justo en medio, salía dos veces. Ahora lo vuelve a comprobar tras bloquear y responde el 409 de siempre (mensualidades, licencias y reservas); la tarifa de competidor repetida se omite, sin 409. Con «forzar», licencias y reservas crean otro, como antes, y las mensualidades solo completan lo que falta: forzando dos a la vez antes también se duplicaban, y ahora no.
 - **El importe del alta individual** se calculaba con la sede de antes de bloquear: con un cambio de sede a la vez, el cargo iba a la sede nueva con el importe de la antigua, si había tarifas por sede. Ahora sale de la sede confirmada.
 
 Queda pendiente, ya pasaba antes:
 
 - **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
+- **«Renovar licencia»** no comprueba si el cargo ya existe, y nace pagado: un doble clic crea dos cargos y dos cobros.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
 
