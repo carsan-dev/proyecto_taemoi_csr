@@ -2097,7 +2097,9 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setAlumnoDeporte(deporteBase);
 		}
 
-		ProductoAlumno savedProductoAlumno = guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+		if (!guardarCargoSinRepetir(productoAlumno, renovacionDelAno(fechaActual.getYear()))) {
+			throw new IllegalStateException("El alumno ya tiene renovada la licencia de " + fechaActual.getYear() + ".");
+		}
 
 		Date nuevaFechaLicencia = Date.from(fechaActual.atStartOfDay(ZoneId.systemDefault()).toInstant());
 		for (AlumnoDeporte alumnoDeporte : deportesActualizar) {
@@ -2108,9 +2110,19 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			alumnoDeporteRepository.save(alumnoDeporte);
 		}
 
-		return convertirADTO(savedProductoAlumno);
+		return convertirADTO(productoAlumno);
 	}
 
+	/**
+	 * La renovación de licencia de ese año, sea del mes, la variante o la disciplina que sea: se cobra una por alumno y año
+	 * natural, y renueva todas sus disciplinas con licencia. Solo {@link #renovarLicencia} escribe «RENOVACION ».
+	 */
+	private static Predicate<String> renovacionDelAno(int ano) {
+		return otro -> {
+			String concepto = otro.trim().toUpperCase(Locale.ROOT);
+			return concepto.startsWith("RENOVACION ") && concepto.endsWith(" " + ano);
+		};
+	}
 
 	/**
 	 * D6-17 (entrega 6-3): un cargo nuevo va a la sede principal del alumno ({@code ProductoAlumno @PrePersist}); si

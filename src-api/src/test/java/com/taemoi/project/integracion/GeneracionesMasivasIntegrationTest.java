@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -532,6 +533,86 @@ class GeneracionesMasivasIntegrationTest extends CrucesDeFicha {
 			return veredicto(salieron.equals(estados) && cargosDe(a) == cargos && repetidos() == repetidos, salieron,
 					"cargos=" + cargosDe(a), "repetidos=" + repetidos());
 		});
+	}
+
+	/** Renovar la licencia nace pagado: con dos a la vez, un cargo y un cobro, y la otra recibe el 409 con su motivo. */
+	@Test
+	void dosRenovacionesDeLicencia_unaCobraYLaOtraRecibe409() throws Exception {
+		sinInterbloqueos("dos renovaciones de licencia", () -> {
+			Alumno a = tres().medio();
+			MvcResult[] respuestas = new MvcResult[2];
+			try (Cruce cruce = new Cruce("alumno", a.id())) {
+				Future<Integer> una = cruce.lanzar(() -> estadoAlRenovar(a, respuestas, 0));
+				Future<Integer> otra = cruce.lanzar(() -> estadoAlRenovar(a, respuestas, 1));
+				cruce.soltar();
+				List<Integer> estados = Stream.of(resultado(una), resultado(otra)).sorted().toList();
+				return cruce.resultado(renovadaUnaVez(a, estados, respuestas), estados, "cargos=" + cargosDe(a),
+						"cobros=" + cobrosDe(a));
+			}
+		});
+		sinInterbloqueos("dos renovaciones de licencia, a la vez", () -> {
+			Alumno a = tres().medio();
+			MvcResult[] respuestas = new MvcResult[2];
+			List<Callable<Integer>> operaciones = List.of(() -> estadoAlRenovar(a, respuestas, 0),
+					() -> estadoAlRenovar(a, respuestas, 1));
+			List<Integer> estados = aLaVez(operaciones).stream().sorted().toList();
+			return veredicto(renovadaUnaVez(a, estados, respuestas), estados, "cargos=" + cargosDe(a),
+					"cobros=" + cobrosDe(a));
+		});
+	}
+
+	/** Una renovación cancelada cuenta como la del año: ni cargo, ni cobro, ni fecha de licencia. La del año anterior, no. */
+	@Test
+	void renovarLicencia_laCanceladaDeEsteAnoCuentaYLaDelAnteriorNo() throws Exception {
+		Alumno a = tres().medio();
+		jdbc.update("UPDATE alumno_deporte SET fecha_licencia = '2020-01-10' WHERE id = ?", a.taekwondo());
+		int ano = LocalDate.now().getYear();
+		jdbc.update("""
+				INSERT INTO producto_alumno (alumno_id, alumno_deporte_id, concepto, precio, cantidad, pagado,
+				  fecha_asignacion, cancelado_en, organizacion_id, sede_id)
+				VALUES (?, ?, ?, 46.0, 1, 0, NOW(), NOW(), ?, ?)""", a.id(), a.taekwondo(),
+				"RENOVACION LICENCIA IT ENERO " + ano, e.org, e.sA);
+		assertEquals(409, estado(renovarLicencia(a)));
+		assertEquals(1, cargosDe(a));
+		assertEquals(0, cobrosDe(a));
+		assertEquals(1, licenciasDe2020(a));
+
+		jdbc.update("UPDATE producto_alumno SET concepto = ? WHERE alumno_id = ?",
+				"RENOVACION LICENCIA IT DICIEMBRE " + (ano - 1), a.id());
+		assertEquals(200, estado(renovarLicencia(a)));
+		assertEquals(2, cargosDe(a));
+		assertEquals(1, cobrosDe(a));
+		assertEquals(0, licenciasDe2020(a));
+	}
+
+	private static MockHttpServletRequestBuilder renovarLicencia(Alumno a) {
+		return post(BASE + a.id() + "/renovar-licencia");
+	}
+
+	private int estadoAlRenovar(Alumno a, MvcResult[] respuestas, int cual) throws Exception {
+		respuestas[cual] = peticion(renovarLicencia(a));
+		return respuestas[cual].getResponse().getStatus();
+	}
+
+	/** Un 200 con el id del cargo creado y un 409 con el motivo; un solo cargo y un solo cobro. */
+	private boolean renovadaUnaVez(Alumno a, List<Integer> estados, MvcResult[] respuestas) throws Exception {
+		if (!estados.equals(List.of(200, 409)) || cargosDe(a) != 1 || cobrosDe(a) != 1) {
+			return false;
+		}
+		int buena = respuestas[0].getResponse().getStatus() == 200 ? 0 : 1;
+		long id = new ObjectMapper().readTree(cuerpo(respuestas[buena])).path("id").asLong();
+		return cuenta("SELECT COUNT(*) FROM producto_alumno WHERE alumno_id = ? AND id = ?", a.id(), id) == 1
+				&& cuerpo(respuestas[1 - buena]).equals("{\"mensaje\":\"El alumno ya tiene renovada la licencia de "
+						+ LocalDate.now().getYear() + ".\"}");
+	}
+
+	private int cobrosDe(Alumno a) {
+		return cuenta("SELECT COUNT(*) FROM cobro c JOIN producto_alumno pa ON pa.id = c.producto_alumno_id "
+				+ "WHERE pa.alumno_id = ?", a.id());
+	}
+
+	private int licenciasDe2020(Alumno a) {
+		return cuenta("SELECT COUNT(*) FROM alumno_deporte WHERE id = ? AND YEAR(fecha_licencia) = 2020", a.taekwondo());
 	}
 
 	/** La generación crea el cargo mientras el alta individual espera: el alta recibe el 409 de siempre y nada se repite. */
