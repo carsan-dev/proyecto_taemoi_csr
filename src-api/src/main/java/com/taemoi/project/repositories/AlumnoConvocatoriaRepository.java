@@ -83,4 +83,38 @@ public interface AlumnoConvocatoriaRepository extends JpaRepository<AlumnoConvoc
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT ac.id FROM AlumnoConvocatoria ac WHERE ac.convocatoria.id = :convocatoriaId ORDER BY ac.id")
 	List<Long> bloquearDeConvocatoria(@Param("convocatoriaId") Long convocatoriaId);
+
+	/** Ids de las inscripciones de la convocatoria, ascendentes, sin bloquearlas ni cargar las entidades. */
+	@Query("SELECT ac.id FROM AlumnoConvocatoria ac WHERE ac.convocatoria.id = :convocatoriaId ORDER BY ac.id")
+	List<Long> idsDeConvocatoria(@Param("convocatoriaId") Long convocatoriaId);
+
+	/** De quién es una inscripción y de qué grado a cuál se examina. */
+	interface GradosDeInscripcion {
+		Long getAlumnoId();
+
+		/** {@code null} en las inscripciones antiguas. */
+		Long getAlumnoDeporteId();
+
+		String getGradoActual();
+
+		String getGradoSiguiente();
+	}
+
+	/** Como {@link #bloquearPorId}, con lo que necesita el cierre de la convocatoria. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT ac.alumno.id AS alumnoId, ac.alumnoDeporte.id AS alumnoDeporteId, ac.gradoActual AS gradoActual, "
+			+ "ac.gradoSiguiente AS gradoSiguiente FROM AlumnoConvocatoria ac WHERE ac.id = :id")
+	Optional<GradosDeInscripcion> bloquearYLeerGrados(@Param("id") Long id);
+
+	/**
+	 * Si el alumno tiene pagado otro examen que aún está por hacer: sigue en el grado con el que se inscribió, así que el
+	 * cierre de esa convocatoria lo subiría. «Pagado» lo dice el cargo; sin cargo, la inscripción. La disciplina, como en
+	 * {@link #deLaDisciplina}.
+	 */
+	@Query("SELECT COUNT(ac) > 0 FROM AlumnoConvocatoria ac LEFT JOIN ac.productoAlumno pa LEFT JOIN ac.convocatoria c "
+			+ "JOIN AlumnoDeporte ad ON ad.alumno.id = ac.alumno.id AND (ad.id = ac.alumnoDeporte.id "
+			+ "OR (ac.alumnoDeporte.id IS NULL AND ad.disciplina.id = c.disciplina.id)) JOIN ad.grado g "
+			+ "WHERE ac.alumno.id = :alumnoId AND ac.id <> :inscripcionId AND g.codigo = ac.gradoActual "
+			+ "AND (pa.pagado = TRUE OR (pa.id IS NULL AND ac.pagado = TRUE))")
+	boolean tieneOtroExamenPagadoPorHacer(@Param("alumnoId") Long alumnoId, @Param("inscripcionId") Long inscripcionId);
 }

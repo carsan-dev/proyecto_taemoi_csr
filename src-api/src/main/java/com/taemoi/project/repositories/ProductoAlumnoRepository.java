@@ -76,6 +76,26 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 
 	List<ProductoAlumno> findByAlumnoId(Long alumnoId);
 
+	/** Los conceptos de sus cargos, cancelados incluidos, sin cargar las entidades. */
+	@Query("SELECT pa.concepto FROM ProductoAlumno pa WHERE pa.alumno.id = :alumnoId AND pa.concepto IS NOT NULL")
+	List<String> conceptosDelAlumno(@Param("alumnoId") Long alumnoId);
+
+	/**
+	 * El alumno ({@link ProductoAlumno#alumnoEfectivo()}) y el concepto de todos los cargos de la escuela activa, sin cargar
+	 * las entidades: las generaciones masivas confirman una transacción por cargo, y cada una revisa toda la sesión.
+	 */
+	@Query("SELECT COALESCE(a.id, ada.id) AS alumnoId, pa.concepto AS concepto FROM ProductoAlumno pa "
+			+ "LEFT JOIN pa.alumno a LEFT JOIN pa.alumnoDeporte ad LEFT JOIN ad.alumno ada "
+			+ "WHERE pa.concepto IS NOT NULL AND COALESCE(a.id, ada.id) IS NOT NULL")
+	List<ConceptoDeAlumno> conceptosPorAlumno();
+
+	/** Proyección de {@link #conceptosPorAlumno()}. */
+	interface ConceptoDeAlumno {
+		Long getAlumnoId();
+
+		String getConcepto();
+	}
+
 	/**
 	 * Pieza 279 (recibo de un cargo de legado): por id con una consulta (filtrada por la escuela activa), no con
 	 * {@code findById}, como {@code SedeRepository#buscarEnEscuelaActiva}.
