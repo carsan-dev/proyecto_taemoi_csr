@@ -1755,6 +1755,77 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
         ventanas()[0].querySelector<HTMLButtonElement>('.conflicto__volver')!.click();
         await m.asentar();
       });
+
+      describe('al cerrar la ventana, el foco vuelve al botón de guardar', () => {
+        const casos = [
+          {
+            nombre: 'salud', put: '/salud', get: '/salud', suyo: (): object => salud({ alergias: 'Lo suyo' }), preparar: editandoSalud,
+            guardar: (m: Montaje<FichaAlumnoComponent>) => boton(m.el().querySelector('.ficha__guardar')!, 'Guardar'),
+          },
+          {
+            nombre: 'datos', put: '/alumnos/7', get: '/alumnos/7',
+            suyo: (m: Montaje<FichaAlumnoComponent>): object => ({ ...m.datos.alumno, telefono2: '633333333' }),
+            preparar: async () => {
+              const m = await montarSinReleer('datos');
+              m.comp.toggleEditBasicInfo();
+              m.comp.onBasicInfoChange('telefono2', { target: { type: 'tel', value: '622222222' } } as any);
+              return m;
+            },
+            guardar: (m: Montaje<FichaAlumnoComponent>) => boton(m.el().querySelector('.ficha__guardar')!, 'Guardar cambios'),
+          },
+          {
+            nombre: 'observaciones', put: '/alumnos/7/observaciones', get: '/alumnos/7',
+            suyo: (m: Montaje<FichaAlumnoComponent>): object => ({ ...m.datos.alumno, observaciones: 'Lo suyo' }),
+            preparar: async () => {
+              const m = await montarSinReleer('documentos');
+              m.comp.observacionesDraft = 'Lo mío';
+              return m;
+            },
+            guardar: (m: Montaje<FichaAlumnoComponent>) => m.el().querySelector<HTMLButtonElement>('.documentos__guardar button')!,
+          },
+        ];
+        async function montarSinReleer(cual: string): Promise<Montaje<FichaAlumnoComponent>> {
+          const m = await montar(FichaAlumnoComponent, `/alumnosEditar/7?pestana=${cual}`);
+          (TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> }).cargarComponente = () =>
+            Promise.resolve(DialogoConflictoComponent);
+          m.retener = (r) => r.request.method === 'PUT' || r.request.url.endsWith('/alumnos/7');
+          return m;
+        }
+        const cierres: Record<string, () => void> = {
+          volver: () => ventanas()[0].querySelector<HTMLButtonElement>('.conflicto__volver')!.click(),
+          Escape: () =>
+            ventanas()[0].querySelector('dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+        };
+
+        for (const caso of casos) {
+          itSinReloj(caso.nombre, async () => {
+            const m = await caso.preparar();
+            await m.asentar();
+            for (const [nombre, cerrar] of Object.entries(cierres)) {
+              const guardar = caso.guardar(m);
+              expect([guardar.disabled, guardar.getAttribute('aria-disabled')]).toEqual([false, null]);
+              guardar.focus();
+              guardar.click();
+              await m.asentar();
+              // `disabled` también se mira: Chrome quita el foco de un botón desactivado al pintar, no en el momento.
+              expect([guardar.disabled, guardar.getAttribute('aria-disabled')]).withContext('guardando').toEqual([false, 'true']);
+              expect(document.activeElement).withContext('guardando').toBe(guardar);
+              guardar.click();
+              await m.asentar();
+              expect(m.retenidas.length).withContext('dos pulsaciones, un envío').toBe(1);
+              await responder(m, 'PUT', caso.put, rechazar(MOTIVO));
+              await responder(m, 'GET', caso.get, (r) => r.flush(caso.suyo(m)));
+              expect(ventanas().length).toBe(1);
+              expect(ventanas()[0].contains(document.activeElement)).toBeTrue();
+              cerrar();
+              await m.asentar();
+              expect(ventanas()).toEqual([]);
+              expect(document.activeElement).withContext(nombre).toBe(guardar);
+              expect([guardar.disabled, guardar.getAttribute('aria-disabled')]).toEqual([false, null]);
+            }
+          });
+        }
+      });
     });
 
     itSinReloj('datos y contacto: «Editar datos» abre la edición; guardar envía lo mismo que hoy y cancelar no envía nada', async () => {
@@ -1830,16 +1901,17 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       guardar().click();
       await m.asentar();
       expect(m.retenidas.length).toBe(1);
-      expect(guardar().disabled).toBeTrue();
+      // `aria-disabled` y no `disabled`: así no pierde el foco.
+      expect([guardar().disabled, guardar().getAttribute('aria-disabled'), guardar().getAttribute('aria-busy')]).toEqual([false, 'true', 'true']);
       m.retenidas[0].flush({}, { status: 500, statusText: 'Error' });
       await m.asentar();
-      expect(guardar().disabled).toBeFalse();
+      expect([guardar().disabled, guardar().getAttribute('aria-disabled'), guardar().getAttribute('aria-busy')]).toEqual([false, null, null]);
       const resolviendo = spyOnProperty(m.comp, 'resolviendoConflicto').and.returnValue(true);
       m.harness.detectChanges();
-      expect(guardar().disabled).withContext('con otra ventana de la ficha').toBeTrue();
+      expect(guardar().getAttribute('aria-disabled')).withContext('con otra ventana de la ficha').toBe('true');
       resolviendo.and.returnValue(false);
       m.harness.detectChanges();
-      expect(guardar().disabled).toBeFalse();
+      expect(guardar().getAttribute('aria-disabled')).toBeNull();
     });
 
     itSinReloj('pagos: «Cobrar» de la tabla con el diálogo y el PUT de la ficha de hoy, paginación, gestionar productos y reservar plaza', async () => {
