@@ -37,6 +37,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.TurnoDTO;
 import com.taemoi.project.dtos.request.AlumnoDeporteCreacionDTO;
+import com.taemoi.project.dtos.request.AlumnoObservacionesDTO;
 import com.taemoi.project.dtos.response.AlumnoConGruposDTO;
 import com.taemoi.project.dtos.response.AlumnoConvocatoriaDTO;
 import com.taemoi.project.dtos.response.RetoDiarioRankingGeneralItemResponse;
@@ -1052,11 +1053,23 @@ public class AlumnoServiceImpl implements AlumnoService {
 
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public Alumno actualizarObservaciones(@NonNull Long id, String observaciones) {
+	public Alumno actualizarObservaciones(@NonNull Long id, @NonNull AlumnoObservacionesDTO datos) {
 		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, id)
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + id));
-		alumno.setObservaciones(observaciones);
+		AlumnoObservacionesDTO antes = datos.getAntes();
+		if (antes != null && !DatoFicha.OBSERVACIONES.cambiado(soloObservaciones(antes.getObservaciones()),
+				soloObservaciones(datos.getObservaciones()), soloObservaciones(alumno.getObservaciones()))) {
+			return alumno;
+		}
+		alumno.setObservaciones(datos.getObservaciones());
 		return alumnoRepository.save(alumno);
+	}
+
+	/** Para compararlas como las compara la ficha. */
+	private static AlumnoDTO soloObservaciones(String observaciones) {
+		AlumnoDTO ficha = new AlumnoDTO();
+		ficha.setObservaciones(observaciones);
+		return ficha;
 	}
 
 	/**

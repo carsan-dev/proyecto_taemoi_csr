@@ -739,15 +739,15 @@ public class AlumnoController {
 	 * Actualiza las observaciones de un alumno.
 	 *
 	 * @param id ID del alumno a actualizar.
-	 * @param request DTO con las observaciones.
+	 * @param request DTO con las observaciones y, en {@code antes}, las que la pantalla leyó: si otra persona las cambió,
+	 *                409. Sin él (pantallas viejas), se guardan siempre.
 	 * @return ResponseEntity con el alumno actualizado.
 	 */
 	@PutMapping("/{id}/observaciones")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoEnSede(#id,'EDITAR')")
 	public ResponseEntity<?> actualizarObservaciones(@PathVariable @NonNull Long id,
 			@Valid @RequestBody AlumnoObservacionesDTO request) {
-		Alumno alumno = alumnoService.actualizarObservaciones(id,
-				request != null ? request.getObservaciones() : null);
+		Alumno alumno = alumnoService.actualizarObservaciones(id, request);
 		AlumnoDTO alumnoActualizadoDTO = aplicarUrlImagenPublica(AlumnoDTO.deAlumno(alumno));
 		return new ResponseEntity<>(alumnoActualizadoDTO, HttpStatus.OK);
 	}

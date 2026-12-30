@@ -649,7 +649,84 @@ class FichaConLoLeidoIntegrationTest extends CrucesDeFicha {
 		assertFalse(Files.exists(fichero));
 	}
 
+	// ------------------------------------------------------------------ «Guardar observaciones», aparte de la ficha
+
+	@Test
+	void observacionesCambiadasPorOtraPersona_409_yNoSeGuardan() throws Exception {
+		Alumno a = persona();
+		assertEquals(200, estado(observaciones(a, "De Ana", Map.of("observaciones", "Nota"))));
+		Map<String, Object> ficha = fila("alumno", a.id());
+		assertEquals("De Ana", ficha.get("observaciones"));
+
+		MvcResult r = peticion(observaciones(a, "De Berta", Map.of("observaciones", "Nota")));
+
+		assertConflicto(r, "Otra persona ha cambiado las observaciones" + COLETILLA, "observaciones");
+		assertFalse(cuerpo(r).contains("De Ana"), "nunca el valor");
+		assertEquals(ficha, fila("alumno", a.id()));
+
+		assertEquals(200, estado(observaciones(a, "De Ana", Map.of("observaciones", "Nota"))), "repetir la misma petición");
+		assertEquals(ficha, fila("alumno", a.id()));
+		assertEquals(200, estado(observaciones(a, "De Berta", Map.of("observaciones", "De Ana"))), "tras recargar");
+		assertEquals("De Berta", fila("alumno", a.id()).get("observaciones"));
+		assertEquals(200, estado(observaciones(a, "", Map.of("observaciones", "De Berta"))), "vaciarlas");
+		assertEquals("", fila("alumno", a.id()).get("observaciones"));
+	}
+
+	/** Leer vacío también es haber leído: no es lo mismo que no enviarlo. */
+	@Test
+	void observacionesLeidasVacias_noPisanLasDeOtraPersona() throws Exception {
+		Alumno a = persona();
+		Map<String, Object> ficha = fila("alumno", a.id());
+		for (Map<String, Object> vacias : List.of(con(Map.of(), "observaciones", null),
+				Map.<String, Object>of("observaciones", ""), Map.<String, Object>of())) {
+			MvcResult r = peticion(observaciones(a, "Nueva", vacias));
+			assertConflicto(r, "Otra persona ha cambiado las observaciones" + COLETILLA, "observaciones");
+			assertEquals(ficha, fila("alumno", a.id()));
+		}
+
+		jdbc.update("UPDATE alumno SET observaciones = NULL WHERE id = ?", a.id());
+		assertEquals(200, estado(observaciones(a, "Nueva", Map.of("observaciones", ""))), "siguen vacías");
+		assertEquals("Nueva", fila("alumno", a.id()).get("observaciones"));
+	}
+
+	/** Un panel abierto desde antes no envía lo leído: se guarda como siempre. */
+	@Test
+	void observacionesSinLoLeido_comoHoy() throws Exception {
+		Alumno a = persona();
+		String url = "/api/alumnos/" + a.id() + "/observaciones";
+		assertEquals(200, estado(cuerpoJson(put(url), "{\"observaciones\":\"Panel viejo\"}")));
+		assertEquals("Panel viejo", fila("alumno", a.id()).get("observaciones"));
+		assertEquals(200, estado(observaciones(a, "Con nulo", null)));
+		assertEquals("Con nulo", fila("alumno", a.id()).get("observaciones"));
+	}
+
+	/** Se comparan como en la ficha: ni los espacios de los extremos ni el tipo de salto de línea son un cambio. */
+	@Test
+	void observacionesConOtroFormato_noSonUnCambio() throws Exception {
+		Alumno a = persona();
+		jdbc.update("UPDATE alumno SET observaciones = ? WHERE id = ?", " Una\r\nDos ", a.id());
+		assertEquals(200, estado(observaciones(a, "Una\nDos\nTres", Map.of("observaciones", "Una\nDos"))));
+		Map<String, Object> ficha = fila("alumno", a.id());
+		assertEquals("Una\nDos\nTres", ficha.get("observaciones"));
+
+		assertEquals(200, estado(observaciones(a, " Vieja ", Map.of("observaciones", "Vieja"))), "sin cambios, no pisa");
+		assertEquals(ficha, fila("alumno", a.id()));
+	}
+
 	// ------------------------------------------------------------------ a la vez
+
+	@Test
+	void dosPersonasGuardanObservaciones_aLaVez() throws Exception {
+		sinInterbloqueos("dos observaciones, a la vez", () -> {
+			Alumno a = persona();
+			Map<String, Object> leidas = Map.of("observaciones", "Nota");
+			List<Integer> estados = aLaVez(observaciones(a, "De Ana", leidas), observaciones(a, "De Berta", leidas));
+			String gana = estados.get(0) == 200 ? "De Ana" : "De Berta";
+			List<Integer> ordenados = estados.stream().sorted().toList();
+			return veredicto(ordenados.equals(List.of(200, 409))
+					&& gana.equals(fila("alumno", a.id()).get("observaciones")), ordenados);
+		});
+	}
 
 	@Test
 	void dosPersonasEnLaMismaFicha_enOrden() throws Exception {
@@ -805,6 +882,12 @@ class FichaConLoLeidoIntegrationTest extends CrucesDeFicha {
 
 	private int guardarSinLoLeido(Alumno a, Map<String, Object> nuevo) throws Exception {
 		return estado(ficha(a, null, nuevo, null));
+	}
+
+	/** «Guardar observaciones», con lo leído en {@code antes} (nulo: se envía nulo). */
+	private MockHttpServletRequestBuilder observaciones(Alumno a, String nuevas, Map<String, Object> antes) throws Exception {
+		return cuerpoJson(put("/api/alumnos/" + a.id() + "/observaciones"),
+				json.writeValueAsString(con(Map.of("observaciones", nuevas), "antes", antes)));
 	}
 
 	private void assertConflicto(MvcResult r, String mensaje, String... campos) throws Exception {

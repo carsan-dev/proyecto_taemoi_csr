@@ -93,6 +93,13 @@ public enum DatoFicha {
 		return porGuardar;
 	}
 
+	/** Como {@link #cambiados}, con este dato solo: para los guardados que no llevan el resto de la ficha. */
+	public boolean cambiado(AlumnoDTO leido, AlumnoDTO nuevo, AlumnoDTO actual) {
+		DatoEditado editado = comparar(leido, nuevo, actual);
+		DatoEditado.exigirSinConflictos(List.of(editado));
+		return editado.porGuardar();
+	}
+
 	private DatoEditado comparar(AlumnoDTO leido, AlumnoDTO nuevo, AlumnoDTO actual) {
 		Object antes = comparable.apply(leido);
 		Object despues = comparable.apply(nuevo);

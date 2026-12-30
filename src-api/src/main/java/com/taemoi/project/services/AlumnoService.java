@@ -11,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.TurnoDTO;
+import com.taemoi.project.dtos.request.AlumnoObservacionesDTO;
 import com.taemoi.project.dtos.response.AlumnoConGruposDTO;
 import com.taemoi.project.dtos.response.AlumnoConvocatoriaDTO;
 import com.taemoi.project.dtos.response.RetoDiarioRankingGeneralResponse;
@@ -147,7 +148,12 @@ public interface AlumnoService {
 
 	String generarContrasena(String nombre, String apellidos);
 
-	Alumno actualizarObservaciones(@NonNull Long id, String observaciones);
+	/**
+	 * Con {@code datos.antes} (lo que la pantalla leyó), solo guarda si la persona las cambió. Sin él, siempre.
+	 *
+	 * @throws com.taemoi.project.exceptions.EdicionSimultaneaException si otra persona las cambió a la vez; no se guardan
+	 */
+	Alumno actualizarObservaciones(@NonNull Long id, @NonNull AlumnoObservacionesDTO datos);
 
 	Alumno darDeBajaAlumno(Long id);
 
