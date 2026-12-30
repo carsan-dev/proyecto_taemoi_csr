@@ -298,7 +298,10 @@ Arreglado después, en la rama `fix/alta-cargo-tras-bloquear`:
 Queda pendiente, ya pasaba antes:
 
 - **Añadir a un grupo** bloquea alumno → turnos, y finalizar una preinscripción, turnos → alumno.
-- **«Renovar licencia»** no comprueba si el cargo ya existe, y nace pagado: un doble clic crea dos cargos y dos cobros.
+
+Resuelto el 30/12/2026, en la rama `fix/renovar-licencia-repetida`:
+
+- **«Renovar licencia»** no comprobaba si el cargo ya existía, y nace pagado: un doble clic creaba dos cargos y dos cobros. Ahora se admite una renovación por alumno y año natural, sea cual sea el mes o la disciplina y contando las canceladas; la segunda recibe un 409.
 
 ### Pieza 4. Ficha, foto y salud (API y panel)
 
