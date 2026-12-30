@@ -21,6 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.taemoi.project.organizacion.TenantContext;
@@ -36,7 +38,7 @@ import com.taemoi.project.repositories.ProductoAlumnoRepository;
 class OrdenDeBloqueosIntegrationTest extends CrucesDeFicha {
 
 	@Autowired ProductoAlumnoRepository cargos;
-	@Autowired TransactionTemplate transaccion;
+	@Autowired PlatformTransactionManager transacciones;
 
 	/**
 	 * La operación que se cruza. {@code retenida}: la tabla cuya fila se retiene para que llegue antes que la otra (las dos
@@ -232,6 +234,10 @@ class OrdenDeBloqueosIntegrationTest extends CrucesDeFicha {
 		}
 		List<Long> desordenados = List.of(ids.get(2), ids.get(0), ids.get(1), ids.get(0));
 		Set<String> bloqueos = new TreeSet<>();
+		// READ_COMMITTED, como todos los que llaman en la app: con REPEATABLE_READ, un cargo que caiga el primero de su página
+		// bloquea además el final de la anterior (supremum), y el test fallaba según dónde cayeran los ids.
+		TransactionTemplate transaccion = new TransactionTemplate(transacciones);
+		transaccion.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 		List<Long> devueltos = TenantContext.calcularCon(e.org, () -> transaccion.execute(t -> {
 			List<Long> bloqueados = cargos.bloquearPorIdsEnOrden(desordenados);
 			bloqueos.addAll(bloqueosDeCargos());
