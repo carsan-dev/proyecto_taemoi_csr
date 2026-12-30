@@ -1251,7 +1251,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           this.dialogos.toastExito('Imagen eliminada');
           return;
         }
-        this.inputFile.nativeElement.value = '';
+        // Mientras la ficha se carga, el selector no está en la plantilla.
+        if (this.inputFile) {
+          this.inputFile.nativeElement.value = '';
+        }
         this.alumnoEditado.fotoAlumno = null;
         this.imagenPreview = '../../../../assets/media/default.webp';
         this.cargarAlumno(id);
