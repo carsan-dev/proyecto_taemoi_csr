@@ -180,6 +180,8 @@ export class FichaPagosComponent implements OnDestroy {
     if (!this.puedeRevertir(p) || this.revirtiendo.has(p.id)) {
       return;
     }
+    // De quién es el cobro se fija al abrir el diálogo: sigue abierto si se pasa a otro alumno.
+    const alumnoId = this.ficha.alumno.id;
     const r = await this.confirmacion.confirmar({
       titulo: 'Revertir cobro',
       mensaje: `El cobro "${p.concepto}" pasará a pendiente.`,
@@ -193,6 +195,9 @@ export class FichaPagosComponent implements OnDestroy {
       ],
     });
     if (!r.confirmado || this.revirtiendo.has(p.id)) {
+      return;
+    }
+    if (this.ficha.avisarSiYaNoSeVe(alumnoId, 'No se pudo revertir el cobro')) {
       return;
     }
     const motivoCambio = (r.valores?.['motivo'] ?? '').toString().trim() || null;

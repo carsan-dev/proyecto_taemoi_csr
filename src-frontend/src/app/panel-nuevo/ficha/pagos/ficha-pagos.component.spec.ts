@@ -47,6 +47,7 @@ describe('FichaPagosComponent: «Revertir» un cobro desde la ficha', () => {
     cambiarPaginaProductos: jasmine.Spy;
     actualizarProductoEnListas: (p: ProductoAlumnoDTO) => void;
     releerPendiente: jasmine.Spy;
+    avisarSiYaNoSeVe: () => boolean;
   };
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -136,6 +137,7 @@ describe('FichaPagosComponent: «Revertir» un cobro desde la ficha', () => {
         ficha.productosPaginados = ficha.productosPaginados.map((x) => (x.id === p.id ? p : x));
       },
       releerPendiente: jasmine.createSpy('releerPendiente'),
+      avisarSiYaNoSeVe: () => false,
     };
     await TestBed.configureTestingModule({
       imports: [FichaPagosComponent],

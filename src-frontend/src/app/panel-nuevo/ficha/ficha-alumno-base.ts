@@ -595,7 +595,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   /** Al aceptar un diálogo abierto para `id`: si ya no se ve a ese alumno, avisa y no hay que enviar nada. */
-  private avisarSiYaNoSeVe(id: number, texto: string): boolean {
+  avisarSiYaNoSeVe(id: number, texto: string): boolean {
     // Con la ficha en nulo aún se está cargando, aunque sea la suya de vuelta.
     const seVe = !this.yaNoSeVe(id) && (this.alumno || this.idRuta === null);
     if (seVe) {

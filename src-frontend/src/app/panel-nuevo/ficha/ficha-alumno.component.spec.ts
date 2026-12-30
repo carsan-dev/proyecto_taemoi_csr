@@ -3,6 +3,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { Location } from '@angular/common';
 import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FichaPagosComponent } from './pagos/ficha-pagos.component';
 import { ProductoAlumnoDTO } from '../../interfaces/producto-alumno-dto';
 import { Router, provideRouter } from '@angular/router';
@@ -1761,6 +1762,24 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       }
       expect(m.el().querySelector('.ficha__cobrar')).toBeNull();
       expect(m.el().querySelector('.ficha__importe')).toBeNull();
+    });
+  });
+
+  describe('lo abierto para un alumno no pasa a otro', () => {
+    itSinReloj('«Revertir» confirmado con otro alumno en pantalla no se envía y avisa', async () => {
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7?pestana=pagos');
+      spyOn(TestBed.inject(AuthenticationService), 'tieneRolAdmin').and.returnValue(true);
+      const pagos: FichaPagosComponent = m.harness.fixture.debugElement.query(By.directive(FichaPagosComponent)).componentInstance;
+      const revertido = pagos.revertir(m.comp.productosAlumno.find((p) => p.id === 803)!);
+      pintarCapas();
+      m.el().querySelector<HTMLButtonElement>('.ficha__siguiente')!.click();
+      await m.asentar();
+      expect(m.comp.alumno.id).toBe(9);
+      boton(document.querySelector('dialog.pn-dialogo')!, 'Sí, revertir').click();
+      await revertido;
+      await m.asentar();
+      expect(m.escrituras).toEqual([]);
+      expect(m.swal).toEqual([{ title: 'Error', text: 'No se pudo revertir el cobro', icon: 'error' }]);
     });
   });
 
