@@ -1781,6 +1781,25 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       expect(m.escrituras).toEqual([]);
       expect(m.swal).toEqual([{ title: 'Error', text: 'No se pudo revertir el cobro', icon: 'error' }]);
     });
+
+    itSinReloj('con Atrás del navegador se cierran la foto ampliada y el panel de la sede', async () => {
+      permisosFicha = PERMISOS_VARIAS_SEDES;
+      gestionFicha = true;
+      const m = await montar(FichaAlumnoComponent);
+      m.el().querySelector<HTMLButtonElement>('.ficha__siguiente')!.click();
+      await m.asentar();
+      boton(m.el(), 'Cambiar').click();
+      m.el().querySelector<HTMLButtonElement>('.ficha__foto')!.click();
+      await m.asentar();
+      expect(document.querySelector('dialog.pn-foto')).not.toBeNull();
+      expect(m.el().querySelector('pn-cambiar-sede')).not.toBeNull();
+      TestBed.inject(Router).setUpLocationChangeListener();
+      TestBed.inject(Location).back();
+      await m.asentar();
+      expect(m.comp.alumno.id).toBe(7);
+      expect(document.querySelector('dialog.pn-foto')).toBeNull();
+      expect(m.el().querySelector('pn-cambiar-sede')).toBeNull();
+    });
   });
 
   describe('buscador en los desplegables de Deportes (el de hoy)', () => {

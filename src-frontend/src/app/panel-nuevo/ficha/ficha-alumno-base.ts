@@ -59,7 +59,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /** El alumno de la ruta: el que se ve o el que se está abriendo. En nulo si la ficha no se ha abierto por la ruta. */
   private idRuta: number | null = null;
   /** Se pasa a otro alumno: cambia la ruta o se enseña el otro. */
-  private readonly cambioDeAlumno = new Subject<void>();
+  protected readonly cambioDeAlumno = new Subject<void>();
   get alumno(): any {
     return this.fichaActual;
   }
