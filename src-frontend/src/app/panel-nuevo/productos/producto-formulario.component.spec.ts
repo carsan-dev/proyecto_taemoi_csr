@@ -568,7 +568,7 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
 
   it('los campos no se cambian desde que se pulsa hasta el desenlace; al fallar o volver, se sigue escribiendo', async () => {
     const vendible = (): HTMLInputElement => el().querySelector<HTMLInputElement>('#producto-vendible')!;
-    const bloqueados = (): boolean[] => [concepto().readOnly, precio().readOnly, vendible().disabled];
+    const bloqueados = (): boolean[] => [concepto().readOnly, precio().readOnly, vendible().getAttribute('aria-disabled') === 'true'];
     const escrito = (): unknown[] => [concepto().value, precio().value, vendible().checked];
     const [SI, NO] = [[true, true, true], [false, false, false]];
     editar();
@@ -601,6 +601,32 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     expect(escrito()).toEqual(mio);
     escribir('producto-concepto', 'Viaje al europeo');
     expect(enviar().request.body.concepto).toBe('Viaje al europeo');
+  });
+
+  it('el interruptor con el foco lo conserva al guardar y no cambia hasta el desenlace', async () => {
+    // El navegador quita el foco de un control desactivado al pintar, no al poner el atributo.
+    const pintar = (): Promise<void> => new Promise((listo) => requestAnimationFrame(() => setTimeout(listo)));
+    const estado = (): unknown[] => [vendible().checked, fixture.componentInstance.form.getRawValue().vendibleProfesor];
+    editar();
+    vendible().click();
+    fixture.detectChanges();
+    expect(estado()).toEqual([false, false]);
+
+    vendible().focus();
+    const r = enviar();
+    await pintar();
+    expect(document.activeElement).withContext('guardando').toBe(vendible());
+    expect(vendible().getAttribute('aria-disabled')).toBe('true');
+    vendible().click();
+    el().querySelector<HTMLLabelElement>('label[for="producto-vendible"]')!.click();
+    fixture.detectChanges();
+    expect(estado()).withContext('clic bloqueado').toEqual([false, false]);
+
+    r.flush({}, { status: 500, statusText: 'Error' });
+    await esperar();
+    expect(vendible().getAttribute('aria-disabled')).toBeNull();
+    vendible().click();
+    expect(estado()).withContext('tras fallar').toEqual([true, true]);
   });
 
   it('conflicto: reenvía lo de ahora con lo elegido y mis otros cambios; lo que no toqué lleva lo de la otra persona', async () => {

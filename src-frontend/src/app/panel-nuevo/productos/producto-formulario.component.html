@@ -66,8 +66,8 @@
         <div class="producto-form__campo producto-form__campo--interruptor">
           <div class="producto-form__interruptor">
             <span class="producto-form__zona">
-              <input type="checkbox" role="switch" id="producto-vendible" formControlName="vendibleProfesor" [attr.disabled]="bloqueado ? '' : null"
-                aria-describedby="producto-vendible-ayuda" />
+              <input type="checkbox" role="switch" id="producto-vendible" formControlName="vendibleProfesor" [attr.aria-disabled]="bloqueado ? 'true' : null"
+                (click)="bloqueado ? $event.preventDefault() : null" aria-describedby="producto-vendible-ayuda" />
               <span class="producto-form__pista" aria-hidden="true"><span class="producto-form__bola"></span></span>
             </span>
             <label for="producto-vendible">Lo puede vender el profesor</label>
