@@ -252,6 +252,52 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
     expect(cambiados(r)).toEqual({ telefono: '611111111' });
   });
 
+  describe('observaciones aparte', () => {
+    /** Escribe y guarda; devuelve el `PUT`, sin responder. */
+    function guardarObservaciones(texto: string): TestRequest {
+      ficha.observacionesDraft = texto;
+      ficha.guardarObservaciones();
+      return http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+    }
+
+    it('envían lo leído: vacío si no había y, tras guardar, lo guardado', () => {
+      const primero = guardarObservaciones('Nota ficticia');
+      expect(primero.request.body).toEqual({ observaciones: 'Nota ficticia', antes: { observaciones: '' } });
+      primero.flush({});
+      expect(guardarObservaciones('').request.body).toEqual({ observaciones: '', antes: { observaciones: 'Nota ficticia' } });
+    });
+
+    it('409: el motivo una sola vez, lo escrito sigue, la ficha no se relee y lo leído no cambia', () => {
+      const motivo = 'Otra persona ha cambiado las observaciones de este alumno mientras lo tenías abierto.';
+      guardarObservaciones('Nota ficticia').flush(
+        { mensaje: motivo, codigo: 'EDICION_SIMULTANEA', campos: ['observaciones'] },
+        { status: 409, statusText: 'Conflict' }
+      );
+      unSoloAviso(motivo);
+      expect(ficha.observacionesDraft).toBe('Nota ficticia');
+      expect(ficha.hasObservacionesChanges()).toBeTrue();
+      expect(ficha.guardandoObservaciones).toBeFalse();
+      http.expectNone(URL_FICHA);
+      expect(guardarObservaciones('Nota ficticia').request.body.antes).toEqual({ observaciones: '' });
+    });
+
+    it('error sin motivo: el texto de siempre', () => {
+      guardarObservaciones('Nota ficticia').flush({}, { status: 500, statusText: 'Error' });
+      unSoloAviso('Error al actualizar las observaciones');
+      expect(ficha.observacionesDraft).toBe('Nota ficticia');
+    });
+
+    it('si la ficha se relee mientras se guardan, lo leído es lo de esa lectura', () => {
+      const r = guardarObservaciones('Nota ficticia');
+      ficha.cargarAlumno(7);
+      leer(FICHA({ observaciones: 'Lo de antes de guardar' }));
+      r.flush({});
+      expect(ficha.guardandoObservaciones).toBeFalse();
+      expect(ficha.hasObservacionesChanges()).toBeFalse();
+      expect(guardarObservaciones('Otra').request.body.antes).toEqual({ observaciones: 'Lo de antes de guardar' });
+    });
+  });
+
   it('409 en los datos: el mensaje una sola vez, lo escrito sigue y la ficha no se relee', () => {
     guardarTelefono().flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
     unSoloAviso(MENSAJE);
@@ -301,7 +347,7 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
 
     function pasarAlOtro(): void {
       irA(8);
-      http.expectOne({ method: 'GET', url: URL_OTRO }).flush(OTRO);
+      http.expectOne({ method: 'GET', url: URL_OTRO }).flush({ ...OTRO });
       expect(ficha.alumno.id).toBe(8);
       expect(ficha.alumnoId).toBe(8);
     }
@@ -474,7 +520,7 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       tardia.flush({}, { status: 500, statusText: 'Error' });
       expect(avisos.lista()).toEqual([]);
       expect(ficha.cargando).toBeTrue();
-      http.expectOne({ method: 'GET', url: URL_OTRO }).flush(OTRO);
+      http.expectOne({ method: 'GET', url: URL_OTRO }).flush({ ...OTRO });
       expect(ficha.alumno.id).toBe(8);
       expect(ficha.cargando).toBeFalse();
       expect(ficha.refrescando).toBeFalse();
@@ -489,7 +535,7 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       const vuelta = peticion('GET');
       relectura.flush(FICHA());
       expect(ficha.alumno.id).toBe(7);
-      delOtro.flush(OTRO);
+      delOtro.flush({ ...OTRO });
       expect(ficha.alumno.id).toBe(7);
       vuelta.flush(FICHA({ telefono: '+34699999999' }));
       expect(ficha.alumno.telefono).toBe('+34699999999');
@@ -508,6 +554,24 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       expect(ficha.guardandoObservaciones).toBeFalse();
       editarEmailDelOtro();
       sigueEditandoElOtro();
+    });
+
+    it('observaciones: «Guardando…» del anterior no pasa al nuevo ni apaga el suyo al acabar', () => {
+      ficha.observacionesDraft = 'Nota ficticia';
+      ficha.guardarObservaciones();
+      const delAnterior = http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+      expect(ficha.guardandoObservaciones).toBeTrue();
+      pasarAlOtro();
+      expect(ficha.guardandoObservaciones).toBeFalse();
+
+      ficha.observacionesDraft = 'Nota de Berta';
+      ficha.guardarObservaciones();
+      const delNuevo = http.expectOne({ method: 'PUT', url: `${URL_OTRO}/observaciones` });
+      delAnterior.flush({});
+      expect(ficha.guardandoObservaciones).toBeTrue();
+      delNuevo.flush({});
+      expect(ficha.guardandoObservaciones).toBeFalse();
+      expect(ficha.alumno.observaciones).toBe('Nota de Berta');
     });
 
     it('quitar la foto: si acaba después, solo avisa', () => {

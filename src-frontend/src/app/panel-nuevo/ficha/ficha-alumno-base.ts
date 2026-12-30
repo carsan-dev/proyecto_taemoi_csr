@@ -99,6 +99,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.cancelBasicInfoChanges();
     this.imagenPreview = null;
     this.mostrarFormulario = false;
+    this.guardandoObservaciones = false;
     // Van por código de deporte: el siguiente alumno puede practicar el mismo.
     this.pendingTarifaChanges.clear();
     this.pendingLicenciaChanges.clear();
@@ -4886,21 +4887,29 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     this.guardandoObservaciones = true;
     // Del mismo sitio que el texto: `alumnoId` se puede fijar aparte.
-    const id = this.alumno.id;
+    const alumno = this.alumno;
+    const id = alumno.id;
     const observaciones = this.observacionesDraft ?? '';
-    this.endpointsService.actualizarObservacionesAlumno(id, observaciones)
-      .pipe(finalize(() => (this.guardandoObservaciones = false)))
+    this.endpointsService.actualizarObservacionesAlumno(id, observaciones, this.fichaLeida.observaciones ?? '')
+      .pipe(finalize(() => {
+        // Con otro alumno ya en pantalla, el indicador es del suyo.
+        if (this.idMostrado === id) {
+          this.guardandoObservaciones = false;
+        }
+      }))
       .subscribe({
         next: () => {
           this.dialogos.toastExito('Observaciones actualizadas');
-          if (this.alumno?.id !== id) {
+          // Se ve a otro o la ficha se ha releído: el texto y lo leído son ya los de esa lectura.
+          if (this.alumno !== alumno) {
             return;
           }
           this.alumno.observaciones = observaciones;
           this.fichaLeida = { ...this.fichaLeida, observaciones };
         },
-        error: () => {
-          this.dialogos.toastError('Error al actualizar las observaciones');
+        error: (error) => {
+          // Lo escrito sigue en la pantalla: no se relee la ficha.
+          this.dialogos.toastError(this.motivoDelServidor(error, 'Error al actualizar las observaciones'));
         },
       });
   }

@@ -1558,7 +1558,7 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
           boton(m.el(), 'Guardar observaciones').click();
         },
         [],
-        [{ metodo: 'PUT', url: '/alumnos/7/observaciones', cuerpo: { observaciones: 'Otra nota inventada' } }]
+        [{ metodo: 'PUT', url: '/alumnos/7/observaciones', cuerpo: { observaciones: 'Otra nota inventada', antes: { observaciones: 'Nota inventada' } } }]
       );
     });
 
