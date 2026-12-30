@@ -32,12 +32,18 @@ export interface TarifasDeDeporte {
   tarifas: TarifaEscuela[];
 }
 
-export interface TarifaCambio {
-  id: number;
+/** Los datos de una tarifa que se editan. */
+export interface DatosTarifa {
   importe: number | null;
   importePadre: number | null;
   importeHijo: number | null;
   activa: boolean;
+}
+
+/** `antes`: la tarifa como la devolvió la API. Solo se guarda lo que cambió y, si otra persona cambió lo mismo, 409. */
+export interface TarifaCambio extends DatosTarifa {
+  id: number;
+  antes: DatosTarifa;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -207,7 +213,7 @@ export function erroresDeTarifas(lista: TarifasDeDeporte[], e: EdicionTarifas): 
   return errores;
 }
 
-/** Solo las tarifas cambiadas, con sus valores de ahora. */
+/** Solo las tarifas cambiadas, con sus valores de ahora y los que se leyeron (`lista`, que no cambia al escribir). */
 export function peticionTarifas(lista: TarifasDeDeporte[], e: EdicionTarifas): TarifaCambio[] {
   const cambios: TarifaCambio[] = [];
   for (const d of lista) {
@@ -220,6 +226,7 @@ export function peticionTarifas(lista: TarifasDeDeporte[], e: EdicionTarifas): T
         importePadre: t.porRol ? importeDe(ed.importePadre) : t.importePadre,
         importeHijo: t.porRol ? importeDe(ed.importeHijo) : t.importeHijo,
         activa: ed.activa,
+        antes: { importe: t.importe, importePadre: t.importePadre, importeHijo: t.importeHijo, activa: t.activa },
       });
     }
   }

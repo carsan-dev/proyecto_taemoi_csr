@@ -177,6 +177,22 @@ export function cuerpoProducto(valores: ValoresProducto): CuerpoProducto {
   return { concepto: valores.concepto, precio: lectura.valor, vendibleProfesor: !!valores.vendibleProfesor };
 }
 
+/** Un producto como se leyó: va en `antes` al editar. Lo que la API no trajo se leyó vacío (nulo). */
+export interface ProductoLeido {
+  readonly concepto: string | null;
+  readonly precio: number | null;
+  readonly vendibleProfesor: boolean | null;
+}
+
+/** Copia de lo que devolvió la API, sin pasar por el formulario: el precio, con todos sus decimales, o nulo. */
+export function productoLeido(producto: Partial<ProductoPanel> | null | undefined): ProductoLeido {
+  return {
+    concepto: producto?.concepto ?? null,
+    precio: producto?.precio ?? null,
+    vendibleProfesor: producto?.vendibleProfesor ?? null,
+  };
+}
+
 // ------------------------------------------------------------------ listado
 
 export type CampoOrden = 'id' | 'concepto' | 'precio';
