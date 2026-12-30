@@ -1,14 +1,19 @@
 import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Router } from '@angular/router';
+import { Subscription, map, tap } from 'rxjs';
 import type { SaludAlumno } from '../../../interfaces/profesor';
 import { ORDEN_DISCAPACIDAD, TIPOS_DISCAPACIDAD, TipoDiscapacidad } from '../../../interfaces/tipo-discapacidad';
 import { AvisosService } from '../../avisos/avisos.service';
 import { BloqueErrorComponent } from '../../carga/bloque-error.component';
+import { alLlegar } from '../../conflicto/al-llegar';
+import { esConflictoDeEdicion } from '../../conflicto/comparar-edicion';
+import { ConflictoEdicionService, DesenlaceConflicto } from '../../conflicto/conflicto-edicion.service';
 import { mensajeDelServidor } from '../../mis-grupos/profesor-textos';
 import { SelectorDiscapacidadComponent } from '../../salud/selector-discapacidad.component';
 import { GuardarSalud, SaludAlumnoService } from '../../salud/salud-alumno.service';
 import type { FichaAlumnoComponent } from '../ficha-alumno.component';
+import { DATOS_SALUD } from './salud-conflicto';
 
 type FormularioSalud = Omit<GuardarSalud, 'descripcion' | 'impideDetalle' | 'alergias' | 'discapacidadOtra' | 'origen'> & {
   descripcion: string; impideDetalle: string; alergias: string; discapacidadOtra: string;
@@ -28,7 +33,11 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
   @Input() soloLectura = false;
   private readonly api = inject(SaludAlumnoService);
   private readonly avisos = inject(AvisosService);
+  private readonly conflictos = inject(ConflictoEdicionService);
+  private readonly router = inject(Router);
   private peticion: Subscription | null = null;
+  /** El 409 a medio resolver. Aparte de `peticion`, que es la del primer envío. */
+  private conflicto: Subscription | null = null;
   private revision = 0;
   saludAbierta = false;
   cargando = false;
@@ -53,6 +62,8 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
     this.descartarSalud();
     if (this.ficha.bloqueSalud === this) this.ficha.bloqueSalud = null;
   }
+  /** Hay un 409 a medio resolver: releyendo, con la ventana abierta o reenviando. */
+  get resolviendoConflicto(): boolean { return !!this.conflicto; }
   get tiposLectura(): TipoDiscapacidad[] {
     return ORDEN_DISCAPACIDAD.filter(t => this.salud?.discapacidadTipos.includes(t));
   }
@@ -94,6 +105,8 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
     ++this.revision;
     this.peticion?.unsubscribe();
     this.peticion = null;
+    this.conflicto?.unsubscribe();
+    this.conflicto = null;
     this.saludAbierta = false;
     this.cargando = this.guardando = this.editando = this.intentado = false;
     this.salud = null;
@@ -155,29 +168,111 @@ export class FichaSaludComponent implements OnInit, OnChanges, OnDestroy {
   }
   guardar(): void {
     const f = this.formulario, s = this.salud;
-    if (!f || !s || this.guardando || this.soloLectura || this.anonimizado || !this.cambios) return;
+    if (!f || !s || this.guardando || this.conflicto || this.soloLectura || this.anonimizado || !this.cambios) return;
     this.intentado = true;
     if (this.otraVacia) return;
-    const cuerpo = { ...this.cuerpoSalud(f, s), antes: this.cuerpoSalud(this.formularioDe(s), s) };
+    const mio = this.cuerpoSalud(f, s), leido = this.cuerpoSalud(this.formularioDe(s), s);
     const id = this.alumnoId, revision = ++this.revision;
     this.guardando = true;
     this.error = null;
-    this.peticion = this.api.guardar(id, cuerpo).subscribe({
+    this.peticion = this.api.guardar(id, { ...mio, antes: leido }).subscribe({
       next: salud => {
         if (!this.vigente(id, revision) || salud.alumnoId !== id) return;
-        this.salud = salud;
-        this.guardando = false;
-        this.descartarEdicion();
-        this.avisos.exito('Datos de salud guardados.');
+        this.quedar(salud);
+        this.avisarGuardado();
       },
       error: e => {
         if (!this.vigente(id, revision)) return;
-        this.guardando = false;
-        this.error = mensajeDelServidor(e, 'No se han podido guardar los datos de salud.');
-        this.avisos.error(this.error);
+        // Una sola ventana en toda la ficha: con otra en marcha (sus datos, observaciones), solo se avisa.
+        if (esConflictoDeEdicion(e) && !this.ficha.resolviendoConflicto) this.resolverConflicto(id, revision, leido, mio, e);
+        else this.alFallar(e);
       },
     });
   }
+  /**
+   * Otra persona cambió lo mismo: relee, pregunta solo por lo que chocó y reenvía. Cada lectura deja un registro de acceso
+   * a los datos de salud: hay una por relectura y ninguna más. Al ocultar, anonimizar o cambiar de alumno se cierra la
+   * ventana y no se pinta nada: solo se avisa del resultado, sin valores.
+   */
+  private resolverConflicto(id: number, revision: number, leido: GuardarSalud, mio: GuardarSalud, error: unknown): void {
+    // La última relectura entera: lo que lleva la ventana no trae `registrado` ni `alumnoId`.
+    let ultima: SaludAlumno | null = null;
+    // El rechazo del que aún hay que avisar si se sale sin acabar; nulo mientras hay un reenvío en camino.
+    let sinGuardar: unknown = error;
+    let acabado = false;
+    const seguimiento = this.conflictos.resolver<GuardarSalud, SaludAlumno>({
+      error, leido, mio, datos: DATOS_SALUD, volver: 'Volver a la ficha',
+      leer: () => this.api.obtener(id).pipe(map(salud => {
+        ultima = this.deAlumno(salud, id);
+        return this.cuerpoSalud(this.formularioDe(ultima), ultima);
+      })),
+      enviar: (valores, antes) => {
+        sinGuardar = null;
+        // Los `valores` ya son el cuerpo: otra vez por `cuerpoSalud` se borrarían textos de las fichas de papel.
+        return this.api.guardar(id, { ...valores, antes }).pipe(
+          map(salud => this.deAlumno(salud, id)),
+          tap({
+            next: () => { if (!this.vigente(id, revision)) this.alSalir(() => this.avisarGuardado()); },
+            error: e => {
+              sinGuardar = e;
+              if (!this.vigente(id, revision)) this.alSalir(() => this.avisos.error(this.motivo(e)));
+            },
+          })
+        );
+      },
+      alOcupar: ocupado => { if (this.vigente(id, revision)) this.guardando = ocupado; },
+    }).subscribe(desenlace => {
+      acabado = true;
+      this.conflicto = null;
+      if (this.vigente(id, revision)) this.acabarConflicto(desenlace, ultima);
+    });
+    if (acabado) return;
+    this.conflicto = seguimiento;
+    seguimiento.add(() => {
+      ultima = null;
+      if (!acabado && sinGuardar !== null) this.alSalir(() => this.avisos.error(this.motivo(sinGuardar)));
+    });
+  }
+  private acabarConflicto(desenlace: DesenlaceConflicto<GuardarSalud, SaludAlumno>, ultima: SaludAlumno | null): void {
+    switch (desenlace.tipo) {
+      case 'guardado':
+        this.quedar(desenlace.envio?.respuesta ?? ultima!);
+        this.avisarGuardado();
+        break;
+      case 'sinCambios':
+        this.quedar(ultima!);
+        break;
+      case 'cerrado':
+        // Lo escrito y lo leído siguen igual, así que guardar otra vez vuelve a preguntar.
+        this.guardando = false;
+        break;
+      case 'error':
+        this.alFallar(desenlace.error);
+    }
+  }
+  /** Nunca los datos de otro alumno, ni una respuesta vacía, que parecería que alguien lo ha borrado todo. */
+  private deAlumno(salud: SaludAlumno, id: number): SaludAlumno {
+    if (salud?.alumnoId !== id) throw new Error('La respuesta no trae los datos de este alumno.');
+    return salud;
+  }
+  /** Lo que hay en la API pasa a la pantalla y se cierra la edición. */
+  private quedar(salud: SaludAlumno): void {
+    this.salud = salud;
+    this.guardando = false;
+    this.descartarEdicion();
+  }
+  private avisarGuardado(): void { this.avisos.exito('Datos de salud guardados.'); }
+  private motivo(e: unknown): string { return mensajeDelServidor(e, 'No se han podido guardar los datos de salud.'); }
+  private alFallar(e: unknown): void {
+    this.guardando = false;
+    this.error = this.motivo(e);
+    this.avisos.error(this.error);
+  }
+  /**
+   * Los avisos de error se quitan al cambiar de pantalla. «Salir sin guardar» descarta antes de empezar a navegar, así que
+   * primero se deja que empiece y después se espera a que llegue.
+   */
+  private alSalir(accion: () => void): void { setTimeout(() => alLlegar(this.router, accion)); }
   private vigente(id: number, revision: number): boolean {
     return this.revision === revision && this.alumnoId === id && this.saludAbierta && !this.anonimizado;
   }

@@ -28,7 +28,7 @@ let siguienteId = 0;
   standalone: true,
   imports: [AsaHojaDirective],
   template: `
-    <dialog #dialogo class="dp" [class.dp--ancho]="ancho" [class.dp--hoja]="hoja" [attr.aria-labelledby]="id + '-titulo'"
+    <dialog #dialogo class="dp" [class.dp--ancho]="ancho" [class.dp--hoja]="hoja" [class.dp--pie-fijo]="pieFijo" [attr.aria-labelledby]="id + '-titulo'"
       [attr.data-dialogo]="nombre" (cancel)="alCancelarNativo($event)" (close)="alCerrarNativo()" (click)="alClic($event)"
       (keydown)="alTeclear($event)">
       <div class="dp__caja">
@@ -65,6 +65,8 @@ export class DialogoPlataformaComponent implements AfterViewInit, OnDestroy {
   @Input() peligro = false;
   /** 560 px en lugar de 440 (la lista de cambios, estado 10). */
   @Input() ancho = false;
+  /** La cabecera y el pie quedan a la vista y se desplaza solo el cuerpo (contenido largo que acaba en una decisión). */
+  @Input() pieFijo = false;
   @Input() ocupado = false;
   @Input() nombre = '';
   @Output() readonly cerrar = new EventEmitter<void>();

@@ -232,6 +232,14 @@ export class LecturasPanelService {
     });
   }
 
+  /** Igual que `EndpointsService.obtenerAlumnoPorId`: releer la ficha cuando otra persona cambió lo mismo (pieza 5). */
+  alumno(alumnoId: number): Observable<any> {
+    return this.http.get<any>(`${environment.apiUrl}/alumnos/${alumnoId}`, {
+      withCredentials: true,
+      context: contextoErrorLocal(),
+    });
+  }
+
   /** Igual que `EndpointsService.obtenerProductoPorId` (Editar producto, 8b-3g). */
   producto(productoId: number): Observable<any> {
     return this.http.get<any>(`${environment.apiUrl}/productos/${productoId}`, {

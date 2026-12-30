@@ -7,6 +7,7 @@ import Swal from 'sweetalert2';
 import { errorInterceptor } from './error.interceptor';
 import { ERROR_HANDLED_LOCALLY } from '../http-context';
 import { AuthenticationService } from '../../servicios/authentication/authentication.service';
+import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
 
 describe('Errores de informes parciales', () => {
   beforeEach(() => {
@@ -20,6 +21,16 @@ describe('Errores de informes parciales', () => {
     TestBed.inject(HttpClient).get('/informe', { context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) }).subscribe({ error });
     TestBed.inject(HttpTestingController).expectOne('/informe').flush({}, { status: 500, statusText: 'Error' });
     expect(error).toHaveBeenCalled(); expect(Swal.fire).not.toHaveBeenCalled();
+  });
+  it('editar producto: ningún error abre el modal global (taparía la ventana de conflicto) y la pantalla recibe el motivo', () => {
+    for (const status of [400, 404, 409, 500, 503]) {
+      const error = jasmine.createSpy('error');
+      TestBed.inject(EndpointsService).actualizarProducto(7, {} as FormData).subscribe({ error });
+      TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith('/productos/7'))
+        .flush({ mensaje: 'El motivo' }, { status, statusText: 'Error' });
+      expect(error).withContext(`${status}`).toHaveBeenCalledOnceWith(jasmine.objectContaining({ status, error: { mensaje: 'El motivo' } }));
+    }
+    expect(Swal.fire).not.toHaveBeenCalled();
   });
   it('mantiene aviso global en peticiones sin tratamiento local', () => {
     TestBed.inject(HttpClient).get('/otra').subscribe({ error: () => {} });

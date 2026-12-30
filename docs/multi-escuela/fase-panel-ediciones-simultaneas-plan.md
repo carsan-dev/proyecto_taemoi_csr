@@ -316,6 +316,13 @@ Queda pendiente, ya pasaba antes:
 
 - Boceto aprobado antes de programar, con la skill `impeccable`. Código en carga aparte (lazy), por el límite del bundle inicial.
 - Reconocer el conflicto por `codigo`, no por el texto. Pasar lista puede adoptarlo después.
+- **Boceto:** propuesta A, la ventana, aprobada por el propietario el 30/12/2026 (`boceto-aviso-conflicto.html`).
+- **Hecha el 30/12/2026:** producto, tarifas, y observaciones, datos y salud de la ficha. Salud compara cuatro bloques y cada relectura deja registro de acceso, como abrir la ficha.
+- Convocatorias y foto quedan fuera a propósito: convocatorias ya avisa, devuelve la cuantía a lo guardado y relee, y un examen cobrado no cambia de cuantía; la foto se queda con la última subida.
+- Reglas:
+  - Tras el 409 se relee y solo se pregunta por lo que cambiaron las dos personas a valores distintos; nada viene elegido.
+  - Se envía lo que hay ahora, más lo mío sin conflicto y lo mío elegido, con lo de ahora completo en `antes`. Lo que no se tocó nunca se repone.
+  - Cerrar la ventana conserva lo escrito, y guardar otra vez vuelve a preguntar. Una respuesta que llega tarde solo avisa.
 
 ### Pieza 6. Productos y tarifas (API y panel)
 

@@ -1,7 +1,7 @@
 import { HttpContext, HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import { EndpointsService } from './endpoints.service';
 import { ERROR_HANDLED_LOCALLY } from '../../core/http-context';
@@ -327,5 +327,42 @@ describe('EndpointsService: turnos para las columnas (decisión 380)', () => {
     req.flush([]);
     servicio.obtenerTurnosDTO().subscribe();
     http.expectNone((r) => r.url.endsWith('/turnos/dto'));
+  });
+});
+
+describe('EndpointsService: editar producto (ediciones simultáneas)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('PUT /productos/{id}: mismo cuerpo y credenciales, y el error lo trata la pantalla', () => {
+    const cuerpo = { concepto: 'Peto', precio: 30, vendibleProfesor: false } as unknown as FormData;
+    TestBed.inject(EndpointsService).actualizarProducto(7, cuerpo).subscribe();
+    const req = TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith('/productos/7'));
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toBe(cuerpo);
+    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    req.flush({});
+  });
+
+  it('PUT /alumnos/{id} y PUT /alumnos/{id}/observaciones: cuerpo y credenciales, y el error lo trata la ficha', () => {
+    const datos = new FormData();
+    const casos: [string, unknown, (s: EndpointsService) => Observable<unknown>][] = [
+      ['/alumnos/7', datos, (s) => s.actualizarAlumno(7, datos)],
+      [
+        '/alumnos/7/observaciones',
+        { observaciones: 'Nota ficticia', antes: { observaciones: 'La de antes' } },
+        (s) => s.actualizarObservacionesAlumno(7, 'Nota ficticia', 'La de antes'),
+      ],
+    ];
+    for (const [ruta, cuerpo, guardar] of casos) {
+      guardar(TestBed.inject(EndpointsService)).subscribe();
+      const req = TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith(ruta));
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).withContext(ruta).toEqual(cuerpo);
+      expect(req.request.withCredentials).toBeTrue();
+      expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).withContext(ruta).toBeTrue();
+      req.flush({});
+    }
   });
 });

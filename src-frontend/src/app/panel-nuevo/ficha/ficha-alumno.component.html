@@ -290,10 +290,10 @@
       <div class="ficha__guardar-botones">
         @if (salud?.cambios) {
         <button type="button" class="ficha__boton-secundario" [disabled]="salud!.guardando" (click)="salud!.descartarEdicion()">Descartar</button>
-        <button type="button" class="ficha__boton-primario" [disabled]="salud!.guardando" (click)="salud!.guardar()">Guardar</button>
+        <button type="button" class="ficha__boton-primario" [attr.aria-disabled]="salud!.guardando ? 'true' : null" [attr.aria-busy]="salud!.guardando ? 'true' : null" (click)="salud!.guardar()">Guardar</button>
         } @else {
         <button type="button" class="ficha__boton-secundario" (click)="cancelBasicInfoChanges()">Cancelar</button>
-        <button type="button" class="ficha__boton-primario" [disabled]="hasBasicInfoErrors() || sinEmailParaGuardar" (click)="applyBasicInfoChanges()">Guardar cambios</button>
+        <button type="button" class="ficha__boton-primario" [disabled]="hasBasicInfoErrors() || sinEmailParaGuardar" [attr.aria-disabled]="guardandoDatos || resolviendoConflicto ? 'true' : null" [attr.aria-busy]="guardandoDatos ? 'true' : null" (click)="applyBasicInfoChanges()">Guardar cambios</button>
         }
       </div>
     </div>

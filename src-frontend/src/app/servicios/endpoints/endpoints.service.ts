@@ -306,19 +306,25 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
+  /** La ficha (datos, foto y formulario), su único uso, enseña todos los errores: el interceptor no abre otro aviso. */
   actualizarAlumno(id: number, formData: FormData): Observable<any> {
     return this.http
       .put<any>(`${this.urlBase}/alumnos/${id}`, formData, {
         withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
       })
       .pipe(catchError(this.manejarError));
   }
 
-  /** `leidas`: las que se leyeron de la API; si otra persona las cambió mientras tanto, 409. */
+  /**
+   * `leidas`: las que se leyeron de la API; si otra persona las cambió mientras tanto, 409. Los errores los enseña la
+   * ficha, su único uso.
+   */
   actualizarObservacionesAlumno(id: number, observaciones: string | null, leidas: string): Observable<any> {
     return this.http
       .put<any>(`${this.urlBase}/alumnos/${id}/observaciones`, { observaciones, antes: { observaciones: leidas } }, {
         withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
       })
       .pipe(catchError(this.manejarError));
   }
@@ -558,10 +564,12 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
+  /** El formulario de producto, su único uso, enseña todos los errores: el 409 de otra persona abre su propia ventana. */
   actualizarProducto(id: number, formData: FormData): Observable<any> {
     return this.http
       .put<any>(`${this.urlBase}/productos/${id}`, formData, {
         withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
       })
       .pipe(catchError(this.manejarError));
   }

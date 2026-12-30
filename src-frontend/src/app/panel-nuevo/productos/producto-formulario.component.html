@@ -40,7 +40,7 @@
 
         <div class="producto-form__campo" [class.producto-form__campo--error]="erroresDe('concepto').length">
           <label class="producto-form__etiqueta" [for]="ids.concepto">Concepto <span class="producto-form__marca">obligatorio</span></label>
-          <input type="text" class="producto-form__control" [id]="ids.concepto" formControlName="concepto" autocomplete="off"
+          <input type="text" class="producto-form__control" [id]="ids.concepto" formControlName="concepto" autocomplete="off" [readonly]="bloqueado"
             aria-required="true" [attr.aria-invalid]="erroresDe('concepto').length ? 'true' : null"
             [attr.aria-describedby]="describirCampo('concepto')" placeholder="Ej.: Mensualidad, Licencia federativa, Camiseta del club" />
           @if (erroresDe('concepto').length) {
@@ -53,7 +53,7 @@
           <label class="producto-form__etiqueta" [for]="ids.precio">Precio <span class="producto-form__marca">obligatorio</span></label>
           <div class="producto-form__importe">
             <input type="text" inputmode="decimal" class="producto-form__control producto-form__control--importe" [id]="ids.precio"
-              formControlName="precio" autocomplete="off" aria-required="true" [attr.aria-invalid]="erroresDe('precio').length ? 'true' : null"
+              formControlName="precio" autocomplete="off" [readonly]="bloqueado" aria-required="true" [attr.aria-invalid]="erroresDe('precio').length ? 'true' : null"
               [attr.aria-describedby]="describirCampo('precio')" placeholder="0,00" (blur)="alSalirDelPrecio()" />
             <span class="producto-form__euro" aria-hidden="true">€</span>
           </div>
@@ -66,8 +66,8 @@
         <div class="producto-form__campo producto-form__campo--interruptor">
           <div class="producto-form__interruptor">
             <span class="producto-form__zona">
-              <input type="checkbox" role="switch" id="producto-vendible" formControlName="vendibleProfesor"
-                aria-describedby="producto-vendible-ayuda" />
+              <input type="checkbox" role="switch" id="producto-vendible" formControlName="vendibleProfesor" [attr.aria-disabled]="bloqueado ? 'true' : null"
+                (click)="bloqueado ? $event.preventDefault() : null" aria-describedby="producto-vendible-ayuda" />
               <span class="producto-form__pista" aria-hidden="true"><span class="producto-form__bola"></span></span>
             </span>
             <label for="producto-vendible">Lo puede vender el profesor</label>

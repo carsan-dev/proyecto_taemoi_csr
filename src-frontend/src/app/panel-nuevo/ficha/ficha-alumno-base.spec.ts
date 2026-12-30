@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
@@ -28,7 +30,7 @@ describe('FichaAlumnoBase scroll continuity', () => {
     ]);
     pageScroll.captureSnapshot.and.returnValue(snapshot);
     pageScroll.restoreSnapshotAfterNextRender.and.returnValue(Promise.resolve(true));
-    TestBed.configureTestingModule({ providers: [proveerCatalogoTesting(CATALOGO_TAEMOI)] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(CATALOGO_TAEMOI)] });
     const component = TestBed.runInInjectionContext(
       () =>
         new FichaAlumnoBase(
@@ -85,7 +87,7 @@ describe('FichaAlumnoBase navegación entre alumnos', () => {
   let params: BehaviorSubject<any>;
 
   function crear(): FichaAlumnoBase {
-    TestBed.configureTestingModule({ providers: [proveerCatalogoTesting(CATALOGO_TAEMOI)] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(CATALOGO_TAEMOI)] });
     const component = TestBed.runInInjectionContext(
       () =>
         new FichaAlumnoBase(
@@ -236,7 +238,7 @@ describe('FichaAlumnoBase cinturón rojo bordado por disciplina (en kickboxing e
       'pasarGradoPorRecompensa',
       'agregarAlumnoAConvocatoria',
     ]);
-    TestBed.configureTestingModule({ providers: [proveerCatalogoTesting(CATALOGO_TAEMOI)] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(CATALOGO_TAEMOI)] });
     const component = TestBed.runInInjectionContext(
       () => new FichaAlumnoBase(endpoints, {} as any, new FormBuilder(), {} as any, {} as any, {} as any, {} as any)
     );

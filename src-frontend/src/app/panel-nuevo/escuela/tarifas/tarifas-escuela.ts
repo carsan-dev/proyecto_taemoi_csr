@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
+import { mismoPrecio } from '../../conflicto/comparar-edicion';
+import type { DatoDePantalla } from '../../conflicto/conflicto-edicion.service';
+import { precioCompleto } from '../../productos/productos-vista';
 
 /**
  * Escuela › Tarifas (boceto del catálogo común, estados 12-15; decisión 596). El alta de una escuela crea sus tarifas
@@ -231,6 +234,72 @@ export function peticionTarifas(lista: TarifasDeDeporte[], e: EdicionTarifas): T
     }
   }
   return cambios;
+}
+
+// ------------------------------------------------------------------ otra persona cambió lo mismo
+
+/** Los datos de varias tarifas juntos, cada uno con su clave (`claveDato`): la ventana de conflicto los compara todos. */
+export type ValoresTarifas = Record<string, number | boolean | null>;
+
+const claveDato = (id: number, campo: keyof DatosTarifa): string => `${id}-${campo}`;
+
+export function valoresDeTarifas(tarifas: readonly (DatosTarifa & { id: number })[]): ValoresTarifas {
+  const valores: ValoresTarifas = {};
+  for (const t of tarifas) {
+    valores[claveDato(t.id, 'importe')] = t.importe ?? null;
+    valores[claveDato(t.id, 'importePadre')] = t.importePadre ?? null;
+    valores[claveDato(t.id, 'importeHijo')] = t.importeHijo ?? null;
+    valores[claveDato(t.id, 'activa')] = t.activa;
+  }
+  return valores;
+}
+
+const TEXTO_ROL: Partial<Record<CampoPrecio, string>> = { importePadre: 'Padre o madre', importeHijo: 'Hijo o hija' };
+
+/** Lo que se edita de las tarifas enviadas, con el nombre de cada una; con su deporte si otro tiene una que se llama igual. */
+export function datosDeTarifas(lista: readonly TarifasDeDeporte[], enviadas: readonly { id: number }[]): DatoDePantalla<ValoresTarifas>[] {
+  const ids = new Set(enviadas.map((t) => t.id));
+  const datos: DatoDePantalla<ValoresTarifas>[] = [];
+  for (const d of lista) {
+    for (const t of d.tarifas) {
+      if (!ids.has(t.id)) continue;
+      const repetida = lista.some((otro) => otro !== d && otro.tarifas.some((x) => x.nombre === t.nombre));
+      const nombre = repetida ? `${t.nombre} · ${d.deporteNombre}` : t.nombre;
+      for (const campo of camposPrecio(t)) {
+        const clave = claveDato(t.id, campo);
+        const rol = TEXTO_ROL[campo];
+        datos.push({
+          clave,
+          campos: [clave],
+          etiqueta: rol ? `${nombre} · ${rol}` : nombre,
+          iguales: (a, b) => mismoPrecio(a[clave] as number | null, b[clave] as number | null),
+          mostrar: (v) => ({ texto: precioCompleto(v[clave] as number | null) }),
+        });
+      }
+      const activa = claveDato(t.id, 'activa');
+      datos.push({ clave: activa, campos: [activa], etiqueta: `${nombre} · Activa`, mostrar: (v) => ({ texto: v[activa] ? 'Sí' : 'No' }) });
+    }
+  }
+  return datos;
+}
+
+/** De las tarifas enviadas, solo las que cambian respecto a lo que hay ahora (`antes`), que va completo en cada una. */
+export function tarifasPorReenviar(enviadas: readonly TarifaCambio[], valores: ValoresTarifas, antes: ValoresTarifas): TarifaCambio[] {
+  const de = (v: ValoresTarifas, id: number): DatosTarifa => ({
+    importe: v[claveDato(id, 'importe')] as number | null,
+    importePadre: v[claveDato(id, 'importePadre')] as number | null,
+    importeHijo: v[claveDato(id, 'importeHijo')] as number | null,
+    activa: v[claveDato(id, 'activa')] as boolean,
+  });
+  return enviadas
+    .map(({ id }) => ({ id, ...de(valores, id), antes: de(antes, id) }))
+    .filter(
+      (t) =>
+        !mismoPrecio(t.importe, t.antes.importe) ||
+        !mismoPrecio(t.importePadre, t.antes.importePadre) ||
+        !mismoPrecio(t.importeHijo, t.antes.importeHijo) ||
+        t.activa !== t.antes.activa
+    );
 }
 
 export function textoCambiosTarifas(n: number): string {

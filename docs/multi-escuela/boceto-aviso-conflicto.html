@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aviso de conflicto</title>
+<style>
+:root{--marca:#1B2B2E;--ac:#01707F;--acb:#4595A3;--acs:#D5F5FC;--fondo:#F5F5F2;--sup:#fff;--sup2:#FAFAF8;--lin:#E4E4DF;--linf:#CFCFC8;--ctl:#868D97;--t:#1A2230;--t2:#5D6573;--pel:#B42318;--bien:#2F6B3A}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#E9E9E4;color:var(--t);font:400 15px/1.45 'Public Sans','Segoe UI',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:Montserrat,'Segoe UI',system-ui,sans-serif;font-weight:700;margin:0;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acb);outline-offset:2px}
+.mandos{display:flex;flex-wrap:wrap;gap:12px 24px;margin:0 auto 16px;max-width:900px}
+.mandos fieldset{border:0;padding:0;margin:0;min-width:0}
+.mandos legend{font-size:13px;font-weight:600;color:var(--t2);padding:0 0 4px}
+.ops{display:flex;flex-wrap:wrap;gap:6px}
+.ops button{min-height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:8px;background:var(--sup);font-size:14px}
+.ops button[aria-pressed=true]{background:var(--acs);border-color:var(--acb);color:var(--ac);font-weight:600}
+.nota{max-width:900px;margin:0 auto 12px;color:#4d5562;font-size:14px}
+.marco{container-type:inline-size;position:relative;max-width:900px;margin:0 auto;background:var(--fondo);border:1px solid var(--linf);border-radius:8px;overflow:hidden}
+.marco.movil{max-width:375px}
+.pant{min-height:640px;display:flex;flex-direction:column}
+.cab{background:var(--marca);color:#fff;height:56px;display:flex;align-items:center;padding:0 20px;font:700 16px Montserrat,'Segoe UI',sans-serif}
+.cuerpo{padding:20px;flex:1}
+.cuerpo h2{font-size:22px;margin-bottom:14px}
+.bloque{background:var(--sup);border:1px solid var(--lin);border-radius:8px;padding:18px 20px;max-width:560px}
+.bloque h3{font-size:17px;margin-bottom:12px}
+.campo+.campo{margin-top:16px}
+.campo>label{display:block;font-size:13px;font-weight:600;color:var(--t2);margin-bottom:5px}
+.campo input,.campo textarea{width:100%;min-height:42px;border:1px solid var(--ctl);border-radius:8px;padding:9px 12px;background:var(--sup);font:inherit;color:inherit;resize:vertical}
+.campo .mal{border-color:var(--pel)}
+.barra{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;background:var(--sup);border-top:1px solid var(--lin);box-shadow:0 -6px 20px -8px rgba(26,34,48,.22);padding:12px 20px;min-height:68px;position:sticky;bottom:0}
+.barra p{margin:0;flex:1 1 160px;font-weight:600}
+.b{min-height:40px;padding:0 16px;border-radius:8px;font-weight:600;border:1px solid var(--acb);background:var(--sup);color:var(--ac)}
+.b:hover{background:var(--acs)}
+.b.p{background:var(--marca);border-color:var(--marca);color:#fff}
+.b.p:hover{background:#17262a}
+.b[aria-disabled=true]{background:#ECECE8;border-color:#ECECE8;color:var(--t2);cursor:not-allowed}
+.velo{position:absolute;inset:0;background:rgba(26,34,48,.4);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg{background:var(--sup);border-radius:8px;width:440px;max-width:100%;max-height:100%;display:flex;flex-direction:column;box-shadow:0 24px 48px -12px rgba(26,34,48,.28),0 4px 10px rgba(26,34,48,.08)}
+.dlg:focus{outline:0}
+.dc{display:flex;gap:12px;align-items:flex-start;padding:20px 20px 0}
+.dc h2{font-size:18px;line-height:1.25;flex:1}
+.x{width:34px;height:34px;border:0;background:none;border-radius:8px;display:grid;place-items:center;flex:none;margin:-6px -6px 0 0}
+.x:hover{background:#E8EAEA}
+.dm{padding:8px 20px 18px;overflow:auto}
+.dm>p{margin:0 0 16px;color:var(--t2)}
+.dp{display:flex;justify-content:space-between;gap:10px;padding:14px 20px;border-top:1px solid var(--lin)}
+.g{border:0;padding:0;margin:0;min-width:0}
+.g+.g{margin-top:18px}
+.g legend{font-weight:600;padding:0 0 6px}
+.op{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--ctl);border-radius:8px;padding:10px 12px;cursor:pointer;background:var(--sup)}
+.op+.op{margin-top:8px}
+.op:hover{background:var(--sup2)}
+.op input{margin:3px 0 0;width:18px;height:18px;accent-color:var(--ac);flex:none}
+.op:has(input:checked){background:var(--acs);border-color:var(--acb)}
+.op span{display:block;font-size:13px;color:var(--t2)}
+.op:has(input:checked) span{color:#33535a}
+.op b{display:block;font-weight:600;overflow-wrap:anywhere}
+.op b.largo{font-weight:400}
+.falta{color:var(--pel);font-size:14px;margin:12px 0 0;font-weight:600}
+.falta:empty{display:none}
+.en{margin-top:10px}
+.en .txt{display:flex;gap:8px;margin:0 0 8px;color:var(--pel);font-size:14px;font-weight:600}
+.en svg,.fallo svg,.ok svg{flex:none;margin-top:1px}
+.fallo{display:flex;gap:10px;border:1px solid var(--lin);border-radius:8px;padding:14px;background:var(--sup2)}
+.fallo p{margin:0 0 10px}
+.ok{position:absolute;right:16px;bottom:84px;left:16px;max-width:360px;margin-left:auto;display:flex;gap:10px;background:var(--sup);border:1px solid var(--lin);border-radius:8px;padding:14px;box-shadow:0 6px 20px -6px rgba(26,34,48,.22),0 2px 4px rgba(26,34,48,.06)}
+.ok svg{color:var(--bien)}
+@container (max-width:600px){
+.cuerpo{padding:16px}.bloque{padding:16px}.barra{padding:12px 16px}.b{min-height:44px}.barra .b{flex:1 1 auto}.barra p{flex-basis:100%}
+.velo{align-items:flex-end;padding:24px 0 0}
+.dlg{width:100%;border-radius:14px 14px 0 0}
+.dlg::before{content:"";width:36px;height:4px;border-radius:4px;background:var(--linf);margin:8px auto 0;flex:none}
+.dc{padding-top:12px}.x{width:44px;height:44px;margin:-10px -10px 0 0}
+.dp{flex-direction:column-reverse}.dp .b{width:100%}}
+</style></head><body>
+<div class="mandos">
+<fieldset><legend>Propuesta</legend><div class="ops" id="mp"></div></fieldset>
+<fieldset><legend>Pantalla</legend><div class="ops" id="me"></div></fieldset>
+<fieldset><legend>Tamaño</legend><div class="ops" id="mt"></div></fieldset>
+</div>
+<p class="nota" id="nota"></p>
+<div class="marco" id="marco"></div>
+<script>
+var X='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>';
+var AV='<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#B42318" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7.2"/><path d="M9 5.3v4.4M9 12.4v.1"/></svg>';
+var OK='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M6.5 10.3l2.4 2.4 4.6-5"/></svg>';
+var ESC={
+ficha:{n:'Ficha',t:'Martina Cano Fuentes',b:'Contacto',v:'Volver a la ficha',c:[{l:'Teléfono principal',m:'600 111 222',a:'654 320 987'},{l:'Dirección',m:'Calle Real, 14'}]},
+tarifas:{n:'Tarifas',t:'Tarifas',b:'Taekwondo',v:'Volver a las tarifas',c:[{l:'Adulto',m:'35,00 €',a:'38,00 €'},{l:'Infantil',m:'29,00 €'},{l:'Hermanos',m:'27,00 €',a:'26,00 €'}]},
+notas:{n:'Texto largo',t:'Martina Cano Fuentes',b:'Notas',v:'Volver a la ficha',c:[{l:'Observaciones',largo:1,m:'Viene con su hermano los martes. La recoge su abuela.',a:'Lesión en el tobillo derecho: sin saltos hasta el 15 de enero. Avisar a su madre si le duele.'}]},
+fallo:{n:'Sin conexión',t:'Martina Cano Fuentes',b:'Contacto',v:'Volver a la ficha',c:[{l:'Teléfono principal',m:'600 111 222',a:'654 320 987'},{l:'Dirección',m:'Calle Real, 14'}]}};
+var S={p:'A',e:'ficha',t:innerWidth<700?'movil':'pc'},F='edit',vals,fallo;
+var $=function(q){return document.querySelector(q)},marco=$('#marco');
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+function mandos(id,k,ops){var c=$(id);c.innerHTML='';ops.forEach(function(o){var b=document.createElement('button');b.type='button';b.textContent=o[1];b.setAttribute('aria-pressed',S[k]===o[0]);b.onclick=function(){S[k]=o[0];ini()};c.appendChild(b)})}
+function ini(){F='edit';vals=ESC[S.e].c.map(function(c){return c.m});fallo=S.e==='fallo';
+mandos('#mp','p',[['A','A. Ventana (recomendada)'],['B','B. Junto al dato']]);
+mandos('#me','e',Object.keys(ESC).map(function(k){return[k,ESC[k].n]}));
+mandos('#mt','t',[['movil','Móvil'],['pc','PC']]);
+marco.className='marco'+(S.t==='movil'?' movil':'');pinta()}
+function grupo(c,i){return '<fieldset class="g" data-i="'+i+'"><legend>'+c.l+'</legend>'+opcion(i,'m','Lo tuyo',c.m,c.largo)+opcion(i,'a','Lo que hay ahora, de otra persona',c.a,c.largo)+'</fieldset>'}
+function opcion(i,v,t,x,l){return '<label class="op"><input type="radio" name="g'+i+'" value="'+v+'"><div><span>'+t+'</span><b'+(l?' class="largo"':'')+'>'+esc(x)+'</b></div></label>'}
+function bloqueFallo(){return '<div class="fallo">'+AV+'<div><p>No se ha podido ver lo que ha guardado la otra persona. Lo que has escrito sigue aquí.</p><button type="button" class="b" data-a="rein">Reintentar</button></div></div>'}
+function pinta(){
+var e=ESC[S.e],con=e.c.filter(function(c){return c.a}).length,cf=F==='conf',b=S.p==='B'&&cf;
+$('#nota').textContent=F==='edit'?'Has cambiado estos datos y, mientras, otra persona ha guardado otros. Pulsa «Guardar cambios».':cf?'No se ha guardado nada todavía. Elige y guarda, o vuelve sin perder lo escrito.':'Guardado. Cambia de propuesta o de pantalla para probar otra vez.';
+var h='<div class="pant"'+(cf&&!b?' inert':'')+'><div class="cab">Moi\'s Kim Do</div><div class="cuerpo"><h2>'+e.t+'</h2><div class="bloque"><h3>'+e.b+'</h3>';
+e.c.forEach(function(c,i){var m=b&&c.a;h+='<div class="campo"><label for="c'+i+'">'+c.l+'</label>'+(c.largo?'<textarea id="c'+i+'" rows="4" readonly'+(m?' class="mal"':'')+'>'+esc(vals[i])+'</textarea>':'<input id="c'+i+'" readonly value="'+esc(vals[i])+'"'+(m?' class="mal"':'')+'>');
+if(m)h+='<div class="en">'+(fallo?bloqueFallo():'<p class="txt">'+AV+'Otra persona lo ha cambiado. Elige cuál se guarda.</p>'+grupo(c,i).replace('<legend>','<legend hidden>'))+'</div>';h+='</div>'});
+h+=(b?'<p class="falta" role="alert"></p>':'')+'</div></div>';
+var n=e.c.length;
+if(F!=='ok')h+='<div class="barra"><p id="est">'+(b?textoFalta(con):n+(n===1?' cambio sin guardar':' cambios sin guardar'))+'</p><button type="button" class="b" data-a="'+(b?'volver':'nada')+'">'+(b?'Seguir editando':'Descartar')+'</button><button type="button" class="b p" data-a="'+(b?'elegir':'guardar')+'"'+(b?' aria-disabled="true"':'')+'>Guardar cambios</button></div>';
+h+='</div>';
+if(cf&&!b)h+='<div class="velo"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt" tabindex="-1"><div class="dc"><h2 id="dt">Otra persona ha cambiado lo mismo que tú</h2><button type="button" class="x" data-a="volver" aria-label="Cerrar">'+X+'</button></div><div class="dm">'+(fallo?bloqueFallo():'<p>Elige qué se guarda.'+(n>con?' Tus otros cambios se guardan también.':'')+'</p>'+e.c.map(function(c,i){return c.a?grupo(c,i):''}).join('')+'<p class="falta" role="alert"></p>')+'</div><div class="dp"><button type="button" class="b" data-a="volver">'+e.v+'</button><button type="button" class="b p" data-a="elegir" aria-disabled="true">Guardar</button></div></div></div>';
+if(F==='ok')h+='<div class="ok" role="status">'+OK+'<div>Cambios guardados.</div></div>';
+marco.innerHTML=h;var d=$('.dlg');if(d)d.focus({preventScroll:true});}
+function textoFalta(n){return n?(n===1?'Falta elegir 1 dato':'Faltan '+n+' datos por elegir'):'Todo elegido'}
+function faltan(){return [].filter.call(marco.querySelectorAll('.g'),function(g){return !g.querySelector('input:checked')})}
+marco.addEventListener('change',function(ev){if(ev.target.type!=='radio')return;var f=faltan().length;marco.querySelector('[data-a=elegir]').setAttribute('aria-disabled',f>0);if(S.p==='B')$('#est').textContent=textoFalta(f);marco.querySelector('.falta').textContent=''});
+marco.addEventListener('click',function(ev){var b=ev.target.closest('[data-a]');if(!b){if(ev.target.className==='velo'){F='edit';pinta()}return}var a=b.dataset.a;
+if(a==='guardar'){F='conf';pinta()}
+else if(a==='volver'){F='edit';pinta();var g=$('[data-a=guardar]');if(g)g.focus({preventScroll:true})}
+else if(a==='rein'){fallo=false;pinta()}
+else if(a==='elegir'){if(fallo)return;var f=faltan();if(f.length){marco.querySelector('.falta').textContent='Elige una opción en «'+ESC[S.e].c[f[0].dataset.i].l+'».';f[0].querySelector('input').focus();return}
+marco.querySelectorAll('.g').forEach(function(g){var i=g.dataset.i,c=ESC[S.e].c[i];vals[i]=g.querySelector('input:checked').value==='m'?c.m:c.a});F='ok';pinta()}});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&F==='conf'){F='edit';pinta()}});
+ini();
+</script></body></html>

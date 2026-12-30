@@ -1,0 +1,182 @@
+// Ventana de la edición simultánea (pieza 5; boceto-aviso-conflicto.html, propuesta A). Solo tokens de panel-nuevo.scss.
+@use '../capas/capas' as c;
+
+:host {
+  display: contents;
+}
+
+.conflicto {
+  font: var(--pn-cuerpo);
+
+  // El foco llega aquí al abrir para que se lea desde el principio; no es un control.
+  &:focus {
+    outline: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.conflicto__intro {
+  color: var(--pn-tinta-2);
+}
+
+.conflicto__dato {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+
+  + .conflicto__dato {
+    margin-top: 18px;
+  }
+
+  legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0 0 6px;
+    font: var(--pn-cuerpo);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.conflicto__opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pn-borde-control);
+  border-radius: var(--pn-radio-m);
+  background: var(--pn-superficie);
+  cursor: pointer;
+  transition: background-color var(--pn-transicion), border-color var(--pn-transicion);
+
+  + .conflicto__opcion {
+    margin-top: 8px;
+  }
+
+  &:hover {
+    background: var(--pn-superficie-2);
+  }
+
+  &:has(input:checked) {
+    border-color: var(--pn-acento-borde);
+    background: var(--pn-acento-suave);
+  }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+  }
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 3px 0 0;
+    accent-color: var(--pn-acento);
+
+    &:focus-visible {
+      outline: 3px solid var(--pn-acento-borde);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.conflicto__textos {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.conflicto__quien {
+  display: block;
+  color: var(--pn-tinta-2);
+  font: var(--pn-etiqueta);
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.conflicto__valor {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.conflicto__valor--largo {
+  font-weight: 400;
+}
+
+// Pegado al borde de abajo: con varios datos, al pulsar «Guardar» el foco sube al que falta y el aviso sigue a la vista.
+.conflicto__falta {
+  position: sticky;
+  bottom: -20px; // el relleno inferior del cuerpo (16 px en la hoja)
+  margin: 12px 0 0;
+  padding: 6px 0;
+  background: var(--pn-superficie);
+  color: var(--pn-peligro);
+  font: var(--pn-secundario);
+  font-weight: 600;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.conflicto__fallo {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--pn-linea);
+  border-radius: var(--pn-radio-m);
+  background: var(--pn-superficie-2);
+
+  > svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--pn-peligro);
+  }
+
+  p {
+    margin-bottom: 10px;
+  }
+}
+
+.conflicto__secundario {
+  @include c.boton-secundario;
+}
+
+.conflicto__guardar {
+  @include c.boton-primario;
+
+  // Falta elegir: aria-disabled, no disabled (sigue atendiendo el clic, que dice qué falta).
+  &[aria-disabled='true']:not([aria-busy='true']) {
+    opacity: 0.55;
+  }
+}
+
+.conflicto__volver {
+  margin-right: auto;
+}
+
+@media (max-width: 767.98px) {
+  .conflicto__secundario,
+  .conflicto__guardar {
+    min-height: 44px;
+  }
+
+  .conflicto__falta {
+    bottom: -16px;
+  }
+
+  .conflicto__volver {
+    margin-right: 0;
+  }
+}

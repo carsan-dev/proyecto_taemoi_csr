@@ -172,6 +172,15 @@ describe('LecturasPanelService (8b-D2a)', () => {
     delPanel.flush({});
   });
 
+  it('alumno (pieza 5): la misma petición que obtenerAlumnoPorId y con ERROR_HANDLED_LOCALLY', () => {
+    const deHoy = pedir(TestBed.inject(EndpointsService).obtenerAlumnoPorId(7));
+    const delPanel = pedir(TestBed.inject(LecturasPanelService).alumno(7));
+    expect(forma(delPanel)).toEqual(forma(deHoy));
+    expect(delPanel.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    deHoy.flush({});
+    delPanel.flush({});
+  });
+
   it('preinscripciones (8b-3h): la misma petición que PreinscripcionService.listar, con y sin filtros, y con ERROR_HANDLED_LOCALLY', () => {
     const hoy = TestBed.inject(PreinscripcionService);
     const panel = TestBed.inject(LecturasPanelService);
