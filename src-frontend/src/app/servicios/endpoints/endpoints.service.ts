@@ -1680,10 +1680,12 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
-  eliminarConvocatoria(id: number): Observable<void> {
+  /** `errorLocal`: el que llama dice el error (sin el aviso genérico del interceptor). */
+  eliminarConvocatoria(id: number, errorLocal = false): Observable<void> {
     return this.http
       .delete<void>(`${this.urlBase}/convocatorias/${id}`, {
         withCredentials: true,
+        ...(errorLocal ? { context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) } : {}),
       })
       .pipe(catchError(this.manejarError));
   }

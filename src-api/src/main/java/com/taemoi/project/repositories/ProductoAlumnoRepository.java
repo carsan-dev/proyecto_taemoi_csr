@@ -718,6 +718,21 @@ public interface ProductoAlumnoRepository extends JpaRepository<ProductoAlumno, 
 		return ids.stream().distinct().sorted().map(this::bloquearPorId).flatMap(Optional::stream).toList();
 	}
 
+	/**
+	 * Cuántos de esos cargos están pagados o tienen un cobro ACTIVO, sin los devueltos (su cobro ACTIVO, como mucho uno por
+	 * cargo, tiene una DEVOLUCION ACTIVA, como en {@link CobroRepository#cargosDevueltos}): ese dinero ya se devolvió y su
+	 * pago no se puede revertir. Cuenta en la base, no con las entidades que la sesión ya tuviera cargadas: con los cargos
+	 * bloqueados y READ_COMMITTED, ve lo que otros confirmaron mientras se esperaba.
+	 */
+	@Query("SELECT COUNT(pa.id) FROM ProductoAlumno pa WHERE pa.id IN :ids AND (pa.pagado = TRUE OR EXISTS "
+			+ "(SELECT c.id FROM Cobro c WHERE c.productoAlumnoId = pa.id "
+			+ "AND c.estado = com.taemoi.project.entities.EstadoCobro.ACTIVO)) "
+			+ "AND NOT EXISTS (SELECT d.id FROM Cobro d WHERE d.productoAlumnoId = pa.id "
+			+ "AND d.estado = com.taemoi.project.entities.EstadoCobro.ACTIVO AND EXISTS (SELECT m.id FROM MovimientoCaja m "
+			+ "WHERE m.cobroId = d.id AND m.tipo = com.taemoi.project.entities.TipoMovimientoCaja.DEVOLUCION "
+			+ "AND m.estado = com.taemoi.project.entities.EstadoMovimientoCaja.ACTIVO))")
+	long contarPagados(@Param("ids") Collection<Long> ids);
+
 	/** Pieza 9-1: lo que el cambio de sede necesita de un cargo; el importe sale de {@link ImporteCargo}. */
 	interface CargoDeCambioDeSede {
 		Long getId();

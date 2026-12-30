@@ -332,6 +332,10 @@ class FichaSinPisarIntegrationTest extends CrucesDeFicha {
 		assertEquals("pagado", dinero(examen.cargo()));
 		assertEquals(ficha, fila("alumno", a.id()), "cobrar no cambia la ficha");
 
+		// Con el examen pagado no se borra (30/12/2026): antes hay que revertir el cobro.
+		assertEquals(409, estado(delete("/api/convocatorias/" + examen.convocatoria())));
+		assertEquals("pagado", dinero(examen.cargo()));
+		assertEquals(200, estado(revertir(examen.cargo())));
 		assertEquals(204, estado(delete("/api/convocatorias/" + examen.convocatoria())));
 		assertEquals(ficha, fila("alumno", a.id()), "borrar la convocatoria no cambia la ficha");
 	}

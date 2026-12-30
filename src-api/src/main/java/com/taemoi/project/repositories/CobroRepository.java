@@ -37,11 +37,13 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
 	List<Object[]> primerCobroPorCargo(@Param("cargoIds") Collection<Long> cargoIds);
 
 	/**
-	 * Antes de borrar cargos por caminos que no son el DELETE del cargo (borrar un alumno, sacarlo de una convocatoria,
-	 * borrar una convocatoria): sus cobros ACTIVOS que no van en una entrega pasan a ANULADO con el motivo dado y dejan
-	 * de apuntar al cargo. Los que van en una entrega no se tocan (la FK ON DELETE SET NULL los desvincula). Pieza 6c-6
-	 * (153): los que tienen una DEVOLUCION ACTIVA tampoco (un cobro devuelto no se anula). Sin cargar entidades; sube la
-	 * versión como lo haría Hibernate.
+	 * Antes de borrar cargos por caminos que no son el DELETE del cargo (borrar un alumno, sacarlo de una convocatoria):
+	 * sus cobros ACTIVOS que no van en una entrega pasan a ANULADO con el motivo dado y dejan de apuntar al cargo. Los que
+	 * van en una entrega no se tocan (la FK ON DELETE SET NULL los desvincula). Pieza 6c-6 (153): los que tienen una
+	 * DEVOLUCION ACTIVA tampoco (un cobro devuelto no se anula). Al borrar una convocatoria no debe anular ninguno: si
+	 * anula alguno, el borrado entero se deshace con un 409. Sin cargar entidades; sube la versión como lo haría Hibernate.
+	 *
+	 * @return cuántos cobros ha anulado
 	 */
 	@Modifying
 	@Query("UPDATE Cobro c SET c.estado = com.taemoi.project.entities.EstadoCobro.ANULADO, c.anuladoEn = :ahora, "

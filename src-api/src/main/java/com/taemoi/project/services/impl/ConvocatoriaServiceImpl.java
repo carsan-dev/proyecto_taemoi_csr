@@ -231,9 +231,13 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	/**
 	 * Dentro de la transacción de {@link CobroService#enTransaccion}. Lo primero, antes de cargar nada, es bloquear los
 	 * cargos, por id ascendente como las demás operaciones con varios: un cobro en marcha tiene bloqueado el suyo, así que
-	 * aquí se le espera y su cobro se ve y se anula; el que llega después ya no encuentra el cargo. Sin esto se borraba el
-	 * cargo de un cobro que aún no había confirmado, y ese cobro quedaba ACTIVO y sin cargo. Orden: cargos →
+	 * aquí se le espera y su cobro se ve e impide borrar; el que llega después ya no encuentra el cargo. Sin esto se borraba
+	 * el cargo de un cobro que aún no había confirmado, y ese cobro quedaba ACTIVO y sin cargo. Orden: cargos →
 	 * inscripciones → cobros, el del PUT de la inscripción.
+	 *
+	 * <p>Decisión del propietario del 30/12/2026: con algún examen pagado, 409 y no se borra ni se anula nada; antes se
+	 * anulaban sus cobros y el dinero recibido dejaba de contar. Un examen ya devuelto no lo impide: ese dinero ya salió, y
+	 * su cobro y su devolución siguen activos, sin cargo.
 	 *
 	 * @return los ids de los alumnos que estaban inscritos
 	 */
@@ -255,13 +259,29 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 			throw new org.springframework.dao.OptimisticLockingFailureException(
 					"La convocatoria " + convocatoriaId + " cambió mientras se bloqueaban sus cargos");
 		}
-		// Pieza 6b-1: antes de borrar los cargos, sus cobros ACTIVOS se anulan («cargo borrado»).
-		cobros.alBorrarCargos(cargoIds);
+		long pagados = cargoIds.isEmpty() ? 0 : productoAlumnoRepository.contarPagados(cargoIds);
+		if (pagados > 0) {
+			throw hayExamenesPagados(pagados);
+		}
+		// Aquí no debería quedar ningún cobro que anular (los devueltos se conservan). Si lo hay, su devolución se anuló
+		// después de contar (la caja no bloquea el cargo) y el examen vuelve a estar pagado: el 409 deshace también esa
+		// anulación. Además, el 409 de un encargo con la devolución pendiente.
+		int anulados = cobros.alBorrarCargos(cargoIds);
+		if (anulados > 0) {
+			throw hayExamenesPagados(anulados);
+		}
 		// La convocatoria arrastra sus inscripciones, que apuntan a los cargos: los cargos, después.
 		convocatoriaRepository.delete(convocatoria);
 		cargos.forEach(productoAlumnoRepository::delete);
 		return inscripciones.stream().map(AlumnoConvocatoria::getAlumno).filter(java.util.Objects::nonNull)
 				.map(Alumno::getId).distinct().toList();
+	}
+
+	/** El 409 que impide eliminar una convocatoria con exámenes pagados. */
+	private static IllegalStateException hayExamenesPagados(long pagados) {
+		return new IllegalStateException(pagados == 1
+				? "No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago."
+				: "No se puede eliminar: hay " + pagados + " exámenes pagados. Revierte antes esos pagos.");
 	}
 
 	/**

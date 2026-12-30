@@ -22,6 +22,7 @@ import { LecturasPanelService } from '../carga/lecturas-panel.service';
 import { ConfirmacionService } from '../dialogo/confirmacion.service';
 import { FiltroSedeComponent, sedeVigente } from '../filtro-sede/filtro-sede.component';
 import { fecha, fechaLarga, numero } from '../formato/formato-es';
+import { mensajeDelServidor } from '../mis-grupos/profesor-textos';
 import { enfocarOpcion, teclaEnMenu } from '../navegacion/teclado-menu';
 import { variablesDelTema } from '../tema-escuela';
 import { VisorPdfComponent } from '../visor-pdf/visor-pdf.component';
@@ -1018,7 +1019,7 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
       return;
     }
     this.endpoints
-      .eliminarConvocatoria(c.id)
+      .eliminarConvocatoria(c.id, true)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
@@ -1033,8 +1034,9 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
           this.leerCifrasVisibles();
           this.cdr.markForCheck();
         },
-        error: () => {
-          this.avisos.error('No se pudo eliminar la convocatoria.');
+        error: (e) => {
+          // El 409 dice el motivo (por ejemplo, hay exámenes pagados).
+          this.avisos.error(mensajeDelServidor(e, 'No se pudo eliminar la convocatoria.'));
         },
       });
   }
