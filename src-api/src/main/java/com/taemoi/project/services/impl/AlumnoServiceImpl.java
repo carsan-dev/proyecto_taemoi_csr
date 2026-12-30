@@ -1970,8 +1970,8 @@ public class AlumnoServiceImpl implements AlumnoService {
 			// Los vínculos de familia (usuario_alumno) caen con el alumno: ON DELETE CASCADE (V31).
 			Imagen imagen = alumno.getFotoAlumno();
 			if (imagen != null) {
-				imagenService.eliminarImagenDeSistema(imagen);
 				imagenRepository.delete(imagen);
+				borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagen);
 			}
 
 			// Decisión 429: las cuentas vinculadas que se quedan sin ninguna ficha visible pierden FAMILIA aquí (y se
@@ -2169,9 +2169,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 			}
 			Imagen imagen = alumno.getFotoAlumno();
 			if (imagen != null) {
-				imagenService.eliminarImagenDeSistema(imagen);
 				alumno.setFotoAlumno(null);
 				imagenRepository.delete(imagen);
+				borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagen);
 			}
 
 			// El acceso de familia: los vínculos usuario_alumno (en el borrado caen en cascada) y, como el borrado

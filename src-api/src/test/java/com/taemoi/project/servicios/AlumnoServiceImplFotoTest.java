@@ -5,15 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +45,7 @@ import com.taemoi.project.utils.DocumentoSecurityUtils;
 /**
  * Cambiar la foto al editar un alumno: la foto anterior solo se borra del disco cuando el cambio está confirmado, y
  * la nueva, si se deshizo. Si la nueva no vale (HEIC, no es una imagen), el alumno conserva la suya, en disco y en base de datos.
+ * Al eliminarlo o anonimizarlo, igual: si se deshace, el alumno sigue con su foto en el disco.
  */
 @ExtendWith(MockitoExtension.class)
 class AlumnoServiceImplFotoTest {
@@ -66,6 +70,56 @@ class AlumnoServiceImplFotoTest {
 	/** Pieza E10-2: sin filas en usuario_alumno (lista vacía), la ficha no tiene cuenta. */
 	@Mock
 	private com.taemoi.project.services.VinculoFamiliaService vinculoFamiliaService;
+
+	// Lo demás que se toca al eliminar o anonimizar: vacío (sin cargos, inscripciones, pagos ni cuentas).
+
+	@Mock
+	private com.taemoi.project.repositories.ProductoAlumnoRepository productoAlumnoRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.AlumnoConvocatoriaRepository alumnoConvocatoriaRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.AlumnoDeporteRepository alumnoDeporteRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.ConsentimientoRepository consentimientoRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.TutorRepository tutorRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.AlumnoSaludRepository alumnoSaludRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.PreinscripcionRepository preinscripcionRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.AlumnoRetoDiarioLogRepository alumnoRetoDiarioLogRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.RegistroPendienteRepository registroPendienteRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.AsistenciaAlumnoRepository asistenciaAlumnoRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.AscensoGradoRepository ascensoGradoRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.CelebracionVistaRepository celebracionVistaRepository;
+
+	@Mock
+	private com.taemoi.project.repositories.UsuarioAlumnoRepository usuarioAlumnoRepository;
+
+	@Mock
+	private com.taemoi.project.services.CobroService cobros;
+
+	@Mock
+	private com.taemoi.project.services.ResumenCargosAlumnoService resumenCargosAlumnoService;
+
+	@Mock
+	private com.taemoi.project.services.ProductoAlumnoService productoAlumnoService;
 
 	@InjectMocks
 	private AlumnoServiceImpl alumnoService;
@@ -180,9 +234,71 @@ class AlumnoServiceImplFotoTest {
 		verify(imagenService).eliminarImagenDeSistema(anterior);
 	}
 
+	@Test
+	void eliminarAlAlumno_borraElFicheroSoloConElCambioConfirmado() {
+		Alumno alumno = alumnoParaEliminar(anterior);
+
+		assertTrue(alumnoService.eliminarAlumno(ALUMNO_ID));
+
+		verify(imagenRepository).delete(anterior);
+		verify(alumnoRepository).delete(alumno);
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
+		acabar(TransactionSynchronization.STATUS_COMMITTED);
+		verify(imagenService).eliminarImagenDeSistema(anterior);
+	}
+
+	@Test
+	void siSeDeshaceEliminarAlAlumno_suFotoSigueEnElDisco() {
+		Alumno alumno = alumnoParaEliminar(anterior);
+		RuntimeException fallo = new RuntimeException("no se pudo eliminar");
+		doThrow(fallo).when(alumnoRepository).delete(alumno);
+
+		assertSame(fallo, assertThrows(RuntimeException.class, () -> alumnoService.eliminarAlumno(ALUMNO_ID)));
+
+		acabar(TransactionSynchronization.STATUS_ROLLED_BACK);
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
+	}
+
+	@Test
+	void anonimizarAlAlumno_borraElFicheroSoloConElCambioConfirmado() {
+		Alumno alumno = alumnoConFoto(anterior);
+
+		assertTrue(alumnoService.anonimizarAlumno(ALUMNO_ID));
+
+		assertNull(alumno.getFotoAlumno());
+		verify(imagenRepository).delete(anterior);
+		verify(alumnoRepository).save(alumno);
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
+		acabar(TransactionSynchronization.STATUS_COMMITTED);
+		verify(imagenService).eliminarImagenDeSistema(anterior);
+	}
+
+	@Test
+	void siSeDeshaceAnonimizarAlAlumno_suFotoSigueEnElDisco() {
+		Alumno alumno = alumnoConFoto(anterior);
+		RuntimeException fallo = new RuntimeException("no se pudo anonimizar");
+		when(alumnoRepository.save(alumno)).thenThrow(fallo);
+
+		assertSame(fallo, assertThrows(RuntimeException.class, () -> alumnoService.anonimizarAlumno(ALUMNO_ID)));
+
+		acabar(TransactionSynchronization.STATUS_ROLLED_BACK);
+		verify(imagenService, never()).eliminarImagenDeSistema(any());
+	}
+
 	/** Lo que hace la transacción al terminar. */
 	private static void acabar(int estado) {
 		TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(estado));
+	}
+
+	/** Al eliminar, la ficha se lee después de bloquearla y de borrar sus cargos. */
+	private Alumno alumnoParaEliminar(Imagen foto) {
+		Alumno alumno = new Alumno();
+		alumno.setId(ALUMNO_ID);
+		alumno.setFotoAlumno(foto);
+		when(alumnoRepository.bloquearEstadoDeSede(ALUMNO_ID))
+				.thenReturn(Optional.of(mock(AlumnoRepository.EstadoSedeAlumno.class)));
+		when(alumnoRepository.findById(ALUMNO_ID)).thenReturn(Optional.of(alumno));
+		return alumno;
 	}
 
 	private Alumno alumnoConFoto(Imagen foto) {
