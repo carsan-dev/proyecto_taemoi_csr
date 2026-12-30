@@ -54,7 +54,7 @@
       @if (!ficha.fichaDeOtraSede) {
       <div class="documentos__guardar">
         <button type="button" class="documentos__boton-secundario"
-          [disabled]="!ficha.hasObservacionesChanges() || ficha.guardandoObservaciones"
+          [disabled]="!ficha.hasObservacionesChanges() || ficha.guardandoObservaciones || ficha.resolviendoConflicto"
           (click)="ficha.guardarObservaciones()">{{ ficha.guardandoObservaciones ? 'Guardando…' : 'Guardar observaciones' }}</button>
       </div>
       }

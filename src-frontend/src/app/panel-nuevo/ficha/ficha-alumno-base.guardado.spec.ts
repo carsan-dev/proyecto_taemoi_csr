@@ -15,6 +15,8 @@ import { CATALOGO_TAEMOI } from '../../features/catalogo/testing/catalogo.fixtur
 import { PermisosSesionService } from '../../servicios/authentication/permisos-sesion.service';
 import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
 import { AvisosService } from '../avisos/avisos.service';
+import { ConflictoEdicionService } from '../conflicto/conflicto-edicion.service';
+import { DialogoConflictoComponent } from '../conflicto/dialogo-conflicto.component';
 import { estilosPanelGuard } from '../estilos-panel.guard';
 import { EstilosPanelService } from '../estilos-panel.service';
 import { DIALOGOS_FICHA } from './dialogos-ficha.port';
@@ -267,18 +269,54 @@ describe('FichaAlumnoBase: guardar sin pisar lo que cambió otra persona', () =>
       expect(guardarObservaciones('').request.body).toEqual({ observaciones: '', antes: { observaciones: 'Nota ficticia' } });
     });
 
-    it('409: el motivo una sola vez, lo escrito sigue, la ficha no se relee y lo leído no cambia', () => {
-      const motivo = 'Otra persona ha cambiado las observaciones de este alumno mientras lo tenías abierto.';
-      guardarObservaciones('Nota ficticia').flush(
-        { mensaje: motivo, codigo: 'EDICION_SIMULTANEA', campos: ['observaciones'] },
+    const MOTIVO = 'Otra persona ha cambiado las observaciones de este alumno mientras lo tenías abierto.';
+    const ventana = (): HTMLElement | null => document.querySelector<HTMLElement>('pn-dialogo-conflicto');
+    const pulsar = (selector: string): void => ventana()!.querySelector<HTMLElement>(selector)!.click();
+
+    async function asentar(): Promise<void> {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+    }
+
+    /** Escribo «Lo mío» sobre unas vacías a la vez que otra persona guarda «Lo suyo», y queda la ventana abierta. */
+    async function conVentana(): Promise<void> {
+      const conflictos = TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> };
+      conflictos.cargarComponente = () => Promise.resolve(DialogoConflictoComponent);
+      guardarObservaciones('Lo mío').flush(
+        { mensaje: MOTIVO, codigo: 'EDICION_SIMULTANEA', campos: ['observaciones'] },
         { status: 409, statusText: 'Conflict' }
       );
-      unSoloAviso(motivo);
-      expect(ficha.observacionesDraft).toBe('Nota ficticia');
-      expect(ficha.hasObservacionesChanges()).toBeTrue();
+      expect(ficha.guardandoObservaciones).withContext('releyendo').toBeTrue();
+      leer(FICHA({ observaciones: 'Lo suyo', telefono: '+34699999999' }));
+      await asentar();
+      expect(ventana()).not.toBeNull();
+      expect(Swal.isVisible()).toBeFalse();
+      expect(avisos.lista()).toEqual([]);
+    }
+
+    it('409: pregunta y, si elijo lo mío, lo reenvía con lo de ahora en «antes»', async () => {
+      await conVentana();
+      pulsar('input[value="mio"]');
+      pulsar('.conflicto__guardar');
+      const r = http.expectOne({ method: 'PUT', url: `${URL_FICHA}/observaciones` });
+      expect(r.request.body).toEqual({ observaciones: 'Lo mío', antes: { observaciones: 'Lo suyo' } });
+      r.flush({});
+      await asentar();
+      expect(ventana()).toBeNull();
+      expect(avisos.lista().map((a) => [a.tipo, a.texto])).toEqual([['exito', 'Observaciones actualizadas']]);
+      expect(ficha.hasObservacionesChanges()).toBeFalse();
+      expect(guardarObservaciones('Otra').request.body.antes).toEqual({ observaciones: 'Lo mío' });
+    });
+
+    it('409: volver a la ficha conserva lo escrito y lo leído, así que guardar otra vez vuelve a dar 409', async () => {
+      await conVentana();
+      pulsar('.conflicto__volver');
+      expect(ventana()).toBeNull();
+      expect(avisos.lista()).toEqual([]);
+      expect(ficha.observacionesDraft).toBe('Lo mío');
       expect(ficha.guardandoObservaciones).toBeFalse();
-      http.expectNone(URL_FICHA);
-      expect(guardarObservaciones('Nota ficticia').request.body.antes).toEqual({ observaciones: '' });
+      expect(guardarObservaciones('Lo mío').request.body.antes).toEqual({ observaciones: '' });
     });
 
     it('error sin motivo: el texto de siempre', () => {

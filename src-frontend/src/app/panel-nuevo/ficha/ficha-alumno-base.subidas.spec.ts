@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
@@ -16,7 +18,7 @@ describe('FichaAlumnoBase: subida de documentos', () => {
 
   function crear(): FichaAlumnoBase {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [proveerCatalogoTesting(CATALOGO_TAEMOI)] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(CATALOGO_TAEMOI)] });
     const component = TestBed.runInInjectionContext(
       () => new FichaAlumnoBase(endpoints, {} as any, new FormBuilder(), {} as any, {} as any, {} as any, {} as any)
     );

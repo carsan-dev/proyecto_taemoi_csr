@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
@@ -71,7 +73,7 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
       toastError: (texto: string) => avisos.push(['error', texto]),
     };
     TestBed.configureTestingModule({
-      providers: [proveerCatalogoTesting(CATALOGO_TAEMOI), { provide: DIALOGOS_FICHA, useValue: dialogos }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(CATALOGO_TAEMOI), { provide: DIALOGOS_FICHA, useValue: dialogos }],
     });
     endpoints = jasmine.createSpyObj('EndpointsService', [
       ...ESCRITURAS_ENDPOINTS, ...LECTURAS_ENDPOINTS, 'obtenerAlumnoPorId', 'obtenerConvocatorias', 'obtenerIdsAlumnos',

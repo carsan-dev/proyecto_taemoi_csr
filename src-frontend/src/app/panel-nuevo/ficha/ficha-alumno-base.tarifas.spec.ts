@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 
@@ -11,7 +13,7 @@ describe('FichaAlumnoBase: tarifas del catálogo', () => {
   /** Cada llamada usa un módulo de pruebas nuevo (varias instancias por prueba). */
   function crear(catalogo: Catalogo, deportes: Partial<AlumnoDeporteDTO>[] = []): FichaAlumnoBase {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [proveerCatalogoTesting(catalogo)] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(catalogo)] });
     const component = TestBed.runInInjectionContext(
       () => new FichaAlumnoBase({} as any, {} as any, new FormBuilder(), {} as any, {} as any, {} as any, {} as any)
     );

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { of } from 'rxjs';
@@ -20,7 +22,7 @@ describe('DIALOGOS_FICHA: por defecto, SweetAlert2 con las mismas opciones (8b-D
   let fire: jasmine.Spy;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [proveerCatalogoTesting(CATALOGO_TAEMOI)] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), proveerCatalogoTesting(CATALOGO_TAEMOI)] });
     // `Toast` (toast.util) hereda `fire` de Swal: se espía antes, para que tenga el suyo.
     toast = spyOn(Toast, 'fire');
     swal = spyOn(Swal, 'fire').and.returnValue(Promise.resolve({ isConfirmed: false, isDenied: false, isDismissed: true }) as any);
