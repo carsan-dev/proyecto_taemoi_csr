@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, ResolveEnd, Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import Swal from 'sweetalert2';
 
@@ -14,6 +14,8 @@ import { PermisosSesionService } from '../../servicios/authentication/permisos-s
 import { LoadingService } from '../../servicios/generales/loading.service';
 import { AvisosService } from '../avisos/avisos.service';
 import { pintarCapas, ponerTokensDePrueba } from '../capas/tokens-prueba';
+import { ConflictoEdicionService } from '../conflicto/conflicto-edicion.service';
+import { DialogoConflictoComponent } from '../conflicto/dialogo-conflicto.component';
 import { EstilosPanelService } from '../estilos-panel.service';
 import { ProductoFormularioComponent } from './producto-formulario.component';
 
@@ -131,6 +133,9 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     http = TestBed.inject(HttpTestingController);
     navegar = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
     atras = spyOn(TestBed.inject(Location), 'back');
+    // La ventana, ya cargada: el `import()` del navegador tarda más que `esperar()`.
+    const conflictos = TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> };
+    conflictos.cargarComponente = () => Promise.resolve(DialogoConflictoComponent);
   });
 
   afterEach(() => {
@@ -454,7 +459,7 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     });
   });
 
-  it('editar: un 409 enseña el motivo, conserva lo escrito, no da nada por guardado y no cambia lo leído', async () => {
+  it('editar: un 409 relee y pregunta qué se guarda; volver conserva lo escrito y lo leído, y guardar otra vez vuelve a preguntar', async () => {
     editar();
     escribir('producto-concepto', 'Viaje al nacional');
     escribir('producto-precio', '900');
@@ -468,17 +473,440 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
       antes: { concepto: 'Viaje al campeonato', precio: 1010.5, vendibleProfesor: true },
     };
     expect(primero.request.body).toEqual(cuerpo);
-    primero.flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
+    for (const intento of [primero, null]) {
+      // Repetir no se salta el conflicto: sigue comparando con lo que se leyó.
+      const peticion = intento ?? enviar();
+      expect(peticion.request.body).toEqual(cuerpo);
+      rechazar(peticion);
+      expect(texto(guardar())).withContext('mientras relee').toBe('Guardando…');
+      await releer({ precio: 1200 });
+      expect(etiquetas()).toEqual(['Precio']);
+      expect(valores()).toEqual(['900,00 €', '1.200,00 €']);
+      expect(intro()).toBe('Elige qué se guarda. Tus otros cambios se guardan también.');
+      expect(avisos()).withContext('la ventana sustituye al aviso').toEqual([]);
+      botonEn(ventana()!, 'Volver al producto').click();
+      await esperar();
+      expect(ventana()).toBeNull();
+      sinPeticiones();
+      expect(avisos()).toEqual([]);
+      expect(navegar).not.toHaveBeenCalled();
+      expect(concepto().value).toBe('Viaje al nacional');
+      expect(precio().value).toBe('900,00');
+      expect(vendible().checked).toBeFalse();
+      expect(guardar().getAttribute('aria-busy')).toBeNull();
+      expect(texto(guardar())).toBe('Guardar cambios');
+    }
+  });
+
+  // ------------------------------------------------------------------ otra persona cambió lo mismo (pieza 5)
+
+  const concepto = (): HTMLInputElement => el().querySelector<HTMLInputElement>('#producto-concepto')!;
+  const ventana = (): HTMLElement | null => document.querySelector<HTMLElement>('pn-dialogo-conflicto');
+  const etiquetas = (): string[] => Array.from(ventana()!.querySelectorAll('legend')).map(texto);
+  /** De cada dato, lo mío y lo de ahora. */
+  const valores = (): string[] => Array.from(ventana()!.querySelectorAll('.conflicto__valor')).map(texto);
+  const intro = (): string => texto(ventana()!.querySelector('.conflicto__intro'));
+  const guardarVentana = (): HTMLButtonElement => ventana()!.querySelector<HTMLButtonElement>('.conflicto__guardar')!;
+
+  function elegir(etiqueta: string, cual: 'mio' | 'ahora'): void {
+    const dato = Array.from(ventana()!.querySelectorAll('fieldset')).find((f) => texto(f.querySelector('legend')) === etiqueta)!;
+    dato.querySelector<HTMLInputElement>(`input[value="${cual}"]`)!.click();
+  }
+
+  function rechazar(peticion: TestRequest): void {
+    peticion.flush(CONFLICTO, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+  }
+
+  const unaLectura = (id = 7): TestRequest => http.expectOne((r) => r.method === 'GET' && r.url === `${API}/productos/${id}`);
+  const unReenvio = (): TestRequest => http.expectOne((r) => r.method === 'PUT' && r.url === `${API}/productos/7`);
+  const sinPeticiones = (): void => http.expectNone((r) => r.url.startsWith(`${API}/productos`));
+
+  /** Responde a la relectura con el producto leído y lo que cambió la otra persona. */
+  async function releer(cambios: object): Promise<void> {
+    const lectura = unaLectura();
+    expect(lectura.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    lectura.flush({ ...PRODUCTO, ...cambios });
     await esperar();
-    expect(avisos()).toEqual([{ tipo: 'error', texto: CONFLICTO.mensaje }]);
+  }
+
+  /** Cambia el precio a 900 a la vez que otra persona lo pone a 1200, y deja la ventana abierta. */
+  async function conVentana(): Promise<void> {
+    editar();
+    escribir('producto-precio', '900');
+    rechazar(enviar());
+    await releer({ precio: 1200 });
+    expect(ventana()).not.toBeNull();
+  }
+
+  async function reenviarLoMio(): Promise<TestRequest> {
+    elegir('Precio', 'mio');
+    guardarVentana().click();
+    await esperar();
+    return unReenvio();
+  }
+
+  it('conflicto: reenvía lo de ahora con lo elegido y mis otros cambios; lo que no toqué lleva lo de la otra persona', async () => {
+    const ahora = { concepto: 'Viaje al campeonato', precio: 1200, vendibleProfesor: false };
+    for (const [cual, precioEnviado] of [['mio', 900], ['ahora', 1200]] as const) {
+      editar();
+      escribir('producto-concepto', 'Viaje al nacional');
+      escribir('producto-precio', '900');
+      rechazar(enviar());
+      await releer(ahora);
+      expect(guardarVentana().getAttribute('aria-disabled')).withContext('nada viene elegido').toBe('true');
+      elegir('Precio', cual);
+      guardarVentana().click();
+      await esperar();
+      const r = unReenvio();
+      expect(JSON.stringify(r.request.body))
+        .withContext(cual)
+        .toBe(JSON.stringify({ concepto: 'Viaje al nacional', precio: precioEnviado, vendibleProfesor: false, antes: ahora }));
+      r.flush({ id: 7, ...ahora, concepto: 'Viaje al nacional', precio: precioEnviado });
+      await esperar();
+      expect(ventana()).toBeNull();
+      expect(avisos()).toEqual([{ tipo: 'otro', texto: 'Producto actualizado correctamente.' }]);
+      expect(navegar).toHaveBeenCalledOnceWith(['/productosListar']);
+      expect(precio().value).toBe(precioEnviado === 900 ? '900,00' : '1.200,00');
+      navegar.calls.reset();
+      TestBed.inject(AvisosService).cerrarTodos();
+      pintarCapas();
+      fixture.destroy();
+    }
+  });
+
+  it('conflicto en el nombre: el precio que cambió la otra persona se conserva', async () => {
+    editar();
+    escribir('producto-concepto', 'Viaje al nacional');
+    rechazar(enviar());
+    await releer({ concepto: 'Viaje al europeo', precio: 1200 });
+    expect(etiquetas()).toEqual(['Concepto']);
+    expect(valores()).toEqual(['Viaje al nacional', 'Viaje al europeo']);
+    expect(intro()).toBe('Elige qué se guarda.');
+    elegir('Concepto', 'mio');
+    guardarVentana().click();
+    await esperar();
+    expect(unReenvio().request.body).toEqual({
+      concepto: 'Viaje al nacional',
+      precio: 1200,
+      vendibleProfesor: true,
+      antes: { concepto: 'Viaje al europeo', precio: 1200, vendibleProfesor: true },
+    });
+  });
+
+  it('conflicto que ya no lo es al releer: reenvía una vez sin preguntar, también con lo de ahora en lo que no toqué', async () => {
+    editar();
+    escribir('producto-concepto', 'Viaje al nacional');
+    rechazar(enviar());
+    await releer({ precio: 1200 });
+    expect(ventana()).toBeNull();
+    const r = unReenvio();
+    expect(r.request.body).toEqual({
+      concepto: 'Viaje al nacional',
+      precio: 1200,
+      vendibleProfesor: true,
+      antes: { concepto: 'Viaje al campeonato', precio: 1200, vendibleProfesor: true },
+    });
+    r.flush({ id: 7, concepto: 'Viaje al nacional', precio: 1200, vendibleProfesor: true });
+    await esperar();
+    expect(avisos()).toEqual([{ tipo: 'otro', texto: 'Producto actualizado correctamente.' }]);
+  });
+
+  it('la otra persona escribió lo mismo que yo: guardado, sin otra petición', async () => {
+    editar();
+    escribir('producto-precio', '900');
+    rechazar(enviar());
+    await releer({ precio: 900 });
+    sinPeticiones();
+    expect(ventana()).toBeNull();
+    expect(avisos()).toEqual([{ tipo: 'otro', texto: 'Producto actualizado correctamente.' }]);
+    expect(navegar).toHaveBeenCalledOnceWith(['/productosListar']);
+  });
+
+  it('la marca leída nula es «no»: no cuenta como cambio mío ni pisa la que puso la otra persona', async () => {
+    for (const [ahora, enviada] of [[null, null], [true, true]]) {
+      editar({ ...PRODUCTO, vendibleProfesor: null });
+      escribir('producto-precio', '900');
+      const primero = enviar();
+      expect(primero.request.body.vendibleProfesor).toBeFalse();
+      rechazar(primero);
+      await releer({ precio: 1200, vendibleProfesor: ahora });
+      expect(etiquetas()).withContext(String(ahora)).toEqual(['Precio']);
+      expect(intro()).toBe('Elige qué se guarda.');
+      const r = await reenviarLoMio();
+      expect(r.request.body).toEqual({
+        concepto: 'Viaje al campeonato',
+        precio: 900,
+        vendibleProfesor: enviada,
+        antes: { concepto: 'Viaje al campeonato', precio: 1200, vendibleProfesor: ahora },
+      });
+      fixture.destroy();
+    }
+  });
+
+  it('precio nulo y precio con más de 2 decimales: se ven enteros y se envían sin redondear', async () => {
+    const casos = [
+      { leido: null, ahora: 12.345, textos: ['12,34 €', '12,345 €'] },
+      { leido: 1010.5, ahora: null, textos: ['12,34 €', 'Sin precio'] },
+    ];
+    for (const { leido, ahora, textos } of casos) {
+      editar({ ...PRODUCTO, precio: leido });
+      escribir('producto-concepto', 'Seguro');
+      escribir('producto-precio', '12,34');
+      rechazar(enviar());
+      await releer({ precio: ahora });
+      expect(valores()).toEqual(textos);
+      elegir('Precio', 'ahora');
+      guardarVentana().click();
+      await esperar();
+      expect(unReenvio().request.body).toEqual({
+        concepto: 'Seguro',
+        precio: ahora,
+        vendibleProfesor: true,
+        antes: { concepto: 'Viaje al campeonato', precio: ahora, vendibleProfesor: true },
+      });
+      fixture.destroy();
+    }
+  });
+
+  it('elegir lo de ahora sin nada más que guardar: no envía, la pantalla queda con lo de ahora y sin aviso de éxito', async () => {
+    await conVentana();
+    elegir('Precio', 'ahora');
+    guardarVentana().click();
+    await esperar();
+    sinPeticiones();
+    expect(ventana()).toBeNull();
+    expect(avisos()).toEqual([]);
     expect(navegar).not.toHaveBeenCalled();
-    expect(el().querySelector<HTMLInputElement>('#producto-concepto')!.value).toBe('Viaje al nacional');
-    expect(precio().value).toBe('900,00');
-    expect(vendible().checked).toBeFalse();
+    expect(precio().value).toBe('1.200,00');
     expect(guardar().getAttribute('aria-busy')).toBeNull();
-    expect(texto(guardar())).toBe('Guardar cambios');
-    // Repetir no se salta el conflicto: sigue comparando con lo que se leyó.
-    expect(enviar().request.body).toEqual(cuerpo);
+    // Lo leído también es ya lo de ahora.
+    escribir('producto-concepto', 'Viaje al nacional');
+    expect(enviar().request.body).toEqual({
+      concepto: 'Viaje al nacional',
+      precio: 1200,
+      vendibleProfesor: true,
+      antes: { concepto: 'Viaje al campeonato', precio: 1200, vendibleProfesor: true },
+    });
+  });
+
+  it('segundo 409 tras elegir: pregunta otra vez con lo nuevo y dice por qué', async () => {
+    await conVentana();
+    rechazar(await reenviarLoMio());
+    await releer({ concepto: 'Viaje al europeo', precio: 1300 });
+    expect(intro()).toBe('Ha vuelto a cambiar mientras elegías. Elige qué se guarda.');
+    expect(valores()).toEqual(['900,00 €', '1.300,00 €']);
+    expect(ventana()!.querySelector('input:checked')).toBeNull();
+    expect((await reenviarLoMio()).request.body).toEqual({
+      concepto: 'Viaje al europeo',
+      precio: 900,
+      vendibleProfesor: true,
+      antes: { concepto: 'Viaje al europeo', precio: 1300, vendibleProfesor: true },
+    });
+  });
+
+  it('si no se puede releer (red, 500 o una respuesta sin el producto), «Reintentar» sigue y no dice que ha vuelto a cambiar', async () => {
+    editar();
+    escribir('producto-precio', '900');
+    rechazar(enviar());
+    const fallos: ((r: TestRequest) => void)[] = [
+      (r) => r.error(new ProgressEvent('error')),
+      (r) => r.flush({}, { status: 500, statusText: 'Error' }),
+      (r) => r.flush({}),
+      (r) => r.flush(null),
+    ];
+    for (const fallar of fallos) {
+      fallar(unaLectura());
+      await esperar();
+      expect(texto(ventana()!.querySelector('.conflicto__fallo p'))).toContain('No se ha podido ver');
+      sinPeticiones();
+      botonEn(ventana()!, 'Reintentar').click();
+    }
+    await releer({ precio: 1200 });
+    expect(intro()).toBe('Elige qué se guarda.');
+    expect(valores()).toEqual(['900,00 €', '1.200,00 €']);
+  });
+
+  it('el reenvío falla (400, 404 sin cuerpo, 500 o red): cierra la ventana, enseña el motivo y conserva lo escrito', async () => {
+    const generico = 'No se pudo actualizar el producto.';
+    const casos: [string, (r: TestRequest) => void][] = [
+      ['El precio no vale.', (r) => r.flush({ mensaje: 'El precio no vale.' }, { status: 400, statusText: 'Bad' })],
+      [generico, (r) => r.flush(null, { status: 404, statusText: 'No' })],
+      [generico, (r) => r.flush({}, { status: 500, statusText: 'Error' })],
+      [generico, (r) => r.error(new ProgressEvent('error'))],
+    ];
+    for (const [motivo, fallar] of casos) {
+      await conVentana();
+      fallar(await reenviarLoMio());
+      await esperar();
+      expect(ventana()).toBeNull();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: motivo }]);
+      expect(navegar).not.toHaveBeenCalled();
+      expect(precio().value).toBe('900,00');
+      expect(guardar().getAttribute('aria-busy')).toBeNull();
+      // Lo leído sigue siendo lo del principio.
+      expect(enviar().request.body.antes.precio).toBe(1010.5);
+      TestBed.inject(AvisosService).cerrarTodos();
+      pintarCapas();
+      fixture.destroy();
+    }
+  });
+
+  it('el producto ya no existe al releer (404): avisa, sin ventana ni reenvío', async () => {
+    editar();
+    escribir('producto-precio', '900');
+    rechazar(enviar());
+    unaLectura().flush(null, { status: 404, statusText: 'No' });
+    await esperar();
+    sinPeticiones();
+    expect(ventana()).toBeNull();
+    expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo actualizar el producto.' }]);
+    expect(precio().value).toBe('900,00');
+  });
+
+  it('doble clic en «Guardar» de la ventana, un solo reenvío; con ella abierta, la pantalla no guarda por su cuenta', async () => {
+    await conVentana();
+    guardar().click();
+    fixture.componentInstance.guardar();
+    sinPeticiones();
+    elegir('Precio', 'mio');
+    guardarVentana().click();
+    guardarVentana().click();
+    fixture.componentInstance.guardar();
+    await esperar();
+    unReenvio();
+    expect(texto(guardarVentana())).toBe('Guardando…');
+  });
+
+  it('el PUT y su reenvío dejan el error a la pantalla (ERROR_HANDLED_LOCALLY): ningún SweetAlert2', async () => {
+    editar();
+    escribir('producto-precio', '900');
+    const primero = enviar();
+    expect(primero.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    rechazar(primero);
+    await releer({ precio: 1200 });
+    expect((await reenviarLoMio()).request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+  });
+
+  /** Edita el 7 en una pantalla que puede pasar al 8 sin destruirse. */
+  function editarConParametros(): () => void {
+    const params = (paramsVivos = new Subject<{ id: string }>());
+    fixture = TestBed.createComponent(ProductoFormularioComponent);
+    fixture.detectChanges();
+    params.next({ id: '7' });
+    unaLectura().flush(PRODUCTO);
+    fixture.detectChanges();
+    escribir('producto-precio', '900');
+    return () => {
+      params.next({ id: '8' });
+      unaLectura(8).flush({ id: 8, concepto: 'Camiseta', precio: 12, vendibleProfesor: false });
+      fixture.detectChanges();
+    };
+  }
+
+  /** El 8 abierto, sin tocar: ni la ventana ni los datos del 7 lo cambian, y se puede guardar. */
+  function comprobarElOcho(): void {
+    expect(ventana()).toBeNull();
+    expect(navegar).not.toHaveBeenCalled();
+    expect([concepto().value, precio().value]).toEqual(['Camiseta', '12,00']);
+    guardar().click();
+    fixture.detectChanges();
+    expect(http.expectOne((r) => r.method === 'PUT').request.body).toEqual({
+      concepto: 'Camiseta',
+      precio: 12,
+      vendibleProfesor: false,
+      antes: { concepto: 'Camiseta', precio: 12, vendibleProfesor: false },
+    });
+  }
+
+  it('otro producto abierto cuando llega el 409: sin relectura ni ventana, pero con el aviso', async () => {
+    const abrirElOcho = editarConParametros();
+    const primero = enviar();
+    abrirElOcho();
+    rechazar(primero);
+    await esperar();
+    sinPeticiones();
+    expect(avisos()).toEqual([{ tipo: 'error', texto: CONFLICTO.mensaje }]);
+    comprobarElOcho();
+  });
+
+  it('otro producto abierto durante la relectura o con la ventana abierta: se cierra y avisa de que no se guardó', async () => {
+    for (const conLaVentana of [false, true]) {
+      const abrirElOcho = editarConParametros();
+      rechazar(enviar());
+      if (conLaVentana) {
+        await releer({ precio: 1200 });
+        expect(ventana()).not.toBeNull();
+        abrirElOcho();
+      } else {
+        const lectura = unaLectura();
+        abrirElOcho();
+        expect(lectura.cancelled).toBeTrue();
+      }
+      await esperar();
+      expect(avisos()).withContext(String(conLaVentana)).toEqual([{ tipo: 'error', texto: CONFLICTO.mensaje }]);
+      comprobarElOcho();
+      TestBed.inject(AvisosService).cerrarTodos();
+      pintarCapas();
+      fixture.destroy();
+    }
+  });
+
+  it('otro producto abierto durante el reenvío: la respuesta solo avisa, bien o mal', async () => {
+    const casos: [string, string, (r: TestRequest) => void][] = [
+      ['otro', 'Producto actualizado correctamente.', (r) => r.flush({ ...PRODUCTO, precio: 900 })],
+      ['error', CONFLICTO.mensaje, (r) => rechazar(r)],
+      ['error', 'No se pudo actualizar el producto.', (r) => r.flush({}, { status: 500, statusText: 'Error' })],
+    ];
+    for (const [tipo, aviso, responder] of casos) {
+      const abrirElOcho = editarConParametros();
+      rechazar(enviar());
+      await releer({ precio: 1200 });
+      const reenvio = await reenviarLoMio();
+      abrirElOcho();
+      expect(reenvio.cancelled).toBeFalse();
+      expect(avisos()).withContext('aún no se sabe').toEqual([]);
+      responder(reenvio);
+      await esperar();
+      expect(avisos()).toEqual([{ tipo, texto: aviso }]);
+      comprobarElOcho();
+      TestBed.inject(AvisosService).cerrarTodos();
+      pintarCapas();
+      fixture.destroy();
+    }
+  });
+
+  it('salir de la pantalla con la ventana abierta la cierra; el aviso sale al llegar, no se borra por el camino', async () => {
+    await conVentana();
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'otra', children: [] }]);
+    let alLlegar: unknown;
+    const salida = router.events.subscribe((e) => {
+      if (e instanceof ResolveEnd) {
+        fixture.destroy();
+        pintarCapas();
+        alLlegar = avisos();
+      }
+    });
+    await router.navigateByUrl('/otra');
+    salida.unsubscribe();
+    pintarCapas();
+    expect(alLlegar).withContext('durante la navegación').toEqual([]);
+    expect(ventana()).toBeNull();
+    sinPeticiones();
+    expect(avisos()).toEqual([{ tipo: 'error', texto: CONFLICTO.mensaje }]);
+  });
+
+  it('salir durante el reenvío no lo cancela: solo avisa del resultado y no navega', async () => {
+    await conVentana();
+    const r = await reenviarLoMio();
+    fixture.destroy();
+    expect(r.cancelled).toBeFalse();
+    expect(ventana()).toBeNull();
+    r.flush({ ...PRODUCTO, precio: 900 });
+    await esperar();
+    expect(avisos()).toEqual([{ tipo: 'otro', texto: 'Producto actualizado correctamente.' }]);
+    expect(navegar).not.toHaveBeenCalled();
   });
 
   it('editar: si mientras se guarda se abre otro producto, la respuesta del primero no cambia lo leído del segundo', async () => {

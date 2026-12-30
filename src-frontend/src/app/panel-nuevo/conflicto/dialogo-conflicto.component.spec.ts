@@ -79,6 +79,13 @@ describe('DialogoConflictoComponent (pieza 5)', () => {
     expect(el('.conflicto__intro').textContent).toBe('Elige qué se guarda. Tus otros cambios se guardan también.');
   });
 
+  it('si vuelve a preguntar porque ha cambiado mientras elegía, lo dice antes', () => {
+    montar({ tipo: 'eleccion', datos: [PRECIO], otrosCambios: true, otraVez: true });
+    expect(el('.conflicto__intro').textContent).toBe(
+      'Ha vuelto a cambiar mientras elegías. Elige qué se guarda. Tus otros cambios se guardan también.'
+    );
+  });
+
   it('el foco empieza en el contenido y Tab llega a la primera opción', () => {
     montar(eleccion([PRECIO]));
     expect(document.activeElement).toBe(el('.conflicto'));

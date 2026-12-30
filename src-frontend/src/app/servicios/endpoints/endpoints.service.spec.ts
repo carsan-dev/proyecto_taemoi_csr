@@ -329,3 +329,19 @@ describe('EndpointsService: turnos para las columnas (decisión 380)', () => {
     http.expectNone((r) => r.url.endsWith('/turnos/dto'));
   });
 });
+
+describe('EndpointsService: editar producto (ediciones simultáneas)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('PUT /productos/{id}: mismo cuerpo y credenciales, y el error lo trata la pantalla', () => {
+    const cuerpo = { concepto: 'Peto', precio: 30, vendibleProfesor: false } as unknown as FormData;
+    TestBed.inject(EndpointsService).actualizarProducto(7, cuerpo).subscribe();
+    const req = TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith('/productos/7'));
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toBe(cuerpo);
+    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+    req.flush({});
+  });
+});

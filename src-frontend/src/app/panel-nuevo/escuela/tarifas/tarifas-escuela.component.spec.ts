@@ -9,6 +9,9 @@ import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
 import { Catalogo } from '../../../features/catalogo/catalogo.models';
 import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { AvisosService } from '../../avisos/avisos.service';
+import { ponerTokensDePrueba } from '../../capas/tokens-prueba';
+import { ConflictoEdicionService } from '../../conflicto/conflicto-edicion.service';
+import { DialogoConflictoComponent } from '../../conflicto/dialogo-conflicto.component';
 import { ConfirmacionService } from '../../dialogo/confirmacion.service';
 import { TarifaEscuela, TarifasDeDeporte, importeDe, importeEnTexto, resumenTarifas, edicionDeTarifas } from './tarifas-escuela';
 import { TarifasEscuelaComponent } from './tarifas-escuela.component';
@@ -88,6 +91,7 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
   let avisos: jasmine.SpyObj<AvisosService>;
   let confirmar: jasmine.Spy;
   let catalogo: jasmine.SpyObj<CatalogoService>;
+  let quitarTokens: () => void;
 
   beforeEach(() => {
     catalogo = jasmine.createSpyObj('Catalogo', ['recargar']);
@@ -106,9 +110,17 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    quitarTokens = ponerTokensDePrueba();
+    // La ventana, ya cargada: el `import()` del navegador tarda más que `asentar()`.
+    const conflictos = TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> };
+    conflictos.cargarComponente = () => Promise.resolve(DialogoConflictoComponent);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    fixture?.destroy();
+    quitarTokens();
+    http.verify();
+  });
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const texto = (n: Element | null | undefined): string => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -286,33 +298,434 @@ describe('TarifasEscuelaComponent (catálogo común, estados 12-15)', () => {
     ]);
   });
 
-  it('un 409 enseña el motivo, conserva lo escrito en todas las tarifas y no cambia lo leído', () => {
+  it('un 409 relee y pregunta cuál se guarda; volver conserva lo escrito y lo leído, y guardar otra vez vuelve a preguntar', async () => {
     abrir(escuelaEnMarcha());
     escribir(campo(1), '35');
     pulsar(interruptor('INFANTIL'));
     escribir(campo(4, 'importePadre'), '29');
-    const primero = enviar();
-    const cuerpo = JSON.stringify(primero.request.body);
-    expect(primero.request.body.map((t: { antes: unknown }) => t.antes)).toEqual([
+    let peticion = enviar();
+    const cuerpo = JSON.stringify(peticion.request.body);
+    expect(peticion.request.body.map((t: { antes: unknown }) => t.antes)).toEqual([
       { importe: 32, importePadre: null, importeHijo: null, activa: true },
       { importe: 30, importePadre: null, importeHijo: null, activa: true },
       { importe: null, importePadre: 28, importeHijo: 26, activa: true },
     ]);
-    const mensaje =
-      'Otra persona ha cambiado el precio de la tarifa «Adulto» mientras la tenías abierta. No se ha guardado nada: copia lo que hayas escrito y recarga la página.';
-    primero.flush({ mensaje, codigo: 'EDICION_SIMULTANEA', campos: ['importe'] }, { status: 409, statusText: 'Conflict' });
-    fixture.detectChanges();
-    expect(avisos.error).toHaveBeenCalledOnceWith(mensaje);
+    for (const vez of [1, 2]) {
+      rechazar(peticion);
+      expect(fixture.componentInstance.guardando).withContext('mientras relee').toBeTrue();
+      await releer(conCambios({ 1: { importe: 38 } }));
+      expect(etiquetas()).toEqual(['Adulto']);
+      expect(valores()).toEqual(['35,00 €', '38,00 €']);
+      expect(intro()).toBe('Elige qué se guarda. Tus otros cambios se guardan también.');
+      pulsar(volver());
+      expect(ventana()).toBeNull();
+      expect(avisos.error).not.toHaveBeenCalled();
+      expect(avisos.exito).not.toHaveBeenCalled();
+      expect(catalogo.recargar).not.toHaveBeenCalled();
+      expect(campo(1).value).toBe('35');
+      expect(campo(1).disabled).toBeFalse();
+      expect(interruptor('INFANTIL').getAttribute('aria-checked')).toBe('false');
+      expect(campo(4, 'importePadre').value).toBe('29');
+      expect(texto(barra()!.querySelector('strong'))).toBe('3 cambios sin guardar');
+      expect(fixture.componentInstance.guardando).toBeFalse();
+      // Repetir no se salta el conflicto: sigue comparando con lo que se leyó.
+      peticion = enviar();
+      expect(JSON.stringify(peticion.request.body)).withContext(`vez ${vez}`).toBe(cuerpo);
+    }
+  });
+
+  // ------------------------------------------------------------------ otra persona cambió lo mismo (pieza 5)
+
+  const MENSAJE_409 =
+    'Otra persona ha cambiado el precio de la tarifa «Adulto» mientras la tenías abierta. No se ha guardado nada: copia lo que hayas escrito y recarga la página.';
+  const FALLO = 'No se pudieron guardar las tarifas.';
+  const ventana = (): HTMLElement | null => document.querySelector<HTMLElement>('pn-dialogo-conflicto');
+  const etiquetas = (): string[] => Array.from(ventana()!.querySelectorAll('legend')).map(texto);
+  /** De cada dato, lo mío y lo de ahora. */
+  const valores = (): string[] => Array.from(ventana()!.querySelectorAll('.conflicto__valor')).map(texto);
+  const intro = (): string => texto(ventana()!.querySelector('.conflicto__intro'));
+  const volver = (): HTMLButtonElement => ventana()!.querySelector<HTMLButtonElement>('.conflicto__volver')!;
+  const guardarVentana = (): HTMLButtonElement => ventana()!.querySelector<HTMLButtonElement>('.conflicto__guardar')!;
+  const unaPeticion = (metodo: 'GET' | 'PUT'): TestRequest => http.expectOne((r) => r.url === URL && r.method === metodo);
+  const sinPeticiones = (): void => http.expectNone(URL);
+
+  function elegir(etiqueta: string, cual: 'mio' | 'ahora'): void {
+    const dato = Array.from(ventana()!.querySelectorAll('fieldset')).find((f) => texto(f.querySelector('legend')) === etiqueta)!;
+    dato.querySelector<HTMLInputElement>(`input[value="${cual}"]`)!.click();
+  }
+
+  async function asentar(): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+    if (!fixture.componentRef.hostView.destroyed) {
+      fixture.detectChanges();
+    }
+  }
+
+  function rechazar(peticion: TestRequest): void {
+    peticion.flush({ mensaje: MENSAJE_409, codigo: 'EDICION_SIMULTANEA', campos: ['importe'] }, { status: 409, statusText: 'Conflict' });
+  }
+
+  /** La escuela en marcha con lo que otra persona cambió en cada tarifa, por su id. */
+  function conCambios(cambios: Record<number, Partial<TarifaEscuela>>, lista = escuelaEnMarcha()): TarifasDeDeporte[] {
+    return lista.map((d) => ({ ...d, tarifas: d.tarifas.map((t) => ({ ...t, ...cambios[t.id] })) }));
+  }
+
+  async function releer(lista: TarifasDeDeporte[]): Promise<void> {
+    unaPeticion('GET').flush(lista);
+    await asentar();
+  }
+
+  /** Pone Adulto a 35 a la vez que otra persona lo pone a 38, y deja la ventana abierta. */
+  async function conVentana(): Promise<void> {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    rechazar(enviar());
+    await releer(conCambios({ 1: { importe: 38 } }));
+    expect(ventana()).not.toBeNull();
+  }
+
+  async function guardarLoElegido(): Promise<void> {
+    guardarVentana().click();
+    await asentar();
+  }
+
+  async function reenviarLoMio(): Promise<TestRequest> {
+    elegir('Adulto', 'mio');
+    await guardarLoElegido();
+    return unaPeticion('PUT');
+  }
+
+  it('varias tarifas en conflicto y una mía sin él: pregunta por todas y reenvía solo las que cambian, con lo de ahora completo en «antes»', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    escribir(campo(2), '5');
+    escribir(campo(3), '31');
+    escribir(campo(4, 'importePadre'), '29');
+    escribir(campo(4, 'importeHijo'), '27');
+    rechazar(enviar());
+    // El 409 solo nombra una: la ventana pregunta por las tres. En Adulto, además, la otra persona la desactivó.
+    const ahora = conCambios({
+      1: { importe: 38, activa: false },
+      3: { importe: 33 },
+      4: { importe: 25, importePadre: 30, importeHijo: 26 },
+    });
+    await releer(ahora);
+    expect(etiquetas()).toEqual(['Adulto', 'Infantil', 'Padres e hijos · Padre o madre']);
+    expect(valores()).toEqual(['35,00 €', '38,00 €', '31,00 €', '33,00 €', '29,00 €', '30,00 €']);
+    expect(intro()).toBe('Elige qué se guarda. Tus otros cambios se guardan también.');
+    elegir('Adulto', 'mio');
+    elegir('Infantil', 'ahora');
+    expect(guardarVentana().getAttribute('aria-disabled')).withContext('falta una').toBe('true');
+    elegir('Padres e hijos · Padre o madre', 'ahora');
+    await guardarLoElegido();
+    const r = unaPeticion('PUT');
+    expect(JSON.stringify(r.request.body)).toBe(
+      JSON.stringify([
+        {
+          id: 1, importe: 35, importePadre: null, importeHijo: null, activa: false,
+          antes: { importe: 38, importePadre: null, importeHijo: null, activa: false },
+        },
+        {
+          id: 2, importe: 5, importePadre: null, importeHijo: null, activa: true,
+          antes: { importe: 0, importePadre: null, importeHijo: null, activa: true },
+        },
+        {
+          id: 4, importe: 25, importePadre: 30, importeHijo: 27, activa: true,
+          antes: { importe: 25, importePadre: 30, importeHijo: 26, activa: true },
+        },
+      ])
+    );
+    r.flush(conCambios({ 1: { importe: 35 }, 2: { importe: 5 }, 4: { importeHijo: 27 } }, ahora));
+    await asentar();
+    expect(ventana()).toBeNull();
+    expect(avisos.exito).toHaveBeenCalledOnceWith('Tarifas guardadas.');
+    expect(avisos.error).not.toHaveBeenCalled();
+    expect(catalogo.recargar).toHaveBeenCalledTimes(1);
+    expect(barra()).toBeNull();
+    expect([campo(1), campo(2), campo(3), campo(4, 'importePadre'), campo(4, 'importeHijo')].map((c) => c.value)).toEqual(
+      ['35,00', '5,00', '33,00', '30,00', '27,00']
+    );
+    expect(interruptor('ADULTO').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('por rol: cada precio con su nombre, y solo se envía el que elegí mío', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(4, 'importePadre'), '29');
+    escribir(campo(4, 'importeHijo'), '27');
+    rechazar(enviar());
+    await releer(conCambios({ 4: { importePadre: 30, importeHijo: 24 } }));
+    expect(etiquetas()).toEqual(['Padres e hijos · Padre o madre', 'Padres e hijos · Hijo o hija']);
+    expect(valores()).toEqual(['29,00 €', '30,00 €', '27,00 €', '24,00 €']);
+    elegir('Padres e hijos · Padre o madre', 'ahora');
+    elegir('Padres e hijos · Hijo o hija', 'mio');
+    await guardarLoElegido();
+    expect(unaPeticion('PUT').request.body).toEqual([
+      {
+        id: 4, importe: null, importePadre: 30, importeHijo: 27, activa: true,
+        antes: { importe: null, importePadre: 30, importeHijo: 24, activa: true },
+      },
+    ]);
+  });
+
+  it('sin precio y con más de 2 decimales: se ven enteros y viajan sin redondear', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    pulsar(interruptor('ADULTO'));
+    escribir(campo(3), '31');
+    pulsar(interruptor('INFANTIL'));
+    rechazar(enviar());
+    await releer(conCambios({ 1: { importe: 38.125 }, 3: { importe: null } }));
+    expect(etiquetas()).toEqual(['Adulto', 'Infantil']);
+    expect(valores()).toEqual(['35,00 €', '38,125 €', '31,00 €', 'Sin precio']);
+    elegir('Adulto', 'ahora');
+    elegir('Infantil', 'ahora');
+    await guardarLoElegido();
+    expect(unaPeticion('PUT').request.body).toEqual([
+      {
+        id: 1, importe: 38.125, importePadre: null, importeHijo: null, activa: false,
+        antes: { importe: 38.125, importePadre: null, importeHijo: null, activa: true },
+      },
+      {
+        id: 3, importe: null, importePadre: null, importeHijo: null, activa: false,
+        antes: { importe: null, importePadre: null, importeHijo: null, activa: true },
+      },
+    ]);
+  });
+
+  it('el mismo nombre en dos deportes lleva el deporte; el que no se repite, no', async () => {
+    const lista = escuelaEnMarcha();
+    lista.push({ deporteCodigo: 'KICKBOXING', deporteNombre: 'Kickboxing', tarifas: [tarifa(10, 'Adulto', { codigo: 'KB', importe: 20 })] });
+    abrir(lista);
+    escribir(campo(1), '35');
+    escribir(campo(3), '31');
+    pulsar(el().querySelectorAll<HTMLElement>('.conf-dep__cab')[1]);
+    escribir(campo(10), '21');
+    rechazar(enviar());
+    await releer(conCambios({ 1: { importe: 38 }, 3: { importe: 33 }, 10: { importe: 22 } }, lista));
+    expect(etiquetas()).toEqual(['Adulto · Taekwondo', 'Infantil', 'Adulto · Kickboxing']);
+    elegir('Adulto · Taekwondo', 'ahora');
+    elegir('Infantil', 'ahora');
+    elegir('Adulto · Kickboxing', 'mio');
+    await guardarLoElegido();
+    expect(unaPeticion('PUT').request.body).toEqual([
+      {
+        id: 10, importe: 21, importePadre: null, importeHijo: null, activa: false,
+        antes: { importe: 22, importePadre: null, importeHijo: null, activa: false },
+      },
+    ]);
+  });
+
+  it('elegir en todo lo de ahora no envía una lista vacía: la pantalla queda con lo de ahora, sin aviso de éxito', async () => {
+    await conVentana();
+    elegir('Adulto', 'ahora');
+    await guardarLoElegido();
+    sinPeticiones();
+    expect(ventana()).toBeNull();
     expect(avisos.exito).not.toHaveBeenCalled();
-    expect(catalogo.recargar).not.toHaveBeenCalled();
-    expect(campo(1).value).toBe('35');
-    expect(campo(1).disabled).toBeFalse();
-    expect(interruptor('INFANTIL').getAttribute('aria-checked')).toBe('false');
-    expect(campo(4, 'importePadre').value).toBe('29');
-    expect(texto(barra()!.querySelector('strong'))).toBe('3 cambios sin guardar');
+    expect(avisos.error).not.toHaveBeenCalled();
+    expect(campo(1).value).toBe('38,00');
+    expect(barra()).toBeNull();
     expect(fixture.componentInstance.guardando).toBeFalse();
-    // Repetir no se salta el conflicto: sigue comparando con lo que se leyó.
-    expect(JSON.stringify(enviar().request.body)).toBe(cuerpo);
+    // La ficha y el alta rellenan la cuantía con el catálogo: también tiene que llevar el precio de ahora.
+    expect(catalogo.recargar).toHaveBeenCalledTimes(1);
+    escribir(campo(1), '39');
+    expect(enviar().request.body[0].antes.importe).toBe(38);
+  });
+
+  it('la otra persona ya dejó todo como yo: guardado, sin enviar una lista vacía', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    rechazar(enviar());
+    await releer(conCambios({ 1: { importe: 35 }, 3: { importe: 33 } }));
+    sinPeticiones();
+    expect(ventana()).toBeNull();
+    expect(avisos.exito).toHaveBeenCalledOnceWith('Tarifas guardadas.');
+    expect([campo(1).value, campo(3).value]).toEqual(['35,00', '33,00']);
+    expect(barra()).toBeNull();
+  });
+
+  it('sin conflicto al releer: reenvía sin preguntar solo la que aún cambia, con lo de ahora en lo que no toqué', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    pulsar(interruptor('INFANTIL'));
+    rechazar(enviar());
+    await releer(conCambios({ 1: { importe: 35 }, 3: { importe: 33 } }));
+    expect(ventana()).toBeNull();
+    expect(unaPeticion('PUT').request.body).toEqual([
+      {
+        id: 3, importe: 33, importePadre: null, importeHijo: null, activa: false,
+        antes: { importe: 33, importePadre: null, importeHijo: null, activa: true },
+      },
+    ]);
+  });
+
+  it('una tarifa enviada que ya no está: dice el motivo, no reenvía el resto y conserva lo escrito', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    escribir(campo(3), '31');
+    rechazar(enviar());
+    const ahora = escuelaEnMarcha();
+    ahora[0].tarifas = ahora[0].tarifas.filter((t) => t.id !== 3);
+    await releer(ahora);
+    sinPeticiones();
+    expect(ventana()).toBeNull();
+    expect(avisos.error).toHaveBeenCalledOnceWith('Hay una tarifa que no está en la lista de la escuela.');
+    expect(avisos.exito).not.toHaveBeenCalled();
+    expect([campo(1).value, campo(3).value]).toEqual(['35', '31']);
+    expect(fixture.componentInstance.guardando).toBeFalse();
+  });
+
+  it('segundo 409 tras elegir: pregunta otra vez con lo nuevo y dice por qué', async () => {
+    await conVentana();
+    rechazar(await reenviarLoMio());
+    await releer(conCambios({ 1: { importe: 39, activa: false } }));
+    expect(intro()).toBe('Ha vuelto a cambiar mientras elegías. Elige qué se guarda.');
+    expect(valores()).toEqual(['35,00 €', '39,00 €']);
+    expect(ventana()!.querySelector('input:checked')).toBeNull();
+    expect((await reenviarLoMio()).request.body).toEqual([
+      {
+        id: 1, importe: 35, importePadre: null, importeHijo: null, activa: false,
+        antes: { importe: 39, importePadre: null, importeHijo: null, activa: false },
+      },
+    ]);
+  });
+
+  it('si no se puede releer (red, 500 o respuesta vacía), «Reintentar» sigue y no dice que ha vuelto a cambiar', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    rechazar(enviar());
+    const fallos: ((r: TestRequest) => void)[] = [
+      (r) => r.error(new ProgressEvent('error')),
+      (r) => r.flush({}, { status: 500, statusText: 'Error' }),
+      (r) => r.flush(null),
+    ];
+    for (const fallar of fallos) {
+      fallar(unaPeticion('GET'));
+      await asentar();
+      expect(texto(ventana()!.querySelector('.conflicto__fallo p'))).toContain('No se ha podido ver');
+      ventana()!.querySelector<HTMLButtonElement>('.conflicto__fallo button')!.click();
+    }
+    await releer(conCambios({ 1: { importe: 38 } }));
+    expect(intro()).toBe('Elige qué se guarda.');
+    expect(valores()).toEqual(['35,00 €', '38,00 €']);
+  });
+
+  it('el reenvío falla con 400 e id: cierra la ventana, avisa y marca la fila', async () => {
+    await conVentana();
+    const mensaje = 'Pon un precio para activar «Adulto».';
+    (await reenviarLoMio()).flush({ mensaje, id: 1, codigo: 'ADULTO' }, { status: 400, statusText: 'Bad Request' });
+    await asentar();
+    expect(ventana()).toBeNull();
+    expect(avisos.error).toHaveBeenCalledOnceWith(mensaje);
+    expect(campo(1).classList).toContain('es-error');
+    expect(texto(fila('ADULTO').querySelector('.tar-error'))).toBe(mensaje);
+    expect(campo(1).value).toBe('35');
+  });
+
+  it('el reenvío falla con 404, 500 o red caída: cierra la ventana, avisa y conserva lo escrito y lo leído', async () => {
+    const ausente = 'Hay una tarifa que no está en la lista de la escuela.';
+    const casos: [string, (r: TestRequest) => void][] = [
+      [ausente, (r) => r.flush({ mensaje: ausente }, { status: 404, statusText: 'No' })],
+      [FALLO, (r) => r.flush(null, { status: 500, statusText: 'Error' })],
+      [FALLO, (r) => r.error(new ProgressEvent('error'))],
+    ];
+    for (const [motivo, fallar] of casos) {
+      await conVentana();
+      fallar(await reenviarLoMio());
+      await asentar();
+      expect(ventana()).toBeNull();
+      expect(avisos.error).toHaveBeenCalledOnceWith(motivo);
+      expect(avisos.exito).not.toHaveBeenCalled();
+      expect(catalogo.recargar).not.toHaveBeenCalled();
+      expect(campo(1).value).toBe('35');
+      expect(fixture.componentInstance.guardando).toBeFalse();
+      expect(enviar().request.body[0].antes.importe).toBe(32);
+      avisos.error.calls.reset();
+      fixture.destroy();
+    }
+  });
+
+  it('doble clic en «Guardar» de la ventana, un solo reenvío; con ella abierta, la pantalla no guarda por su cuenta', async () => {
+    await conVentana();
+    pulsar(el().querySelector<HTMLButtonElement>('[data-guardar]')!);
+    fixture.componentInstance.guardar();
+    sinPeticiones();
+    elegir('Adulto', 'mio');
+    guardarVentana().click();
+    guardarVentana().click();
+    fixture.componentInstance.guardar();
+    unaPeticion('PUT');
+    expect(texto(guardarVentana())).toBe('Guardando…');
+  });
+
+  it('puedeSalir y beforeunload siguen preguntando con la ventana abierta y durante el reenvío; seguir editando no la cierra', async () => {
+    await conVentana();
+    const preguntan = async () => {
+      confirmar.calls.reset();
+      expect(await fixture.componentInstance.puedeSalir()).toBeFalse();
+      expect(confirmar).toHaveBeenCalledTimes(1);
+      // Sin lanzarlo en la ventana: Karma lo tomaría por una recarga de la página.
+      const cierre = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      fixture.componentInstance.antesDeDescargar(cierre);
+      expect(cierre.defaultPrevented).toBeTrue();
+      expect(ventana()).not.toBeNull();
+    };
+    await preguntan();
+    const r = await reenviarLoMio();
+    await preguntan();
+    r.flush(conCambios({ 1: { importe: 35 } }));
+    await asentar();
+    expect(await fixture.componentInstance.puedeSalir()).toBeTrue();
+  });
+
+  it('salir durante la relectura o con la ventana abierta: la cancela o la cierra, y no envía nada', async () => {
+    abrir(escuelaEnMarcha());
+    escribir(campo(1), '35');
+    rechazar(enviar());
+    const lectura = unaPeticion('GET');
+    fixture.destroy();
+    expect(lectura.cancelled).toBeTrue();
+    await conVentana();
+    fixture.destroy();
+    await asentar();
+    expect(ventana()).toBeNull();
+    sinPeticiones();
+    expect(avisos.exito).not.toHaveBeenCalled();
+  });
+
+  it('salir con un guardado en camino no lo cancela: avisa una vez del resultado, sin ventana ni relectura', async () => {
+    const casos: { aviso: 'exito' | 'error'; mensaje: string; responder: (r: TestRequest) => void }[] = [
+      { aviso: 'exito', mensaje: 'Tarifas guardadas.', responder: (r) => r.flush(conCambios({ 1: { importe: 35 } })) },
+      { aviso: 'error', mensaje: MENSAJE_409, responder: rechazar },
+      { aviso: 'error', mensaje: FALLO, responder: (r) => r.flush(null, { status: 500, statusText: 'Error' }) },
+    ];
+    for (const { aviso, mensaje, responder } of casos) {
+      for (const esReenvio of [false, true]) {
+        let r: TestRequest;
+        if (esReenvio) {
+          await conVentana();
+          r = await reenviarLoMio();
+        } else {
+          abrir(escuelaEnMarcha());
+          escribir(campo(1), '35');
+          r = enviar();
+        }
+        fixture.destroy();
+        expect(r.cancelled).toBeFalse();
+        responder(r);
+        await asentar();
+        expect(ventana()).toBeNull();
+        sinPeticiones();
+        expect(avisos[aviso]).withContext(`${mensaje} ${esReenvio}`).toHaveBeenCalledOnceWith(mensaje);
+        expect(avisos[aviso === 'exito' ? 'error' : 'exito']).not.toHaveBeenCalled();
+        expect(catalogo.recargar).toHaveBeenCalledTimes(aviso === 'exito' ? 1 : 0);
+        avisos.exito.calls.reset();
+        avisos.error.calls.reset();
+        catalogo.recargar.calls.reset();
+      }
+    }
   });
 
   it('un precio mal escrito o una activa sin precio no se envían', fakeAsync(() => {
