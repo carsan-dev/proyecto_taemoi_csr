@@ -211,6 +211,13 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
       expect(ficha.whatsappDocumentosSeleccionados.size).toBe(0);
     });
 
+    it('las observaciones escritas para el anterior no quedan en el nuevo', () => {
+      ficha.observacionesDraft = 'Nota ficticia del 7';
+      irA(8);
+      expect(ficha.observacionesDraft).toBe('');
+      expect(ficha.hasObservacionesChanges()).toBeFalse();
+    });
+
     it('«Actualizar grado» aceptado después de pasar a otro no se envía y avisa', () => {
       ficha.abrirModalActualizarGrado('TAEKWONDO');
       irA(8);
