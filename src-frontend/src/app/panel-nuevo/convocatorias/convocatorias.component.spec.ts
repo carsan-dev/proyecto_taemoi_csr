@@ -1280,6 +1280,39 @@ describe('ConvocatoriasComponent (8b-3e, Convocatorias del panel nuevo)', () => 
     expect(avisos()).toEqual([{ tipo: 'otro', texto: 'La convocatoria ha sido eliminada.' }]);
   });
 
+  describe('eliminar rechazado por el servidor', () => {
+    /** Pulsa la papelera del bloque 11 y confirma; devuelve el `DELETE`, sin responder. */
+    async function eliminar(): Promise<TestRequest> {
+      cargar();
+      botonEn(bloque(11), 'Eliminar la convocatoria del 14/11/2026').click();
+      pintar();
+      botonEn(dialogo()!, 'Sí, eliminar').click();
+      await esperar();
+      const r = http.expectOne(`${API}/convocatorias/11`);
+      expect(r.request.method).toBe('DELETE');
+      // El error lo dice la pantalla: el interceptor no abre además su diálogo.
+      expect(r.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      return r;
+    }
+
+    it('409, hay exámenes pagados: el mensaje del servidor, una sola vez, y la convocatoria sigue', async () => {
+      const mensaje = 'No se puede eliminar: hay 2 exámenes pagados. Revierte antes esos pagos.';
+      const r = await eliminar();
+      r.flush({ mensaje }, { status: 409, statusText: 'Conflict' });
+      await esperar();
+      expect(bloque(11)).not.toBeNull();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: mensaje }]);
+    });
+
+    it('un fallo sin mensaje: el aviso genérico, una sola vez, y la convocatoria sigue', async () => {
+      const r = await eliminar();
+      r.flush({}, { status: 500, statusText: 'Error' });
+      await esperar();
+      expect(bloque(11)).not.toBeNull();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo eliminar la convocatoria.' }]);
+    });
+  });
+
   it('«Crear convocatoria»: disciplina (la pestaña elegida) y fecha (hoy), confirmación y el POST de hoy; el bloque nuevo aparece', async () => {
     cargar();
     botonEn(el().querySelector('.convocatorias__cabecera')!, 'Crear convocatoria').click();
