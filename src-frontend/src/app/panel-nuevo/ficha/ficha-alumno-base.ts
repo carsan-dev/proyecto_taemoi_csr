@@ -2352,8 +2352,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     // Reload the IDs list with new filter
     this.cargarTodosLosAlumnosIds(() => {
-      // If we have a current alumno, try to stay on it
-      if (alumnoIdActual) {
+      // If we have a current alumno, try to stay on it. If the route is already another one's, it places itself
+      if (alumnoIdActual && !this.esDeOtraRuta(alumnoIdActual)) {
         const pageIndex = this.alumnosIds.indexOf(alumnoIdActual);
         if (pageIndex === -1) {
           // Alumno not in filtered list, navigate to first alumno

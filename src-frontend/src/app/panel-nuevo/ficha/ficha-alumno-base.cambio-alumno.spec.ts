@@ -795,6 +795,19 @@ describe('FichaAlumnoBase: pasar de un alumno a otro', () => {
       });
     });
 
+    it('«Incluir inactivos»: la lista que llega con otro en la ruta no vuelve al anterior', () => {
+      const ids = new Subject<number[]>();
+      endpoints.obtenerIdsAlumnos.and.returnValue(ids);
+      (ficha as any).escuchandoRuta = true;
+      ficha.alternarInactivos();
+      (ficha as any).procesarParametroRuta(8);
+      ids.next([5, 7, 8]);
+      ids.complete();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(ficha.alumno.id).toBe(8);
+      expect(ficha.paginaActual).toBe(3);
+    });
+
     describe('las listas del anterior', () => {
       it('no quedan en el nuevo mientras llegan las suyas', () => {
         ficha.cambiarPaginaProductos(2);
