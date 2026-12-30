@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.math.BigDecimal;
@@ -282,6 +283,51 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 			assertEquals(cobro, jdbc.queryForMap("SELECT * FROM cobro WHERE id = ?", cobro.get("id")));
 		}
 		assertDineroCuadrado();
+	}
+
+	/** Lo ya devuelto no impide eliminar: el cobro y su devolución siguen activos y solo pierden el cargo. */
+	@Test
+	void borrarConvocatoria_soloConDevueltos_204_yElCobroYSuDevolucionSiguenActivos() throws Exception {
+		Examen devuelto = examen(alumnoConDerecho("DEVUELTO"));
+		Examen pendiente = otroEn(devuelto, "SINPAGAR");
+		long cobroId = pagarYDevolver(devuelto);
+		assertCuadrado(devuelto, true, 20.0);
+		Map<String, Object> cobro = jdbc.queryForMap("SELECT * FROM cobro WHERE id = ?", cobroId);
+		Map<String, Object> devolucion = devolucionDe(cobroId);
+		assertEquals("ACTIVO", cobro.get("estado"));
+		assertEquals("ACTIVO", devolucion.get("estado"));
+
+		assertEquals("204", respuesta(borrar(devuelto)));
+
+		assertBorrado(devuelto);
+		assertBorrado(pendiente);
+		cobro.put("producto_alumno_id", null);
+		cobro.put("producto_alumno_activo_id", null);
+		devolucion.put("producto_alumno_id", null);
+		assertEquals(cobro, jdbc.queryForMap("SELECT * FROM cobro WHERE id = ?", cobroId));
+		assertEquals(devolucion, devolucionDe(cobroId));
+	}
+
+	/** Uno devuelto y otro pagado: lo impide solo el pagado. Con la devolución anulada, vuelven a contar los dos. */
+	@Test
+	void borrarConvocatoria_conUnDevueltoYUnPagado_409_cuentaSoloElPagado() throws Exception {
+		Examen devuelto = examen(alumnoConDerecho("DEVUELTO2"));
+		Examen pagado = otroEn(devuelto, "PAGADO2");
+		long cobroId = pagarYDevolver(devuelto);
+		assertEquals(200, estado(pagar(pagado), berta));
+		Map<String, Object> antes = todoLoDe(devuelto, pagado);
+		Map<String, Object> devolucion = devolucionDe(cobroId);
+
+		assertEquals("409 No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago.", respuesta(borrar(pagado)));
+
+		assertEquals(antes, todoLoDe(devuelto, pagado));
+		assertEquals(devolucion, devolucionDe(cobroId));
+
+		assertEquals(200, estado(post("/api/caja/movimientos/" + devolucion.get("id") + "/anular")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"No se devolvió\"}"), ana));
+		assertEquals("409 No se puede eliminar: hay 2 exámenes pagados. Revierte antes esos pagos.",
+				respuesta(borrar(pagado)));
+		assertEquals(antes, todoLoDe(devuelto, pagado));
 	}
 
 	// ================================================================== el derecho a examen al borrar la convocatoria
@@ -595,6 +641,20 @@ class CarrerasConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 		MockHttpServletResponse r = mvc.perform(peticion.cookie(new Cookie("jwt", ana))).andReturn().getResponse();
 		String cuerpo = r.getContentAsString(StandardCharsets.UTF_8);
 		return r.getStatus() + (cuerpo.isEmpty() ? "" : " " + JsonPath.read(cuerpo, "$.mensaje"));
+	}
+
+	/** Paga el examen y devuelve ese dinero desde la caja de la sede; el id del cobro. */
+	private long pagarYDevolver(Examen examen) throws Exception {
+		assertEquals(200, estado(pagar(examen), berta));
+		long cobro = jdbc.queryForObject("SELECT id FROM cobro WHERE producto_alumno_id = ? AND estado = 'ACTIVO'",
+				Long.class, examen.cargo());
+		assertEquals(201, estado(post("/api/caja/sedes/" + e.sA + "/movimientos").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"tipo\":\"DEVOLUCION\",\"cobroId\":" + cobro + ",\"nota\":\"No se presentó\"}"), berta));
+		return cobro;
+	}
+
+	private Map<String, Object> devolucionDe(long cobro) {
+		return jdbc.queryForMap("SELECT * FROM movimiento_caja WHERE cobro_id = ? AND tipo = 'DEVOLUCION'", cobro);
 	}
 
 	private static MockHttpServletRequestBuilder revertir(Examen examen) {

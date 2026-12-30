@@ -236,7 +236,8 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 	 * inscripciones → cobros, el del PUT de la inscripción.
 	 *
 	 * <p>Decisión del propietario del 30/12/2026: con algún examen pagado, 409 y no se borra ni se anula nada; antes se
-	 * anulaban sus cobros y el dinero recibido dejaba de contar.
+	 * anulaban sus cobros y el dinero recibido dejaba de contar. Un examen ya devuelto no lo impide: ese dinero ya salió, y
+	 * su cobro y su devolución siguen activos, sin cargo.
 	 *
 	 * @return los ids de los alumnos que estaban inscritos
 	 */
@@ -264,7 +265,7 @@ public class ConvocatoriaServiceImpl implements ConvocatoriaService {
 					? "No se puede eliminar: hay 1 examen pagado. Revierte antes ese pago."
 					: "No se puede eliminar: hay " + pagados + " exámenes pagados. Revierte antes esos pagos.");
 		}
-		// Sin cobros activos que anular: queda el 409 de un encargo con la devolución pendiente.
+		// Sin cobros que anular (los devueltos se conservan): queda el 409 de un encargo con la devolución pendiente.
 		cobros.alBorrarCargos(cargoIds);
 		// La convocatoria arrastra sus inscripciones, que apuntan a los cargos: los cargos, después.
 		convocatoriaRepository.delete(convocatoria);
