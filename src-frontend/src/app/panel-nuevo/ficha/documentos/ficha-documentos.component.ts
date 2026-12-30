@@ -39,8 +39,8 @@ export class FichaDocumentosComponent {
     return m || 'Documento';
   }
 
-  /** Valor de la fecha de baja general para el campo (como hoy, «yyyy-MM-dd»). */
+  /** Fecha de baja general para el campo («yyyy-MM-dd»): lo escrito sin guardar, también si se ha vaciado. */
   get fechaBajaCampo(): string {
-    return fechaParaCampo(this.ficha.alumno?.fechaBaja);
+    return this.ficha.pendingBasicInfoChanges.fechaBaja ?? fechaParaCampo(this.ficha.alumno?.fechaBaja);
   }
 }

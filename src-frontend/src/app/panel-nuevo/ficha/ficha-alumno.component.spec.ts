@@ -1562,6 +1562,23 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       );
     });
 
+    itSinReloj('baja general: al volver a la pestaña el campo enseña lo escrito sin guardar, también vaciado', async () => {
+      const datos = datosPorDefecto();
+      datos.alumno.fechaBaja = '2026-05-10';
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7', datos);
+      m.comp.toggleEditBasicInfo();
+      await pestana(m, 'Documentos y notas');
+      const campo = () => m.el().querySelector<HTMLInputElement>('#fechaBaja')!;
+      expect(campo().value).toBe('2026-05-10');
+      for (const escrito of ['2026-06-20', '']) {
+        campo().value = escrito;
+        campo().dispatchEvent(new Event('change'));
+        await pestana(m, 'Deportes');
+        await pestana(m, 'Documentos y notas');
+        expect(campo().value).toBe(escrito);
+      }
+    });
+
     itSinReloj('Salud no existe en anonimizada e Información personal no muestra discapacidad', async () => {
       const datos = datosPorDefecto(); datos.alumno.alumnoEliminado = true;
       const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7?pestana=datos', datos);
