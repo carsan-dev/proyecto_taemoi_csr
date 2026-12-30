@@ -1,5 +1,7 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
+import { mismoPrecio } from '../conflicto/comparar-edicion';
+import type { DatoDePantalla } from '../conflicto/conflicto-edicion.service';
 import { agruparMiles, numero, plural } from '../formato/formato-es';
 
 /**
@@ -185,12 +187,38 @@ export interface ProductoLeido {
 }
 
 /** Copia de lo que devolvió la API, sin pasar por el formulario: el precio, con todos sus decimales, o nulo. */
-export function productoLeido(producto: Partial<ProductoPanel> | null | undefined): ProductoLeido {
+export function productoLeido(producto: Partial<ProductoPanel> | ProductoLeido | null | undefined): ProductoLeido {
   return {
     concepto: producto?.concepto ?? null,
     precio: producto?.precio ?? null,
     vendibleProfesor: producto?.vendibleProfesor ?? null,
   };
+}
+
+/** Lo que se enseña de un producto cuando otra persona lo cambió a la vez, con las etiquetas del formulario. */
+export const DATOS_PRODUCTO: readonly DatoDePantalla<ProductoLeido>[] = [
+  { clave: 'concepto', campos: ['concepto'], etiqueta: 'Concepto', mostrar: (p) => ({ texto: p.concepto?.trim() || 'Sin nombre' }) },
+  {
+    clave: 'precio',
+    campos: ['precio'],
+    etiqueta: 'Precio',
+    iguales: (a, b) => mismoPrecio(a.precio, b.precio),
+    mostrar: (p) => ({ texto: precioCompleto(p.precio) }),
+  },
+  {
+    clave: 'vendibleProfesor',
+    campos: ['vendibleProfesor'],
+    etiqueta: 'Lo puede vender el profesor',
+    // Sin marcar se lee nulo o falso, y el formulario siempre manda falso: no es un cambio.
+    iguales: (a, b) => !!a.vendibleProfesor === !!b.vendibleProfesor,
+    mostrar: (p) => ({ texto: p.vendibleProfesor ? 'Sí' : 'No' }),
+  },
+];
+
+/** «1.010,50 €» con todos los decimales que tenga: redondeados, dos precios distintos podrían verse iguales. */
+export function precioCompleto(valor: number | null | undefined): string {
+  const texto = importeParaCampo(valor);
+  return texto ? `${texto}\u00a0€` : 'Sin precio';
 }
 
 // ------------------------------------------------------------------ listado

@@ -558,10 +558,12 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
+  /** El formulario de producto, su único uso, enseña todos los errores: el 409 de otra persona abre su propia ventana. */
   actualizarProducto(id: number, formData: FormData): Observable<any> {
     return this.http
       .put<any>(`${this.urlBase}/productos/${id}`, formData, {
         withCredentials: true,
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
       })
       .pipe(catchError(this.manejarError));
   }

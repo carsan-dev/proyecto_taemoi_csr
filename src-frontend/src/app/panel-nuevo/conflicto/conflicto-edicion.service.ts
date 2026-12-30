@@ -130,6 +130,8 @@ class FlujoConflicto<T extends object, R> {
   private error: unknown;
   /** Un reenvío sin preguntar por pulsación: si no, dos pantallas que guardan sin parar se perseguirían. */
   private quedaReenvio = true;
+  /** Ya se envió algo elegido en la ventana: si vuelve a preguntar, es que otro 409 lo rechazó. */
+  private haElegido = false;
   private lectura?: Subscription;
   private ventana?: Ventana;
   private precarga?: Promise<typeof DialogoConflictoComponent>;
@@ -184,6 +186,7 @@ class FlujoConflicto<T extends object, R> {
         tipo: 'eleccion',
         datos: this.enConflicto(),
         otrosCambios: this.comparacion.mios.length > 0,
+        otraVez: this.haElegido,
       });
       return;
     }
@@ -222,6 +225,7 @@ class FlujoConflicto<T extends object, R> {
       return;
     }
     this.quedaReenvio = true;
+    this.haElegido = true;
     this.enviar(reenvio.valores);
   }
 

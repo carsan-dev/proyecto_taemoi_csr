@@ -25,7 +25,13 @@ export interface DatoEnConflicto {
 }
 
 export type VistaConflicto =
-  | { readonly tipo: 'eleccion'; readonly datos: readonly DatoEnConflicto[]; readonly otrosCambios: boolean }
+  | {
+      readonly tipo: 'eleccion';
+      readonly datos: readonly DatoEnConflicto[];
+      readonly otrosCambios: boolean;
+      /** Ya eligió y, mientras tanto, volvió a cambiar: se le dice por qué se le pregunta de nuevo. */
+      readonly otraVez?: boolean;
+    }
   /** No se pudo releer lo que guardó la otra persona. */
   | { readonly tipo: 'fallo' };
 

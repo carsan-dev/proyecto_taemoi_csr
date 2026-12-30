@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { map, tap } from 'rxjs/operators';
 
 import { CatalogoService } from '../../../features/catalogo/catalogo.service';
 import { mensajeDeErrorApi } from '../../../servicios/plataforma/deportes-plataforma.service';
@@ -9,37 +11,47 @@ import { AvisosService } from '../../avisos/avisos.service';
 import { BloqueErrorComponent } from '../../carga/bloque-error.component';
 import { BotonOcupadoComponent } from '../../carga/boton-ocupado.component';
 import { EsqueletoComponent } from '../../carga/esqueleto.component';
+import { DatoAusenteError, esConflictoDeEdicion } from '../../conflicto/comparar-edicion';
+import { ConflictoEdicionService, DesenlaceConflicto } from '../../conflicto/conflicto-edicion.service';
 import { ConfirmacionService } from '../../dialogo/confirmacion.service';
 import { textoSalirSinGuardar } from '../../productos-alumno/productos-alumno-vista';
 import {
   CampoPrecio,
   EdicionTarifas,
   ErrorTarifa,
+  TarifaCambio,
   TarifaEscuela,
   TarifasDeDeporte,
   TarifasEscuelaService,
+  ValoresTarifas,
   avisoTarifa,
   cambiosDeTarifas,
   cambiosTarifa,
   camposPrecio,
   copiarTarifas,
+  datosDeTarifas,
   edicionDeTarifas,
   erroresDeTarifas,
   peticionTarifas,
   precioModificado,
   resumenTarifas,
+  tarifasPorReenviar,
   textoAlumnos,
   textoCambiosTarifas,
   textoSinPrecio,
   tienePrecio,
+  valoresDeTarifas,
 } from './tarifas-escuela';
+
+/** El mismo motivo que da la API al guardar una tarifa que ya no está. */
+const TARIFA_AUSENTE = 'Hay una tarifa que no está en la lista de la escuela.';
 
 /**
  * Escuela › Tarifas (boceto del catálogo común, estados 12-15; d592, d596): un bloque plegable por deporte, como en
  * Configuración, el primero abierto; en cada tarifa, su precio al mes (dos en Padres e hijos), si está activa y cuántos
  * alumnos la tienen. Sin precio no se activa: el interruptor lo explica y, si se pulsa, el campo pide el precio. Los
  * avisos de lo que pasa con los alumnos que ya la tienen van en la fila, sin diálogos. Los cambios, por campo, en la
- * barra inferior. Solo el propietario (`adminOnlyGuard`). Usa los estilos de Configuración y añade los suyos.
+ * barra inferior. Si otra persona cambió los mismos precios, se pregunta cuál se guarda. Solo el propietario (`adminOnlyGuard`). Usa los estilos de Configuración y añade los suyos.
  */
 @Component({
   selector: 'pn-tarifas-escuela',
@@ -53,6 +65,7 @@ export class TarifasEscuelaComponent implements OnInit {
   private readonly catalogo = inject(CatalogoService);
   private readonly avisos = inject(AvisosService);
   private readonly confirmacion = inject(ConfirmacionService);
+  private readonly conflictos = inject(ConflictoEdicionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -65,9 +78,21 @@ export class TarifasEscuelaComponent implements OnInit {
   /** Errores bajo los campos, por id de tarifa. */
   errores: Record<number, ErrorTarifa> = {};
 
+  /** El 409 que se está resolviendo; su final cierra la ventana. */
+  private conflicto?: Subscription;
+  /** Guardar no se cancela al salir: si falla, se avisa igual, pero la respuesta ya no toca la pantalla. */
+  private destruida = false;
+
   readonly camposPrecio = camposPrecio;
   readonly textoAlumnos = textoAlumnos;
   readonly textoSinPrecio = textoSinPrecio;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destruida = true;
+      this.conflicto?.unsubscribe();
+    });
+  }
 
   ngOnInit(): void {
     this.cargar();
@@ -197,7 +222,7 @@ export class TarifasEscuelaComponent implements OnInit {
   }
 
   guardar(): void {
-    if (this.guardando || !this.deportes || !this.numCambios) return;
+    if (this.guardando || this.conflicto || !this.deportes || !this.numCambios) return;
     const errores = erroresDeTarifas(this.deportes, this.edicion);
     if (errores.length) {
       this.errores = Object.fromEntries(errores.map((e) => [e.id, e]));
@@ -207,27 +232,105 @@ export class TarifasEscuelaComponent implements OnInit {
       this.enfocar(`tar-${primero.id}-${primero.campo}`);
       return;
     }
+    const lista = this.deportes;
+    const enviadas = peticionTarifas(lista, this.edicion);
     this.guardando = true;
-    this.servicio
-      .guardar(peticionTarifas(this.deportes, this.edicion))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (lista) => {
-          this.guardando = false;
-          this.ponerGuardadas(lista ?? []);
-          this.avisos.exito('Tarifas guardadas.');
-          // El catálogo de la sesión guarda los precios: la ficha, el alta y la preinscripción rellenan la cuantía con
-          // él, así que se vuelve a pedir para que no se asigne el precio viejo.
-          this.catalogo.recargar().subscribe({ error: () => undefined });
-        },
-        // Lo escrito se queda: se avisa y, si el API dice qué tarifa falla, se marca en su fila.
-        error: (e) => {
-          this.guardando = false;
-          const mensaje = mensajeDeErrorApi(e) ?? 'No se pudieron guardar las tarifas.';
-          this.avisos.error(mensaje);
-          this.marcarErrorDelApi(e, mensaje);
-        },
+    this.servicio.guardar(enviadas).subscribe({
+      next: (guardadas) => this.alGuardar(guardadas),
+      error: (e) => {
+        if (esConflictoDeEdicion(e) && !this.destruida) {
+          this.resolverConflicto(lista, enviadas, e);
+        } else {
+          this.alFallar(e);
+        }
+      },
+    });
+  }
+
+  private alGuardar(lista: TarifasDeDeporte[]): void {
+    if (!this.destruida) {
+      this.guardando = false;
+      this.ponerGuardadas(lista ?? []);
+    }
+    this.avisos.exito('Tarifas guardadas.');
+    this.recargarCatalogo();
+  }
+
+  /**
+   * El catálogo de la sesión guarda los precios: la ficha, el alta y la preinscripción rellenan la cuantía con él, así
+   * que se vuelve a pedir para que no se asigne el precio viejo.
+   */
+  private recargarCatalogo(): void {
+    this.catalogo.recargar().subscribe({ error: () => undefined });
+  }
+
+  /** Lo escrito se queda: se avisa y, si el API dice qué tarifa falla, se marca en su fila. */
+  private alFallar(e: unknown): void {
+    const mensaje = e instanceof DatoAusenteError ? TARIFA_AUSENTE : (mensajeDeErrorApi(e) ?? 'No se pudieron guardar las tarifas.');
+    this.avisos.error(mensaje);
+    if (!this.destruida) {
+      this.guardando = false;
+      this.marcarErrorDelApi(e, mensaje);
+    }
+  }
+
+  /**
+   * Otra persona cambió lo mismo: pregunta por todas las tarifas enviadas (el 409 solo nombra la primera) y reenvía las
+   * que cambian respecto a lo que hay ahora.
+   */
+  private resolverConflicto(lista: TarifasDeDeporte[], enviadas: TarifaCambio[], error: unknown): void {
+    /** La última lectura completa, con las tarifas que no se tocaron. */
+    let releidas = lista;
+    let acabado = false;
+    const seguimiento = this.conflictos
+      .resolver<ValoresTarifas, TarifasDeDeporte[]>({
+        error,
+        leido: valoresDeTarifas(enviadas.map((t) => ({ ...t.antes, id: t.id }))),
+        mio: valoresDeTarifas(enviadas),
+        datos: datosDeTarifas(lista, enviadas),
+        volver: 'Volver a las tarifas',
+        leer: () =>
+          this.servicio.tarifas().pipe(
+            map((ahora) => {
+              const valores = valoresDeTarifas(ahora.flatMap((d) => d.tarifas));
+              releidas = ahora;
+              return valores;
+            })
+          ),
+        enviar: (valores, antes) =>
+          this.servicio.guardar(tarifasPorReenviar(enviadas, valores, antes)).pipe(
+            // Si ya se ha salido, nadie más recibe la respuesta.
+            tap({
+              next: (guardadas) => this.destruida && this.alGuardar(guardadas),
+              error: (e) => this.destruida && this.alFallar(e),
+            })
+          ),
+        alOcupar: (ocupado) => (this.guardando = ocupado),
+      })
+      .subscribe((desenlace) => {
+        acabado = true;
+        this.conflicto = undefined;
+        this.guardando = false;
+        this.acabarConflicto(desenlace, releidas);
       });
+    if (!acabado) {
+      this.conflicto = seguimiento;
+    }
+  }
+
+  private acabarConflicto(desenlace: DesenlaceConflicto<ValoresTarifas, TarifasDeDeporte[]>, releidas: TarifasDeDeporte[]): void {
+    switch (desenlace.tipo) {
+      case 'guardado':
+        this.alGuardar(desenlace.envio ? desenlace.envio.respuesta : releidas);
+        break;
+      case 'sinCambios':
+        this.ponerGuardadas(releidas);
+        this.recargarCatalogo();
+        break;
+      case 'error':
+        this.alFallar(desenlace.error);
+        break;
+    }
   }
 
   /** 400 `{mensaje, id, codigo}`: marca el campo de esa tarifa, abre su bloque y lo enfoca. */
