@@ -3,6 +3,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { Location } from '@angular/common';
 import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FichaPagosComponent } from './pagos/ficha-pagos.component';
 import { ProductoAlumnoDTO } from '../../interfaces/producto-alumno-dto';
 import { Router, provideRouter } from '@angular/router';
@@ -1557,8 +1558,25 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
           boton(m.el(), 'Guardar observaciones').click();
         },
         [],
-        [{ metodo: 'PUT', url: '/alumnos/7/observaciones', cuerpo: { observaciones: 'Otra nota inventada' } }]
+        [{ metodo: 'PUT', url: '/alumnos/7/observaciones', cuerpo: { observaciones: 'Otra nota inventada', antes: { observaciones: 'Nota inventada' } } }]
       );
+    });
+
+    itSinReloj('baja general: al volver a la pestaña el campo enseña lo escrito sin guardar, también vaciado', async () => {
+      const datos = datosPorDefecto();
+      datos.alumno.fechaBaja = '2026-05-10';
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7', datos);
+      m.comp.toggleEditBasicInfo();
+      await pestana(m, 'Documentos y notas');
+      const campo = () => m.el().querySelector<HTMLInputElement>('#fechaBaja')!;
+      expect(campo().value).toBe('2026-05-10');
+      for (const escrito of ['2026-06-20', '']) {
+        campo().value = escrito;
+        campo().dispatchEvent(new Event('change'));
+        await pestana(m, 'Deportes');
+        await pestana(m, 'Documentos y notas');
+        expect(campo().value).toBe(escrito);
+      }
     });
 
     itSinReloj('Salud no existe en anonimizada e Información personal no muestra discapacidad', async () => {
@@ -1761,6 +1779,43 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       }
       expect(m.el().querySelector('.ficha__cobrar')).toBeNull();
       expect(m.el().querySelector('.ficha__importe')).toBeNull();
+    });
+  });
+
+  describe('lo abierto para un alumno no pasa a otro', () => {
+    itSinReloj('«Revertir» confirmado con otro alumno en pantalla no se envía y avisa', async () => {
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7?pestana=pagos');
+      spyOn(TestBed.inject(AuthenticationService), 'tieneRolAdmin').and.returnValue(true);
+      const pagos: FichaPagosComponent = m.harness.fixture.debugElement.query(By.directive(FichaPagosComponent)).componentInstance;
+      const revertido = pagos.revertir(m.comp.productosAlumno.find((p) => p.id === 803)!);
+      pintarCapas();
+      m.el().querySelector<HTMLButtonElement>('.ficha__siguiente')!.click();
+      await m.asentar();
+      expect(m.comp.alumno.id).toBe(9);
+      boton(document.querySelector('dialog.pn-dialogo')!, 'Sí, revertir').click();
+      await revertido;
+      await m.asentar();
+      expect(m.escrituras).toEqual([]);
+      expect(m.swal).toEqual([{ title: 'Error', text: 'No se pudo revertir el cobro', icon: 'error' }]);
+    });
+
+    itSinReloj('con Atrás del navegador se cierran la foto ampliada y el panel de la sede', async () => {
+      permisosFicha = PERMISOS_VARIAS_SEDES;
+      gestionFicha = true;
+      const m = await montar(FichaAlumnoComponent);
+      m.el().querySelector<HTMLButtonElement>('.ficha__siguiente')!.click();
+      await m.asentar();
+      boton(m.el(), 'Cambiar').click();
+      m.el().querySelector<HTMLButtonElement>('.ficha__foto')!.click();
+      await m.asentar();
+      expect(document.querySelector('dialog.pn-foto')).not.toBeNull();
+      expect(m.el().querySelector('pn-cambiar-sede')).not.toBeNull();
+      TestBed.inject(Router).setUpLocationChangeListener();
+      TestBed.inject(Location).back();
+      await m.asentar();
+      expect(m.comp.alumno.id).toBe(7);
+      expect(document.querySelector('dialog.pn-foto')).toBeNull();
+      expect(m.el().querySelector('pn-cambiar-sede')).toBeNull();
     });
   });
 

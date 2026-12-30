@@ -768,9 +768,10 @@ export class ConvocatoriasComponent implements OnInit, OnDestroy {
           this.avisos.exito('El alumno ha sido asignado correctamente.');
           this.leerBloque();
         },
-        error: () => {
+        error: (e) => {
           this.agregando = false;
-          this.avisos.error('No se pudo agregar al alumno.');
+          // El 409 dice el motivo (por ejemplo, ya está inscrito).
+          this.avisos.error((e?.status === 409 ? mensajeDeError(e) : null) ?? 'No se pudo agregar al alumno.');
         },
       });
   }

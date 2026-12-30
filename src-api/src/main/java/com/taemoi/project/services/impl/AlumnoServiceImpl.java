@@ -30,11 +30,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.TurnoDTO;
 import com.taemoi.project.dtos.request.AlumnoDeporteCreacionDTO;
+import com.taemoi.project.dtos.request.AlumnoObservacionesDTO;
 import com.taemoi.project.dtos.response.AlumnoConGruposDTO;
 import com.taemoi.project.dtos.response.AlumnoConvocatoriaDTO;
 import com.taemoi.project.dtos.response.RetoDiarioRankingGeneralItemResponse;
@@ -84,6 +87,7 @@ import com.taemoi.project.services.MembresiaService;
 import com.taemoi.project.services.TutorService;
 import com.taemoi.project.services.ConsentimientoService;
 import com.taemoi.project.services.EstadoAlumnos;
+import com.taemoi.project.services.DatoFicha;
 import com.taemoi.project.services.FichaBloqueada;
 import com.taemoi.project.services.AlumnoService;
 import com.taemoi.project.services.DocumentoService;
@@ -821,17 +825,16 @@ public class AlumnoServiceImpl implements AlumnoService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Alumno actualizarAlumno(@NonNull Long id, AlumnoDTO alumnoActualizado, Date nuevaFechaNacimiento,
 			MultipartFile nuevaImagen) {
+		return actualizarAlumno(id, alumnoActualizado, null, nuevaFechaNacimiento, nuevaImagen);
+	}
+
+	@Override
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public Alumno actualizarAlumno(@NonNull Long id, AlumnoDTO alumnoActualizado, AlumnoDTO leido,
+			Date nuevaFechaNacimiento, MultipartFile nuevaImagen) {
 		// Antes de bloquear la ficha: procesar una imagen tarda. Si no vale (HEIC, no es una imagen), no se cambia nada.
 		Imagen fotoNueva = guardarFotoNueva(nuevaImagen);
-		try {
-			return actualizarFicha(id, alumnoActualizado, nuevaFechaNacimiento, nuevaImagen, fotoNueva);
-		} catch (RuntimeException e) {
-			// No se guardó la ficha: se deshace la foto nueva para no dejarla huérfana.
-			if (fotoNueva != null) {
-				descartarImagenNueva(fotoNueva, e);
-			}
-			throw e;
-		}
+		return actualizarFicha(id, alumnoActualizado, leido, nuevaFechaNacimiento, nuevaImagen, fotoNueva);
 	}
 
 	/** La foto que llega con la ficha, ya guardada; nulo si no llega ninguna o se pide quitar la que hay ({@code null}). */
@@ -840,110 +843,142 @@ public class AlumnoServiceImpl implements AlumnoService {
 			return null;
 		}
 		try {
-			return imagenService.guardarImagen(foto);
+			Imagen nueva = imagenService.guardarImagen(foto);
+			borrarFicheroSiAcaba(TransactionSynchronization.STATUS_ROLLED_BACK, nueva);
+			return nueva;
 		} catch (IOException e) {
 			throw new RuntimeException("Error al procesar la imagen", e);
 		}
 	}
 
-	private Alumno actualizarFicha(Long id, AlumnoDTO alumnoActualizado, Date nuevaFechaNacimiento,
+	/**
+	 * Los ficheros siguen a la base de datos: la foto que se quita solo se borra del disco con el cambio confirmado
+	 * ({@code STATUS_COMMITTED}), y la nueva, si se deshizo ({@code STATUS_ROLLED_BACK}). Si no se sabe cómo acabó (se cortó
+	 * la conexión al confirmar) no se borra ninguna: puede sobrar un fichero, pero la ficha nunca apunta a uno borrado. Ya
+	 * no se puede deshacer nada, así que un fallo al borrar solo se avisa.
+	 */
+	private void borrarFicheroSiAcaba(int comoAcaba, Imagen imagen) {
+		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+			// Sin transacción (no debería pasar: quien llama es transaccional), cada escritura ya está confirmada.
+			if (comoAcaba == TransactionSynchronization.STATUS_COMMITTED) {
+				borrarFicheroSinFallar(imagen);
+			}
+			return;
+		}
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCompletion(int estado) {
+				if (estado == comoAcaba) {
+					borrarFicheroSinFallar(imagen);
+				}
+			}
+		});
+	}
+
+	private void borrarFicheroSinFallar(Imagen imagen) {
+		try {
+			imagenService.eliminarImagenDeSistema(imagen);
+		} catch (RuntimeException e) {
+			// La clase y no el mensaje: lleva la ruta del fichero.
+			logger.warn("No se ha podido borrar el fichero de la imagen {}: {}", imagen.getId(),
+					e.getClass().getSimpleName());
+		}
+	}
+
+	/** Lo que hay que escribir en la ficha ya bloqueada; con {@code leido}, solo lo que la persona cambió. */
+	private static Set<DatoFicha> datosPorGuardar(AlumnoDTO leido, AlumnoDTO nuevo, Alumno ficha) {
+		if (leido == null) {
+			return DatoFicha.sinLoLeido(nuevo);
+		}
+		Set<DatoFicha> datos = DatoFicha.cambiados(leido, nuevo, AlumnoDTO.deAlumno(ficha));
+		if (datos.contains(DatoFicha.AUTORIZACION_WEB) && nuevo.getAutorizacionWeb() == null) {
+			throw new DatosAlumnoInvalidosException("Los datos del alumno actualizado son inválidos.");
+		}
+		return datos;
+	}
+
+	private Alumno actualizarFicha(Long id, AlumnoDTO alumnoActualizado, AlumnoDTO leido, Date nuevaFechaNacimiento,
 			MultipartFile nuevaImagen, Imagen fotoNueva) {
 		Optional<Alumno> optionalAlumno = FichaBloqueada.paraEditar(alumnoRepository, id);
 		if (optionalAlumno.isPresent()) {
 			Alumno alumnoExistente = optionalAlumno.get();
 
+			// Antes de escribir nada: si otra persona cambió lo mismo, 409 y no se guarda ningún dato.
+			Set<DatoFicha> porGuardar = datosPorGuardar(leido, alumnoActualizado, alumnoExistente);
+
 			// Actualizar datos generales del alumno
-			alumnoExistente.setNombre(alumnoActualizado.getNombre());
-			alumnoExistente.setApellidos(alumnoActualizado.getApellidos());
-			alumnoExistente.setFechaNacimiento(nuevaFechaNacimiento);
+			if (porGuardar.contains(DatoFicha.NOMBRE)) {
+				alumnoExistente.setNombre(alumnoActualizado.getNombre());
+			}
+			if (porGuardar.contains(DatoFicha.APELLIDOS)) {
+				alumnoExistente.setApellidos(alumnoActualizado.getApellidos());
+			}
+			if (porGuardar.contains(DatoFicha.FECHA_NACIMIENTO)) {
+				alumnoExistente.setFechaNacimiento(nuevaFechaNacimiento);
+			}
 
 			// Actualizar otros campos del alumno
-			String nifNormalizado = NifUtils.normalizeForStorage(alumnoActualizado.getNif());
-			if (nifNormalizado != null && alumnoRepository.existsByNifAndIdNot(nifNormalizado, id)) {
-				throw new AlumnoDuplicadoException("El alumno con NIF " + nifNormalizado + " ya existe.");
-			}
-			alumnoExistente.setNif(nifNormalizado);
-			alumnoExistente.setDireccion(alumnoActualizado.getDireccion());
-			String normalizedEmail = EmailUtils.normalizeEmail(alumnoActualizado.getEmail());
-			// Pieza E10-2: las cuentas de la ficha son sus filas de usuario_alumno que dan acceso (decisiones 428 y 438).
-			List<Usuario> cuentas = cuentasQueAccedenALaFicha(alumnoExistente);
-			if (cuentas.isEmpty()) {
-				// Decisión 96: sin cuenta, el email da acceso de familia a la ficha; solo lo cambia la gestión.
-				gestionPorSede.exigirGestionParaCambiarEmail(alumnoExistente.getEmail(), normalizedEmail);
-			}
-			if (!cuentas.isEmpty() && normalizedEmail != null) {
-				boolean cambiaElDeAlgunaCuenta = cuentas.stream()
-						.anyMatch(cuenta -> cuenta.getEmail() == null || !cuenta.getEmail().equals(normalizedEmail));
-				if (cambiaElDeAlgunaCuenta && gestionPorSede.restriccion().isPresent()) {
-					// Entrega 6-1: el responsable de sede nunca cambia el email de una cuenta (es el de acceso; con él
-					// podría apropiarse de una cuenta de gestión). Cambiar el de un alumno con cuenta: 403, con el mismo
-					// motivo que sin cuenta (decisión 96; revisión E10-2, F3); sin cambio en la ficha, la cuenta no se
-					// toca.
-					gestionPorSede.exigirGestionParaCambiarEmail(alumnoExistente.getEmail(), normalizedEmail);
-				} else if (cuentas.size() == 1 && cambiaElDeAlgunaCuenta && java.util.Objects.equals(
-						EmailUtils.normalizeEmail(cuentas.get(0).getEmail()),
-						EmailUtils.normalizeEmail(alumnoExistente.getEmail()))
-						&& !veOtraFichaConElEmail(cuentas.get(0), alumnoExistente)) {
-					// Decisión 436 (afina la 430): el email de la ficha pasa a la cuenta solo si es la única que accede
-					// (438), su email era el de la ficha y no le queda otra ficha con ese email viejo (criterio de la
-					// 437). Si no, la ficha cambia de email y la cuenta conserva el suyo.
-					Usuario usuario = cuentas.get(0);
-					// El email es de la cuenta global: solo se cambia si no pertenece a otra escuela.
-					if (!membresiaService.puedeGestionarUsuarioGlobal(usuario.getId(),
-							alumnoExistente.getOrganizacionId())) {
-						throw new UsuarioCompartidoException("El alumno está vinculado a una cuenta que también "
-								+ "pertenece a otra escuela: su email no se puede cambiar desde esta escuela.");
-					}
-					Optional<Usuario> usuarioConEmail = usuarioRepository.findByEmailIgnoreCase(normalizedEmail);
-					if (usuarioConEmail.isPresent() && !usuarioConEmail.get().getId().equals(usuario.getId())) {
-						throw new IllegalArgumentException("El correo electronico ya esta asociado a otro usuario.");
-					}
-					usuario.setEmail(normalizedEmail);
-					usuarioRepository.save(usuario);
+			if (porGuardar.contains(DatoFicha.NIF)) {
+				String nifNormalizado = NifUtils.normalizeForStorage(alumnoActualizado.getNif());
+				if (nifNormalizado != null && alumnoRepository.existsByNifAndIdNot(nifNormalizado, id)) {
+					throw new AlumnoDuplicadoException("El alumno con NIF " + nifNormalizado + " ya existe.");
 				}
+				alumnoExistente.setNif(nifNormalizado);
 			}
-			alumnoExistente.setEmail(normalizedEmail);
-			alumnoExistente.setTelefono(TelefonoUtils.normalizar(alumnoActualizado.getTelefono()));
-			alumnoExistente.setTelefono2(TelefonoUtils.normalizar(alumnoActualizado.getTelefono2()));
-			// Campos nuevos (V25): el frontend actual aún no los envía, así que nulo = sin cambios (si no,
-			// cada edición borraría lo importado). Una cadena vacía sí vacía localidad y código postal.
-			if (alumnoActualizado.getGenero() != null) {
+			if (porGuardar.contains(DatoFicha.DIRECCION)) {
+				alumnoExistente.setDireccion(alumnoActualizado.getDireccion());
+			}
+			if (porGuardar.contains(DatoFicha.EMAIL)) {
+				cambiarEmail(alumnoExistente, EmailUtils.normalizeEmail(alumnoActualizado.getEmail()));
+			}
+			if (porGuardar.contains(DatoFicha.TELEFONO)) {
+				alumnoExistente.setTelefono(TelefonoUtils.normalizar(alumnoActualizado.getTelefono()));
+			}
+			if (porGuardar.contains(DatoFicha.TELEFONO2)) {
+				alumnoExistente.setTelefono2(TelefonoUtils.normalizar(alumnoActualizado.getTelefono2()));
+			}
+			// Una cadena vacía vacía localidad y código postal; un nulo, solo si la pantalla envía lo que leyó (DatoFicha).
+			if (porGuardar.contains(DatoFicha.GENERO)) {
 				alumnoExistente.setGenero(alumnoActualizado.getGenero());
 			}
-			if (alumnoActualizado.getLocalidad() != null) {
+			if (porGuardar.contains(DatoFicha.LOCALIDAD)) {
 				alumnoExistente.setLocalidad(textoOpcional(alumnoActualizado.getLocalidad()));
 			}
-			if (alumnoActualizado.getCodigoPostal() != null) {
+			if (porGuardar.contains(DatoFicha.CODIGO_POSTAL)) {
 				alumnoExistente.setCodigoPostal(textoOpcional(alumnoActualizado.getCodigoPostal()));
 			}
-			// Responsable legal: nulo (o ausente) = sin cambios; cadena vacía = quitarlo.
-			tutorService.aplicarResponsableLegal(alumnoExistente, new TutorService.CambioResponsableLegal(
-					alumnoActualizado.getResponsableLegalNombre(), alumnoActualizado.getResponsableLegalNif()));
-			if (alumnoActualizado.getObservaciones() != null) {
+			if (porGuardar.contains(DatoFicha.RESPONSABLE_LEGAL)) {
+				String nombre = alumnoActualizado.getResponsableLegalNombre();
+				String nif = alumnoActualizado.getResponsableLegalNif();
+				// Sin lo leído, nulo (o ausente) = sin cambios y cadena vacía = quitarlo; con lo leído, nulo también lo quita.
+				tutorService.aplicarResponsableLegal(alumnoExistente,
+						leido == null ? new TutorService.CambioResponsableLegal(nombre, nif)
+								: TutorService.CambioResponsableLegal.fijar(nombre, nif));
+			}
+			if (porGuardar.contains(DatoFicha.OBSERVACIONES)) {
 				alumnoExistente.setObservaciones(alumnoActualizado.getObservaciones());
 			}
-
-			if (alumnoActualizado.getFechaAlta() != null) {
+			if (porGuardar.contains(DatoFicha.FECHA_ALTA)) {
 				alumnoExistente.setFechaAlta(alumnoActualizado.getFechaAlta());
 			}
-
-			// Actualizar fechaAltaInicial solo si se proporciona un valor
-			if (alumnoActualizado.getFechaAltaInicial() != null) {
+			if (porGuardar.contains(DatoFicha.FECHA_ALTA_INICIAL)) {
 				alumnoExistente.setFechaAltaInicial(alumnoActualizado.getFechaAltaInicial());
 			}
-
-			alumnoExistente.setFechaBaja(alumnoActualizado.getFechaBaja());
-			Boolean autorizacionAnterior = alumnoExistente.getAutorizacionWeb();
-			alumnoExistente.setAutorizacionWeb(alumnoActualizado.getAutorizacionWeb());
-			if (alumnoActualizado.getAutorizacionWeb() != null
-					&& !alumnoActualizado.getAutorizacionWeb().equals(autorizacionAnterior)) {
-				consentimientoService.registrarCambioAutorizacionWeb(alumnoExistente,
-						alumnoActualizado.getAutorizacionWeb());
+			if (porGuardar.contains(DatoFicha.FECHA_BAJA)) {
+				alumnoExistente.setFechaBaja(alumnoActualizado.getFechaBaja());
 			}
-
-			// Nulo (o ausente) = sin cambios: el panel lo edita con la salud. Si deja de tener discapacidad, sin tipos.
-			Boolean tieneDiscapacidad = alumnoActualizado.getTieneDiscapacidad();
-			if (tieneDiscapacidad != null) {
+			if (porGuardar.contains(DatoFicha.AUTORIZACION_WEB)) {
+				Boolean autorizacionAnterior = alumnoExistente.getAutorizacionWeb();
+				alumnoExistente.setAutorizacionWeb(alumnoActualizado.getAutorizacionWeb());
+				if (alumnoActualizado.getAutorizacionWeb() != null
+						&& !alumnoActualizado.getAutorizacionWeb().equals(autorizacionAnterior)) {
+					consentimientoService.registrarCambioAutorizacionWeb(alumnoExistente,
+							alumnoActualizado.getAutorizacionWeb());
+				}
+			}
+			// El panel la edita con la salud. Si deja de tener discapacidad, sin tipos.
+			if (porGuardar.contains(DatoFicha.TIENE_DISCAPACIDAD)) {
+				boolean tieneDiscapacidad = alumnoActualizado.getTieneDiscapacidad();
 				boolean dejaDeTenerla = Boolean.TRUE.equals(alumnoExistente.getTieneDiscapacidad()) && !tieneDiscapacidad;
 				alumnoExistente.setTieneDiscapacidad(tieneDiscapacidad);
 				if (dejaDeTenerla) {
@@ -956,51 +991,92 @@ public class AlumnoServiceImpl implements AlumnoService {
 				// Llega una foto nueva, o 'null' para quitar la que hay
 				Imagen imagenAnterior = alumnoExistente.getFotoAlumno();
 				if (imagenAnterior != null) {
-					// Eliminar la imagen del sistema de archivos y de la base de datos
-					imagenService.eliminarImagenDeSistema(imagenAnterior);
 					imagenRepository.delete(imagenAnterior);
+					borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagenAnterior);
 				}
 				alumnoExistente.setFotoAlumno(fotoNueva);
 			}
 
 			// Guardar los cambios en el alumno en la base de datos
-			return alumnoRepository.save(alumnoExistente);
+			Alumno guardado = alumnoRepository.save(alumnoExistente);
+			if (fotoNueva != null) {
+				// Lo que no se pueda guardar falla aquí y no al confirmar, donde no siempre se sabe si se deshizo.
+				alumnoRepository.flush();
+			}
+			return guardado;
 		} else {
 			throw new RuntimeException("No se encontro el alumno con ID: " + id);
 		}
 	}
 
-	/** Borra la imagen recién guardada (fichero y, si ya tiene fila, la fila); sus fallos quedan como suprimidos. */
-	private void descartarImagenNueva(Imagen nueva, RuntimeException causa) {
-		try {
-			imagenService.eliminarImagenDeSistema(nueva);
-		} catch (RuntimeException e) {
-			causa.addSuppressed(e);
+	/** El email de la ficha y, según las decisiones 96, 430 y 436, el de la cuenta con la que se entra. */
+	private void cambiarEmail(Alumno alumnoExistente, String normalizedEmail) {
+		// Pieza E10-2: las cuentas de la ficha son sus filas de usuario_alumno que dan acceso (decisiones 428 y 438).
+		List<Usuario> cuentas = cuentasQueAccedenALaFicha(alumnoExistente);
+		if (cuentas.isEmpty()) {
+			// Decisión 96: sin cuenta, el email da acceso de familia a la ficha; solo lo cambia la gestión.
+			gestionPorSede.exigirGestionParaCambiarEmail(alumnoExistente.getEmail(), normalizedEmail);
 		}
-		if (nueva.getId() != null) {
-			try {
-				imagenRepository.delete(nueva);
-			} catch (RuntimeException e) {
-				causa.addSuppressed(e);
+		if (!cuentas.isEmpty() && normalizedEmail != null) {
+			boolean cambiaElDeAlgunaCuenta = cuentas.stream()
+					.anyMatch(cuenta -> cuenta.getEmail() == null || !cuenta.getEmail().equals(normalizedEmail));
+			if (cambiaElDeAlgunaCuenta && gestionPorSede.restriccion().isPresent()) {
+				// Entrega 6-1: el responsable de sede nunca cambia el email de una cuenta (es el de acceso; con él
+				// podría apropiarse de una cuenta de gestión). Cambiar el de un alumno con cuenta: 403, con el mismo
+				// motivo que sin cuenta (decisión 96; revisión E10-2, F3); sin cambio en la ficha, la cuenta no se
+				// toca.
+				gestionPorSede.exigirGestionParaCambiarEmail(alumnoExistente.getEmail(), normalizedEmail);
+			} else if (cuentas.size() == 1 && cambiaElDeAlgunaCuenta && java.util.Objects.equals(
+					EmailUtils.normalizeEmail(cuentas.get(0).getEmail()),
+					EmailUtils.normalizeEmail(alumnoExistente.getEmail()))
+					&& !veOtraFichaConElEmail(cuentas.get(0), alumnoExistente)) {
+				// Decisión 436 (afina la 430): el email de la ficha pasa a la cuenta solo si es la única que accede
+				// (438), su email era el de la ficha y no le queda otra ficha con ese email viejo (criterio de la
+				// 437). Si no, la ficha cambia de email y la cuenta conserva el suyo.
+				Usuario usuario = cuentas.get(0);
+				// El email es de la cuenta global: solo se cambia si no pertenece a otra escuela.
+				if (!membresiaService.puedeGestionarUsuarioGlobal(usuario.getId(),
+						alumnoExistente.getOrganizacionId())) {
+					throw new UsuarioCompartidoException("El alumno está vinculado a una cuenta que también "
+							+ "pertenece a otra escuela: su email no se puede cambiar desde esta escuela.");
+				}
+				Optional<Usuario> usuarioConEmail = usuarioRepository.findByEmailIgnoreCase(normalizedEmail);
+				if (usuarioConEmail.isPresent() && !usuarioConEmail.get().getId().equals(usuario.getId())) {
+					throw new IllegalArgumentException("El correo electronico ya esta asociado a otro usuario.");
+				}
+				usuario.setEmail(normalizedEmail);
+				usuarioRepository.save(usuario);
 			}
 		}
+		alumnoExistente.setEmail(normalizedEmail);
 	}
 
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public Alumno actualizarObservaciones(@NonNull Long id, String observaciones) {
+	public Alumno actualizarObservaciones(@NonNull Long id, @NonNull AlumnoObservacionesDTO datos) {
 		Alumno alumno = FichaBloqueada.paraEditar(alumnoRepository, id)
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado con ID: " + id));
-		alumno.setObservaciones(observaciones);
+		AlumnoObservacionesDTO antes = datos.getAntes();
+		if (antes != null && !DatoFicha.OBSERVACIONES.cambiado(soloObservaciones(antes.getObservaciones()),
+				soloObservaciones(datos.getObservaciones()), soloObservaciones(alumno.getObservaciones()))) {
+			return alumno;
+		}
+		alumno.setObservaciones(datos.getObservaciones());
 		return alumnoRepository.save(alumno);
+	}
+
+	/** Para compararlas como las compara la ficha. */
+	private static AlumnoDTO soloObservaciones(String observaciones) {
+		AlumnoDTO ficha = new AlumnoDTO();
+		ficha.setObservaciones(observaciones);
+		return ficha;
 	}
 
 	/**
 	 * Elimina la imagen asociada a un alumno especificado por su ID.
 	 * 
 	 * @param id El ID del alumno cuya imagen se eliminará.
-	 * @throws RuntimeException Si no se encuentra el alumno con el ID especificado
-	 *                          o si el alumno no tiene una imagen asociada.
+	 * @throws RuntimeException Si no se encuentra el alumno con el ID especificado.
 	 */
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -1009,15 +1085,12 @@ public class AlumnoServiceImpl implements AlumnoService {
 		if (optionalAlumno.isPresent()) {
 			Alumno alumno = optionalAlumno.get();
 			Imagen imagen = alumno.getFotoAlumno();
+			// Sin foto no hay nada que hacer: es lo que se pide (también si otra persona la acaba de quitar).
 			if (imagen != null) {
-
-				imagenService.eliminarImagenDeSistema(imagen);
-
 				alumno.setFotoAlumno(null);
 				alumnoRepository.save(alumno);
 				imagenRepository.delete(imagen);
-			} else {
-				throw new RuntimeException("El alumno no tiene una imagen asociada.");
+				borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagen);
 			}
 		} else {
 			throw new RuntimeException("No se encontró el alumno con ID: " + id);
@@ -1910,8 +1983,8 @@ public class AlumnoServiceImpl implements AlumnoService {
 			// Los vínculos de familia (usuario_alumno) caen con el alumno: ON DELETE CASCADE (V31).
 			Imagen imagen = alumno.getFotoAlumno();
 			if (imagen != null) {
-				imagenService.eliminarImagenDeSistema(imagen);
 				imagenRepository.delete(imagen);
+				borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagen);
 			}
 
 			// Decisión 429: las cuentas vinculadas que se quedan sin ninguna ficha visible pierden FAMILIA aquí (y se
@@ -2109,9 +2182,9 @@ public class AlumnoServiceImpl implements AlumnoService {
 			}
 			Imagen imagen = alumno.getFotoAlumno();
 			if (imagen != null) {
-				imagenService.eliminarImagenDeSistema(imagen);
 				alumno.setFotoAlumno(null);
 				imagenRepository.delete(imagen);
+				borrarFicheroSiAcaba(TransactionSynchronization.STATUS_COMMITTED, imagen);
 			}
 
 			// El acceso de familia: los vínculos usuario_alumno (en el borrado caen en cascada) y, como el borrado

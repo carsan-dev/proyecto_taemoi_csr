@@ -168,6 +168,14 @@ export class FichaAlumnoComponent extends FichaAlumnoBase implements OnInit, OnD
   override ngOnInit(): void {
     super.ngOnInit();
     this.suscripciones.add(this.rutaActiva.paramMap.subscribe(() => this.bloqueSalud?.descartarSalud()));
+    // La foto ampliada y el panel de la sede son del alumno con el que se abrieron: no pasan al siguiente.
+    this.suscripciones.add(
+      this.cambioDeAlumno.subscribe(() => {
+        this.cerrarModal();
+        this.cambiarSedeAbierto = false;
+        this.cdr.markForCheck();
+      })
+    );
     this.suscripciones.add(
       this.permisosSesion.obtener().subscribe({
         next: (p) => {

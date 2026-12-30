@@ -300,6 +300,7 @@ Queda pendiente, ya pasaba antes:
 
 - API: `alumnoLeido` opcional en la ficha y `antes` opcional en salud; comparación por campos y 409 con código.
 - Panel: enviar lo leído en los tres envíos de la ficha (`:1032`, `:1542`, `:4919`) y en salud. Lo leído y lo nuevo se construyen con **la misma función**, para que el formato de fechas no invente cambios.
+- API y panel: «Guardar observaciones» (`PUT /api/alumnos/{id}/observaciones`) va aparte de la ficha y también pisaba. Lleva `antes: {observaciones}`, opcional; si otra persona las cambió, 409 con su motivo y lo escrito sigue en la pantalla. Sin `antes`, como hasta ahora.
 - Panel: enseñar el mensaje del servidor. Hoy `:4929-4931` muestra siempre «Error al actualizar la información».
 - Panel: lo mismo con el motivo del 409, que hoy se cambia por un texto genérico al inscribir desde Convocatorias (`convocatorias.component.ts:762`) y al eliminar a un alumno (`ficha-alumno-base.ts:2766`: lee `message` y la API manda `mensaje`).
 - API: al cambiar la foto, la anterior se borra del disco antes de confirmar. Si luego falla, la ficha queda como estaba pero sin fichero, y el nuevo queda huérfano. Borrar la anterior solo después de confirmar, y la nueva si no se confirma.

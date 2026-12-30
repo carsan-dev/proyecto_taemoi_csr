@@ -42,6 +42,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taemoi.project.exceptions.DocumentoReferenciadoException;
 import com.taemoi.project.exceptions.GlobalExceptionHandler;
@@ -95,6 +97,7 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/alumnos")
 public class AlumnoController {
 	private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
+	private static final String LEIDO_NO_VALIDO = "Los datos leídos de la ficha no tienen un formato válido.";
 
 	@Value("${app.base.url}")
 	private String baseUrl;
@@ -659,6 +662,8 @@ public class AlumnoController {
 	 * @param id         ID del alumno a actualizar.
 	 * @param file       Archivo de imagen opcional del alumno.
 	 * @param alumnoJson Datos actualizados del alumno en formato JSON.
+	 * @param alumnoLeidoJson Los mismos campos con lo que la pantalla leyó: solo se guarda lo que cambia, y si otra
+	 *                        persona cambió ese mismo dato, 409. Sin él (pantallas viejas), se guarda la ficha entera.
 	 * @return ResponseEntity que contiene el alumno actualizado en formato JSON.
 	 * @throws FechaNacimientoInvalidaException si la fecha de nacimiento
 	 *                                          proporcionada es inválida.
@@ -669,11 +674,14 @@ public class AlumnoController {
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoEnSede(#id,'EDITAR')")
 	public ResponseEntity<?> actualizarAlumno(@PathVariable @NonNull Long id,
 			@Valid @RequestParam(required = false) MultipartFile file,
-			@Valid @RequestParam("alumnoEditado") String alumnoJson) {
+			@Valid @RequestParam("alumnoEditado") String alumnoJson,
+			@RequestParam(name = "alumnoLeido", required = false) String alumnoLeidoJson) {
 		logger.info("## AlumnoController :: modificarAlumno");
 		try {
 			ObjectMapper objectMapper = new ObjectMapper();
 			AlumnoDTO nuevoAlumnoDTO = objectMapper.readValue(alumnoJson, AlumnoDTO.class);
+			AlumnoDTO leido = alumnoLeidoJson == null ? null
+					: leerAlumnoLeido(objectMapper, alumnoLeidoJson, objectMapper.readTree(alumnoJson));
 
 			if (!alumnoService.fechaNacimientoValida(nuevoAlumnoDTO.getFechaNacimiento())) {
 				throw new FechaNacimientoInvalidaException("La fecha de nacimiento es inválida.");
@@ -688,7 +696,8 @@ public class AlumnoController {
 			// Enviar el MultipartFile directamente
 			Alumno alumno;
 			try {
-				alumno = alumnoService.actualizarAlumno(id, nuevoAlumnoDTO, nuevaFechaNacimiento, file);
+				alumno = leido == null ? alumnoService.actualizarAlumno(id, nuevoAlumnoDTO, nuevaFechaNacimiento, file)
+						: alumnoService.actualizarAlumno(id, nuevoAlumnoDTO, leido, nuevaFechaNacimiento, file);
 			} catch (ArchivoNoValidoException e) {
 				// Foto no válida (HEIC, no es una imagen): el mismo 400 con «mensaje» que da GlobalExceptionHandler,
 				// y además el aviso en el log. Otro argumento inválido (email en uso…) sigue al handler, sin aviso.
@@ -704,18 +713,41 @@ public class AlumnoController {
 	}
 
 	/**
+	 * Lo que la pantalla leyó. Lleva los mismos campos que lo editado: si falta en lo editado uno que se leyó con valor, no
+	 * se sabe si la persona lo borró, y se rechaza. El motivo no repite lo recibido.
+	 */
+	private static AlumnoDTO leerAlumnoLeido(ObjectMapper json, String alumnoLeido, JsonNode editado) {
+		try {
+			JsonNode leido = json.readTree(alumnoLeido);
+			if (!leido.isObject()) {
+				throw new IllegalArgumentException(LEIDO_NO_VALIDO);
+			}
+			leido.fields().forEachRemaining(campo -> {
+				JsonNode valor = campo.getValue();
+				boolean sinValor = valor.isNull() || valor.isTextual() && valor.asText().isBlank();
+				if (!editado.has(campo.getKey()) && !sinValor) {
+					throw new IllegalArgumentException(LEIDO_NO_VALIDO);
+				}
+			});
+			return json.treeToValue(leido, AlumnoDTO.class);
+		} catch (JsonProcessingException e) {
+			throw new IllegalArgumentException(LEIDO_NO_VALIDO);
+		}
+	}
+
+	/**
 	 * Actualiza las observaciones de un alumno.
 	 *
 	 * @param id ID del alumno a actualizar.
-	 * @param request DTO con las observaciones.
+	 * @param request DTO con las observaciones y, en {@code antes}, las que la pantalla leyó: si otra persona las cambió,
+	 *                409. Sin él (pantallas viejas), se guardan siempre.
 	 * @return ResponseEntity con el alumno actualizado.
 	 */
 	@PutMapping("/{id}/observaciones")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.alumnoEnSede(#id,'EDITAR')")
 	public ResponseEntity<?> actualizarObservaciones(@PathVariable @NonNull Long id,
 			@Valid @RequestBody AlumnoObservacionesDTO request) {
-		Alumno alumno = alumnoService.actualizarObservaciones(id,
-				request != null ? request.getObservaciones() : null);
+		Alumno alumno = alumnoService.actualizarObservaciones(id, request);
 		AlumnoDTO alumnoActualizadoDTO = aplicarUrlImagenPublica(AlumnoDTO.deAlumno(alumno));
 		return new ResponseEntity<>(alumnoActualizadoDTO, HttpStatus.OK);
 	}

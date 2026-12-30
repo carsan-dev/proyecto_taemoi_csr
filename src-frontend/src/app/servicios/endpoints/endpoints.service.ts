@@ -314,9 +314,10 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
-  actualizarObservacionesAlumno(id: number, observaciones: string | null): Observable<any> {
+  /** `leidas`: las que se leyeron de la API; si otra persona las cambió mientras tanto, 409. */
+  actualizarObservacionesAlumno(id: number, observaciones: string | null, leidas: string): Observable<any> {
     return this.http
-      .put<any>(`${this.urlBase}/alumnos/${id}/observaciones`, { observaciones }, {
+      .put<any>(`${this.urlBase}/alumnos/${id}/observaciones`, { observaciones, antes: { observaciones: leidas } }, {
         withCredentials: true,
       })
       .pipe(catchError(this.manejarError));

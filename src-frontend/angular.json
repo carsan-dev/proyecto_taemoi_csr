@@ -563,6 +563,8 @@
               "src/app/componentes/generales/pedir-al-propietario/pedir-al-propietario.spec.ts",
               "src/app/utils/subida-archivos.util.spec.ts",
               "src/app/panel-nuevo/ficha/ficha-alumno-base.subidas.spec.ts",
+              "src/app/panel-nuevo/ficha/ficha-alumno-base.guardado.spec.ts",
+              "src/app/panel-nuevo/ficha/ficha-alumno-base.cambio-alumno.spec.ts",
               "src/app/panel-nuevo/navegacion/barra-inferior.component.spec.ts",
               "src/app/panel-nuevo/mis-grupos/mis-grupos.component.spec.ts",
               "src/app/panel-nuevo/mis-grupos/grupo.component.spec.ts",

@@ -12,6 +12,15 @@ import java.util.Date;
  */
 public class FechaUtils {
 
+	/** El día que guarda una columna {@code DATE}, venga la fecha de la base o de una petición; nulo si no hay. */
+	public static LocalDate aDia(Date fecha) {
+		if (fecha == null) {
+			return null;
+		}
+		return fecha instanceof java.sql.Date date ? date.toLocalDate()
+				: fecha.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+	}
+
 	public static int calcularEdad(Date fechaNacimiento) {
 		LocalDate fechaNacimientoLocal;
 

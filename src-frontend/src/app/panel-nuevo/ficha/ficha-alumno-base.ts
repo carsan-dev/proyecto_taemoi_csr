@@ -1,7 +1,7 @@
 import { Directive, ElementRef, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
 import { Location } from '@angular/common';
-import { Observable, ReplaySubject, Subscription, concat, forkJoin, of, throwError } from 'rxjs';
-import { finalize, catchError, map, share, tap } from 'rxjs/operators';
+import { EMPTY, Observable, ReplaySubject, Subject, Subscription, concat, defer, forkJoin, of, throwError } from 'rxjs';
+import { finalize, catchError, filter, map, share, takeUntil, tap } from 'rxjs/operators';
 import {
   FormBuilder,
   FormGroup,
@@ -49,7 +49,73 @@ interface ResultadoCargaAlumno {
  */
 @Directive()
 export class FichaAlumnoBase implements OnInit, OnDestroy {
-  alumno: any = null;
+  private fichaActual: any = null;
+  /** La ficha tal como llegó de la API: va en `alumnoLeido` al guardar. Es una copia, lo que cambie `alumno` no la toca. */
+  private fichaLeida: any = null;
+  /** `fichaLeida` al empezar la edición en línea: releer a mitad no la cambia, así un cambio ajeno da 409. */
+  private leidaAlEditar: any = null;
+  /** El último alumno enseñado: de él es lo que se está escribiendo, también con la ficha en nulo mientras carga otra. */
+  private idMostrado: number | null = null;
+  /** El alumno de la ruta: el que se ve o el que se está abriendo. En nulo si la ficha no se ha abierto por la ruta. */
+  private idRuta: number | null = null;
+  /** Se pasa a otro alumno: cambia la ruta o se enseña el otro. */
+  protected readonly cambioDeAlumno = new Subject<void>();
+  get alumno(): any {
+    return this.fichaActual;
+  }
+  set alumno(ficha: any) {
+    const esOtro = !!ficha && ficha.id !== this.idMostrado;
+    if (esOtro) {
+      // Otro alumno: nada de lo escrito (ni la foto elegida) para el anterior. Releer el mismo lo conserva.
+      this.descartarSinGuardar();
+      if (this.idMostrado !== null) {
+        this.vaciarListas();
+      }
+      this.idMostrado = ficha.id;
+    }
+    this.fichaActual = ficha;
+    this.fichaLeida = ficha ? { ...ficha } : null;
+    if (esOtro) {
+      this.cambioDeAlumno.next();
+    }
+  }
+  /** Las listas del alumno anterior: si las del nuevo tardan o fallan, no se queda con sus cargos ni sus deportes. */
+  private vaciarListas(): void {
+    this.documentosAlumno = [];
+    this.productosAlumno = [];
+    this.productosPaginados = [];
+    this.paginaActualProductos = 1;
+    this.totalPaginasProductos = 0;
+    this.convocatoriasDelAlumno = [];
+    this.recalcularResumenConvocatoriasPorDeporte();
+    this.deportesDelAlumno = [];
+    this.deporteActivo = '';
+    this.deportesDisponibles = [];
+    this.gruposDelAlumno = [];
+    this.turnosDelAlumno = [];
+  }
+  /** Lo que se estaba editando sin guardar: datos, lo de cada deporte, formulario y diálogos con campos. */
+  private descartarSinGuardar(): void {
+    this.cancelBasicInfoChanges();
+    this.imagenPreview = null;
+    this.mostrarFormulario = false;
+    this.guardandoObservaciones = false;
+    // Van por código de deporte: el siguiente alumno puede practicar el mismo.
+    this.pendingTarifaChanges.clear();
+    this.pendingLicenciaChanges.clear();
+    this.pendingCompetidorChanges.clear();
+    this.pendingGradoChanges.clear();
+    this.pendingEstadisticasChanges.clear();
+    this.cerrarModalAgregarDeporte();
+    this.cerrarModalActualizarGrado();
+    this.cerrarModalConvocatorias();
+    this.cerrarModalEliminarConvocatorias();
+    this.deporteParaConvocatoria = '';
+    this.cerrarModalWhatsapp();
+    this.whatsappTelefonoSeleccionado = null;
+    this.whatsappMensaje = '';
+    this.whatsappDocumentosSeleccionados = new Set<number>();
+  }
   cargando: boolean = true; // Loading state - start as true to show skeleton immediately
   refrescando: boolean = false;
 
@@ -377,9 +443,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * its position in that list is known, as before.
    */
   private procesarParametroRuta(idParam: number): void {
+    this.idRuta = idParam;
     // Set loading to true and clear alumno data immediately when route changes
     this.cargando = true;
+    this.refrescando = false;
     this.alumno = null;
+    this.cambioDeAlumno.next();
 
     const alumno$ = this.endpointsService.obtenerAlumnoPorId(idParam).pipe(
       map((alumno: any): ResultadoCargaAlumno => ({ alumno, error: false })),
@@ -388,6 +457,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     forkJoin([this.alumnosIds$!, alumno$]).subscribe({
       next: ([, resultado]) => {
+        // Llega tarde: la ruta ya es de otro alumno.
+        if (this.esDeOtraRuta(idParam)) {
+          return;
+        }
         // Check if this alumno ID exists in our current list
         const pageIndex = this.alumnosIds.indexOf(idParam);
 
@@ -460,6 +533,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Navigates to a specific alumno by ID, updating the page number accordingly
    */
   private navegarAAlumno(alumnoId: number, alumnoCargado: any): void {
+    // La lista llega tarde: la ruta ya es de otro alumno.
+    if (this.esDeOtraRuta(alumnoId)) {
+      return;
+    }
     const pageIndex = this.alumnosIds.indexOf(alumnoId);
     if (pageIndex === -1) {
       // Still not found after refresh - navigate to first alumno if available
@@ -493,21 +570,78 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.refrescando = false;
   }
 
+  /** Si la ruta ya es de otro alumno: lo que llegue de este no se enseña. */
+  private esDeOtraRuta(id: number): boolean {
+    return this.idRuta !== null && this.idRuta !== id;
+  }
+
+  /** Si ya no se ve a ese alumno: se ve otro o se está abriendo. */
+  private yaNoSeVe(id: number | null): boolean {
+    return (this.alumno?.id ?? id) !== id || (this.idRuta ?? id) !== id;
+  }
+
+  /**
+   * Una lectura de las listas de un alumno, solo mientras se le ve: al pasar a otro se anula la petición, así que ni se
+   * pinta ni se avisa de su fallo (tampoco el interceptor de errores).
+   */
+  private leerMientrasSeVea<T>(id: number, leer: () => Observable<T>): Observable<T> {
+    return defer(() => (this.yaNoSeVe(id) ? EMPTY : leer())).pipe(
+      takeUntil(this.cambioDeAlumno.pipe(filter(() => this.yaNoSeVe(id))))
+    );
+  }
+
+  /** El alumno al que se refiere un diálogo: se fija al abrirlo, porque sigue abierto si se pasa a otro. */
+  private idEnPantalla(): number {
+    return this.alumno?.id ?? this.alumnoId;
+  }
+
+  /** Al aceptar un diálogo abierto para `id`: si ya no se ve a ese alumno, avisa y no hay que enviar nada. */
+  avisarSiYaNoSeVe(id: number, texto: string): boolean {
+    // Con la ficha en nulo aún se está cargando, aunque sea la suya de vuelta.
+    const seVe = !this.yaNoSeVe(id) && (this.alumno || this.idRuta === null);
+    if (seVe) {
+      return false;
+    }
+    this.dialogos.fire({ title: 'Error', text: texto, icon: 'error' });
+    return true;
+  }
+
+  /** Tras cambiar los deportes o el estado de un alumno: se relee, si aún se le ve. */
+  private releerFichaYDeportes(id: number): void {
+    if (this.yaNoSeVe(id)) {
+      return;
+    }
+    this.cargarAlumno(id);
+    this.cargarDeportesDelAlumno(id);
+  }
+
   cargarAlumno(id: number, afterLoad?: () => void): void {
+    if (this.esDeOtraRuta(id)) {
+      return;
+    }
     const cargaInicial = !this.alumno || Number(this.alumno.id) !== id;
     this.cargando = cargaInicial;
     this.refrescando = !cargaInicial;
     this.endpointsService.obtenerAlumnoPorId(id)
       .pipe(finalize(() => {
+        // `cargando` y `refrescando` ya son de la carga del otro alumno: los quita ella.
+        if (this.esDeOtraRuta(id)) {
+          return;
+        }
         this.cargando = false;
         this.refrescando = false;
         afterLoad?.();
       }))
       .subscribe({
         next: (alumnoResponse: any) => {
-          this.aplicarAlumnoCargado(alumnoResponse);
+          if (!this.esDeOtraRuta(id)) {
+            this.aplicarAlumnoCargado(alumnoResponse);
+          }
         },
         error: (error) => {
+          if (this.esDeOtraRuta(id)) {
+            return;
+          }
           this.dialogos.fire({
             title: 'Error',
             text: `No se pudo cargar el alumno con ID ${id}`,
@@ -534,7 +668,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   private cargarDocumentosAlumno(alumnoId: number): void {
-    this.endpointsService.obtenerDocumentosDeAlumno(alumnoId)
+    this.leerMientrasSeVea(alumnoId, () => this.endpointsService.obtenerDocumentosDeAlumno(alumnoId))
       .subscribe({
         next: (docs) => {
           this.documentosAlumno = docs;
@@ -566,7 +700,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   obtenerProductosAlumno(alumnoId: number) {
-    this.endpointsService.obtenerProductosDelAlumno(alumnoId).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.endpointsService.obtenerProductosDelAlumno(alumnoId)).subscribe({
       next: (productos) => {
         // Reverse order to show most recent products first
         const productosOrdenados = [...productos].reverse();
@@ -598,6 +732,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
     this.dialogos.fire({
       title: 'Marcar como pagado',
       text: `¿Quieres marcar como pagado "${producto.concepto}"?`,
@@ -609,7 +744,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       focusConfirm: false,
       returnFocus: false,
     }).then((result) => {
-      if (!result.isConfirmed) {
+      if (!result.isConfirmed || this.avisarSiYaNoSeVe(id, 'No se pudo marcar como pagado')) {
         return;
       }
 
@@ -627,8 +762,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           next: (respuesta) => {
             const productoFinal = respuesta ?? productoActualizado;
             this.actualizarProductoEnListas(productoFinal);
-            if (this.alumnoId && this.isProductoQueAfectaGrado(productoFinal)) {
-              this.cargarDeportesDelAlumno(this.alumnoId, true);
+            if (id && !this.yaNoSeVe(id) && this.isProductoQueAfectaGrado(productoFinal)) {
+              this.cargarDeportesDelAlumno(id, true);
             }
             this.dialogos.toastExito('Producto marcado como pagado y grado actualizado');
           },
@@ -663,7 +798,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Carga la lista de convocatorias a las que pertenece el alumno.
    */
   cargarConvocatoriasDelAlumno(alumnoId: number): void {
-    this.endpointsService.obtenerConvocatoriasDeAlumno(alumnoId).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.endpointsService.obtenerConvocatoriasDeAlumno(alumnoId)).subscribe({
       next: (convocatorias) => {
         this.convocatoriasDelAlumno = convocatorias;
         this.recalcularResumenConvocatoriasPorDeporte();
@@ -739,14 +874,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   cargarGruposYTurnos(alumnoId: number): void {
     this.cargarCatalogoGruposYTurnos();
 
-    forkJoin({
+    this.leerMientrasSeVea(alumnoId, () => forkJoin({
       grupos: this.endpointsService
         .obtenerGruposDelAlumnoObservable(alumnoId)
         .pipe(catchError(() => of([]))),
       turnos: this.endpointsService
         .obtenerTurnosDelAlumnoObservable(alumnoId)
         .pipe(catchError(() => of([]))),
-    }).subscribe({
+    })).subscribe({
       next: ({ grupos, turnos }) => {
         this.gruposDelAlumno = grupos || [];
         this.turnosDelAlumno = turnos || [];
@@ -869,12 +1004,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Añade un grupo al alumno.
    */
   agregarGrupoAlumno(grupoId: number): void {
-    if (!this.alumnoId || !grupoId) return;
+    const id = this.alumnoId;
+    if (!id || !grupoId) return;
 
-    this.endpointsService.asignarAlumnoAGrupo(this.alumnoId, grupoId).subscribe({
+    this.endpointsService.asignarAlumnoAGrupo(id, grupoId).subscribe({
       next: () => {
         this.dialogos.toastExito('Grupo añadido');
-        this.cargarGruposYTurnos(this.alumnoId!);
+        this.cargarGruposYTurnos(id);
       },
       error: (error) => {
         this.dialogos.toastError(error.error?.message || 'No se pudo añadir al grupo');
@@ -886,12 +1022,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Elimina un grupo del alumno.
    */
   eliminarGrupoAlumno(grupoId: number): void {
-    if (!this.alumnoId || !grupoId) return;
+    const id = this.alumnoId;
+    if (!id || !grupoId) return;
 
-    this.endpointsService.removerAlumnoDeGrupo(this.alumnoId, grupoId).subscribe({
+    this.endpointsService.removerAlumnoDeGrupo(id, grupoId).subscribe({
       next: () => {
         this.dialogos.toastExito('Grupo eliminado');
-        this.cargarGruposYTurnos(this.alumnoId!);
+        this.cargarGruposYTurnos(id);
       },
       error: (error) => {
         this.dialogos.toastError(error.error?.message || 'No se pudo eliminar del grupo');
@@ -903,12 +1040,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Añade un turno al alumno.
    */
   agregarTurnoAlumno(turnoId: number): void {
-    if (!this.alumnoId || !turnoId) return;
+    const id = this.alumnoId;
+    if (!id || !turnoId) return;
 
-    this.endpointsService.asignarAlumnoATurno(this.alumnoId, turnoId).subscribe({
+    this.endpointsService.asignarAlumnoATurno(id, turnoId).subscribe({
       next: () => {
         this.dialogos.toastExito('Turno añadido');
-        this.cargarGruposYTurnos(this.alumnoId!);
+        this.cargarGruposYTurnos(id);
       },
       error: (error) => {
         this.dialogos.toastError(error.error?.message || 'No se pudo añadir al turno');
@@ -920,12 +1058,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Elimina un turno del alumno.
    */
   eliminarTurnoAlumno(turnoId: number): void {
-    if (!this.alumnoId || !turnoId) return;
+    const id = this.alumnoId;
+    if (!id || !turnoId) return;
 
-    this.endpointsService.removerAlumnoDeTurno(this.alumnoId, turnoId).subscribe({
+    this.endpointsService.removerAlumnoDeTurno(id, turnoId).subscribe({
       next: () => {
         this.dialogos.toastExito('Turno eliminado');
-        this.cargarGruposYTurnos(this.alumnoId!);
+        this.cargarGruposYTurnos(id);
       },
       error: (error) => {
         this.dialogos.toastError(error.error?.message || 'No se pudo eliminar del turno');
@@ -1014,12 +1153,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Llamada final al servicio para actualizar en el backend.
    */
   actualizarAlumno(id: number) {
-    const formData = new FormData();
-    const alumnoEditado = { ...this.alumnoForm.value };
-    const nifNormalizado =
-      typeof alumnoEditado.nif === 'string' ? alumnoEditado.nif.trim().toUpperCase() : alumnoEditado.nif;
-    alumnoEditado.nif = nifNormalizado === '' ? null : nifNormalizado;
-    formData.append('alumnoEditado', JSON.stringify(alumnoEditado));
+    // Lo leído es la copia hecha al abrir el formulario: la ficha pudo releerse después sin cambiar sus campos.
+    const { formData, leida, nueva } = this.prepararEnvioFicha(this.alumnoEditado, this.alumnoForm.value);
 
     // Si el usuario ha eliminado la imagen (o nunca la tuvo), gestionamos el file 'null'
     if (this.alumnoEditado.fotoAlumno === null) {
@@ -1037,14 +1172,19 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 2000,
         });
+        // Si ya se ve otro alumno, solo el aviso.
+        if (this.alumno?.id !== id) {
+          return;
+        }
         this.mostrarFormulario = false;
+        this.confirmarFichaLeida(id, leida, nueva);
         // Volvemos a recargar este mismo alumno
         this.cargarAlumno(id);
       },
-      error: () => {
+      error: (error) => {
         this.dialogos.fire({
           title: 'Error al actualizar',
-          text: 'Error al actualizar al alumno',
+          text: this.motivoDelServidor(error, 'Error al actualizar al alumno'),
           icon: 'error',
         });
       },
@@ -1056,6 +1196,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     const elegido = entrada?.files?.[0];
     if (!elegido) return;
 
+    // De quién es el documento se fija al elegirlo: durante la espera se puede pasar a otro alumno.
+    const id = this.alumno?.id ?? this.alumnoId;
     // Copia en memoria al elegirlo: en Android leer el content:// al enviar falla.
     const preparado = await prepararFicheroParaSubida(elegido, SUBIDA_DOCUMENTO);
     reiniciarSelectorArchivo(entrada);
@@ -1068,7 +1210,16 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
-    this.endpointsService.subirDocumentoAlumno(this.alumnoId!, preparado.file).subscribe({
+    if (this.yaNoSeVe(id)) {
+      this.dialogos.fire({
+        title: 'Error',
+        text: 'No se pudo subir el documento',
+        icon: 'error',
+      });
+      return;
+    }
+
+    this.endpointsService.subirDocumentoAlumno(id, preparado.file).subscribe({
       next: (doc) => {
         this.dialogos.fire({
           title: 'Documento subido',
@@ -1076,7 +1227,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 2000,
         });
-        this.cargarDocumentosAlumno(this.alumnoId!);
+        if (!this.yaNoSeVe(id)) {
+          this.cargarDocumentosAlumno(id);
+        }
       },
       error: (err) => {
         this.dialogos.fire({
@@ -1094,7 +1247,15 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   eliminarFoto(id: number) {
     this.endpointsService.eliminarImagenAlumno(id).subscribe({
       next: () => {
-        this.inputFile.nativeElement.value = '';
+        // Si ya se ve otro alumno, solo el aviso.
+        if (this.yaNoSeVe(id)) {
+          this.dialogos.toastExito('Imagen eliminada');
+          return;
+        }
+        // Mientras la ficha se carga, el selector no está en la plantilla.
+        if (this.inputFile) {
+          this.inputFile.nativeElement.value = '';
+        }
         this.alumnoEditado.fotoAlumno = null;
         this.imagenPreview = '../../../../assets/media/default.webp';
         this.cargarAlumno(id);
@@ -1107,6 +1268,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   eliminarDocumento(documentoId: number) {
+    const id = this.idEnPantalla();
     this.dialogos.fire({
       title: '¿Estás seguro?',
       text: 'Eliminarás este documento permanentemente',
@@ -1117,9 +1279,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí, eliminar',
       cancelButtonText: 'Cancelar',
     }).then((result) => {
-      if (result.isConfirmed) {
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar el documento.')) {
         this.endpointsService
-          .eliminarDocumentoAlumno(this.alumnoId!, documentoId)
+          .eliminarDocumentoAlumno(id, documentoId)
           .subscribe({
             next: () => {
               this.dialogos.fire({
@@ -1313,6 +1475,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     // Si hay dos telefonos, mostrar selector
+    const id = this.idEnPantalla();
     this.dialogos.fire({
       title: 'Seleccionar telefono',
       text: 'A qué número deseas enviar el mensaje de WhatsApp?',
@@ -1325,6 +1488,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#25D366',
       denyButtonColor: '#128C7E',
     }).then((result) => {
+      if ((result.isConfirmed || result.isDenied) && this.avisarSiYaNoSeVe(id, 'No se pudo seleccionar teléfono')) {
+        return;
+      }
       if (result.isConfirmed) {
         this.abrirModalWhatsapp(telefono1);
       } else if (result.isDenied) {
@@ -1514,6 +1680,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       reiniciarSelectorArchivo(entrada);
       return;
     }
+    // De quién es la foto se fija al elegirla: durante la espera se puede pasar a otro alumno.
+    const id = this.alumno.id;
+    const leida = this.fichaLeida;
     // Copia en memoria al elegirla: en Android leer el content:// al enviar falla.
     const preparado = await prepararFicheroParaSubida(elegido, SUBIDA_IMAGEN);
     reiniciarSelectorArchivo(entrada);
@@ -1526,52 +1695,102 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       });
       return;
     }
+    if (this.alumno?.id !== id) {
+      this.dialogos.toastError('No se pudo actualizar la imagen');
+      return;
+    }
     const file = preparado.file;
     this.alumnoEditado.fotoAlumno = file;
 
     const reader = new FileReader();
     reader.onload = (e: any) => {
-      this.imagenPreview = e.target.result;
+      if (this.alumno?.id === id) {
+        this.imagenPreview = e.target.result;
+      }
     };
     reader.readAsDataURL(file);
 
-    const formData = new FormData();
-    formData.append('alumnoEditado', JSON.stringify(this.buildAlumnoUpdatePayloadForImage()));
+    // Sin cambios en la ficha: solo la foto.
+    const { formData } = this.prepararEnvioFicha(leida);
     formData.append('file', file);
 
-    this.endpointsService.actualizarAlumno(this.alumnoId, formData).subscribe({
+    this.endpointsService.actualizarAlumno(id, formData).subscribe({
       next: () => {
         this.dialogos.toastExito('Imagen actualizada');
-        this.cargarAlumno(this.alumnoId!);
+        if (this.alumno?.id === id) {
+          this.cargarAlumno(id);
+        }
       },
       error: (error) => {
-        this.imagenPreview = null;
+        if (this.idMostrado === id) {
+          this.imagenPreview = null;
+        }
         this.dialogos.toastError(mensajeErrorSubida(error, 'No se pudo actualizar la imagen'));
       },
     });
   }
 
-  private buildAlumnoUpdatePayloadForImage(): any {
+  /**
+   * El `PUT` de la ficha lleva lo nuevo (`alumnoEditado`) y lo que se había leído (`alumnoLeido`): la API guarda solo lo
+   * que cambia entre los dos y no pisa lo que otra persona haya cambiado mientras tanto.
+   */
+  private prepararEnvioFicha(
+    leidaDeLaApi: any,
+    cambios: object = {}
+  ): { formData: FormData; leida: Record<string, unknown>; nueva: Record<string, unknown> } {
+    const leida = this.cuerpoFicha(leidaDeLaApi);
+    const nueva = this.cuerpoFicha({ ...leidaDeLaApi, ...cambios });
+    const formData = new FormData();
+    formData.append('alumnoEditado', JSON.stringify(nueva));
+    formData.append('alumnoLeido', JSON.stringify(leida));
+    return { formData, leida, nueva };
+  }
+
+  /** La única forma de construir lo leído y lo nuevo: así el formato (fechas, NIF, vacíos) no parece un cambio. */
+  private cuerpoFicha(ficha: any): Record<string, unknown> {
+    const texto = (valor: unknown): string | null => String(valor ?? '').trim() || null;
+    const nif = (valor: unknown): string | null => texto(valor)?.toUpperCase() ?? null;
+    // Un campo de fecha ya da AAAA-MM-DD; la API, milisegundos o fecha con hora.
+    const dia = (valor: any): string | null =>
+      !valor ? null : typeof valor === 'string' && /^\d{4,}-\d{2}-\d{2}$/.test(valor) ? valor : formatDate(valor);
     return {
-      nombre: this.alumno.nombre,
-      apellidos: this.alumno.apellidos,
-      fechaNacimiento: this.alumno.fechaNacimiento ? formatDate(this.alumno.fechaNacimiento) : null,
-      nif: this.alumno.nif,
-      direccion: this.alumno.direccion,
-      email: this.alumno.email,
-      telefono: this.alumno.telefono,
-      telefono2: this.alumno.telefono2,
-      responsableLegalNombre: this.alumno.responsableLegalNombre,
-      responsableLegalNif: this.alumno.responsableLegalNif,
-      tipoTarifa: this.alumno.tipoTarifa,
-      cuantiaTarifa: this.alumno.cuantiaTarifa,
-      rolFamiliar: this.alumno.rolFamiliar,
-      grupoFamiliar: this.alumno.grupoFamiliar,
-      fechaAlta: this.alumno.fechaAlta ? formatDate(this.alumno.fechaAlta) : null,
-      fechaAltaInicial: this.alumno.fechaAltaInicial ? formatDate(this.alumno.fechaAltaInicial) : null,
-      fechaBaja: this.alumno.fechaBaja ? formatDate(this.alumno.fechaBaja) : null,
-      autorizacionWeb: this.alumno.autorizacionWeb,
+      nombre: ficha.nombre,
+      apellidos: ficha.apellidos,
+      direccion: ficha.direccion,
+      fechaNacimiento: dia(ficha.fechaNacimiento),
+      nif: nif(ficha.nif),
+      email: ficha.email,
+      // Como texto: convertirlo a número perdería el prefijo o los ceros de delante.
+      telefono: texto(ficha.telefono),
+      telefono2: texto(ficha.telefono2),
+      responsableLegalNombre: ficha.responsableLegalNombre,
+      responsableLegalNif: nif(ficha.responsableLegalNif),
+      autorizacionWeb: ficha.autorizacionWeb,
+      fechaBaja: dia(ficha.fechaBaja),
+      observaciones: ficha.observaciones ?? '',
+      // No se editan aquí, pero la API los valida.
+      tipoTarifa: ficha.tipoTarifa,
+      cuantiaTarifa: ficha.cuantiaTarifa,
+      rolFamiliar: ficha.rolFamiliar,
+      grupoFamiliar: ficha.grupoFamiliar,
+      fechaAlta: dia(ficha.fechaAlta),
+      fechaAltaInicial: dia(ficha.fechaAltaInicial),
     };
+  }
+
+  /** El motivo que da la API, en `mensaje` o como texto; nunca la página HTML de un proxy. */
+  private motivoDelServidor(error: unknown, porDefecto: string): string {
+    const motivo = mensajeDeError(error);
+    return motivo && !motivo.startsWith('<') ? motivo : porDefecto;
+  }
+
+  /** Guardado: lo que cambió ya es lo leído, aunque la relectura tarde o falle. Lo demás lo dirá la relectura. */
+  private confirmarFichaLeida(id: number, leida: Record<string, unknown>, nueva: Record<string, unknown>): void {
+    if (this.alumno?.id !== id) {
+      return;
+    }
+    const guardado = Object.entries(nueva).filter(([campo, valor]) => valor !== leida[campo]);
+    this.fichaLeida = { ...this.fichaLeida, ...Object.fromEntries(guardado) };
   }
 
   /**
@@ -1682,7 +1901,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         return 'Debes seleccionar un deporte';
       }
     }).then((resultado) => {
-      if (resultado.isConfirmed && resultado.value) {
+      if (resultado.isConfirmed && resultado.value && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         if (resultado.value === 'TODOS') {
           // Reserve for all sports
           this.reservarPlazaTodosDeportes(alumnoId, deportesActivos, anoActual, proximoAno);
@@ -1705,7 +1924,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí',
       cancelButtonText: 'No',
     }).then((resultado) => {
-      if (resultado.isConfirmed) {
+      if (resultado.isConfirmed && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         this.confirmarPagoReservaDeporte(alumnoId, deporte);
       }
     });
@@ -1723,7 +1942,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí',
       cancelButtonText: 'No',
     }).then((resultado) => {
-      if (resultado.isConfirmed) {
+      if (resultado.isConfirmed && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         this.confirmarPagoReservaTodosDeportes(alumnoId, deportes);
       }
     });
@@ -1746,6 +1965,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       if (!resultadoPago.isConfirmed && !resultadoPago.isDenied) {
         return;
       }
+      if (this.avisarReservaSiYaNoSeVe(alumnoId)) {
+        return;
+      }
       const pagado = resultadoPago.isConfirmed;
       this.crearReservasParaDeportes(alumnoId, deportes, pagado);
     });
@@ -1764,14 +1986,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           completadas++;
           if (completadas + errores === deportes.length) {
             this.mostrarResultadoReservasMultiples(completadas, errores);
-            this.obtenerProductosAlumno(alumnoId);
+            this.releerProductosTrasReservar(alumnoId);
           }
         },
         error: () => {
           errores++;
           if (completadas + errores === deportes.length) {
             this.mostrarResultadoReservasMultiples(completadas, errores);
-            this.obtenerProductosAlumno(alumnoId);
+            this.releerProductosTrasReservar(alumnoId);
           }
         },
       });
@@ -1815,6 +2037,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       if (!resultadoPago.isConfirmed && !resultadoPago.isDenied) {
         return;
       }
+      if (this.avisarReservaSiYaNoSeVe(alumnoId)) {
+        return;
+      }
       const pagado = resultadoPago.isConfirmed;
       this.intentarCrearReservaDeporte(alumnoId, deporte, pagado);
     });
@@ -1827,7 +2052,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.endpointsService.reservarPlazaPorDeporte(alumnoId, deporte, pagado).subscribe({
       next: () => {
         this.mostrarReservaExitosa(deporte);
-        this.obtenerProductosAlumno(alumnoId);
+        this.releerProductosTrasReservar(alumnoId);
       },
       error: (err) => {
         this.manejarErrorReservaDeporte(err, alumnoId, deporte, pagado);
@@ -1840,7 +2065,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    */
   private manejarErrorReservaDeporte(err: any, alumnoId: number, deporte: string, pagado: boolean): void {
     if (err.status === 409) {
-      this.confirmarReservaForzadaDeporte(alumnoId, deporte, pagado);
+      // Con otro alumno en pantalla no se pregunta por una reserva del anterior.
+      if (!this.avisarReservaSiYaNoSeVe(alumnoId)) {
+        this.confirmarReservaForzadaDeporte(alumnoId, deporte, pagado);
+      }
     } else {
       this.mostrarErrorReserva();
     }
@@ -1858,7 +2086,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonText: 'Sí, proceder',
       cancelButtonText: 'No',
     }).then((respuesta) => {
-      if (respuesta.isConfirmed) {
+      if (respuesta.isConfirmed && !this.avisarReservaSiYaNoSeVe(alumnoId)) {
         this.crearReservaForzadaDeporte(alumnoId, deporte, pagado);
       }
     });
@@ -1871,12 +2099,23 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.endpointsService.reservarPlazaPorDeporte(alumnoId, deporte, pagado, true).subscribe({
       next: () => {
         this.mostrarReservaExitosa(deporte);
-        this.obtenerProductosAlumno(alumnoId);
+        this.releerProductosTrasReservar(alumnoId);
       },
       error: () => {
         this.mostrarErrorReserva();
       },
     });
+  }
+
+  /** Los diálogos de la reserva van encadenados: cada uno comprueba que se sigue viendo al alumno. */
+  private avisarReservaSiYaNoSeVe(alumnoId: number): boolean {
+    return this.avisarSiYaNoSeVe(alumnoId, 'No se pudo crear la reserva.');
+  }
+
+  private releerProductosTrasReservar(alumnoId: number): void {
+    if (!this.yaNoSeVe(alumnoId)) {
+      this.obtenerProductosAlumno(alumnoId);
+    }
   }
 
   /**
@@ -1956,11 +2195,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   agregarAConvocatoriaEspecifica(convocatoria: any): void {
-    if (!this.alumnoId) return;
+    const id = this.alumnoId;
+    if (!id) return;
 
     const porRecompensa = false;
     this.endpointsService
-      .agregarAlumnoAConvocatoria(this.alumnoId, convocatoria.id, porRecompensa)
+      .agregarAlumnoAConvocatoria(id, convocatoria.id, porRecompensa)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -1969,11 +2209,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'success',
             timer: 2000,
           });
-          this.cerrarModalConvocatorias();
-          if (this.alumnoId) {
-            this.cargarConvocatoriasDelAlumno(this.alumnoId);
-            this.obtenerProductosAlumno(this.alumnoId);
+          // Si ya se ve otro alumno, solo el aviso.
+          if (this.yaNoSeVe(id)) {
+            return;
           }
+          this.cerrarModalConvocatorias();
+          this.cargarConvocatoriasDelAlumno(id);
+          this.obtenerProductosAlumno(id);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -1988,6 +2230,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   eliminarDeConvocatoriaSeleccionada(convocatoria: any): void {
     if (!this.alumnoId) return;
 
+    const id = this.idEnPantalla();
     this.cerrarModalEliminarConvocatorias();
     this.dialogos.fire({
       title: '¿Estás seguro?',
@@ -2000,9 +2243,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       cancelButtonColor: '#d33',
       cancelButtonText: 'Cancelar',
     }).then((result) => {
-      if (result.isConfirmed) {
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno de la convocatoria.')) {
         this.endpointsService
-          .eliminarAlumnoDeConvocatoria(this.alumnoId!, convocatoria.id)
+          .eliminarAlumnoDeConvocatoria(id, convocatoria.id)
           .subscribe({
             next: () => {
               this.dialogos.fire({
@@ -2011,8 +2254,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
                 icon: 'success',
                 timer: 2000,
               });
-              this.cargarConvocatoriasDelAlumno(this.alumnoId!);
-              this.obtenerProductosAlumno(this.alumnoId!);
+              if (!this.yaNoSeVe(id)) {
+                this.cargarConvocatoriasDelAlumno(id);
+                this.obtenerProductosAlumno(id);
+              }
             },
             error: (e) => {
               this.dialogos.fire({
@@ -2111,8 +2356,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     // Reload the IDs list with new filter
     this.cargarTodosLosAlumnosIds(() => {
-      // If we have a current alumno, try to stay on it
-      if (alumnoIdActual) {
+      // If we have a current alumno, try to stay on it. If the route is already another one's, it places itself
+      if (alumnoIdActual && !this.esDeOtraRuta(alumnoIdActual)) {
         const pageIndex = this.alumnosIds.indexOf(alumnoIdActual);
         if (pageIndex === -1) {
           // Alumno not in filtered list, navigate to first alumno
@@ -2140,7 +2385,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     // Save the current active sport before reloading
     const currentActiveDeporte = this.deporteActivo;
 
-    this.alumnoService.obtenerDeportesDelAlumno(alumnoId).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.alumnoService.obtenerDeportesDelAlumno(alumnoId)).subscribe({
       next: (deportes: AlumnoDeporteDTO[]) => {
         const deportesOrdenados = this.ordenarDeportesPorPrincipal(deportes);
         this.deportesDelAlumno = deportesOrdenados;
@@ -2240,7 +2485,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   marcarDeportePrincipal(deporte: string): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
     const deporteData = this.deportesDelAlumno.find(d => d.deporte === deporte);
@@ -2251,10 +2497,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (this.isDeportePrincipal(deporte)) {
       return;
     }
-    this.alumnoService.establecerDeportePrincipal(this.alumnoId, deporte).subscribe({
+    this.alumnoService.establecerDeportePrincipal(id, deporte).subscribe({
       next: () => {
         this.dialogos.toastExito(`Deporte principal actualizado a ${getDeporteLabel(deporte)}`);
-        this.cargarDeportesDelAlumno(this.alumnoId!, true);
+        this.cargarDeportesDelAlumno(id, true);
       },
       error: (error) => {
         this.dialogos.toastError(error?.error || 'No se pudo actualizar el deporte principal');
@@ -2344,8 +2590,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Add a new sport to the alumno
    */
   agregarDeporte(): void {
+    const id = this.alumnoId;
     const requiereGrado = this.requiereGradoNuevoDeporte();
-    if (!this.nuevoDeporte || !this.fechaAltaDeporte || !this.alumnoId) {
+    if (!this.nuevoDeporte || !this.fechaAltaDeporte || !id) {
       return;
     }
     if (requiereGrado && (!this.gradoInicialDeporte || !this.fechaGradoDeporte)) {
@@ -2361,7 +2608,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     this.alumnoService
       .agregarDeporteAAlumno(
-        this.alumnoId,
+        id,
         this.nuevoDeporte,
         gradoInicial,
         this.fechaAltaDeporte,
@@ -2376,18 +2623,20 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'success',
             timer: 2000,
           });
+          // Si ya se ve otro alumno, solo el aviso.
+          if (this.yaNoSeVe(id)) {
+            return;
+          }
           this.cerrarModalAgregarDeporte();
           // Reload and switch to the newly added sport
-          if (this.alumnoId) {
-            this.alumnoService.obtenerDeportesDelAlumno(this.alumnoId).subscribe({
-              next: (deportes: AlumnoDeporteDTO[]) => {
-                this.deportesDelAlumno = this.ordenarDeportesPorPrincipal(deportes);
-                // Switch to the newly added sport
-                this.deporteActivo = deporteToActivate;
-                this.deportesDisponibles = this.getDeportesDisponiblesParaAgregar();
-              }
-            });
-          }
+          this.leerMientrasSeVea(id, () => this.alumnoService.obtenerDeportesDelAlumno(id)).subscribe({
+            next: (deportes: AlumnoDeporteDTO[]) => {
+              this.deportesDelAlumno = this.ordenarDeportesPorPrincipal(deportes);
+              // Switch to the newly added sport
+              this.deporteActivo = deporteToActivate;
+              this.deportesDisponibles = this.getDeportesDisponiblesParaAgregar();
+            }
+          });
         },
         error: (error) => {
           this.dialogos.fire({
@@ -2412,6 +2661,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
+    if (!id) {
+      return;
+    }
+
     // Verificar si el deporte está activo o inactivo
     const deporteItem = this.deportesDelAlumno.find(d => d.deporte === deporte);
     const estaInactivo = deporteItem?.activo === false;
@@ -2431,8 +2685,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         confirmButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'eliminar-deporte').then((result) => {
-        if (result.isConfirmed && this.alumnoId) {
-          this.ejecutarEliminacionDeporte(deporte);
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar el deporte')) {
+          this.ejecutarEliminacionDeporte(id, deporte);
         }
       });
     } else {
@@ -2456,9 +2710,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         denyButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'desactivar-o-eliminar-deporte').then((result) => {
-        if (result.isConfirmed && this.alumnoId) {
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo desactivar el deporte')) {
           // Desactivar (soft delete)
-          this.alumnoService.desactivarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+          this.alumnoService.desactivarDeporteDeAlumno(id, deporte).subscribe({
             next: () => {
               this.dialogos.fire({
                 title: '¡Desactivado!',
@@ -2466,8 +2720,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
                 icon: 'success',
                 timer: 2000,
               });
-              this.cargarAlumno(this.alumnoId!);
-              this.cargarDeportesDelAlumno(this.alumnoId!);
+              this.releerFichaYDeportes(id);
             },
             error: (error) => {
               this.dialogos.fire({
@@ -2477,15 +2730,15 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               });
             },
           });
-        } else if (result.isDenied && this.alumnoId) {
-          this.ejecutarEliminacionDeporte(deporte);
+        } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar el deporte')) {
+          this.ejecutarEliminacionDeporte(id, deporte);
         }
       });
     }
   }
 
-  private ejecutarEliminacionDeporte(deporte: string): void {
-    this.alumnoService.removerDeporteDeAlumno(this.alumnoId!, deporte).subscribe({
+  private ejecutarEliminacionDeporte(id: number, deporte: string): void {
+    this.alumnoService.removerDeporteDeAlumno(id, deporte).subscribe({
       next: () => {
         this.dialogos.fire({
           title: '¡Eliminado!',
@@ -2494,6 +2747,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           timer: 2000,
         });
 
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         // If we removed the active sport, switch to the first remaining one
         if (this.deporteActivo === deporte && this.deportesDelAlumno.length > 1) {
           const otherDeporte = this.deportesDelAlumno.find(d => d.deporte !== deporte);
@@ -2502,8 +2758,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           }
         }
 
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
       error: (error) => {
         this.dialogos.fire({
@@ -2522,6 +2777,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (!this.alumnoId) {
       return;
     }
+    const id = this.idEnPantalla();
 
     this.dialogos.fire({
       title: '¿Activar deporte?',
@@ -2533,8 +2789,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#28a745',
       cancelButtonColor: '#6c757d',
     }).then((result) => {
-      if (result.isConfirmed && this.alumnoId) {
-        this.alumnoService.activarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo activar el deporte')) {
+        this.alumnoService.activarDeporteDeAlumno(id, deporte).subscribe({
           next: () => {
             this.dialogos.fire({
               title: '¡Activado!',
@@ -2542,8 +2798,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             });
-            this.cargarAlumno(this.alumnoId!);
-            this.cargarDeportesDelAlumno(this.alumnoId!);
+            this.releerFichaYDeportes(id);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -2564,6 +2819,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (!this.alumnoId) {
       return;
     }
+    const id = this.idEnPantalla();
 
     // Verificar que hay más de un deporte activo
     if (this.getDeportesActivosCount() <= 1) {
@@ -2585,8 +2841,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#ffa500',
       cancelButtonColor: '#6c757d',
     }).then((result) => {
-      if (result.isConfirmed && this.alumnoId) {
-        this.alumnoService.desactivarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo desactivar el deporte')) {
+        this.alumnoService.desactivarDeporteDeAlumno(id, deporte).subscribe({
           next: () => {
             this.dialogos.fire({
               title: '¡Desactivado!',
@@ -2594,8 +2850,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             });
-            this.cargarAlumno(this.alumnoId!);
-            this.cargarDeportesDelAlumno(this.alumnoId!);
+            this.releerFichaYDeportes(id);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -2623,6 +2878,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
+    const deportes = this.deportesDelAlumno;
     const alumnoActivo = this.isAlumnoActivo();
     const puedeEliminar = this.accionesDeGestion;
     const opcionEliminar = puedeEliminar
@@ -2650,12 +2907,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         denyButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'baja-o-eliminar').then((result) => {
-        if (result.isConfirmed) {
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo dar de baja al alumno')) {
           // Dar de baja (soft delete)
-          this.darDeBajaAlumno();
-        } else if (result.isDenied) {
+          this.darDeBajaAlumno(id, deportes);
+        } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno')) {
           // Eliminar completamente (hard delete)
-          this.eliminarAlumnoCompletamente();
+          this.eliminarAlumnoCompletamente(id);
         }
       });
     } else {
@@ -2679,12 +2936,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         denyButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
       }, 'alta-o-eliminar').then((result) => {
-        if (result.isConfirmed) {
+        if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo activar el deporte')) {
           // Dar de alta
-          this.darDeAltaAlumno();
-        } else if (result.isDenied) {
+          this.darDeAltaAlumno(id, deportes);
+        } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno')) {
           // Eliminar completamente (hard delete)
-          this.eliminarAlumnoCompletamente();
+          this.eliminarAlumnoCompletamente(id);
         }
       });
     }
@@ -2694,13 +2951,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Dar de baja al alumno (soft delete)
    * Usa el endpoint del backend que maneja correctamente la desactivación de todos los deportes
    */
-  private darDeBajaAlumno(): void {
-    if (!this.alumnoId) {
+  private darDeBajaAlumno(id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
+    if (!id) {
       return;
     }
 
     // Obtener todos los deportes activos para mostrar feedback
-    const deportesActivos = this.deportesDelAlumno.filter(d => d.activo !== false);
+    const deportesActivos = deportes.filter(d => d.activo !== false);
 
     if (deportesActivos.length === 0) {
       this.dialogos.fire({
@@ -2712,7 +2969,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     // Usar el endpoint del backend que maneja la lógica completa de dar de baja
-    this.endpointsService.darDeBajaAlumno(this.alumnoId).subscribe({
+    this.endpointsService.darDeBajaAlumno(id).subscribe({
       next: () => {
         this.dialogos.fire({
           title: '¡Dado de baja!',
@@ -2720,13 +2977,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 3000,
         });
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
       error: (error: any) => {
         this.dialogos.fire({
           title: 'Error',
-          text: error.error?.message || 'No se pudo dar de baja al alumno',
+          text: this.motivoDelServidor(error, 'No se pudo dar de baja al alumno'),
           icon: 'error',
         });
       },
@@ -2736,8 +2992,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Eliminar completamente al alumno (hard delete)
    */
-  private eliminarAlumnoCompletamente(): void {
-    if (!this.alumnoId) {
+  private eliminarAlumnoCompletamente(id = this.idEnPantalla()): void {
+    if (!id) {
       return;
     }
 
@@ -2762,8 +3018,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       confirmButtonColor: '#d33',
       cancelButtonColor: '#6c757d',
     }, 'eliminar-alumno').then((result) => {
-      if (result.isConfirmed) {
-        this.endpointsService.eliminarAlumnos(this.alumnoId!).subscribe({
+      if (result.isConfirmed && !this.avisarSiYaNoSeVe(id, 'No se pudo eliminar al alumno')) {
+        this.endpointsService.eliminarAlumnos(id).subscribe({
           next: () => {
             this.dialogos.fire({
               title: '¡Eliminado!',
@@ -2771,13 +3027,16 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             }).then(() => {
-              this.router.navigate(['/alumnosListar']);
+              // Si ya se ve otro alumno, no se sale de su ficha.
+              if (!this.yaNoSeVe(id)) {
+                this.router.navigate(['/alumnosListar']);
+              }
             });
           },
           error: (error) => {
             this.dialogos.fire({
               title: 'Error',
-              text: error.error?.message || 'No se pudo eliminar al alumno',
+              text: this.motivoDelServidor(error, 'No se pudo eliminar al alumno'),
               icon: 'error',
             });
           },
@@ -2790,13 +3049,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Dar de alta al alumno
    * Permite elegir qué deporte activar si tiene varios inactivos
    */
-  private darDeAltaAlumno(): void {
-    if (!this.alumnoId) {
+  private darDeAltaAlumno(id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
+    if (!id) {
       return;
     }
 
     // Obtener todos los deportes inactivos
-    const deportesInactivos = this.deportesDelAlumno.filter(d => d.activo === false);
+    const deportesInactivos = deportes.filter(d => d.activo === false);
 
     if (deportesInactivos.length === 0) {
       this.dialogos.fire({
@@ -2809,7 +3068,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     // Si tiene un solo deporte, activarlo directamente
     if (deportesInactivos.length === 1) {
-      this.activarDeporteYLimpiarFechas(deportesInactivos[0].deporte);
+      this.activarDeporteYLimpiarFechas(id, deportesInactivos[0].deporte);
       return;
     }
 
@@ -2847,11 +3106,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         return deporteSelect.value;
       },
     }, 'alta-deporte').then((result) => {
-      if (result.isConfirmed && result.value) {
+      if (result.isConfirmed && result.value && !this.avisarSiYaNoSeVe(id, 'No se pudo activar el deporte')) {
         if (result.value === 'TODOS') {
-          this.activarTodosLosDeportesYLimpiarFechas(deportesInactivos);
+          this.activarTodosLosDeportesYLimpiarFechas(id, deportesInactivos);
         } else {
-          this.activarDeporteYLimpiarFechas(result.value);
+          this.activarDeporteYLimpiarFechas(id, result.value);
         }
       }
     });
@@ -2860,13 +3119,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Activa un deporte específico y limpia las fechas de baja
    */
-  private activarDeporteYLimpiarFechas(deporte: string): void {
-    if (!this.alumnoId) {
-      return;
-    }
-
+  private activarDeporteYLimpiarFechas(id: number, deporte: string): void {
     // Activar el deporte seleccionado - el backend ya actualiza el alumno automáticamente
-    this.alumnoService.activarDeporteDeAlumno(this.alumnoId, deporte).subscribe({
+    this.alumnoService.activarDeporteDeAlumno(id, deporte).subscribe({
       next: () => {
         this.dialogos.fire({
           title: '¡Dado de alta!',
@@ -2874,8 +3129,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 3000,
         });
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
       error: (error) => {
         this.dialogos.fire({
@@ -2890,14 +3144,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Activa todos los deportes inactivos y limpia las fechas de baja
    */
-  private activarTodosLosDeportesYLimpiarFechas(deportesInactivos: AlumnoDeporteDTO[]): void {
-    if (!this.alumnoId || deportesInactivos.length === 0) {
+  private activarTodosLosDeportesYLimpiarFechas(id: number, deportesInactivos: AlumnoDeporteDTO[]): void {
+    if (deportesInactivos.length === 0) {
       return;
     }
 
     // Crear array de observables para activar cada deporte
     const activarDeportesObservables = deportesInactivos.map(deporte =>
-      this.alumnoService.activarDeporteDeAlumno(this.alumnoId!, deporte.deporte)
+      this.alumnoService.activarDeporteDeAlumno(id, deporte.deporte)
     );
 
     // Ejecutar todas las activaciones secuencialmente
@@ -2922,8 +3176,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 3000,
         });
-        this.cargarAlumno(this.alumnoId!);
-        this.cargarDeportesDelAlumno(this.alumnoId!);
+        this.releerFichaYDeportes(id);
       },
     });
   }
@@ -3001,33 +3254,34 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update grade for a specific sport
    */
   actualizarGradoDeporte(): void {
-    if (!this.deporteParaActualizarGrado || !this.nuevoGradoActualizar || !this.alumnoId) {
+    const id = this.alumnoId;
+    const deporte = this.deporteParaActualizarGrado;
+    const grado = this.nuevoGradoActualizar;
+    const fechaGrado = this.fechaGradoActualizar;
+    if (!deporte && grado) {
+      // El diálogo del panel se aceptó después de pasar a otro alumno: su deporte ya se había vaciado.
+      this.dialogos.fire({
+        title: 'Error',
+        text: 'No se pudo actualizar el grado o la fecha',
+        icon: 'error',
+      });
+      return;
+    }
+    if (!deporte || !grado || !id) {
       return;
     }
 
-    const updates = [
-      this.alumnoService.actualizarGradoPorDeporte(
-        this.alumnoId,
-        this.deporteParaActualizarGrado,
-        this.nuevoGradoActualizar
-      ),
-    ];
+    const updates = [this.alumnoService.actualizarGradoPorDeporte(id, deporte, grado)];
 
-    if (this.fechaGradoActualizar) {
-      updates.push(
-        this.alumnoService.actualizarFechaGrado(
-          this.alumnoId,
-          this.deporteParaActualizarGrado,
-          this.fechaGradoActualizar
-        )
-      );
+    if (fechaGrado) {
+      updates.push(this.alumnoService.actualizarFechaGrado(id, deporte, fechaGrado));
     }
 
     concat(...updates).subscribe({
       complete: () => {
-        const deporteLabel = getDeporteLabel(this.deporteParaActualizarGrado);
-        const gradoNombre = this.getGradoNombre(this.nuevoGradoActualizar, this.deporteParaActualizarGrado);
-        const mensaje = this.fechaGradoActualizar
+        const deporteLabel = getDeporteLabel(deporte);
+        const gradoNombre = this.getGradoNombre(grado, deporte);
+        const mensaje = fechaGrado
           ? `El grado y la fecha para ${deporteLabel} han sido actualizados a ${gradoNombre}`
           : `El grado para ${deporteLabel} ha sido actualizado a ${gradoNombre}`;
 
@@ -3037,9 +3291,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
           icon: 'success',
           timer: 2000,
         });
+        // Si ya se ve otro alumno, solo el aviso.
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         this.cerrarModalActualizarGrado();
         // Reload sports data while preserving the current active tab
-        this.cargarDeportesDelAlumno(this.alumnoId!, true);
+        this.cargarDeportesDelAlumno(id, true);
       },
       error: (error) => {
         this.dialogos.fire({
@@ -3055,14 +3313,15 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update exam eligibility for a specific sport
    */
   actualizarAptoParaExamen(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
     const aptoParaExamen = event.target.checked;
 
     this.alumnoService
-      .actualizarAptoParaExamen(this.alumnoId, deporte, aptoParaExamen)
+      .actualizarAptoParaExamen(id, deporte, aptoParaExamen)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3073,7 +3332,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             showConfirmButton: false,
           });
           // Reload sports data while preserving the current active tab
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           // Revert the checkbox
@@ -3091,7 +3350,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update grade date for a specific sport
    */
   actualizarFechaGrado(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
@@ -3101,7 +3361,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.alumnoService
-      .actualizarFechaGrado(this.alumnoId, deporte, fechaGrado)
+      .actualizarFechaGrado(id, deporte, fechaGrado)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3112,7 +3372,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             showConfirmButton: false,
           });
           // Reload sports data while preserving the current active tab
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3121,7 +3381,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'error',
           });
           // Reload to revert the date input, preserve tab
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3130,7 +3390,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update the student's initial enrollment date (fechaAltaInicial) PER SPORT
    */
   actualizarFechaAltaInicial(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
@@ -3140,7 +3401,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.alumnoService
-      .actualizarFechaAltaInicialDeporte(this.alumnoId, deporte, fechaAltaInicial)
+      .actualizarFechaAltaInicialDeporte(id, deporte, fechaAltaInicial)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3150,7 +3411,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             timer: 1500,
             showConfirmButton: false,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3158,7 +3419,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             text: error.error || 'No se pudo actualizar la fecha',
             icon: 'error',
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3331,7 +3592,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update numero de licencia for a specific sport
    */
   actualizarNumeroLicencia(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
@@ -3341,7 +3603,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.alumnoService
-      .actualizarNumeroLicenciaDeporte(this.alumnoId, deporte, numeroLicencia)
+      .actualizarNumeroLicenciaDeporte(id, deporte, numeroLicencia)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3351,7 +3613,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             timer: 1500,
             showConfirmButton: false,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3359,7 +3621,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             text: error.error || 'No se pudo actualizar el número de licencia',
             icon: 'error',
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3368,7 +3630,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update fecha de licencia for a specific sport
    */
   actualizarFechaLicencia(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
@@ -3378,7 +3641,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.alumnoService
-      .actualizarFechaLicenciaDeporte(this.alumnoId, deporte, fechaLicencia)
+      .actualizarFechaLicenciaDeporte(id, deporte, fechaLicencia)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3388,7 +3651,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             timer: 1500,
             showConfirmButton: false,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3396,7 +3659,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             text: error.error || 'No se pudo actualizar la fecha',
             icon: 'error',
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3405,14 +3668,15 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update competidor status for a specific sport
    */
   actualizarCompetidor(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
     const competidor = event.target.checked;
 
     this.alumnoService
-      .actualizarCompetidorDeporte(this.alumnoId, deporte, competidor)
+      .actualizarCompetidorDeporte(id, deporte, competidor)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3422,7 +3686,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             timer: 1500,
             showConfirmButton: false,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3430,7 +3694,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             text: error.error || 'No se pudo actualizar el estado de competidor',
             icon: 'error',
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3439,7 +3703,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update peso for a specific sport
    */
   actualizarPeso(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
@@ -3449,7 +3714,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.alumnoService
-      .actualizarPesoDeporte(this.alumnoId, deporte, peso)
+      .actualizarPesoDeporte(id, deporte, peso)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3459,7 +3724,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             timer: 1500,
             showConfirmButton: false,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3467,7 +3732,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             text: error.error || 'No se pudo actualizar el peso',
             icon: 'error',
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3476,7 +3741,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Update fecha de peso for a specific sport
    */
   actualizarFechaPeso(deporte: string, event: any): void {
-    if (!this.alumnoId) {
+    const id = this.alumnoId;
+    if (!id) {
       return;
     }
 
@@ -3486,7 +3752,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.alumnoService
-      .actualizarFechaPesoDeporte(this.alumnoId, deporte, fechaPeso)
+      .actualizarFechaPesoDeporte(id, deporte, fechaPeso)
       .subscribe({
         next: () => {
           this.dialogos.fire({
@@ -3496,7 +3762,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             timer: 1500,
             showConfirmButton: false,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -3504,7 +3770,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             text: error.error || 'No se pudo actualizar la fecha',
             icon: 'error',
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
+          this.cargarDeportesDelAlumno(id, true);
         },
       });
   }
@@ -3518,10 +3784,16 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
+    const deportes = this.deportesDelAlumno;
     this.deporteParaConvocatoria = deporte;
 
     this.endpointsService.obtenerConvocatorias(deporte).subscribe({
       next: (convocatorias: any[]) => {
+        // Llega tarde: ya se ve otro alumno.
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         const convocatoriasOrdenadas = [...convocatorias].sort((a, b) =>
           new Date(b.fechaConvocatoria).getTime() - new Date(a.fechaConvocatoria).getTime()
         );
@@ -3535,7 +3807,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             });
             return;
           }
-          this.abrirSwalCrearConvocatoria(deporte);
+          this.abrirSwalCrearConvocatoria(deporte, id, deportes);
           return;
         }
 
@@ -3576,14 +3848,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               (conv) => String(conv.id) === String(result.value)
             );
             if (convocatoriaSeleccionada) {
-              this.agregarAConvocatoriaPorDeporte(convocatoriaSeleccionada);
+              this.agregarAConvocatoriaPorDeporte(convocatoriaSeleccionada, id, deportes);
             }
-          } else if (result.isDenied) {
-            this.abrirSwalCrearConvocatoria(deporte);
+          } else if (result.isDenied && !this.avisarSiYaNoSeVe(id, 'No se pudo crear la convocatoria')) {
+            this.abrirSwalCrearConvocatoria(deporte, id, deportes);
           }
         });
       },
       error: () => {
+        if (this.yaNoSeVe(id)) {
+          return;
+        }
         this.dialogos.fire({
           title: 'Error',
           text: 'No se pudieron cargar las convocatorias',
@@ -3637,14 +3912,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Add alumno to convocatoria for a specific sport
    */
-  agregarAConvocatoriaPorDeporte(convocatoria: any): void {
-    if (!this.alumnoId) {
+  agregarAConvocatoriaPorDeporte(convocatoria: any, id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
+    if (!id || this.avisarSiYaNoSeVe(id, 'No se pudo agregar a la convocatoria')) {
       return;
     }
 
     // Find the AlumnoDeporte ID for the selected sport
     const deporteSeleccionado = this.deporteParaConvocatoria || convocatoria.deporte;
-    const deporteData = this.deportesDelAlumno.find(
+    const deporteData = deportes.find(
       (d) => d.deporte === deporteSeleccionado
     );
 
@@ -3662,7 +3937,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     const agregarAlumno = (rojoBordado: boolean) => {
       const alumnoConvocatoriaData = {
-        alumno: { id: this.alumnoId },
+        alumno: { id },
         convocatoria: { id: convocatoria.id },
         alumnoDeporte: { id: deporteData.id }, // Link to the specific sport
       };
@@ -3684,14 +3959,18 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               icon: 'success',
               timer: 2000,
             });
+            // Si ya se ve otro alumno, solo el aviso.
+            if (this.yaNoSeVe(id)) {
+              return;
+            }
             this.cerrarModalConvocatorias();
-            this.cargarConvocatoriasDelAlumno(this.alumnoId!);
-            this.obtenerProductosAlumno(this.alumnoId!);
+            this.cargarConvocatoriasDelAlumno(id);
+            this.obtenerProductosAlumno(id);
           },
           error: (error) => {
             this.dialogos.fire({
               title: 'Error',
-              text: error.error?.message || 'No se pudo agregar a la convocatoria',
+              text: this.motivoDelServidor(error, 'No se pudo agregar a la convocatoria'),
               icon: 'error',
             });
           },
@@ -3704,7 +3983,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         `Selecciona cinturon ${colorGradoRojo(deporteSeleccionado)}`,
         `El alumno pasara a ${colorGradoRojo(deporteSeleccionado)} en ${getDeporteLabel(deporteSeleccionado)}. Selecciona el tipo de cinturon.`
       ).then((rojoBordado) => {
-        if (rojoBordado === null) {
+        if (rojoBordado === null || this.avisarSiYaNoSeVe(id, 'No se pudo agregar a la convocatoria')) {
           return;
         }
         agregarAlumno(rojoBordado);
@@ -4056,20 +4335,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     // Execute updates sequentially using concat; the first error stops the rest.
     if (updates.length > 0) {
       concat(...updates).subscribe({
-        complete: () => this.onAllTarifaUpdatesComplete(deporte),
+        complete: () => this.onAllTarifaUpdatesComplete(alumnoId, deporte, pending),
         error: (fallo: { campo: string; error: unknown }) => {
           this.handleUpdateError(fallo.campo, fallo.error);
-          const id = this.alumnoId;
-          if (id) {
-            this.cargarDeportesDelAlumno(id, true);
-          }
+          this.cargarDeportesDelAlumno(alumnoId, true);
         },
       });
     }
   }
 
-  private onAllTarifaUpdatesComplete(deporte: string): void {
-    this.pendingTarifaChanges.delete(deporte);
+  private onAllTarifaUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
+    this.quitarEnviado(this.pendingTarifaChanges, deporte, enviado);
     this.dialogos.fire({
       title: 'Tarifa actualizada',
       text: `Información de tarifa actualizada en ${getDeporteLabel(deporte)}`,
@@ -4077,10 +4353,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       timer: 1500,
       showConfirmButton: false,
     });
-    const alumnoId = this.alumnoId;
-    if (alumnoId) {
-      this.cargarDeportesDelAlumno(alumnoId, true);
-    }
+    this.cargarDeportesDelAlumno(alumnoId, true);
   }
 
   /**
@@ -4139,13 +4412,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     // Execute updates sequentially using concat
     if (updates.length > 0) {
       concat(...updates).pipe(
-        finalize(() => this.onAllLicenciaUpdatesComplete(deporte))
+        finalize(() => this.onAllLicenciaUpdatesComplete(alumnoId, deporte, pending))
       ).subscribe();
     }
   }
 
-  private onAllLicenciaUpdatesComplete(deporte: string): void {
-    this.pendingLicenciaChanges.delete(deporte);
+  private onAllLicenciaUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
+    this.quitarEnviado(this.pendingLicenciaChanges, deporte, enviado);
     this.dialogos.fire({
       title: 'Licencia actualizada',
       text: `Información de licencia actualizada en ${getDeporteLabel(deporte)}`,
@@ -4153,10 +4426,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       timer: 1500,
       showConfirmButton: false,
     });
-    const alumnoId = this.alumnoId;
-    if (alumnoId) {
-      this.cargarDeportesDelAlumno(alumnoId, true);
-    }
+    this.cargarDeportesDelAlumno(alumnoId, true);
   }
 
   /**
@@ -4219,7 +4489,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       .actualizarDatosCompetidor(alumnoId, deporte, datosCompetidor)
       .subscribe({
         next: () => {
-          this.onAllCompetidorUpdatesComplete(deporte);
+          this.onAllCompetidorUpdatesComplete(alumnoId, deporte, pending);
         },
         error: (error) => {
           this.dialogos.fire({
@@ -4232,12 +4502,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       });
   }
 
-  private onAllCompetidorUpdatesComplete(deporte: string): void {
+  private onAllCompetidorUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
     // Reload the data first, then delete pending changes in the callback
     // This ensures the checkbox doesn't reset to old value during reload
     const currentActiveDeporte = this.deporteActivo;
 
-    this.alumnoService.obtenerDeportesDelAlumno(this.alumnoId!).subscribe({
+    this.leerMientrasSeVea(alumnoId, () => this.alumnoService.obtenerDeportesDelAlumno(alumnoId)).subscribe({
       next: (deportes: AlumnoDeporteDTO[]) => {
         this.deportesDelAlumno = this.ordenarDeportesPorPrincipal(deportes);
 
@@ -4248,9 +4518,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         } else if (this.deportesDelAlumno.length > 0) {
           this.deporteActivo = this.deportesDelAlumno[0].deporte;
         }
-
+      },
+      // También si se pasa a otro alumno: entonces no se relee y queda solo el aviso.
+      complete: () => {
         // NOW delete pending changes after data has been reloaded
-        this.pendingCompetidorChanges.delete(deporte);
+        this.quitarEnviado(this.pendingCompetidorChanges, deporte, enviado);
 
         this.dialogos.fire({
           title: 'Competidor actualizado',
@@ -4263,7 +4535,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       error: (error) => {
         console.error('Error reloading deportes after competidor update:', error);
         // Still delete pending changes even if reload fails
-        this.pendingCompetidorChanges.delete(deporte);
+        this.quitarEnviado(this.pendingCompetidorChanges, deporte, enviado);
       }
     });
   }
@@ -4321,7 +4593,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   applyGradoChanges(deporte: string): void {
-    if (!this.alumnoId || !this.hasPendingGradoChanges(deporte)) {
+    const alumnoId = this.alumnoId;
+    if (!alumnoId || !this.hasPendingGradoChanges(deporte)) {
       return;
     }
 
@@ -4329,10 +4602,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     if (pending.fechaGrado !== undefined) {
       this.alumnoService
-        .actualizarFechaGrado(this.alumnoId, deporte, pending.fechaGrado)
+        .actualizarFechaGrado(alumnoId, deporte, pending.fechaGrado)
         .subscribe({
           next: () => {
-            this.pendingGradoChanges.delete(deporte);
+            this.quitarEnviado(this.pendingGradoChanges, deporte, pending);
             this.dialogos.fire({
               title: 'Fecha de grado actualizada',
               text: `Fecha de grado actualizada en ${getDeporteLabel(deporte)}`,
@@ -4340,7 +4613,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
               timer: 1500,
               showConfirmButton: false,
             });
-            this.cargarDeportesDelAlumno(this.alumnoId!, true);
+            this.cargarDeportesDelAlumno(alumnoId, true);
           },
           error: this.handleUpdateError.bind(this, 'fecha de grado'),
         });
@@ -4415,7 +4688,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   applyEstadisticasChanges(deporte: string): void {
-    if (!this.alumnoId || !this.hasPendingEstadisticasChanges(deporte)) {
+    const alumnoId = this.alumnoId;
+    if (!alumnoId || !this.hasPendingEstadisticasChanges(deporte)) {
       return;
     }
 
@@ -4427,7 +4701,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       const fechaAltaValue = pending.fechaAlta === '' ? null : pending.fechaAlta;
       updates.push(
         this.alumnoService
-          .actualizarFechaAltaDeporte(this.alumnoId, deporte, fechaAltaValue)
+          .actualizarFechaAltaDeporte(alumnoId, deporte, fechaAltaValue)
           .pipe(
             catchError((error) => {
               this.handleUpdateError('fecha de alta', error);
@@ -4441,7 +4715,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       const fechaBajaValue = pending.fechaBaja === '' ? null : pending.fechaBaja;
       updates.push(
         this.alumnoService
-          .actualizarFechaBajaDeporte(this.alumnoId, deporte, fechaBajaValue)
+          .actualizarFechaBajaDeporte(alumnoId, deporte, fechaBajaValue)
           .pipe(
             catchError((error) => {
               this.handleUpdateError('fecha de baja', error);
@@ -4454,7 +4728,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     if (pending.fechaAltaInicial !== undefined) {
       updates.push(
         this.alumnoService
-          .actualizarFechaAltaInicialDeporte(this.alumnoId, deporte, pending.fechaAltaInicial)
+          .actualizarFechaAltaInicialDeporte(alumnoId, deporte, pending.fechaAltaInicial)
           .pipe(
             catchError((error) => {
               this.handleUpdateError('fecha de alta inicial', error);
@@ -4466,13 +4740,13 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     if (updates.length > 0) {
       concat(...updates)
-        .pipe(finalize(() => this.onAllEstadisticasUpdatesComplete(deporte)))
+        .pipe(finalize(() => this.onAllEstadisticasUpdatesComplete(alumnoId, deporte, pending)))
         .subscribe();
     }
   }
 
-  private onAllEstadisticasUpdatesComplete(deporte: string): void {
-    this.pendingEstadisticasChanges.delete(deporte);
+  private onAllEstadisticasUpdatesComplete(alumnoId: number, deporte: string, enviado: object): void {
+    this.quitarEnviado(this.pendingEstadisticasChanges, deporte, enviado);
     this.dialogos.fire({
       title: 'Fechas actualizadas',
       text: `Estadísticas actualizadas en ${getDeporteLabel(deporte)}`,
@@ -4480,7 +4754,14 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       timer: 1500,
       showConfirmButton: false,
     });
-    this.cargarDeportesDelAlumno(this.alumnoId!, true);
+    this.cargarDeportesDelAlumno(alumnoId, true);
+  }
+
+  /** Quita lo pendiente que se envió, no lo escrito después (en otro alumno, o al volver a este). */
+  private quitarEnviado<T>(pendientes: Map<string, T>, deporte: string, enviado: T): void {
+    if (pendientes.get(deporte) === enviado) {
+      pendientes.delete(deporte);
+    }
   }
 
   private handleUpdateError(fieldName: string, error: any): void {
@@ -4535,6 +4816,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       // Entering edit mode - initialize pending changes with current values
       this.editingBasicInfo = true;
       this.pendingBasicInfoChanges = {};
+      this.leidaAlEditar = this.fichaLeida;
     }
   }
 
@@ -4563,6 +4845,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       value = target.value;
     }
 
+    // Por si el primer cambio llega sin haber pasado por «Editar».
+    this.leidaAlEditar ??= this.fichaLeida;
     (this.pendingBasicInfoChanges as any)[field] = value;
     this.validateBasicInfoField(field, value);
   }
@@ -4602,16 +4886,30 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     }
 
     this.guardandoObservaciones = true;
+    // Del mismo sitio que el texto: `alumnoId` se puede fijar aparte.
+    const alumno = this.alumno;
+    const id = alumno.id;
     const observaciones = this.observacionesDraft ?? '';
-    this.endpointsService.actualizarObservacionesAlumno(this.alumnoId, observaciones)
-      .pipe(finalize(() => (this.guardandoObservaciones = false)))
+    this.endpointsService.actualizarObservacionesAlumno(id, observaciones, this.fichaLeida.observaciones ?? '')
+      .pipe(finalize(() => {
+        // Con otro alumno ya en pantalla, el indicador es del suyo.
+        if (this.idMostrado === id) {
+          this.guardandoObservaciones = false;
+        }
+      }))
       .subscribe({
         next: () => {
           this.dialogos.toastExito('Observaciones actualizadas');
+          // Se ve a otro o la ficha se ha releído: el texto y lo leído son ya los de esa lectura.
+          if (this.alumno !== alumno) {
+            return;
+          }
           this.alumno.observaciones = observaciones;
+          this.fichaLeida = { ...this.fichaLeida, observaciones };
         },
-        error: () => {
-          this.dialogos.toastError('Error al actualizar las observaciones');
+        error: (error) => {
+          // Lo escrito sigue en la pantalla: no se relee la ficha.
+          this.dialogos.toastError(this.motivoDelServidor(error, 'Error al actualizar las observaciones'));
         },
       });
   }
@@ -4619,7 +4917,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /**
    * Crea una nueva convocatoria desde un swal y agrega al alumno directamente
    */
-  private abrirSwalCrearConvocatoria(deporte: string): void {
+  private abrirSwalCrearConvocatoria(deporte: string, id = this.idEnPantalla(), deportes = this.deportesDelAlumno): void {
     this.deporteParaConvocatoria = deporte;
     this.dialogos.fire({
       title: `Nueva convocatoria (${this.getDeporteLabel(deporte)})`,
@@ -4636,7 +4934,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
         return null;
       },
     }).then((result) => {
-      if (result.isConfirmed && result.value) {
+      if (result.isConfirmed && result.value && !this.avisarSiYaNoSeVe(id, 'No se pudo crear la convocatoria')) {
         const nuevaConvocatoria = {
           fechaConvocatoria: result.value,
           deporte,
@@ -4644,7 +4942,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
         this.endpointsService.crearConvocatoria(nuevaConvocatoria).subscribe({
           next: (convocatoriaCreada) => {
-            this.agregarAConvocatoriaPorDeporte(convocatoriaCreada);
+            this.agregarAConvocatoriaPorDeporte(convocatoriaCreada, id, deportes);
           },
           error: (error) => {
             this.dialogos.fire({
@@ -4666,8 +4964,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
     const ejecutarPase = (rojoBordado: boolean) => {
-      this.endpointsService.pasarGradoPorRecompensa(this.alumnoId!, deporte, rojoBordado).subscribe({
+      if (this.avisarSiYaNoSeVe(id, 'No se pudo pasar de grado por recompensa')) {
+        return;
+      }
+      this.endpointsService.pasarGradoPorRecompensa(id, deporte, rojoBordado).subscribe({
         next: () => {
           this.dialogos.fire({
             title: 'Grado actualizado!',
@@ -4675,8 +4977,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'success',
             timer: 2000,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
-          this.obtenerProductosAlumno(this.alumnoId!);
+          if (!this.yaNoSeVe(id)) {
+            this.cargarDeportesDelAlumno(id, true);
+            this.obtenerProductosAlumno(id);
+          }
         },
         error: (error) => {
           this.dialogos.fire({
@@ -4729,8 +5033,12 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       return;
     }
 
+    const id = this.idEnPantalla();
     const ejecutarPase = (rojoBordado: boolean) => {
-      this.endpointsService.pasarGradoConDerechoExamen(this.alumnoId!, deporte, rojoBordado).subscribe({
+      if (this.avisarSiYaNoSeVe(id, 'No se pudo añadir el derecho de examen')) {
+        return;
+      }
+      this.endpointsService.pasarGradoConDerechoExamen(id, deporte, rojoBordado).subscribe({
         next: () => {
           this.dialogos.fire({
             title: 'Derecho de examen añadido',
@@ -4738,8 +5046,10 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
             icon: 'success',
             timer: 3000,
           });
-          this.cargarDeportesDelAlumno(this.alumnoId!, true);
-          this.obtenerProductosAlumno(this.alumnoId!);
+          if (!this.yaNoSeVe(id)) {
+            this.cargarDeportesDelAlumno(id, true);
+            this.obtenerProductosAlumno(id);
+          }
         },
         error: (error) => {
           this.dialogos.fire({
@@ -4852,7 +5162,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Apply pending basic info changes
    */
   applyBasicInfoChanges(): void {
-    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId) {
+    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId || !this.alumno) {
       return;
     }
 
@@ -4864,70 +5174,34 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     const scrollSnapshot = this.scrollService.captureSnapshot('alumno-informacion-personal');
 
-    // Get telefono value - ensure it's a number
-    const telefonoValue = this.pendingBasicInfoChanges.telefono ?? this.alumno.telefono;
-    const telefonoInt = typeof telefonoValue === 'string'
-      ? Number.parseInt(telefonoValue, 10)
-      : telefonoValue;
+    // Del mismo sitio que los datos: `alumnoId` se puede fijar aparte.
+    const id = this.alumno.id;
+    const { formData, leida, nueva } = this.prepararEnvioFicha(
+      this.leidaAlEditar ?? this.fichaLeida,
+      this.pendingBasicInfoChanges
+    );
 
-    // Get telefono2 value - ensure it's a number or null
-    const telefono2Value = this.pendingBasicInfoChanges.telefono2 ?? this.alumno.telefono2;
-    let telefono2Int: number | null = null;
-    if (telefono2Value !== null && telefono2Value !== undefined && telefono2Value !== '') {
-      const telefono2Number =
-        typeof telefono2Value === 'string'
-          ? Number.parseInt(telefono2Value, 10)
-          : Number(telefono2Value);
-      telefono2Int = Number.isNaN(telefono2Number) ? null : telefono2Number;
-    }
-
-    // Format fechaBaja - use null if empty string
-    const fechaBajaValue = this.pendingBasicInfoChanges.fechaBaja ?? (this.alumno.fechaBaja ? formatDate(this.alumno.fechaBaja) : null);
-    const fechaBaja = fechaBajaValue === '' ? null : fechaBajaValue;
-    const nifRawValue = this.pendingBasicInfoChanges.nif ?? this.alumno.nif;
-    const nifNormalizado =
-      typeof nifRawValue === 'string' ? nifRawValue.trim().toUpperCase() : nifRawValue;
-    const nif = nifNormalizado === '' ? null : nifNormalizado;
-
-    // Merge pending changes with current alumno data - include ALL required fields for backend validation
-    const updatedData = {
-      // Basic info fields (editable)
-      nombre: this.pendingBasicInfoChanges.nombre ?? this.alumno.nombre,
-      apellidos: this.pendingBasicInfoChanges.apellidos ?? this.alumno.apellidos,
-      direccion: this.pendingBasicInfoChanges.direccion ?? this.alumno.direccion,
-      fechaNacimiento: this.pendingBasicInfoChanges.fechaNacimiento ?? formatDate(this.alumno.fechaNacimiento),
-      nif: nif,
-      email: this.pendingBasicInfoChanges.email ?? this.alumno.email,
-      telefono: telefonoInt,
-      telefono2: telefono2Int,
-      responsableLegalNombre: this.pendingBasicInfoChanges.responsableLegalNombre ?? this.alumno.responsableLegalNombre,
-      responsableLegalNif: (this.pendingBasicInfoChanges.responsableLegalNif ?? this.alumno.responsableLegalNif)?.trim().toUpperCase() || null,
-      autorizacionWeb: this.pendingBasicInfoChanges.autorizacionWeb ?? this.alumno.autorizacionWeb,
-      fechaBaja: fechaBaja,
-      observaciones: this.pendingBasicInfoChanges.observaciones ?? this.alumno.observaciones,
-      // Required fields for backend validation (preserve current values)
-      tipoTarifa: this.alumno.tipoTarifa,
-      fechaAlta: this.alumno.fechaAlta ? formatDate(this.alumno.fechaAlta) : null,
-      cuantiaTarifa: this.alumno.cuantiaTarifa,
-      rolFamiliar: this.alumno.rolFamiliar,
-      grupoFamiliar: this.alumno.grupoFamiliar,
-    };
-
-    const formData = new FormData();
-    formData.append('alumnoEditado', JSON.stringify(updatedData));
-
-    this.endpointsService.actualizarAlumno(this.alumnoId, formData).subscribe({
+    this.endpointsService.actualizarAlumno(id, formData).subscribe({
       next: () => {
         this.dialogos.toastExito('Información actualizada correctamente');
-        this.pendingBasicInfoChanges = {};
-        this.editingBasicInfo = false;
+        // Con otro alumno ya en pantalla, lo que se esté escribiendo es suyo: no se toca.
+        if (this.idMostrado === id) {
+          this.pendingBasicInfoChanges = {};
+          this.editingBasicInfo = false;
+          this.leidaAlEditar = null;
+        }
+        if (this.alumno?.id !== id) {
+          return;
+        }
+        this.confirmarFichaLeida(id, leida, nueva);
         // Reload alumno data
-        this.cargarAlumno(this.alumnoId!, () => {
+        this.cargarAlumno(id, () => {
           void this.scrollService.restoreSnapshotAfterNextRender(scrollSnapshot, 'auto');
         });
       },
       error: (error) => {
-        this.dialogos.toastError('Error al actualizar la información');
+        // Lo escrito sigue en la pantalla: ni se relee la ficha ni se cierra la edición.
+        this.dialogos.toastError(this.motivoDelServidor(error, 'Error al actualizar la información'));
       },
     });
   }
@@ -4939,6 +5213,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.pendingBasicInfoChanges = {};
     this.basicInfoErrors = {};
     this.editingBasicInfo = false;
+    this.leidaAlEditar = null;
   }
 }
 
