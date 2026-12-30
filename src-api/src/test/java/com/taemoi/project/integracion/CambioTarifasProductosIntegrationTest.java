@@ -41,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.taemoi.project.controllers.AlumnoController;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.ProductoAlumnoDTO;
+import com.taemoi.project.dtos.request.ProductoRequest;
 import com.taemoi.project.dtos.response.TesoreriaMovimientoDTO;
 import com.taemoi.project.dtos.response.TesoreriaResumenDTO;
 import com.taemoi.project.entities.Producto;
@@ -523,7 +524,7 @@ class CambioTarifasProductosIntegrationTest extends MySqlIntegrationTest {
 							? producto.getValue().replace("MENSUALIDAD", "MENSUALIDÁD").replace("COMPETIDOR", "COMPETIDÓR")
 									.replace("FEDERATIVA", "FEDERATÍVA")
 							: "Renombrado IT " + producto.getKey();
-					Producto detalles = new Producto(nuevo, precioDe(producto.getKey()), null);
+					ProductoRequest detalles = new ProductoRequest(nuevo, precioDe(producto.getKey()), null, null);
 					ResponseEntity<?> respuesta = TenantContext.calcularCon(ORG_TAEMOI,
 							() -> productoController.actualizarProducto(producto.getKey(), detalles));
 					assertEquals(HttpStatus.OK, respuesta.getStatusCode(), "un código heredado se puede renombrar");

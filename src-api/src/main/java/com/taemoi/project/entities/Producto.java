@@ -3,6 +3,8 @@ package com.taemoi.project.entities;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
@@ -27,8 +29,12 @@ import jakarta.persistence.PrePersist;
  * API (y no se pueden fijar desde el cuerpo de una petición). Son {@code updatable = false} hasta
  * el cambio de llamadores: {@code POST /api/productos} guarda la entidad recibida, y con un id
  * existente el merge pisaría la clasificación con los valores por defecto.
+ *
+ * <p>{@code @DynamicUpdate}: como en {@link Alumno}, guardar solo escribe las columnas que cambió quien guarda. Marcar
+ * «Lo puede vender el profesor» no bloquea el producto y sin esto podría reponer un precio o un nombre anterior.
  */
 @Entity
+@DynamicUpdate
 public class Producto extends EntidadOrganizacion {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

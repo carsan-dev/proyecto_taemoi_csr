@@ -31,6 +31,7 @@ import com.taemoi.project.controllers.AlumnoController;
 import com.taemoi.project.dtos.AlumnoDTO;
 import com.taemoi.project.dtos.AlumnoDeporteDTO;
 import com.taemoi.project.dtos.ProductoAlumnoDTO;
+import com.taemoi.project.dtos.request.ProductoRequest;
 import com.taemoi.project.dtos.response.TesoreriaMovimientoDTO;
 import com.taemoi.project.dtos.response.TesoreriaResumenDTO;
 import com.taemoi.project.legado.Deporte;
@@ -163,16 +164,16 @@ class OtraEscuelaTarifasProductosIntegrationTest extends MySqlIntegrationTest {
 		SecurityContextHolder.getContext().setAuthentication(admin());
 		Long cuotaMes = TenantContext.calcularCon(org, () -> productos.findByCodigo("CUOTA_MES").orElseThrow().getId());
 		ResponseEntity<?> renombrar = TenantContext.calcularCon(org,
-				() -> productoController.actualizarProducto(cuotaMes, new Producto("Cuota mensual nueva", 45.0, null)));
+				() -> productoController.actualizarProducto(cuotaMes, new ProductoRequest("Cuota mensual nueva", 45.0, null, null)));
 		assertEquals(HttpStatus.BAD_REQUEST, renombrar.getStatusCode());
 		assertTrue(String.valueOf(renombrar.getBody()).contains("ya tiene cargos"), String.valueOf(renombrar.getBody()));
 		assertEquals("Cuota mensual", jdbc.queryForObject("SELECT concepto FROM producto WHERE id = ?", String.class, cuotaMes));
 		assertEquals(HttpStatus.OK, TenantContext.calcularCon(org,
-				() -> productoController.actualizarProducto(cuotaMes, new Producto("Cuota mensual", 47.0, null))).getStatusCode());
+				() -> productoController.actualizarProducto(cuotaMes, new ProductoRequest("Cuota mensual", 47.0, null, null))).getStatusCode());
 		Long sinCargos = TenantContext.calcularCon(org, () -> producto("CUOTA_TRIMESTRE", TipoProducto.MENSUALIDAD,
 				"Cuota trimestral", 120.0, null).getId());
 		assertEquals(HttpStatus.OK, TenantContext.calcularCon(org,
-				() -> productoController.actualizarProducto(sinCargos, new Producto("Cuota del trimestre", 120.0, null)))
+				() -> productoController.actualizarProducto(sinCargos, new ProductoRequest("Cuota del trimestre", 120.0, null, null)))
 				.getStatusCode());
 
 		// Cambio de tarifa por código propio; un código que no es de la escuela ni del enum es un 400.

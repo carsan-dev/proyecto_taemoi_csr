@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -26,9 +27,11 @@ import jakarta.validation.Valid;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.taemoi.project.dtos.request.ProductoRequest;
 import com.taemoi.project.dtos.request.VendibleProfesorRequests;
 import com.taemoi.project.entities.Producto;
 import com.taemoi.project.entities.TipoProducto;
+import com.taemoi.project.exceptions.EdicionSimultaneaException;
 import com.taemoi.project.services.ProductoService;
 
 @RestController
@@ -118,15 +121,18 @@ public class ProductoController {
 
 	@PutMapping("/{id}")
 	@PreAuthorize("hasRole('ROLE_MANAGER') || hasRole('ROLE_ADMIN')")
-	public ResponseEntity<?> actualizarProducto(@PathVariable Long id, @Valid @RequestBody Producto productoDetalles) {
+	public ResponseEntity<?> actualizarProducto(@PathVariable Long id, @RequestBody ProductoRequest peticion) {
 		try {
-			Producto productoActualizado = productoService.actualizarProducto(id, productoDetalles);
+			Producto productoActualizado = productoService.actualizarProducto(id, peticion);
 			return ResponseEntity.ok(productoActualizado);
 		} catch (org.springframework.web.server.ResponseStatusException e) {
 			return ResponseEntity.status(e.getStatusCode()).body(java.util.Map.of("mensaje", e.getReason()));
 		} catch (IllegalArgumentException e) {
 			// Decisión 297 (ronda 2): precio no válido → 400 con el mensaje (no 404).
 			return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", e.getMessage()));
+		} catch (EdicionSimultaneaException | ConcurrencyFailureException e) {
+			// 409 (GlobalExceptionHandler): el producto existe.
+			throw e;
 		} catch (RuntimeException e) {
 			return ResponseEntity.notFound().build();
 		}

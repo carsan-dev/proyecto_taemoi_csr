@@ -34,17 +34,23 @@ public record DatoEditado(String enPantalla, List<String> campos, Object leido, 
 		return porGuardar() && !Objects.equals(actual, leido);
 	}
 
+	/** {@link #exigirSinConflictos(List, String)} con los datos de un alumno. */
+	public static void exigirSinConflictos(List<DatoEditado> datos) {
+		exigirSinConflictos(datos, "de este alumno mientras lo tenías abierto");
+	}
+
 	/**
 	 * 409 si otra persona cambió alguno de los datos que esta también cambió. El mensaje los llama por su nombre y nunca dice
 	 * lo que valen. Va antes de escribir nada.
+	 *
+	 * @param deQue de qué son los datos, para el mensaje («de la tarifa «Adulto» mientras la tenías abierta»)
 	 */
-	public static void exigirSinConflictos(List<DatoEditado> datos) {
+	public static void exigirSinConflictos(List<DatoEditado> datos, String deQue) {
 		List<DatoEditado> enConflicto = datos.stream().filter(DatoEditado::enConflicto).toList();
 		if (!enConflicto.isEmpty()) {
 			throw new EdicionSimultaneaException(
 					"Otra persona ha cambiado " + enumerar(enConflicto.stream().map(DatoEditado::enPantalla).toList())
-							+ " de este alumno mientras lo tenías abierto. No se ha guardado nada: copia lo que hayas escrito "
-							+ "y recarga la página.",
+							+ " " + deQue + ". No se ha guardado nada: copia lo que hayas escrito y recarga la página.",
 					enConflicto.stream().flatMap(dato -> dato.campos().stream()).toList());
 		}
 	}
