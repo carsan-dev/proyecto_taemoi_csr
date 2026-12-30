@@ -1,4 +1,6 @@
 // Disciplinas en los componentes: las listas y las reglas salen del catálogo (Taemoi y una segunda escuela).
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 
@@ -17,6 +19,8 @@ function construir<T>(catalogo: Catalogo, fabrica: () => T): T {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       proveerCatalogoTesting(catalogo),
       InformePdfService,
       { provide: LoadingService, useValue: { show: () => undefined, hide: () => undefined } },
