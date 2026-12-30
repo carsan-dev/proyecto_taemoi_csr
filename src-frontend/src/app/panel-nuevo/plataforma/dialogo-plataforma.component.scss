@@ -81,6 +81,31 @@
   padding: 20px 24px 24px;
 }
 
+// Solo se desplaza el cuerpo. Su relleno lateral va dentro: si no, el desplazamiento cortaría el anillo de foco.
+.dp--pie-fijo {
+  .dp__caja {
+    overflow: hidden;
+  }
+
+  .dp__cabecera,
+  .dp__pie {
+    flex: none;
+  }
+
+  .dp__cuerpo {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding-bottom: 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dp__pie {
+    padding-top: 16px;
+    border-top: 1px solid var(--pn-linea);
+  }
+}
+
 .dp--hoja {
   width: 100%;
   max-width: 100%;
@@ -122,5 +147,17 @@
     flex-direction: column-reverse;
     gap: 10px;
     padding: 20px 0 0;
+  }
+}
+
+.dp--hoja.dp--pie-fijo {
+  .dp__cuerpo {
+    margin: 0 -16px;
+    padding: 4px 16px 16px;
+  }
+
+  .dp__pie {
+    margin: 0 -16px;
+    padding: 16px 16px 0;
   }
 }

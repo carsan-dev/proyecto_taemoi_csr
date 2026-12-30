@@ -1,0 +1,40 @@
+<pn-dialogo-plataforma titulo="Otra persona ha cambiado lo mismo que tú" nombre="conflicto-edicion" [pieFijo]="true"
+  [ocupado]="guardando" (cerrar)="cerrar.emit()">
+  <div #inicio cuerpo class="conflicto" tabindex="-1" data-foco-inicial>
+    @if (vista.tipo === 'fallo') {
+    <div class="conflicto__fallo">
+      <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <circle cx="9" cy="9" r="7.2"></circle>
+        <path d="M9 5.3v4.4M9 12.4v.1"></path>
+      </svg>
+      <div>
+        <p>No se ha podido ver lo que ha guardado la otra persona. Lo que has escrito sigue aquí.</p>
+        <button type="button" class="conflicto__secundario" pnOcupado [ocupado]="releyendo || guardando" textoOcupado="Cargando…"
+          (click)="reintentar.emit()">Reintentar</button>
+      </div>
+    </div>
+    } @else {
+    <p class="conflicto__intro">Elige qué se guarda.@if (vista.otrosCambios) { Tus otros cambios se guardan también.}</p>
+    @for (dato of vista.datos; track dato; let i = $index) {
+    <fieldset class="conflicto__dato" [id]="id + '-' + i" [disabled]="guardando">
+      <legend>{{ dato.etiqueta }}</legend>
+      @for (opcion of opciones; track opcion.valor) {
+      <label class="conflicto__opcion">
+        <input type="radio" [name]="id + '-' + i" [value]="opcion.valor" [checked]="elecciones[dato.clave] === opcion.valor"
+          (change)="elegir(dato.clave, opcion.valor)" />
+        <span class="conflicto__textos">
+          <span class="conflicto__quien">{{ opcion.quien }}</span>
+          <span class="conflicto__valor" [class.conflicto__valor--largo]="dato[opcion.valor].largo">{{ dato[opcion.valor].texto }}</span>
+        </span>
+      </label>
+      }
+    </fieldset>
+    }
+    <p class="conflicto__falta" role="alert">{{ falta }}</p>
+    }
+  </div>
+  <button pie type="button" class="conflicto__secundario conflicto__volver" [disabled]="guardando"
+    (click)="cerrar.emit()">{{ volver }}</button>
+  <button pie type="button" class="conflicto__guardar" pnOcupado [ocupado]="guardando" textoOcupado="Guardando…"
+    [inactivo]="!listo" (click)="alGuardar()">Guardar</button>
+</pn-dialogo-plataforma>

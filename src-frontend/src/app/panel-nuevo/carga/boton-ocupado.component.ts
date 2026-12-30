@@ -44,7 +44,7 @@ import { Component, ElementRef, Input, OnChanges, SimpleChanges, inject } from '
   `,
   host: {
     '[disabled]': 'deshabilitado && !ocupado',
-    '[attr.aria-disabled]': "ocupado ? 'true' : null",
+    '[attr.aria-disabled]': "ocupado || inactivo ? 'true' : null",
     '[attr.aria-busy]': "ocupado ? 'true' : null",
     '[style.min-width.px]': 'ancho',
   },
@@ -55,6 +55,8 @@ export class BotonOcupadoComponent implements OnChanges {
   @Input() ocupado = false;
   @Input() textoOcupado = '';
   @Input() deshabilitado = false;
+  /** Aún no se puede, pero atiende el clic para decir qué falta: `aria-disabled` sin `disabled` (no pierde el foco). */
+  @Input() inactivo = false;
 
   /** El ancho del botón antes de ocuparse: ocupado no baja de él (si el texto nuevo es más largo, crece). */
   ancho: number | null = null;
