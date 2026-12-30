@@ -20,6 +20,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
@@ -171,12 +172,47 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	private ProductoAlumno guardarCargoNuevo(ProductoAlumno cargo, MetodoPago metodo, OrigenCobro origen) {
 		return cobros.enTransaccion(() -> {
 			bloquearAlumnoDelCargo(cargo);
-			ProductoAlumno guardado = productoAlumnoRepository.save(cargo);
-			if (Boolean.TRUE.equals(guardado.getPagado())) {
-				cobros.registrar(guardado, metodo, guardado.getFechaPago(), origen);
-			}
-			return guardado;
+			return guardarConSuCobro(cargo, metodo, origen);
 		});
+	}
+
+	private ProductoAlumno guardarConSuCobro(ProductoAlumno cargo, MetodoPago metodo, OrigenCobro origen) {
+		ProductoAlumno guardado = productoAlumnoRepository.save(cargo);
+		if (Boolean.TRUE.equals(guardado.getPagado())) {
+			cobros.registrar(guardado, metodo, guardado.getFechaPago(), origen);
+		}
+		return guardado;
+	}
+
+	/** {@link #guardarCargoSinRepetir(ProductoAlumno, Predicate, Function)} de un cargo cuyo importe no depende de la sede. */
+	private boolean guardarCargoSinRepetir(ProductoAlumno cargo, Predicate<String> repetido) {
+		return guardarCargoSinRepetir(cargo, repetido, sede -> cargo.getPrecio());
+	}
+
+	/**
+	 * Como {@link #guardarCargoNuevo(ProductoAlumno, MetodoPago)}, salvo que el alumno ya tenga un cargo (cancelados
+	 * incluidos) cuyo concepto cumpla {@code repetido}: entonces no guarda nada y devuelve falso. El duplicado y el importe se
+	 * deciden con lo confirmado tras bloquear: lo leído antes puede ser anterior a que otra persona creara el mismo cargo o
+	 * cambiara al alumno de sede. El error lo lanza quien llama, ya fuera de la transacción: un rollback vaciaría la sesión
+	 * de la petición.
+	 */
+	private boolean guardarCargoSinRepetir(ProductoAlumno cargo, Predicate<String> repetido,
+			Function<Long, Double> importeEnSede) {
+		return cobros.enTransaccion(() -> {
+			bloquearAlumnoDelCargo(cargo);
+			if (productoAlumnoRepository.conceptosDelAlumno(cargo.getAlumno().getId()).stream().anyMatch(repetido)) {
+				return false;
+			}
+			cargo.setPrecio(importeEnSede.apply(cargo.getSedeId()));
+			guardarConSuCobro(cargo, MetodoPago.SIN_INDICAR, OrigenCobro.TESORERIA);
+			return true;
+		});
+	}
+
+	/** El mismo concepto de mensualidad o de tarifa de competidor, sin distinguir mayúsculas ni espacios en los extremos. */
+	private static Predicate<String> mismoConcepto(String concepto) {
+		String buscado = concepto.toUpperCase(Locale.ROOT);
+		return otro -> otro.trim().toUpperCase(Locale.ROOT).equals(buscado);
 	}
 
 	/**
@@ -1500,12 +1536,13 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 				.orElseThrow(() -> new AlumnoNoEncontradoException("Alumno no encontrado"));
 
 		exigirSedeActivaParaCargo(alumno);
+		String yaReservada = "Ya existe una reserva de plaza para esta temporada.";
 		if (!forzar) {
 			boolean existeReserva = alumno.getProductosAlumno().stream()
 					.anyMatch(productoAlumno -> concepto.equals(productoAlumno.getConcepto()));
 
 			if (existeReserva) {
-				throw new IllegalStateException("Ya existe una reserva de plaza para esta temporada.");
+				throw new IllegalStateException(yaReservada);
 			}
 		}
 
@@ -1524,7 +1561,11 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		if (pagado) {
 			productoAlumno.setFechaPago(new Date());
 		}
-		guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+		if (forzar) {
+			guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+		} else if (!guardarCargoSinRepetir(productoAlumno, concepto::equals)) {
+			throw new IllegalStateException(yaReservada);
+		}
 
 		return convertirADTO(productoAlumno);
 	}
@@ -1548,6 +1589,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 					"El alumno no está inscrito en el deporte: " + deporte));
 
 		exigirSedeActivaParaCargo(alumno);
+		String yaReservada = "Ya existe una reserva de plaza para " + deporte + " en esta temporada.";
 		if (!forzar) {
 			// Check if reservation already exists for this exact concepto (includes year + sport)
 			// Only check this alumno's products, not all products
@@ -1555,7 +1597,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 					.anyMatch(pa -> concepto.equals(pa.getConcepto()));
 
 			if (existeReserva) {
-				throw new IllegalStateException("Ya existe una reserva de plaza para " + deporte + " en esta temporada.");
+				throw new IllegalStateException(yaReservada);
 			}
 		}
 
@@ -1575,7 +1617,11 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		if (pagado) {
 			productoAlumno.setFechaPago(new Date());
 		}
-		guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+		if (forzar) {
+			guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+		} else if (!guardarCargoSinRepetir(productoAlumno, concepto::equals)) {
+			throw new IllegalStateException(yaReservada);
+		}
 
 		return convertirADTO(productoAlumno);
 	}
@@ -1783,7 +1829,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		YearMonth mes = YearMonth.parse(mesAno);
 		boolean algunoCreado = false;
 		boolean tarifaCreada = false;
-		StringBuilder mensajesExistentes = new StringBuilder();
+		List<String> yaLaTenian = new ArrayList<>();
 
 		// Crear una mensualidad por cada deporte activo
 		for (AlumnoDeporte alumnoDeporte : deportesActivos) {
@@ -1795,25 +1841,26 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			boolean yaExiste = conceptosExistentes.contains(conceptoCompleto.toUpperCase(Locale.ROOT));
 
 			if (yaExiste) {
-				if (mensajesExistentes.length() > 0) {
-					mensajesExistentes.append(", ");
-				}
-				mensajesExistentes.append(alumnoDeporte.getDeporte());
+				yaLaTenian.add(alumnoDeporte.getDeporte());
 			} else {
-				Double precioMensualidad = cuantias.cuantiaMensualidad(alumnoDeporte, alumno, mes);
-
 				ProductoAlumno productoAlumno = new ProductoAlumno();
 				productoAlumno.setAlumno(alumno);
 				productoAlumno.setProducto(productoMensualidad);
 				productoAlumno.setAlumnoDeporte(alumnoDeporte);
 				productoAlumno.setConcepto(conceptoCompleto);
-				productoAlumno.setPrecio(precioMensualidad);
 				productoAlumno.setFechaAsignacion(fechaAsignacion);
 				productoAlumno.setCantidad(1);
 				productoAlumno.setPagado(false);
 
-				guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
-				algunoCreado = true;
+				if (guardarCargoSinRepetir(productoAlumno, mismoConcepto(conceptoCompleto),
+						sede -> cuantias.cuantiaMensualidad(alumnoDeporte, alumno, sede, mes))) {
+					algunoCreado = true;
+				} else {
+					yaLaTenian.add(alumnoDeporte.getDeporte());
+					if (!forzar) {
+						continue; // quien acaba de crear la mensualidad crea también su tarifa de competidor
+					}
+				}
 			}
 
 			if (aplicaTarifaCompetidor(alumnoDeporte)) {
@@ -1828,8 +1875,9 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		}
 
 		// Si no se creó ninguna mensualidad y había existentes, lanzar excepción
-		if (!algunoCreado && !tarifaCreada && mensajesExistentes.length() > 0 && !forzar) {
-			throw new IllegalStateException("El alumno ya tiene asignada la mensualidad para: " + mensajesExistentes);
+		if (!algunoCreado && !tarifaCreada && !yaLaTenian.isEmpty() && !forzar) {
+			throw new IllegalStateException(
+					"El alumno ya tiene asignada la mensualidad para: " + String.join(", ", yaLaTenian));
 		}
 		return cuantias.personalizadasSuperiores();
 	}
@@ -1901,7 +1949,10 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 		Date fechaAsignacion = resolverFechaAsignacion(fechaAsignacionManual);
 
 		boolean algunoCreado = false;
-		StringBuilder mensajesExistentes = new StringBuilder();
+		List<String> yaLaTenian = new ArrayList<>();
+		// Los conceptos que crea esta petición no cuentan como repetidos: dos disciplinas con la licencia llamada igual
+		// reciben una cada una.
+		Set<String> creados = new HashSet<>();
 
 		// Decisión 297 (ronda 2): los precios del catálogo que se copian, comprobados antes de crear ninguna licencia.
 		for (AlumnoDeporte alumnoDeporte : deportesObjetivo) {
@@ -1920,10 +1971,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 					.anyMatch(pa -> pa.getConcepto() != null && concepto.equalsIgnoreCase(pa.getConcepto()));
 
 			if (yaExiste && !forzar) {
-				if (mensajesExistentes.length() > 0) {
-					mensajesExistentes.append(", ");
-				}
-				mensajesExistentes.append(alumnoDeporte.getDeporte());
+				yaLaTenian.add(alumnoDeporte.getDeporte());
 				continue;
 			}
 
@@ -1937,12 +1985,20 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+			String clave = concepto.toUpperCase(Locale.ROOT);
+			if (forzar || creados.contains(clave)) {
+				guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+			} else if (!guardarCargoSinRepetir(productoAlumno, concepto::equalsIgnoreCase)) {
+				yaLaTenian.add(alumnoDeporte.getDeporte());
+				continue;
+			}
+			creados.add(clave);
 			algunoCreado = true;
 		}
 
-		if (!algunoCreado && mensajesExistentes.length() > 0) {
-			throw new IllegalStateException("El alumno ya tiene asignada la licencia para: " + mensajesExistentes);
+		if (!algunoCreado && !yaLaTenian.isEmpty()) {
+			throw new IllegalStateException(
+					"El alumno ya tiene asignada la licencia para: " + String.join(", ", yaLaTenian));
 		}
 	}
 
@@ -2422,21 +2478,25 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 		if (!mensualidadExiste) {
 			ResolutorCuantiaMensualidad cuantias = tarifaSede.preparar();
-			Double precioMensualidad = cuantias.cuantiaMensualidad(alumnoDeporte, alumno, YearMonth.parse(mesAno));
-			superiores = cuantias.personalizadasSuperiores();
+			YearMonth mes = YearMonth.parse(mesAno);
 
 			ProductoAlumno productoAlumno = new ProductoAlumno();
 			productoAlumno.setAlumno(alumno);
 			productoAlumno.setProducto(productoMensualidad);
 			productoAlumno.setAlumnoDeporte(alumnoDeporte);
 			productoAlumno.setConcepto(conceptoCompleto);
-			productoAlumno.setPrecio(precioMensualidad);
 			productoAlumno.setFechaAsignacion(fechaAsignacion);
 			productoAlumno.setCantidad(1);
 			productoAlumno.setPagado(false);
 
-			guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
-			mensualidadCreada = true;
+			if (guardarCargoSinRepetir(productoAlumno, mismoConcepto(conceptoCompleto),
+					sede -> cuantias.cuantiaMensualidad(alumnoDeporte, alumno, sede, mes))) {
+				mensualidadCreada = true;
+				superiores = cuantias.personalizadasSuperiores();
+			} else if (!forzar) {
+				// Quien acaba de crear la mensualidad crea también su tarifa de competidor.
+				throw new IllegalStateException("El alumno ya tiene asignada la " + conceptoCompleto);
+			}
 		}
 
 		if (tarifaAplica && !tarifaExiste) {
@@ -2485,7 +2545,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	 * Asigna la tarifa competidor a un alumno para un deporte (el producto de competidor de su
 	 * disciplina, que se crea como antes si no existe). Importe: 20 € para el código heredado (como antes);
 	 * el precio del producto para códigos propios. En una generación masiva ({@code lote}), por
-	 * {@link #guardarCargoDeLote}; a un solo alumno ({@code null}), por {@link #guardarCargoNuevo}.
+	 * {@link #guardarCargoDeLote}; a un solo alumno ({@code null}), por {@code guardarCargoSinRepetir}: si otra persona
+	 * la creó mientras tanto, no se repite.
 	 */
 	private void asignarTarifaCompetidorPorDeporte(Alumno alumno, AlumnoDeporte alumnoDeporte,
 			String mesAno, Date fechaAsignacion, Lote lote) {
@@ -2528,7 +2589,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			productoAlumno.setPagado(false);
 
 			if (lote == null) {
-				guardarCargoNuevo(productoAlumno, MetodoPago.SIN_INDICAR);
+				guardarCargoSinRepetir(productoAlumno, mismoConcepto(conceptoTarifaCompetidor));
 			} else {
 				guardarCargoDeLote(productoAlumno, lote, sede -> productoAlumno.getPrecio());
 			}
