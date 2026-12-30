@@ -33,6 +33,7 @@ import { ConfirmacionService } from '../dialogo/confirmacion.service';
 import { AvisosService } from '../avisos/avisos.service';
 import { DialogosFichaPanel } from './dialogos/dialogos-ficha-panel';
 import { FichaAlumnoComponent } from './ficha-alumno.component';
+import { DATOS_FICHA } from './ficha-conflicto';
 import { MarcaEscuelaPanelService } from '../marca-escuela-panel.service';
 
 /**
@@ -1661,6 +1662,49 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       expect(m.escrituras).toEqual([]);
       expect(m.comp.editingBasicInfo).toBeFalse();
       expect(m.el().querySelector('#email')).toBeNull();
+    });
+
+    itSinReloj('todo lo que las plantillas dejan editar está en `DATOS_FICHA`: si faltara, un 409 lo perdería sin avisar', async () => {
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7?pestana=datos');
+      m.comp.toggleEditBasicInfo();
+      const porPestana: Record<string, string[]> = {};
+      for (const [nombre, selector] of [['Datos y contacto', 'app-ficha-datos'], ['Documentos y notas', 'app-ficha-documentos']]) {
+        await pestana(m, nombre);
+        const antes = new Set(Object.keys(m.comp.pendingBasicInfoChanges));
+        const campos = m.el().querySelectorAll<HTMLInputElement>(`${selector} input:not([type="file"]), ${selector} select, ${selector} textarea`);
+        for (const campo of Array.from(campos)) {
+          campo.dispatchEvent(new Event('input'));
+          campo.dispatchEvent(new Event('change'));
+        }
+        porPestana[nombre] = Object.keys(m.comp.pendingBasicInfoChanges).filter((c) => !antes.has(c));
+      }
+      expect(porPestana['Datos y contacto'].length).withContext('se han tocado los campos de Datos').toBe(10);
+      expect(porPestana['Documentos y notas'].sort()).toEqual(['autorizacionWeb', 'fechaBaja']);
+      expect(Object.keys(m.comp.pendingBasicInfoChanges).sort()).toEqual(DATOS_FICHA.flatMap((d) => [...d.campos]).sort());
+    });
+
+    itSinReloj('datos: «Guardar cambios» se desactiva mientras se guarda y vuelve si falla', async () => {
+      const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7?pestana=datos');
+      const guardar = (): HTMLButtonElement => boton(m.el().querySelector('.ficha__guardar')!, 'Guardar cambios');
+      m.retener = (r) => r.request.method === 'PUT';
+      m.comp.toggleEditBasicInfo();
+      m.comp.onBasicInfoChange('telefono2', { target: { type: 'tel', value: '622222222' } } as any);
+      await m.asentar();
+      expect(guardar().disabled).toBeFalse();
+      guardar().click();
+      guardar().click();
+      await m.asentar();
+      expect(m.retenidas.length).toBe(1);
+      expect(guardar().disabled).toBeTrue();
+      m.retenidas[0].flush({}, { status: 500, statusText: 'Error' });
+      await m.asentar();
+      expect(guardar().disabled).toBeFalse();
+      const resolviendo = spyOnProperty(m.comp, 'resolviendoConflicto').and.returnValue(true);
+      m.harness.detectChanges();
+      expect(guardar().disabled).withContext('con otra ventana de la ficha').toBeTrue();
+      resolviendo.and.returnValue(false);
+      m.harness.detectChanges();
+      expect(guardar().disabled).toBeFalse();
     });
 
     itSinReloj('pagos: «Cobrar» de la tabla con el diálogo y el PUT de la ficha de hoy, paginación, gestionar productos y reservar plaza', async () => {

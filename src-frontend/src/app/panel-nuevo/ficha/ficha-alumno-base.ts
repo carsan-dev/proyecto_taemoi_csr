@@ -39,7 +39,14 @@ import { alLlegar } from '../conflicto/al-llegar';
 import { esConflictoDeEdicion } from '../conflicto/comparar-edicion';
 import { ConflictoEdicionService, DesenlaceConflicto } from '../conflicto/conflicto-edicion.service';
 import { DIALOGOS_FICHA } from './dialogos-ficha.port';
-import { DATOS_OBSERVACIONES, GuardadoDeFicha, ObservacionesFicha, observacionesDe } from './ficha-conflicto';
+import {
+  CuerpoFicha,
+  DATOS_FICHA,
+  DATOS_OBSERVACIONES,
+  GuardadoDeFicha,
+  ObservacionesFicha,
+  observacionesDe,
+} from './ficha-conflicto';
 
 /** Outcome of requesting an alumno from the route (loaded, or the request failed) */
 interface ResultadoCargaAlumno {
@@ -70,6 +77,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private readonly navegacion = inject(Router);
   /** El 409 que se está resolviendo: uno para toda la ficha, así nunca hay dos ventanas. */
   private conflicto?: Subscription;
+  /** Lo cierra si lo que se guardaba se ha descartado; con un reenvío en camino, espera a su resultado. */
+  private soltarSiNoSigue?: () => void;
   /** Sube al pasar a otro alumno o salir de la ficha: distingue lo que llega tarde, también si se vuelve al mismo. */
   private visita = 0;
   get alumno(): any {
@@ -112,6 +121,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.imagenPreview = null;
     this.mostrarFormulario = false;
     this.guardandoObservaciones = false;
+    this.guardandoDatos = false;
     // Van por código de deporte: el siguiente alumno puede practicar el mismo.
     this.pendingTarifaChanges.clear();
     this.pendingLicenciaChanges.clear();
@@ -255,6 +265,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     observaciones?: string;
   } = {};
   editingBasicInfo: boolean = false;
+  guardandoDatos: boolean = false;
 
   // Validation errors for basic info fields
   basicInfoErrors: {
@@ -1751,17 +1762,21 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   private prepararEnvioFicha(
     leidaDeLaApi: any,
     cambios: object = {}
-  ): { formData: FormData; leida: Record<string, unknown>; nueva: Record<string, unknown> } {
+  ): { formData: FormData; leida: CuerpoFicha; nueva: CuerpoFicha } {
     const leida = this.cuerpoFicha(leidaDeLaApi);
     const nueva = this.cuerpoFicha({ ...leidaDeLaApi, ...cambios });
+    return { formData: this.formularioFicha(nueva, leida), leida, nueva };
+  }
+
+  private formularioFicha(nueva: CuerpoFicha, leida: CuerpoFicha): FormData {
     const formData = new FormData();
     formData.append('alumnoEditado', JSON.stringify(nueva));
     formData.append('alumnoLeido', JSON.stringify(leida));
-    return { formData, leida, nueva };
+    return formData;
   }
 
   /** La única forma de construir lo leído y lo nuevo: así el formato (fechas, NIF, vacíos) no parece un cambio. */
-  private cuerpoFicha(ficha: any): Record<string, unknown> {
+  private cuerpoFicha(ficha: any): CuerpoFicha {
     const texto = (valor: unknown): string | null => String(valor ?? '').trim() || null;
     const nif = (valor: unknown): string | null => texto(valor)?.toUpperCase() ?? null;
     // Un campo de fecha ya da AAAA-MM-DD; la API, milisegundos o fecha con hora.
@@ -1799,11 +1814,11 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   /** Guardado: lo que cambió ya es lo leído, aunque la relectura tarde o falle. Lo demás lo dirá la relectura. */
-  private confirmarFichaLeida(id: number, leida: Record<string, unknown>, nueva: Record<string, unknown>): void {
+  private confirmarFichaLeida(id: number, leida: CuerpoFicha, nueva: CuerpoFicha): void {
     if (this.alumno?.id !== id) {
       return;
     }
-    const guardado = Object.entries(nueva).filter(([campo, valor]) => valor !== leida[campo]);
+    const guardado = Object.entries(nueva).filter(([campo, valor]) => valor !== leida[campo as keyof CuerpoFicha]);
     this.fichaLeida = { ...this.fichaLeida, ...Object.fromEntries(guardado) };
   }
 
@@ -4951,8 +4966,8 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       },
       error: (error) => {
         this.ocuparGuardado(guardado, false);
-        // Si llega cuando ya se ve a otro (o con otra ventana en marcha), solo se avisa.
-        if (esConflictoDeEdicion(error) && visita === this.visita && !this.conflicto) {
+        // Si llega cuando ya se ve a otro, se ha cancelado la edición o hay otra ventana en marcha, solo se avisa.
+        if (esConflictoDeEdicion(error) && visita === this.visita && !this.conflicto && this.sigue(guardado)) {
           this.resolverConflicto(guardado, error);
         } else {
           this.avisarFallo(guardado, error);
@@ -4999,6 +5014,9 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
                 sinGuardar = rechazo;
                 if (visita !== this.visita) {
                   this.avisarFallo(guardado, rechazo);
+                } else {
+                  // Se canceló durante el reenvío: otro 409 no vuelve a preguntar.
+                  this.soltarSiNoSigue?.();
                 }
               },
             })
@@ -5009,11 +5027,17 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       .subscribe((desenlace) => {
         acabado = true;
         this.conflicto = undefined;
+        this.soltarSiNoSigue = undefined;
         this.ocuparGuardado(guardado, false);
         this.acabarConflicto(guardado, desenlace);
       });
     if (!acabado) {
       this.conflicto = seguimiento;
+      this.soltarSiNoSigue = () => {
+        if (sinGuardar !== null && !this.sigue(guardado)) {
+          this.cerrarConflicto();
+        }
+      };
       seguimiento.add(() => {
         if (acabado) {
           return;
@@ -5045,9 +5069,18 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   /** Se deja de ver al alumno: su ventana se cierra y lo que llegue de sus guardados solo avisa. */
   private dejarDeVer(): void {
     this.visita++;
+    this.cerrarConflicto();
+  }
+
+  private cerrarConflicto(): void {
     const conflicto = this.conflicto;
     this.conflicto = undefined;
+    this.soltarSiNoSigue = undefined;
     conflicto?.unsubscribe();
+  }
+
+  private sigue(guardado: GuardadoDeFicha<any>): boolean {
+    return guardado.sigue?.() ?? true;
   }
 
   /** Con otro alumno ya en pantalla, el indicador es del suyo. */
@@ -5309,7 +5342,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Apply pending basic info changes
    */
   applyBasicInfoChanges(): void {
-    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId || !this.alumno) {
+    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId || !this.alumno || this.guardandoDatos || this.conflicto) {
       return;
     }
 
@@ -5323,34 +5356,56 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
 
     // Del mismo sitio que los datos: `alumnoId` se puede fijar aparte.
     const id = this.alumno.id;
-    const { formData, leida, nueva } = this.prepararEnvioFicha(
-      this.leidaAlEditar ?? this.fichaLeida,
-      this.pendingBasicInfoChanges
-    );
+    // La edición que se guarda: al cancelarla, o al pasar a otro alumno, su objeto se cambia por otro.
+    const edicion = this.pendingBasicInfoChanges;
+    const enviado: Record<string, unknown> = { ...edicion };
+    const { leida, nueva } = this.prepararEnvioFicha(this.leidaAlEditar ?? this.fichaLeida, edicion);
 
-    this.endpointsService.actualizarAlumno(id, formData).subscribe({
-      next: () => {
-        this.dialogos.toastExito('Información actualizada correctamente');
-        // Con otro alumno ya en pantalla, lo que se esté escribiendo es suyo: no se toca.
-        if (this.idMostrado === id) {
-          this.pendingBasicInfoChanges = {};
-          this.editingBasicInfo = false;
-          this.leidaAlEditar = null;
-        }
+    this.guardarPreguntando<CuerpoFicha>({
+      id,
+      leido: leida,
+      mio: nueva,
+      datos: DATOS_FICHA,
+      deLectura: (ficha) => this.cuerpoFicha(ficha),
+      enviar: (valores, antes) => this.endpointsService.actualizarAlumno(id, this.formularioFicha(valores, antes)),
+      ocupar: (ocupado) => (this.guardandoDatos = ocupado),
+      sigue: () => this.pendingBasicInfoChanges === edicion,
+      alQuedar: (valores) => {
+        // Solo lo que se cambió aquí: lo que otra persona cambió en otros campos aún no se ha visto en la pantalla.
+        const guardado = Object.fromEntries(
+          Object.entries(valores).filter(
+            ([campo]) => nueva[campo as keyof CuerpoFicha] !== leida[campo as keyof CuerpoFicha]
+          )
+        );
+        this.cerrarEdicionGuardada(id, edicion, enviado, guardado);
         if (this.alumno?.id !== id) {
           return;
         }
-        this.confirmarFichaLeida(id, leida, nueva);
+        this.fichaLeida = { ...this.fichaLeida, ...guardado };
         // Reload alumno data
         this.cargarAlumno(id, () => {
           void this.scrollService.restoreSnapshotAfterNextRender(scrollSnapshot, 'auto');
         });
       },
-      error: (error) => {
-        // Lo escrito sigue en la pantalla: ni se relee la ficha ni se cierra la edición.
-        this.dialogos.toastError(this.motivoDelServidor(error, 'Error al actualizar la información'));
-      },
+      exito: 'Información actualizada correctamente',
+      fallo: 'Error al actualizar la información',
     });
+  }
+
+  /** Cierra la edición guardada. Lo que se haya escrito después de pulsar sigue sin guardar, con la edición abierta. */
+  private cerrarEdicionGuardada(id: number, edicion: object, enviado: Record<string, unknown>, guardado: object): void {
+    // Con otro alumno ya en pantalla, lo que se esté escribiendo es suyo: no se toca.
+    if (this.idMostrado !== id) {
+      return;
+    }
+    if (this.pendingBasicInfoChanges === edicion) {
+      this.pendingBasicInfoChanges = Object.fromEntries(
+        Object.entries(edicion).filter(([campo, valor]) => valor !== enviado[campo])
+      );
+      this.editingBasicInfo = this.hasPendingBasicInfoChanges();
+    }
+    // Para lo que queda por guardar, lo leído es lo del principio con lo que se acaba de guardar.
+    this.leidaAlEditar = this.editingBasicInfo ? { ...(this.leidaAlEditar ?? this.fichaLeida), ...guardado } : null;
   }
 
   /**
@@ -5361,6 +5416,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
     this.basicInfoErrors = {};
     this.editingBasicInfo = false;
     this.leidaAlEditar = null;
+    this.soltarSiNoSigue?.();
   }
 }
 
