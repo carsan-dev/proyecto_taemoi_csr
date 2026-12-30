@@ -325,6 +325,27 @@ describe('ConflictoEdicionService (pieza 5)', () => {
     expect((desenlaces[0] as { error: unknown }).error).toBeInstanceOf(DatoAusenteError);
   });
 
+  for (const status of [401, 403]) {
+    itSinReloj(`un ${status} al releer acaba en error, también tras «Reintentar», y cierra la ventana`, async () => {
+      empezar({ ...LEIDO, precio: 35 });
+      lecturas[0].error({ status });
+      await asentar();
+      expect(ventana()).toBeNull();
+      expect(desenlaces).toEqual([{ tipo: 'error', error: { status } }]);
+
+      desenlaces = [];
+      empezar({ ...LEIDO, precio: 35 });
+      lecturas[1].error({ status: 0 });
+      await asentar();
+      el<HTMLButtonElement>('.conflicto__fallo button').click();
+      lecturas[2].error({ status });
+      await asentar();
+      expect(ventana()).toBeNull();
+      expect(desenlaces).toEqual([{ tipo: 'error', error: { status } }]);
+      expect(envios.length).toBe(0);
+    });
+  }
+
   itSinReloj('otro error al reenviar cierra la ventana y se lo da a la pantalla', async () => {
     empezar({ ...LEIDO, precio: 35 });
     await releido({ ...LEIDO, precio: 38 });

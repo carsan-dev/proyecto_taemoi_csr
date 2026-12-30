@@ -118,6 +118,9 @@ interface Ventana {
  */
 type Fase = 'trabajando' | 'releyendo' | 'eligiendo' | 'fallo' | 'fin';
 
+/** Respuestas de la relectura que no cambian por volver a pedirla. */
+const SIN_REINTENTO: ReadonlySet<unknown> = new Set([401, 403, 404]);
+
 class FlujoConflicto<T extends object, R> {
   private fase: Fase = 'trabajando';
   /** Lo último que vi antes de cada envío: al primer 409, lo leído; después, lo que había al reenviar. */
@@ -167,8 +170,8 @@ class FlujoConflicto<T extends object, R> {
       .subscribe({
         next: (ahora) => this.intentar(() => this.decidir(ahora)),
         error: (error: unknown) => {
-          // Ya no existe: reintentar no sirve, y la pantalla dice el motivo.
-          if ((error as { status?: unknown } | null)?.status === 404) {
+          // Ya no existe, o ya no hay sesión o permiso: reintentar no sirve, y la pantalla dice el motivo.
+          if (SIN_REINTENTO.has((error as { status?: unknown } | null)?.status)) {
             this.acabar({ tipo: 'error', error });
             return;
           }

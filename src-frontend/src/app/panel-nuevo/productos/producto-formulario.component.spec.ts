@@ -546,6 +546,26 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     return unReenvio();
   }
 
+  it('sin sesión o sin permiso al releer: cierra la ventana, avisa y conserva lo escrito', async () => {
+    for (const status of [401, 403]) {
+      editar();
+      escribir('producto-precio', '900,00');
+      rechazar(enviar());
+      unaLectura().error(new ProgressEvent('error'));
+      await esperar();
+      ventana()!.querySelector<HTMLButtonElement>('.conflicto__fallo button')!.click();
+      unaLectura().flush({ mensaje: 'No se puede' }, { status, statusText: 'Error' });
+      await esperar();
+      expect(ventana()).withContext(String(status)).toBeNull();
+      expect([precio().value, precio().readOnly]).toEqual(['900,00', false]);
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se puede' }]);
+      sinPeticiones();
+      TestBed.inject(AvisosService).cerrarTodos();
+      pintarCapas();
+      fixture.destroy();
+    }
+  });
+
   it('los campos no se cambian desde que se pulsa hasta el desenlace; al fallar o volver, se sigue escribiendo', async () => {
     const vendible = (): HTMLInputElement => el().querySelector<HTMLInputElement>('#producto-vendible')!;
     const bloqueados = (): boolean[] => [concepto().readOnly, precio().readOnly, vendible().disabled];
