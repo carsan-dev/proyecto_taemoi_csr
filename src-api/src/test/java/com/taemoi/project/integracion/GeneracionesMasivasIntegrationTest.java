@@ -8,7 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
+import java.util.stream.Stream;
 
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -22,11 +24,14 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * Ediciones simultáneas (ES-3b): las cuatro generaciones masivas de cargos mientras otra persona toca a uno de los alumnos o
  * lanza otra generación. En cada cruce hay tres alumnos y el que se cruza es el del medio: ningún interbloqueo, ningún 500,
  * ningún cargo pendiente en un anonimizado ni en la sede antigua, ninguno repetido, y los otros dos siempre con los suyos.
- * También los importes y conceptos que crean, y el 404 y el 409 de las altas individuales. Datos inventados.
+ * También los importes y conceptos que crean, y las altas individuales: su 404 y su 409, dos iguales a la vez y el importe
+ * con un cambio de sede de por medio. Datos inventados.
  *
  * <p>Para medir, {@code -Dcruces.vueltas=10 -Dcruces.vueltas.a-la-vez=40}.
  */
@@ -50,6 +55,7 @@ class GeneracionesMasivasIntegrationTest extends CrucesDeFicha {
 		producto("LICENCIA IT PROP", "LICENCIA_TAEKWONDO_ADULTO_PROPORCIONAL", "LICENCIA", 46.0);
 		// Dos disciplinas cuyos productos de licencia se llaman igual.
 		producto("LICENCIA IT", "LICENCIA_KICKBOXING_ADULTO", "LICENCIA", 40.0);
+		producto("RESERVA IT", "RESERVA_IT", "RESERVA_PLAZA", 25.0);
 		jdbc.update("UPDATE disciplina SET requiere_licencia = TRUE, permite_competicion = TRUE WHERE id = ?", e.disciplina);
 		jdbc.update("UPDATE disciplina SET requiere_licencia = TRUE WHERE id = ?", kickboxing);
 	}
@@ -209,26 +215,39 @@ class GeneracionesMasivasIntegrationTest extends CrucesDeFicha {
 	void trasCambiarDeSede_elImporteEsElDeLaSedeNueva(Generar generar) throws Exception {
 		sinInterbloqueos("importe tras cambiar de sede, generar " + generar, () -> {
 			Tres tres = tres();
-			long tarifa = jdbc.queryForObject("SELECT id FROM tarifa WHERE organizacion_id = ? AND codigo = ?", Long.class,
-					e.org, TARIFA);
-			jdbc.update("UPDATE alumno_deporte SET tarifa_id = ?, cuantia_personalizada = FALSE WHERE id = ?", tarifa,
-					tres.medio().taekwondo());
-			jdbc.update("DELETE FROM tarifa_sede WHERE organizacion_id = ?", e.org);
-			jdbc.update("INSERT INTO tarifa_sede (organizacion_id, tarifa_id, sede_id, importe, vigente_desde) "
-					+ "VALUES (?, ?, ?, 22.0, '2026-01-01')", e.org, tarifa, e.sB);
+			enLaSedeBCuesta22(tres.medio(), false);
 			try (Cruce cruce = new Cruce("alumno", tres.medio().id())) {
 				Future<Integer> cambio = cruce.lanzar(peticion(Otra.CAMBIAR_DE_SEDE, tres.medio()));
 				Future<Integer> genera = cruce.lanzar(generar.peticion());
 				cruce.soltar();
 				List<Integer> estados = List.of(resultado(cambio), resultado(genera));
-				String cargo = jdbc.queryForObject("SELECT CONCAT(precio, ' en ', IF(sede_id = ?, 'B', 'otra')) FROM "
-						+ "producto_alumno WHERE alumno_id = ? AND concepto = ?", String.class, e.sB, tres.medio().id(),
-						MENSUALIDAD_TKD);
+				String cargo = importeYSede(tres.medio());
 				return cruce.resultado(estados.equals(List.of(200, 200)) && cargo.equals("22 en B"), estados, cargo);
 			} finally {
-				jdbc.update("DELETE FROM tarifa_sede WHERE organizacion_id = ?", e.org);
+				quitarTarifasPorSede();
 			}
 		});
+	}
+
+	/** Su tarifa, de 30 €, pasa a costar 22 € en la sede B. Con la cuantía personalizada sigue pagando sus 30 €. */
+	private void enLaSedeBCuesta22(Alumno a, boolean personalizada) {
+		long tarifa = jdbc.queryForObject("SELECT id FROM tarifa WHERE organizacion_id = ? AND codigo = ?", Long.class,
+				e.org, TARIFA);
+		jdbc.update("UPDATE alumno_deporte SET tarifa_id = ?, cuantia_personalizada = ? WHERE id = ?", tarifa, personalizada,
+				a.taekwondo());
+		quitarTarifasPorSede();
+		jdbc.update("INSERT INTO tarifa_sede (organizacion_id, tarifa_id, sede_id, importe, vigente_desde) "
+				+ "VALUES (?, ?, ?, 22.0, '2026-01-01')", e.org, tarifa, e.sB);
+	}
+
+	private void quitarTarifasPorSede() {
+		jdbc.update("DELETE FROM tarifa_sede WHERE organizacion_id = ?", e.org);
+	}
+
+	/** Lo que vale su mensualidad de taekwondo y en qué sede está: {@code 22 en B}. */
+	private String importeYSede(Alumno a) {
+		return jdbc.queryForObject("SELECT CONCAT(precio, ' en ', IF(sede_id = ?, 'B', 'otra')) FROM producto_alumno "
+				+ "WHERE alumno_id = ? AND concepto = ?", String.class, e.sB, a.id(), MENSUALIDAD_TKD);
 	}
 
 	/** Eliminado cuando la lista ya está leída y lejos del que se está generando: se salta y los demás reciben los suyos. */
@@ -289,11 +308,8 @@ class GeneracionesMasivasIntegrationTest extends CrucesDeFicha {
 	void elMismoCargoAMano_antesQueGenerar_noSeRepite(Generar generar) throws Exception {
 		sinInterbloqueos("el mismo cargo a mano, antes que generar " + generar, () -> {
 			Tres tres = tres();
-			MockHttpServletRequestBuilder aMano = generar == Generar.LICENCIAS
-					? licenciaIndividual(tres.medio())
-					: mensualidadDeUnaDisciplina(tres.medio());
 			try (Cruce cruce = new Cruce("alumno", tres.medio().id())) {
-				Future<Integer> primera = cruce.lanzar(aMano);
+				Future<Integer> primera = cruce.lanzar(aMano(generar, tres.medio()));
 				Future<Integer> genera = cruce.lanzar(generar.peticion());
 				cruce.soltar();
 				List<Integer> estados = List.of(resultado(primera), resultado(genera));
@@ -301,6 +317,11 @@ class GeneracionesMasivasIntegrationTest extends CrucesDeFicha {
 						&& repetidos("LICENCIA IT%") == 0, estados, "repetidos=" + repetidos());
 			}
 		});
+	}
+
+	/** El alta individual del cargo que crea esa generación. */
+	private static MockHttpServletRequestBuilder aMano(Generar generar, Alumno a) {
+		return generar == Generar.LICENCIAS ? licenciaIndividual(a) : mensualidadDeUnaDisciplina(a);
 	}
 
 	// ------------------------------------------------------------------ lo que crean, sin cruces
@@ -444,6 +465,176 @@ class GeneracionesMasivasIntegrationTest extends CrucesDeFicha {
 		assertEquals(0, cargosDe(a));
 		assertEquals(200, estado(generar.peticion()));
 		assertTrue(unaVez(tres, generar));
+	}
+
+	// ------------------------------------------------------------------ dos altas individuales iguales
+
+	/** Las altas individuales, los cargos que deja una a un alumno de {@link #competidor} y los que repiten dos forzando. */
+	enum Familia {
+		MENSUALIDAD(2, 0), MENSUALIDAD_DE_UNA_DISCIPLINA(2, 0), LICENCIA(1, 1), RESERVA(1, 1),
+		RESERVA_EN_UNA_DISCIPLINA(1, 1);
+
+		final int cargos;
+		final int repetidosForzando;
+
+		Familia(int cargos, int repetidosForzando) {
+			this.cargos = cargos;
+			this.repetidosForzando = repetidosForzando;
+		}
+	}
+
+	private MockHttpServletRequestBuilder alta(Familia familia, Alumno a, boolean forzar) {
+		MockHttpServletRequestBuilder alta = switch (familia) {
+		case MENSUALIDAD -> peticion(Individual.MENSUALIDAD, a);
+		case MENSUALIDAD_DE_UNA_DISCIPLINA -> mensualidadDeUnaDisciplina(a);
+		case LICENCIA -> licenciaIndividual(a);
+		case RESERVA -> post(BASE + a.id() + "/reservar-plaza").param("pagado", "false");
+		case RESERVA_EN_UNA_DISCIPLINA -> post(BASE + a.id() + "/reservar-plaza-deporte").param("pagado", "false")
+				.param("deporte", "TAEKWONDO");
+		};
+		return alta.param("forzar", "" + forzar);
+	}
+
+	/** La primera crea el cargo y la segunda recibe el 409 de siempre, aunque lo comprobara cuando aún no estaba. */
+	@ParameterizedTest
+	@EnumSource(Familia.class)
+	void dosAltasIguales_unaCreaElCargoYLaOtraRecibe409(Familia familia) throws Exception {
+		dosAltasIguales(familia, false, List.of(200, 409), familia.cargos, 0);
+	}
+
+	/** Forzando, licencias y reservas crean otro cargo; las mensualidades solo completan lo que falta. */
+	@ParameterizedTest
+	@EnumSource(Familia.class)
+	void dosAltasIguales_forzando(Familia familia) throws Exception {
+		dosAltasIguales(familia, true, List.of(200, 200), familia.cargos + familia.repetidosForzando,
+				familia.repetidosForzando);
+	}
+
+	/** {@code estados}, de menor a mayor: no importa cuál de las dos llega antes. */
+	private void dosAltasIguales(Familia familia, boolean forzar, List<Integer> estados, int cargos, int repetidos)
+			throws Exception {
+		String nombre = "dos altas de " + familia + (forzar ? ", forzando" : "");
+		sinInterbloqueos(nombre, () -> {
+			Alumno a = tres().medio();
+			try (Cruce cruce = new Cruce("alumno", a.id())) {
+				Future<Integer> una = cruce.lanzar(alta(familia, a, forzar));
+				Future<Integer> otra = cruce.lanzar(alta(familia, a, forzar));
+				cruce.soltar();
+				List<Integer> salieron = Stream.of(resultado(una), resultado(otra)).sorted().toList();
+				return cruce.resultado(
+						salieron.equals(estados) && cargosDe(a) == cargos && repetidos() == repetidos, salieron,
+						"cargos=" + cargosDe(a), "repetidos=" + repetidos());
+			}
+		});
+		sinInterbloqueos(nombre + ", a la vez", () -> {
+			Alumno a = tres().medio();
+			List<Integer> salieron = aLaVez(alta(familia, a, forzar), alta(familia, a, forzar)).stream().sorted().toList();
+			return veredicto(salieron.equals(estados) && cargosDe(a) == cargos && repetidos() == repetidos, salieron,
+					"cargos=" + cargosDe(a), "repetidos=" + repetidos());
+		});
+	}
+
+	/** La generación crea el cargo mientras el alta individual espera: el alta recibe el 409 de siempre y nada se repite. */
+	@ParameterizedTest
+	@EnumSource(Generar.class)
+	void elMismoCargoAMano_despuesDeGenerar_recibe409(Generar generar) throws Exception {
+		sinInterbloqueos("el mismo cargo a mano, después de generar " + generar, () -> {
+			Tres tres = tres();
+			try (Cruce cruce = new Cruce("alumno", tres.medio().id())) {
+				Future<Integer> genera = cruce.lanzar(generar.peticion());
+				Future<Integer> segunda = cruce.lanzar(aMano(generar, tres.medio()));
+				cruce.soltar();
+				List<Integer> estados = List.of(resultado(genera), resultado(segunda));
+				return cruce.resultado(estados.equals(List.of(200, 409)) && unaVez(tres, generar), estados,
+						"cargos=" + cargosDe(tres.medio()), "repetidos=" + repetidos());
+			}
+		});
+	}
+
+	/** Lo que crea la propia petición no cuenta como repetido: dos disciplinas con la licencia llamada igual, una cada una. */
+	@Test
+	void licenciaIndividual_dosDisciplinasConLaLicenciaLlamadaIgual() throws Exception {
+		Alumno a = tres().medio();
+		jdbc.update("UPDATE alumno_deporte SET activo = 1 WHERE id = ?", a.kickboxing());
+		assertEquals(200, estado(licenciaIndividual(a)));
+		assertEquals(List.of(40.0, 46.0), jdbc.queryForList(
+				"SELECT precio FROM producto_alumno WHERE alumno_id = ? ORDER BY precio", Double.class, a.id()));
+		assertEquals(1, repetidos("LICENCIA IT%"));
+		assertEquals(409, estado(licenciaIndividual(a)));
+		assertEquals(2, cargosDe(a));
+	}
+
+	// ------------------------------------------------------------------ alta individual y cambio de sede
+
+	/** El cargo nace en la sede nueva y con su importe; la cuantía personalizada no cambia con la sede. */
+	@ParameterizedTest
+	@CsvSource({ "MENSUALIDAD,false,22 en B", "MENSUALIDAD_DE_UNA_DISCIPLINA,false,22 en B", "MENSUALIDAD,true,30 en B",
+			"MENSUALIDAD_DE_UNA_DISCIPLINA,true,30 en B" })
+	void individual_trasCambiarDeSede_elImporteEsElDeLaSedeNueva(Individual individual, boolean personalizada,
+			String esperado) throws Exception {
+		sinInterbloqueos("cambiar de sede, antes que " + individual + (personalizada ? " personalizada" : ""), () -> {
+			Alumno a = tres().medio();
+			enLaSedeBCuesta22(a, personalizada);
+			try (Cruce cruce = new Cruce("alumno", a.id())) {
+				Future<Integer> cambio = cruce.lanzar(peticion(Otra.CAMBIAR_DE_SEDE, a));
+				Future<Integer> crea = cruce.lanzar(peticion(individual, a));
+				cruce.soltar();
+				List<Integer> estados = List.of(resultado(cambio), resultado(crea));
+				String cargo = importeYSede(a);
+				return cruce.resultado(estados.equals(List.of(200, 200)) && cargo.equals(esperado), estados, cargo);
+			} finally {
+				quitarTarifasPorSede();
+			}
+		});
+	}
+
+	/** Si el cargo nació antes, el cambio de sede lo lleva a la nueva con el importe que tenía (decisión 369). */
+	@ParameterizedTest
+	@EnumSource(value = Individual.class, names = "LICENCIA", mode = EnumSource.Mode.EXCLUDE)
+	void individual_antesDeCambiarDeSede_conservaElImporte(Individual individual) throws Exception {
+		sinInterbloqueos(individual + ", antes que cambiar de sede", () -> {
+			Alumno a = tres().medio();
+			jdbc.update("UPDATE alumno_deporte SET competidor = 0 WHERE id = ?", a.taekwondo());
+			enLaSedeBCuesta22(a, false);
+			try (Cruce cruce = new Cruce("alumno", a.id())) {
+				Future<Integer> crea = cruce.lanzar(peticion(individual, a));
+				Future<Integer> cambio = cruce.lanzar(peticion(Otra.CAMBIAR_DE_SEDE, a));
+				cruce.soltar();
+				List<Integer> estados = List.of(resultado(crea), resultado(cambio));
+				String cargo = importeYSede(a);
+				return cruce.resultado(estados.equals(List.of(200, 200)) && cargo.equals("30 en B"), estados, cargo);
+			} finally {
+				quitarTarifasPorSede();
+			}
+		});
+	}
+
+	/**
+	 * Sin forzar el orden valen los dos: si el cargo nació antes, el cambio lo lleva a la sede nueva con el importe que tenía
+	 * (decisión 369) y lo cuenta en su respuesta; si no, nace con el de la nueva.
+	 */
+	@ParameterizedTest
+	@EnumSource(value = Individual.class, names = "LICENCIA", mode = EnumSource.Mode.EXCLUDE)
+	void individual_yCambiarDeSedeALaVez_elImporteEsElDelMomento(Individual individual) throws Exception {
+		sinInterbloqueos("cambiar de sede y " + individual + ", a la vez", () -> {
+			Alumno a = tres().medio();
+			jdbc.update("UPDATE alumno_deporte SET competidor = 0 WHERE id = ?", a.taekwondo());
+			enLaSedeBCuesta22(a, false);
+			MvcResult[] cambio = new MvcResult[1];
+			List<Callable<Integer>> operaciones = List.of(() -> {
+				cambio[0] = peticion(peticion(Otra.CAMBIAR_DE_SEDE, a));
+				return cambio[0].getResponse().getStatus();
+			}, () -> estado(peticion(individual, a)));
+			try {
+				List<Integer> estados = aLaVez(operaciones);
+				int movidos = new ObjectMapper().readTree(cuerpo(cambio[0])).path("cargosPendientes").asInt(-1);
+				String cargo = importeYSede(a);
+				return veredicto(estados.equals(List.of(200, 200)) && movidos >= 0
+						&& cargo.equals(movidos > 0 ? "30 en B" : "22 en B"), estados, "movidos=" + movidos, cargo);
+			} finally {
+				quitarTarifasPorSede();
+			}
+		});
 	}
 
 	// ------------------------------------------------------------------ coste
