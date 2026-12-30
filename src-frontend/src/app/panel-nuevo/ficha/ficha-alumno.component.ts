@@ -301,6 +301,11 @@ export class FichaAlumnoComponent extends FichaAlumnoBase implements OnInit, OnD
     return this.totalPaginas > 0 ? `${numero(this.paginaActual)} de ${numero(this.totalPaginas)}` : '';
   }
 
+  /** También el de Salud: su ventana y la de los datos de la ficha nunca coinciden. */
+  override get resolviendoConflicto(): boolean {
+    return super.resolviendoConflicto || !!this.bloqueSalud?.resolviendoConflicto;
+  }
+
   async puedeSalir(): Promise<boolean> {
     const salud = this.bloqueSalud;
     if (salud?.guardando) return false;

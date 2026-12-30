@@ -393,7 +393,8 @@
     "src/app/panel-nuevo/ficha/ficha-alumno-base.cambio-alumno.spec.ts",
     "src/app/panel-nuevo/salud/salud-alumno.service.spec.ts",
     "src/app/panel-nuevo/salud/selector-discapacidad.component.spec.ts",
-    "src/app/panel-nuevo/ficha/salud/ficha-salud.component.spec.ts"
+    "src/app/panel-nuevo/ficha/salud/ficha-salud.component.spec.ts",
+    "src/app/panel-nuevo/ficha/salud/salud-conflicto.spec.ts"
   ],
   "include": [
     "src/**/*.d.ts"

@@ -31,6 +31,8 @@ import { AcentoEscuelaActual } from '../acento-escuela.directive';
 import { MOISKIMDO_PRUEBA } from '../tema-prueba';
 import { ConfirmacionService } from '../dialogo/confirmacion.service';
 import { AvisosService } from '../avisos/avisos.service';
+import { ConflictoEdicionService } from '../conflicto/conflicto-edicion.service';
+import { DialogoConflictoComponent } from '../conflicto/dialogo-conflicto.component';
 import { DialogosFichaPanel } from './dialogos/dialogos-ficha-panel';
 import { FichaAlumnoComponent } from './ficha-alumno.component';
 import { DATOS_FICHA } from './ficha-conflicto';
@@ -1620,6 +1622,139 @@ describe('FichaAlumnoComponent (8b-3b, ficha F1 «Carnet»)', () => {
       confirmar.and.resolveTo({ confirmado: true, valor: null });
       m.comp.cambiarPestana('deportes'); await m.asentar();
       expect(m.comp.pestana).toBe('deportes'); expect(salud.formulario).toBeNull();
+    });
+
+    describe('ventana de conflicto de Salud (pieza 5)', () => {
+      const MOTIVO = 'Otra persona ha cambiado los datos de salud de este alumno.';
+      const salud = (cambios: object = {}) => ({
+        alumnoId: 7, registrado: true, tieneDiscapacidad: false, discapacidadTipos: [], discapacidadOtra: null, lesionEnfermedad: null,
+        descripcion: null, impideActividad: null, impideDetalle: null, alergias: null, ...cambios,
+      });
+      const ventanas = () => Array.from(document.querySelectorAll<HTMLElement>('pn-dialogo-conflicto'));
+      const confirmacion = () => document.querySelector<HTMLDialogElement>('dialog.pn-dialogo');
+      const errores = () => TestBed.inject(AvisosService).lista().filter((a) => a.tipo === 'error').map((a) => a.texto);
+      const responder = async (m: Montaje<FichaAlumnoComponent>, metodo: string, final: string, contestar: (r: TestRequest) => void) => {
+        const i = m.retenidas.findIndex((r) => r.request.method === metodo && r.request.url.endsWith(final));
+        expect(i).withContext(`${metodo} ${final}`).toBeGreaterThanOrEqual(0);
+        contestar(m.retenidas.splice(i, 1)[0]);
+        await m.asentar();
+      };
+      const rechazar = (mensaje: string) => (r: TestRequest) =>
+        r.flush({ mensaje, codigo: 'EDICION_SIMULTANEA', campos: [] }, { status: 409, statusText: 'Conflict' });
+
+      async function editandoSalud(): Promise<Montaje<FichaAlumnoComponent>> {
+        const m = await montar(FichaAlumnoComponent, '/alumnosEditar/7?pestana=datos');
+        (TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> }).cargarComponente = () =>
+          Promise.resolve(DialogoConflictoComponent);
+        m.retener = (r) => r.request.url.endsWith('/salud') || r.request.method === 'PUT';
+        m.comp.bloqueSalud!.conmutarSalud();
+        await m.asentar();
+        await responder(m, 'GET', '/salud', (r) => r.flush(salud()));
+        m.comp.bloqueSalud!.editar();
+        m.comp.bloqueSalud!.formulario!.alergias = 'Lo mío';
+        await m.asentar();
+        return m;
+      }
+      async function conVentana(): Promise<Montaje<FichaAlumnoComponent>> {
+        const m = await editandoSalud();
+        boton(m.el().querySelector('.ficha__guardar')!, 'Guardar').click();
+        await m.asentar();
+        await responder(m, 'PUT', '/salud', rechazar(MOTIVO));
+        await responder(m, 'GET', '/salud', (r) => r.flush(salud({ alergias: 'Lo suyo' })));
+        expect(ventanas().length).toBe(1);
+        return m;
+      }
+
+      itSinReloj('salir pregunta encima: «Seguir editando» deja la ventana usable y se puede guardar', async () => {
+        const m = await conVentana();
+        const salir = m.comp.puedeSalir();
+        await m.asentar();
+        expect(confirmacion()!.open).toBeTrue();
+        expect(confirmacion()!.contains(document.activeElement)).withContext('el foco, en la de arriba').toBeTrue();
+        boton(confirmacion()!, 'Seguir editando').click();
+        await m.asentar();
+        expect(await salir).toBeFalse();
+        expect(confirmacion()).toBeNull();
+        const ventana = ventanas()[0];
+        expect(ventana.querySelector('dialog')!.open).toBeTrue();
+        expect(ventana.contains(document.activeElement)).withContext('el foco vuelve a la ventana').toBeTrue();
+        ventana.querySelector<HTMLInputElement>('input')!.click();
+        await m.asentar();
+        ventana.querySelector<HTMLButtonElement>('.conflicto__guardar')!.click();
+        await m.asentar();
+        await responder(m, 'PUT', '/salud', (r) => {
+          const { antes, ...valores } = r.request.body;
+          expect([valores.alergias, antes.alergias]).toEqual(['Lo mío', 'Lo suyo']);
+          r.flush(salud({ alergias: 'Lo mío' }));
+        });
+        expect(ventanas()).toEqual([]);
+        expect(m.comp.bloqueSalud!.salud!.alergias).toBe('Lo mío');
+        expect(await m.comp.puedeSalir()).toBeTrue();
+      });
+
+      itSinReloj('«Salir sin guardar» cierra las dos, borra los datos y el motivo sigue a la vista en el otro alumno', async () => {
+        const m = await conVentana();
+        const bloque = m.comp.bloqueSalud!;
+        m.comp.irAlSiguiente();
+        await m.asentar();
+        expect(m.comp.alumnoId).toBe(7);
+        boton(confirmacion()!, 'Salir sin guardar').click();
+        await m.asentar();
+        expect(confirmacion()).toBeNull();
+        expect(ventanas()).toEqual([]);
+        expect(m.comp.alumnoId).toBe(9);
+        expect([bloque.salud, bloque.formulario]).toEqual([null, null]);
+        expect(m.comp.bloqueSalud?.salud ?? null).toBeNull();
+        expect(m.retenidas).withContext('ni lecturas ni envíos de más').toEqual([]);
+        expect(errores()).toEqual([MOTIVO]);
+      });
+
+      itSinReloj('una sola ventana: con la de Salud abierta, un 409 de los datos de la ficha solo avisa', async () => {
+        const m = await editandoSalud();
+        m.comp.toggleEditBasicInfo();
+        m.comp.onBasicInfoChange('telefono2', { target: { type: 'tel', value: '622222222' } } as any);
+        // Se pulsó antes que el de Salud y tarda más.
+        m.comp.applyBasicInfoChanges();
+        await m.asentar();
+        m.comp.bloqueSalud!.guardar();
+        await m.asentar();
+        await responder(m, 'PUT', '/salud', rechazar(MOTIVO));
+        await responder(m, 'GET', '/salud', (r) => r.flush(salud({ alergias: 'Lo suyo' })));
+        expect(m.comp.resolviendoConflicto).toBeTrue();
+        await responder(m, 'PUT', '/alumnos/7', rechazar('Otra persona ha cambiado el teléfono.'));
+        expect(ventanas().length).toBe(1);
+        expect(ventanas()[0].textContent).toContain('Alergias');
+        expect(m.swal).toContain({ icon: 'error', title: 'Otra persona ha cambiado el teléfono.' });
+        expect(m.comp.pendingBasicInfoChanges).toEqual(jasmine.objectContaining({ telefono2: '622222222' }));
+        expect(m.comp.guardandoDatos).toBeFalse();
+        // Tampoco se empieza otro guardado de la ficha mientras tanto.
+        m.comp.applyBasicInfoChanges();
+        await m.asentar();
+        expect(m.retenidas).toEqual([]);
+        ventanas()[0].querySelector<HTMLButtonElement>('.conflicto__volver')!.click();
+        await m.asentar();
+        expect(m.comp.resolviendoConflicto).toBeFalse();
+      });
+
+      itSinReloj('una sola ventana: con la de los datos de la ficha en marcha, un 409 de Salud solo avisa', async () => {
+        const m = await editandoSalud();
+        m.comp.toggleEditBasicInfo();
+        m.comp.onBasicInfoChange('telefono2', { target: { type: 'tel', value: '622222222' } } as any);
+        m.comp.applyBasicInfoChanges();
+        m.comp.bloqueSalud!.guardar();
+        await m.asentar();
+        m.retener = (r) => r.request.url.endsWith('/salud') || r.request.method === 'PUT' || r.request.url.endsWith('/alumnos/7');
+        await responder(m, 'PUT', '/alumnos/7', rechazar('Otra persona ha cambiado el teléfono.'));
+        await responder(m, 'PUT', '/salud', rechazar(MOTIVO));
+        expect(errores()).toEqual([MOTIVO]);
+        expect(m.comp.bloqueSalud!.formulario!.alergias).toBe('Lo mío');
+        await responder(m, 'GET', '/alumnos/7', (r) => r.flush({ ...m.datos.alumno, telefono2: '633333333' }));
+        expect(ventanas().length).toBe(1);
+        expect(ventanas()[0].textContent).toContain('Teléfono secundario');
+        expect(m.retenidas).withContext('la salud no se relee').toEqual([]);
+        ventanas()[0].querySelector<HTMLButtonElement>('.conflicto__volver')!.click();
+        await m.asentar();
+      });
     });
 
     itSinReloj('datos y contacto: «Editar datos» abre la edición; guardar envía lo mismo que hoy y cancelar no envía nada', async () => {

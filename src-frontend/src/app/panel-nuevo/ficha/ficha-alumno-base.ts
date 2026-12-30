@@ -4910,7 +4910,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
   }
 
   guardarObservaciones(): void {
-    if (!this.alumnoId || !this.alumno || this.guardandoObservaciones || this.conflicto || !this.hasObservacionesChanges()) {
+    if (!this.alumnoId || !this.alumno || this.guardandoObservaciones || this.resolviendoConflicto || !this.hasObservacionesChanges()) {
       return;
     }
 
@@ -4967,7 +4967,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
       error: (error) => {
         this.ocuparGuardado(guardado, false);
         // Si llega cuando ya se ve a otro, se ha cancelado la edición o hay otra ventana en marcha, solo se avisa.
-        if (esConflictoDeEdicion(error) && visita === this.visita && !this.conflicto && this.sigue(guardado)) {
+        if (esConflictoDeEdicion(error) && visita === this.visita && !this.resolviendoConflicto && this.sigue(guardado)) {
           this.resolverConflicto(guardado, error);
         } else {
           this.avisarFallo(guardado, error);
@@ -5342,7 +5342,7 @@ export class FichaAlumnoBase implements OnInit, OnDestroy {
    * Apply pending basic info changes
    */
   applyBasicInfoChanges(): void {
-    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId || !this.alumno || this.guardandoDatos || this.conflicto) {
+    if (!this.hasPendingBasicInfoChanges() || !this.alumnoId || !this.alumno || this.guardandoDatos || this.resolviendoConflicto) {
       return;
     }
 

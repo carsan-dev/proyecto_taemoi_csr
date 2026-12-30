@@ -1,11 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ERROR_HANDLED_LOCALLY } from '../../../core/http-context';
 import { SaludAlumno } from '../../../interfaces/profesor';
 import { AvisosService } from '../../avisos/avisos.service';
+import { ConflictoEdicionService } from '../../conflicto/conflicto-edicion.service';
+import { DialogoConflictoComponent } from '../../conflicto/dialogo-conflicto.component';
 import { SaludAlumnoService } from '../../salud/salud-alumno.service';
 import { FichaAlumnoComponent } from '../ficha-alumno.component';
 import { FichaSaludComponent } from './ficha-salud.component';
@@ -211,16 +213,6 @@ describe('FichaSaludComponent', () => {
     expect(req.request.body.antes).toEqual({ ...LEIDO, alergias: 'Segunda', descripcion: 'De otra persona' });
     req.flush(DTO);
   });
-  it('409 de edición simultánea: el mensaje una sola vez, lo escrito sigue y no se relee', () => {
-    abrir(); c.editar(); c.formulario!.alergias = 'No perder'; c.guardar();
-    http.expectOne(URL).flush(
-      { mensaje: 'Otra persona ha cambiado las alergias.', codigo: 'EDICION_SIMULTANEA', campos: ['alergias'] },
-      { status: 409, statusText: 'Conflict' }
-    );
-    expect(avisos.error).toHaveBeenCalledOnceWith('Otra persona ha cambiado las alergias.');
-    expect(c.editando).toBeTrue(); expect(c.formulario!.alergias).toBe('No perder');
-    http.expectNone(URL);
-  });
   it('error de lectura permite reintentar sin conservar datos', () => {
     c.conmutarSalud(); http.expectOne(URL).flush({}, { status: 500, statusText: 'Error' }); fixture.detectChanges();
     expect(el().querySelector('pn-bloque-error')!.textContent).toContain('No se han podido leer los datos de salud.');
@@ -284,6 +276,272 @@ describe('FichaSaludComponent', () => {
     it('con Sí envía el texto editado del formulario', () => {
       abrir(); c.editar(); c.formulario!.descripcion = ' Otra descripción '; c.formulario!.impideDetalle = '   ';
       expect(guardarCuerpo()).toEqual({ ...CUERPO, lesionEnfermedad: true, descripcion: 'Otra descripción', impideActividad: true, impideDetalle: null });
+    });
+  });
+
+  describe('otra persona cambió lo mismo (pieza 5)', () => {
+    const MOTIVO = 'Otra persona ha cambiado los datos de salud de este alumno mientras lo tenías abierto.';
+    const EXITO = 'Datos de salud guardados.';
+    const VALORES = ['ficticia', 'ficticio', 'Lo mío', 'Lo suyo', 'De otra persona'];
+    let consola: jasmine.Spy[];
+
+    beforeEach(() => {
+      // La ventana, ya cargada: el `import()` del navegador tarda más que `asentar()`.
+      (TestBed.inject(ConflictoEdicionService) as unknown as { cargarComponente: () => Promise<unknown> }).cargarComponente = () =>
+        Promise.resolve(DialogoConflictoComponent);
+      consola = (['log', 'info', 'debug', 'warn', 'error'] as const).map(m => spyOn(console, m));
+    });
+    afterEach(() => {
+      fixture.destroy();
+      expect(ventana()).toBeNull();
+      // Ni la consola (Angular puede avisar de otras cosas en desarrollo) ni los avisos llevan nunca un dato de salud.
+      for (const dicho of [...consola, avisos.error, avisos.exito].flatMap(e => e.calls.allArgs())) {
+        for (const valor of VALORES) expect(JSON.stringify(dicho)).not.toContain(valor);
+      }
+    });
+
+    const asentar = async () => { await new Promise(r => setTimeout(r)); if (!fixture.componentRef.hostView.destroyed) fixture.detectChanges(); };
+    const ventana = () => document.querySelector<HTMLElement>('pn-dialogo-conflicto');
+    const peticion = (metodo: 'GET' | 'PUT'): TestRequest => {
+      const r = http.expectOne(URL);
+      expect(r.request.method).toBe(metodo);
+      expect(r.request.context.get(ERROR_HANDLED_LOCALLY)).withContext('sin SweetAlert2 del interceptor').toBeTrue();
+      return r;
+    };
+    const rechazar = (r: TestRequest, mensaje = MOTIVO) =>
+      r.flush({ mensaje, codigo: 'EDICION_SIMULTANEA', campos: ['alergias'] }, { status: 409, statusText: 'Conflict' });
+    const datos = () => Array.from(ventana()!.querySelectorAll('fieldset')).map(f => [
+      f.querySelector('legend')!.textContent, ...Array.from(f.querySelectorAll('.conflicto__valor')).map(v => v.textContent),
+    ]);
+    const pulsar = (selector: string) => ventana()!.querySelector<HTMLButtonElement>(selector)!.click();
+    /** Una elección por dato, en su orden, y «Guardar». */
+    const elegir = async (...elecciones: ('mio' | 'ahora')[]) => {
+      const grupos = ventana()!.querySelectorAll('fieldset');
+      expect(grupos.length).toBe(elecciones.length);
+      elecciones.forEach((e, i) => grupos[i].querySelectorAll('input')[e === 'mio' ? 0 : 1].click());
+      await asentar();
+      pulsar('.conflicto__guardar');
+      await asentar();
+    };
+    /** Escribe en el formulario y guarda, hasta que la API lo rechaza. */
+    const rechazado = (cambios: object, leido: SaludAlumno = DTO) => {
+      if (!c.saludAbierta) abrir(leido);
+      if (!c.editando) c.editar();
+      Object.assign(c.formulario!, cambios); c.guardar(); rechazar(peticion('PUT'));
+    };
+    const releido = async (cambios: Partial<SaludAlumno>) => { peticion('GET').flush({ ...DTO, ...cambios }); await asentar(); };
+    /** Los dos cambiaron las alergias, y la otra persona también la lesión. */
+    const SUYO: Partial<SaludAlumno> = { alergias: 'Lo suyo', descripcion: 'De otra persona' };
+    const conVentana = async () => { rechazado({ alergias: 'Lo mío' }); await releido(SUYO); expect(ventana()).not.toBeNull(); };
+    const borrado = () => {
+      expect(ventana()).toBeNull(); expect(c.resolviendoConflicto).toBeFalse(); expect(c.guardando).toBeFalse();
+      expect(c.salud).toBeNull(); expect(c.formulario).toBeNull(); expect(c.error).toBeNull(); expect(c.cambios).toBe(0);
+    };
+
+    it('pregunta solo por lo que chocó, sin avisar aún; con lo mío, viajan los ocho campos en los dos lados', async () => {
+      await conVentana();
+      expect(datos()).toEqual([['Alergias', 'Lo mío', 'Lo suyo']]);
+      expect(ventana()!.querySelector('.conflicto__volver')!.textContent).toBe('Volver a la ficha');
+      expect(avisos.error).not.toHaveBeenCalled(); expect(c.guardando).toBeFalse();
+      await elegir('mio');
+      const r = peticion('PUT');
+      expect(c.guardando).toBeTrue();
+      expect(r.request.body).toEqual({ ...LEIDO, descripcion: 'De otra persona', alergias: 'Lo mío',
+        antes: { ...LEIDO, descripcion: 'De otra persona', alergias: 'Lo suyo' } });
+      const guardada = { ...DTO, alergias: 'Lo mío', descripcion: 'De otra persona', origen: 'APP' };
+      r.flush(guardada); await asentar();
+      expect(ventana()).toBeNull(); expect(c.salud).toEqual(guardada); expect(c.editando).toBeFalse(); expect(c.guardando).toBeFalse();
+      expect(avisos.exito).toHaveBeenCalledOnceWith(EXITO); expect(avisos.error).not.toHaveBeenCalled();
+    });
+
+    it('con lo de ahora no se envía ni se avisa: la pantalla pasa a la última relectura', async () => {
+      await conVentana();
+      await elegir('ahora');
+      expect(ventana()).toBeNull(); expect(c.salud).toEqual({ ...DTO, ...SUYO } as SaludAlumno);
+      expect(c.editando).toBeFalse(); expect(c.formulario).toBeNull(); expect(c.guardando).toBeFalse();
+      expect(avisos.exito).not.toHaveBeenCalled(); expect(avisos.error).not.toHaveBeenCalled();
+      expect(el().querySelector('dl')!.textContent).toContain('Lo suyo');
+    });
+
+    it('volver a la ficha conserva lo escrito y lo leído al principio: guardar otra vez envía el mismo `antes`', async () => {
+      await conVentana();
+      pulsar('.conflicto__volver'); await asentar();
+      expect(ventana()).toBeNull(); expect(c.resolviendoConflicto).toBeFalse(); expect(c.guardando).toBeFalse();
+      expect(c.salud).toEqual(DTO); expect(c.editando).toBeTrue(); expect(c.formulario!.alergias).toBe('Lo mío');
+      expect(avisos.error).not.toHaveBeenCalled(); expect(avisos.exito).not.toHaveBeenCalled();
+      c.guardar();
+      const r = peticion('PUT');
+      expect(r.request.body).toEqual({ ...LEIDO, alergias: 'Lo mío', antes: LEIDO });
+      rechazar(r); await releido(SUYO);
+      expect(datos()).toEqual([['Alergias', 'Lo mío', 'Lo suyo']]);
+    });
+
+    it('si la otra persona cambió otro dato, se reenvía sin ventana y el suyo va igual en los dos lados', async () => {
+      rechazado({ alergias: 'Lo mío' });
+      await releido({ impideActividad: false, impideDetalle: null, tieneDiscapacidad: true, discapacidadTipos: ['OTRA', 'FISICA'], discapacidadOtra: ' De otra persona ' });
+      expect(ventana()).toBeNull();
+      const suyo = { ...LEIDO, impideActividad: false, impideDetalle: null, discapacidadTipos: ['FISICA', 'OTRA'], discapacidadOtra: 'De otra persona' };
+      const r = peticion('PUT');
+      expect(r.request.body).toEqual({ ...suyo, alergias: 'Lo mío', antes: suyo });
+      r.flush({ ...DTO, alergias: 'Lo mío' }); await asentar();
+      expect(avisos.exito).toHaveBeenCalledOnceWith(EXITO); expect(avisos.error).not.toHaveBeenCalled();
+    });
+
+    it('si escribió lo mismo, cuenta como guardado sin reenviar y la pantalla pasa a la relectura', async () => {
+      rechazado({ discapacidadTipos: ['VISUAL', 'FISICA'] });
+      await releido({ discapacidadTipos: ['VISUAL', 'FISICA'], alergias: 'Lo suyo' });
+      expect(ventana()).toBeNull(); expect(c.salud!.alergias).toBe('Lo suyo'); expect(c.salud!.registrado).toBeTrue();
+      expect(c.editando).toBeFalse(); expect(avisos.exito).toHaveBeenCalledOnceWith(EXITO);
+    });
+
+    it('una respuesta y su texto son un solo dato: nunca la respuesta de una persona con el texto de otra', async () => {
+      rechazado({ descripcion: 'Lo mío', impideDetalle: 'Lo mío' });
+      await releido({ lesionEnfermedad: false, descripcion: null, impideActividad: null, impideDetalle: 'De otra persona' });
+      expect(datos()).toEqual([
+        ['Lesión o enfermedad', 'Sí\nLo mío', 'No'],
+        ['¿Le impide alguna actividad?', 'Sí\nLo mío', 'Sin indicar\nTexto guardado: De otra persona'],
+      ]);
+      await elegir('mio', 'ahora');
+      const suyo = { ...LEIDO, lesionEnfermedad: false, descripcion: null, impideActividad: null, impideDetalle: 'De otra persona' };
+      const r = peticion('PUT');
+      expect(r.request.body).toEqual({ ...suyo, lesionEnfermedad: true, descripcion: 'Lo mío', antes: suyo });
+      r.flush(DTO); await asentar();
+    });
+
+    it('la discapacidad, sus tipos y su detalle también van juntos', async () => {
+      rechazado({ discapacidadTipos: ['OTRA'], discapacidadOtra: 'Lo mío' });
+      await releido({ discapacidadTipos: ['VISUAL', 'FISICA'], discapacidadOtra: null });
+      expect(datos()).toEqual([['¿Tiene discapacidad?', 'Sí: Otra\nLo mío', 'Sí: Física, Visual']]);
+      await elegir('mio');
+      const r = peticion('PUT');
+      expect(r.request.body).toEqual({ ...LEIDO, discapacidadTipos: ['OTRA'], discapacidadOtra: 'Lo mío',
+        antes: { ...LEIDO, discapacidadTipos: ['FISICA', 'VISUAL'] } });
+      r.flush(DTO); await asentar();
+    });
+
+    it('un «No» con texto antiguo guardado se distingue de un «No» sin texto', async () => {
+      rechazado({ lesionEnfermedad: false });
+      await releido({ lesionEnfermedad: false, descripcion: 'De otra persona' });
+      expect(datos()).toEqual([['Lesión o enfermedad', 'No', 'No\nTexto guardado: De otra persona']]);
+      pulsar('.conflicto__volver');
+    });
+
+    it('un texto sin «Sí» que llega en la relectura no se borra al reenviar', async () => {
+      rechazado({ alergias: 'Lo mío' });
+      await releido({ lesionEnfermedad: false, descripcion: ' De otra persona ', impideActividad: null, impideDetalle: 'De otra persona' });
+      const suyo = { ...LEIDO, lesionEnfermedad: false, descripcion: ' De otra persona ', impideActividad: null, impideDetalle: 'De otra persona' };
+      const r = peticion('PUT');
+      expect(r.request.body).toEqual({ ...suyo, alergias: 'Lo mío', antes: suyo });
+      r.flush(DTO); await asentar();
+    });
+
+    it('una lectura por relectura y otra por «Reintentar»; sin los datos de este alumno no se enseña nada', async () => {
+      rechazado({ alergias: 'Lo mío' });
+      peticion('GET').flush({}, { status: 500, statusText: 'Error' }); await asentar();
+      expect(ventana()!.querySelector('.conflicto__fallo')).not.toBeNull(); http.expectNone(URL);
+      pulsar('.conflicto__fallo button'); pulsar('.conflicto__fallo button');
+      peticion('GET').flush({ ...DTO, alumnoId: 9, alergias: 'Lo suyo' }); await asentar();
+      expect(ventana()!.querySelector('.conflicto__fallo')).not.toBeNull(); expect(ventana()!.textContent).not.toContain('Lo suyo');
+      pulsar('.conflicto__fallo button');
+      await releido(SUYO);
+      expect(datos()).toEqual([['Alergias', 'Lo mío', 'Lo suyo']]);
+    });
+
+    it('si el alumno ya no está al releer (404), avisa sin ventana y conserva lo escrito', async () => {
+      rechazado({ alergias: 'Lo mío' });
+      peticion('GET').flush(null, { status: 404, statusText: 'Not Found' }); await asentar();
+      expect(ventana()).toBeNull(); expect(c.formulario!.alergias).toBe('Lo mío'); expect(c.guardando).toBeFalse();
+      expect(avisos.error).toHaveBeenCalledOnceWith('No se han podido guardar los datos de salud.');
+    });
+
+    it('si el reenvío falla, dice por qué y conserva lo escrito y lo leído', async () => {
+      await conVentana(); await elegir('mio');
+      peticion('PUT').flush({ mensaje: 'No se pudo guardar.' }, { status: 500, statusText: 'Error' }); await asentar();
+      expect(ventana()).toBeNull(); expect(avisos.error).toHaveBeenCalledOnceWith('No se pudo guardar.');
+      expect(c.guardando).toBeFalse(); expect(c.resolviendoConflicto).toBeFalse(); expect(c.salud).toEqual(DTO); expect(c.formulario!.alergias).toBe('Lo mío');
+      c.guardar();
+      const r = peticion('PUT'); expect(r.request.body.antes).toEqual(LEIDO); r.flush(DTO);
+    });
+
+    it('si vuelve a cambiar mientras se elige, relee una vez y `antes` es lo último leído', async () => {
+      await conVentana(); await elegir('mio');
+      rechazar(peticion('PUT')); await releido({ alergias: 'Lo suyo, otra vez' });
+      expect(datos()).toEqual([['Alergias', 'Lo mío', 'Lo suyo, otra vez']]);
+      await elegir('mio');
+      const r = peticion('PUT');
+      expect(r.request.body).toEqual({ ...LEIDO, alergias: 'Lo mío', antes: { ...LEIDO, alergias: 'Lo suyo, otra vez' } });
+      r.flush(DTO); await asentar();
+    });
+
+    it('doble pulsación: un solo envío en cada paso, y nada mientras la ventana espera', async () => {
+      abrir(); c.editar(); c.formulario!.alergias = 'Lo mío'; c.guardar(); c.guardar();
+      rechazar(peticion('PUT')); c.guardar();
+      await releido(SUYO);
+      c.guardar(); http.expectNone(URL);
+      ventana()!.querySelectorAll('input')[0].click(); await asentar();
+      pulsar('.conflicto__guardar'); pulsar('.conflicto__guardar'); c.guardar();
+      peticion('PUT').flush(DTO); await asentar();
+      expect(avisos.exito).toHaveBeenCalledTimes(1);
+    });
+
+    it('otro 409 no relee: avisa y lo escrito sigue', async () => {
+      abrir(); c.editar(); c.formulario!.alergias = 'Lo mío'; c.guardar();
+      peticion('PUT').flush({ mensaje: 'El alumno está dado de baja.' }, { status: 409, statusText: 'Conflict' }); await asentar();
+      http.expectNone(URL); expect(ventana()).toBeNull(); expect(avisos.error).toHaveBeenCalledOnceWith('El alumno está dado de baja.');
+      expect(c.formulario!.alergias).toBe('Lo mío');
+    });
+
+    it('con otra ventana de la ficha en marcha solo avisa, sin releer', async () => {
+      (c.ficha as { resolviendoConflicto: boolean }).resolviendoConflicto = true;
+      rechazado({ alergias: 'Lo mío' }); await asentar();
+      http.expectNone(URL); expect(ventana()).toBeNull(); expect(avisos.error).toHaveBeenCalledOnceWith(MOTIVO);
+      expect(c.guardando).toBeFalse(); expect(c.formulario!.alergias).toBe('Lo mío');
+    });
+
+    const SALIDAS: [string, () => void][] = [
+      ['cambiar de alumno', () => { fixture.componentRef.setInput('alumnoId', 9); fixture.detectChanges(); }],
+      ['ocultar los datos', () => c.descartarSalud()],
+      ['anonimizar', () => { fixture.componentRef.setInput('anonimizado', true); fixture.detectChanges(); }],
+      ['salir', () => fixture.destroy()],
+    ];
+    for (const [caso, salir] of SALIDAS) {
+      it(`${caso} con la ventana abierta la cierra, borra los datos y dice el motivo`, async () => {
+        await conVentana();
+        salir(); borrado(); await asentar(); borrado();
+        expect(avisos.error).toHaveBeenCalledOnceWith(MOTIVO); expect(avisos.exito).not.toHaveBeenCalled();
+      });
+
+      it(`${caso} mientras se relee cancela la lectura y no abre la ventana`, async () => {
+        rechazado({ alergias: 'Lo mío' });
+        const lectura = peticion('GET');
+        salir(); await asentar();
+        expect(lectura.cancelled).toBeTrue(); borrado(); expect(avisos.error).toHaveBeenCalledOnceWith(MOTIVO);
+      });
+
+      it(`${caso} con el reenvío en camino no lo corta ni pinta su respuesta: solo dice cómo acabó`, async () => {
+        for (const bien of [true, false]) {
+          avisos.error.calls.reset(); avisos.exito.calls.reset();
+          if (!bien && caso !== 'ocultar los datos') return;
+          await conVentana(); await elegir('mio');
+          const r = peticion('PUT');
+          salir(); await asentar();
+          expect(r.cancelled).toBeFalse(); borrado(); expect(avisos.error).not.toHaveBeenCalled();
+          if (bien) r.flush({ ...DTO, alergias: 'Lo mío' }); else rechazar(r);
+          await asentar(); borrado(); http.expectNone(URL);
+          if (bien) { expect(avisos.exito).toHaveBeenCalledOnceWith(EXITO); expect(avisos.error).not.toHaveBeenCalled(); }
+          else { expect(avisos.error).toHaveBeenCalledOnceWith(MOTIVO); expect(avisos.exito).not.toHaveBeenCalled(); }
+        }
+      });
+    }
+
+    it('al pasar a otro alumno, sus datos son los suyos aunque llegue tarde el reenvío del anterior', async () => {
+      await conVentana(); await elegir('mio');
+      const r = peticion('PUT');
+      fixture.componentRef.setInput('alumnoId', 9); fixture.detectChanges();
+      const nueve = { ...DTO, alumnoId: 9, alergias: 'Solo nueve' };
+      c.conmutarSalud(); http.expectOne(environment.apiUrl + '/alumnos/9/salud').flush(nueve); c.editar();
+      r.flush({ ...DTO, alergias: 'Lo mío' }); await asentar();
+      expect(c.salud).toEqual(nueve); expect(c.editando).toBeTrue(); expect(c.formulario!.alergias).toBe('Solo nueve');
     });
   });
 });
