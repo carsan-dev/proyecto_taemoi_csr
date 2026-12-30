@@ -546,6 +546,43 @@ describe('ProductoFormularioComponent (8b-3g, crear y editar producto del panel 
     return unReenvio();
   }
 
+  it('los campos no se cambian desde que se pulsa hasta el desenlace; al fallar o volver, se sigue escribiendo', async () => {
+    const vendible = (): HTMLInputElement => el().querySelector<HTMLInputElement>('#producto-vendible')!;
+    const bloqueados = (): boolean[] => [concepto().readOnly, precio().readOnly, vendible().disabled];
+    const escrito = (): unknown[] => [concepto().value, precio().value, vendible().checked];
+    const [SI, NO] = [[true, true, true], [false, false, false]];
+    editar();
+    escribir('producto-concepto', 'Viaje al nacional');
+    escribir('producto-precio', '900,00');
+    vendible().click();
+    fixture.detectChanges();
+    const mio = ['Viaje al nacional', '900,00', false];
+    expect(bloqueados()).toEqual(NO);
+
+    concepto().focus();
+    const primero = enviar();
+    expect(bloqueados()).withContext('guardando').toEqual(SI);
+    expect(document.activeElement).withContext('al guardar con Intro no se pierde el foco').toBe(concepto());
+    vendible().click();
+    primero.flush({}, { status: 500, statusText: 'Error' });
+    await esperar();
+    expect(bloqueados()).withContext('tras fallar').toEqual(NO);
+    expect(escrito()).toEqual(mio);
+
+    rechazar(enviar());
+    expect(bloqueados()).withContext('releyendo').toEqual(SI);
+    await releer({ precio: 1200 });
+    expect(ventana()).not.toBeNull();
+    expect(bloqueados()).withContext('con la ventana').toEqual(SI);
+    ventana()!.querySelector<HTMLButtonElement>('.conflicto__volver')!.click();
+    await esperar();
+    expect(ventana()).toBeNull();
+    expect(bloqueados()).withContext('tras volver').toEqual(NO);
+    expect(escrito()).toEqual(mio);
+    escribir('producto-concepto', 'Viaje al europeo');
+    expect(enviar().request.body.concepto).toBe('Viaje al europeo');
+  });
+
   it('conflicto: reenvía lo de ahora con lo elegido y mis otros cambios; lo que no toqué lleva lo de la otra persona', async () => {
     const ahora = { concepto: 'Viaje al campeonato', precio: 1200, vendibleProfesor: false };
     for (const [cual, precioEnviado] of [['mio', 900], ['ahora', 1200]] as const) {

@@ -98,6 +98,11 @@ export class ProductoFormularioComponent implements OnInit, OnDestroy {
   /** El 409 que se está resolviendo; su final cierra la ventana y avisa de lo que quedó sin guardar. */
   private conflicto?: Subscription;
 
+  /** Desde que se pulsa hasta el desenlace, ventana incluida, no se escribe: el final repone el formulario y se perdería. */
+  get bloqueado(): boolean {
+    return this.guardando || !!this.conflicto;
+  }
+
   get titulo(): string {
     return this.modo === 'crear' ? 'Crear producto' : 'Editar producto';
   }
