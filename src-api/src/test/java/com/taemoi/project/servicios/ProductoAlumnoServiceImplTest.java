@@ -2,6 +2,7 @@ package com.taemoi.project.servicios;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -718,6 +720,97 @@ class ProductoAlumnoServiceImplTest {
 		ProductoAlumno cargoKickboxing = captor.getAllValues().get(1);
 		assertEquals("LICENCIA FEDERATIVA KICKBOXING INFANTIL" + periodo, cargoKickboxing.getConcepto());
 		assertEquals(31.0, cargoKickboxing.getPrecio());
+	}
+
+	// ----- Renovar licencia: una por alumno y año natural (30/12/2026)
+
+	private static final Date LICENCIA_ANTERIOR = new Date(1_000_000_000_000L);
+
+	/** La segunda del mismo mes: la primera guarda un cargo, su cobro y la fecha; la segunda, nada. */
+	@Test
+	void renovarLicencia_dosVecesElMismoMes_rechazaLaSegunda() {
+		List<String> conceptos = new ArrayList<>();
+		AlumnoDeporte inscripcion = prepararRenovacion(conceptos);
+
+		ProductoAlumnoDTO primera = productoAlumnoService.renovarLicencia(10L);
+
+		assertEquals(77L, primera.getId());
+		assertEquals(1, conceptos.size());
+		assertEquals(primera.getConcepto(), conceptos.get(0));
+		assertNotEquals(LICENCIA_ANTERIOR, inscripcion.getFechaLicencia());
+		verify(cobros).registrar(any(), any(), any(), any());
+		verify(alumnoDeporteRepository).save(inscripcion);
+
+		inscripcion.setFechaLicencia(LICENCIA_ANTERIOR);
+		comprobarRenovacionRechazada();
+		assertEquals(LICENCIA_ANTERIOR, inscripcion.getFechaLicencia());
+		verify(productoAlumnoRepository).save(any());
+		verify(cobros).registrar(any(), any(), any(), any());
+		verify(alumnoDeporteRepository).save(any());
+	}
+
+	/** Otro mes, otra variante, otra disciplina, minúsculas o espacios: sigue siendo la renovación del año. */
+	@ParameterizedTest
+	@ValueSource(strings = { "RENOVACION LICENCIA FEDERATIVA TAEKWONDO INFANTIL ENERO ",
+			"RENOVACION PARTE PROPORCIONAL LICENCIA FEDERATIVA TAEKWONDO INFANTIL DICIEMBRE ",
+			"RENOVACION LICENCIA FEDERATIVA KICKBOXING ADULTO MARZO ", "  Renovacion licencia abril " })
+	void renovarLicencia_yaRenovadaEsteAno_noGuardaNada(String concepto) {
+		AlumnoDeporte inscripcion = prepararRenovacion(
+				new ArrayList<>(List.of(concepto + LocalDate.now().getYear() + (concepto.startsWith(" ") ? " " : ""))));
+
+		comprobarRenovacionRechazada();
+
+		assertEquals(LICENCIA_ANTERIOR, inscripcion.getFechaLicencia());
+		verify(productoAlumnoRepository, never()).save(any());
+		verify(cobros, never()).registrar(any(), any(), any(), any());
+		verify(alumnoDeporteRepository, never()).save(any());
+	}
+
+	/** Ni la renovación del año anterior ni las licencias de este año que no son una renovación la impiden. */
+	@Test
+	void renovarLicencia_conLaDelAnoAnteriorYOtrasLicenciasDeEste_renueva() {
+		int ano = LocalDate.now().getYear();
+		List<String> conceptos = new ArrayList<>(List.of(
+				"RENOVACION LICENCIA FEDERATIVA TAEKWONDO INFANTIL DICIEMBRE " + (ano - 1),
+				"ALTA LICENCIA FEDERATIVA ENERO " + ano,
+				"LICENCIA FEDERATIVA TAEKWONDO INFANTIL DEL 01/01/" + ano + " AL 31/12/" + ano));
+		AlumnoDeporte inscripcion = prepararRenovacion(conceptos);
+
+		productoAlumnoService.renovarLicencia(10L);
+
+		assertEquals(4, conceptos.size());
+		assertNotEquals(LICENCIA_ANTERIOR, inscripcion.getFechaLicencia());
+		verify(cobros).registrar(any(), any(), any(), any());
+	}
+
+	private void comprobarRenovacionRechazada() {
+		IllegalStateException error = assertThrows(IllegalStateException.class,
+				() -> productoAlumnoService.renovarLicencia(10L));
+		assertEquals("El alumno ya tiene renovada la licencia de " + LocalDate.now().getYear() + ".", error.getMessage());
+	}
+
+	/** Un alumno infantil con licencia de taekwondo; {@code conceptos}, los de sus cargos, crece con cada cargo guardado. */
+	private AlumnoDeporte prepararRenovacion(List<String> conceptos) {
+		productoDeLicencia("LICENCIA FEDERATIVA TAEKWONDO INFANTIL", 40.0);
+		productoDeLicencia("PARTE PROPORCIONAL LICENCIA FEDERATIVA TAEKWONDO INFANTIL", 25.0);
+		Alumno alumno = new Alumno();
+		alumno.setId(10L);
+		alumno.setActivo(true);
+		alumno.setFechaNacimiento(
+				Date.from(LocalDate.now().minusYears(8).atTime(12, 0).atZone(ZoneId.of("UTC")).toInstant()));
+		AlumnoDeporte inscripcion = inscripcionActiva(alumno, Deporte.TAEKWONDO);
+		inscripcion.setTieneLicencia(true);
+		inscripcion.setFechaLicencia(LICENCIA_ANTERIOR);
+		alumno.setDeportes(new ArrayList<>(List.of(inscripcion)));
+		when(alumnoRepository.findById(10L)).thenReturn(Optional.of(alumno));
+		org.mockito.Mockito.lenient().when(productoAlumnoRepository.conceptosDelAlumno(10L)).thenReturn(conceptos);
+		org.mockito.Mockito.lenient().when(productoAlumnoRepository.save(any())).thenAnswer(invocation -> {
+			ProductoAlumno cargo = invocation.getArgument(0);
+			cargo.setId(77L);
+			conceptos.add(cargo.getConcepto());
+			return cargo;
+		});
+		return inscripcion;
 	}
 
 	@Test
