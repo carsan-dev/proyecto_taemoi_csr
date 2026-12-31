@@ -32,7 +32,11 @@ public interface GrupoService {
 
 	GrupoConAlumnosDTO actualizarGrupo(@Valid @NonNull Long id, GrupoConAlumnosDTO grupoDTO);
 
-	void eliminarGrupo(@NonNull Long id);
+	/** Listas de asistencia que se borrarían con el grupo; 0 si no es un grupo de la escuela activa. */
+	long contarListasAsistencia(@NonNull Long id);
+
+	/** {@code listas}: las listas de asistencia que quien borra ha confirmado perder; {@code null} si no ha confirmado. */
+	void eliminarGrupo(@NonNull Long id, Long listas);
 
 	void agregarAlumnoAGrupo(@NonNull Long grupoId, @NonNull Long alumnoId);
 

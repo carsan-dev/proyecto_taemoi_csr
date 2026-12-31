@@ -1183,7 +1183,15 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		jdbc.update("DELETE FROM alumno_grupo WHERE grupo_id = ?", f.grupo);
 		jdbc.update("DELETE FROM asignacion_profesor WHERE grupo_id = ?", f.grupo);
 
-		assertEquals(204, estado(delete("/api/grupos/" + f.grupo), tGestor));
+		String listas = "/api/grupos/" + f.grupo + "/listas-asistencia";
+		assertEquals("{\"total\":1}", leer(get(listas), tGestor, 200).toString());
+		assertEquals("{\"total\":0}", leer(get(listas), tGestorOtra, 200).toString(), "otra escuela no ve las de esta");
+		assertEquals(403, estado(get(listas), tProfA));
+		assertEquals(409, estado(delete("/api/grupos/" + f.grupo), tGestor));
+		assertEquals(1, clasesDe(f.grupo));
+		assertEquals(2, filas(f.grupo));
+
+		assertEquals(204, estado(delete("/api/grupos/" + f.grupo + "?listas=1"), tGestor));
 
 		assertEquals(0, clasesDe(f.grupo));
 		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM asistencia_alumno WHERE alumno_id IN (?, ?)", Long.class,

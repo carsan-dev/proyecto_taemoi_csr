@@ -101,6 +101,10 @@ class ResponsableSedeGruposIntegrationTest extends MySqlIntegrationTest {
 	void grupos_porIdSoloDeSusSedes() throws Exception {
 		assertEquals(200, estado(get("/api/grupos/" + e.gA), tokenA));
 		assertEquals(200, estado(get("/api/grupos/" + e.gA + "/turnos"), tokenA));
+		assertEquals(200, estado(get("/api/grupos/" + e.gA + "/listas-asistencia"), tokenA));
+		for (long ajeno : List.of(e.gB, e.gSin, otra.gA)) {
+			assertEquals(403, estado(get("/api/grupos/" + ajeno + "/listas-asistencia"), tokenA));
+		}
 		for (long ajeno : List.of(e.gB, e.gSin)) {
 			assertEquals(403, estado(get("/api/grupos/" + ajeno), tokenA));
 			assertEquals(403, estado(get("/api/grupos/" + ajeno + "/turnos"), tokenA));

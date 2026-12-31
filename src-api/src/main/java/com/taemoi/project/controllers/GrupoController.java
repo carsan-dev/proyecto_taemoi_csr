@@ -177,15 +177,28 @@ public class GrupoController {
 	}
 
 	/**
+	 * Cuántas listas de asistencia se borrarían con el grupo, para avisar antes de {@link #eliminarGrupo}. Si el grupo no
+	 * existe, 0: su borrado tampoco falla.
+	 */
+	@GetMapping("/{id}/listas-asistencia")
+	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.grupoEnSede(#id,'EDITAR')")
+	public Map<String, Long> contarListasAsistencia(@PathVariable @NonNull Long id) {
+		return Map.of("total", grupoService.contarListasAsistencia(id));
+	}
+
+	/**
 	 * Elimina un grupo por su ID.
 	 *
-	 * @param id El ID del grupo a eliminar.
+	 * @param id     El ID del grupo a eliminar.
+	 * @param listas Las listas de asistencia que se han confirmado borrar con él. Si tiene listas y falta o no coincide,
+	 *               409 y no cambia nada.
 	 * @return ResponseEntity con estado NO_CONTENT.
 	 */
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_RESPONSABLE_SEDE') and @acceso.grupoEnSede(#id,'EDITAR')")
-	public ResponseEntity<Void> eliminarGrupo(@PathVariable @NonNull Long id) {
-		grupoService.eliminarGrupo(id);
+	public ResponseEntity<Void> eliminarGrupo(@PathVariable @NonNull Long id,
+			@RequestParam(required = false) Long listas) {
+		grupoService.eliminarGrupo(id, listas);
 		return new ResponseEntity<>(HttpStatus.NO_CONTENT);
 	}
 

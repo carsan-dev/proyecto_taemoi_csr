@@ -33,6 +33,7 @@ import com.taemoi.project.exceptions.GlobalExceptionHandler;
 import com.taemoi.project.repositories.AlumnoDeporteRepository;
 import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.AlumnoRepository.RecuentoAlumnos;
+import com.taemoi.project.repositories.ClaseAsistenciaRepository;
 import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.PreinscripcionRepository;
 import com.taemoi.project.repositories.TurnoRepository;
@@ -44,6 +45,7 @@ class GrupoServiceImplPreinscripcionTest {
 	@Mock AlumnoRepository alumnoRepository;
 	@Mock AlumnoDeporteRepository alumnoDeporteRepository;
 	@Mock PreinscripcionRepository preinscripciones;
+	@Mock ClaseAsistenciaRepository clasesAsistencia;
 	@InjectMocks GrupoServiceImpl service;
 
 	private static final Set<EstadoPreinscripcion> ACTIVAS = Set.of(EstadoPreinscripcion.PENDIENTE,
@@ -138,13 +140,15 @@ class GrupoServiceImplPreinscripcionTest {
 		RecuentoAlumnos ninguno = alumnos(0, 0);
 		when(alumnoRepository.contarDelGrupo(7L)).thenReturn(ninguno);
 
-		service.eliminarGrupo(7L);
+		service.eliminarGrupo(7L, null);
 
-		InOrder orden = inOrder(turnoRepository, grupoRepository, preinscripciones, alumnoRepository);
+		InOrder orden = inOrder(turnoRepository, grupoRepository, preinscripciones, alumnoRepository,
+				clasesAsistencia);
 		orden.verify(turnoRepository).findAllByIdForUpdate(List.of(11L));
 		orden.verify(grupoRepository).findByIdForUpdate(7L);
 		orden.verify(preinscripciones).contarDelGrupo(7L, ACTIVAS);
 		orden.verify(alumnoRepository).contarDelGrupo(7L);
+		orden.verify(clasesAsistencia).countByGrupoId(7L);
 		orden.verify(turnoRepository).delete(any(Turno.class));
 		orden.verify(grupoRepository).delete(grupo);
 	}
@@ -157,7 +161,7 @@ class GrupoServiceImplPreinscripcionTest {
 		RecuentoAlumnos ninguno = alumnos(0, 0);
 		when(alumnoRepository.contarDelGrupo(7L)).thenReturn(ninguno);
 
-		service.eliminarGrupo(7L);
+		service.eliminarGrupo(7L, null);
 
 		verify(turnoRepository, never()).findAllByIdForUpdate(anyList());
 		verify(grupoRepository).delete(grupo);
@@ -172,7 +176,7 @@ class GrupoServiceImplPreinscripcionTest {
 	}
 
 	private void noSeElimina(String mensaje) {
-		assertEquals(mensaje, assertThrows(IllegalStateException.class, () -> service.eliminarGrupo(7L)).getMessage());
+		assertEquals(mensaje, assertThrows(IllegalStateException.class, () -> service.eliminarGrupo(7L, null)).getMessage());
 		verify(turnoRepository, never()).delete(any(Turno.class));
 		verify(grupoRepository, never()).delete(any(Grupo.class));
 	}

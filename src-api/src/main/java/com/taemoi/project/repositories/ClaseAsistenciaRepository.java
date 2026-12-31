@@ -24,6 +24,9 @@ public interface ClaseAsistenciaRepository extends JpaRepository<ClaseAsistencia
 	/** Clases de un grupo en esas fechas, ambas incluidas, también las de turnos ya borrados. */
 	List<ClaseAsistencia> findByGrupoIdAndFechaBetween(Long grupoId, LocalDate desde, LocalDate hasta);
 
+	/** Todas las listas guardadas con ese grupo, las que se van con él al borrarlo: también las de turnos ya borrados. */
+	long countByGrupoId(Long grupoId);
+
 	/**
 	 * Lista actual de los turnos de un grupo, por nombre, apellidos e id: el criterio del PDF por turnos
 	 * ({@code PDFServiceImpl#generarListadoAsistenciaPorTurnos}): alumnos del turno, que están en el grupo del turno,

@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,12 +26,18 @@ import jakarta.servlet.ServletException;
 
 /**
  * Borrar un turno o un grupo que tiene alumnos o que aparece en alguna preinscripción, en el estado que sea: 409 con el
- * motivo y no cambia nada. Sin alumnos ni preinscripciones, se borra. Datos inventados.
+ * motivo y no cambia nada. Sin alumnos ni preinscripciones, se borra; si el grupo tiene listas de asistencia, solo
+ * confirmando cuántas se pierden. Datos inventados.
  */
 class BorrarTurnoGrupoEnUsoIntegrationTest extends CrucesDeFicha {
 
 	private static final String ACTIVAS = "No se puede modificar el turno porque existen preinscripciones activas asociadas.";
 	private static final String ACTIVAS_DEL_GRUPO = "No se puede eliminar el grupo porque existen preinscripciones activas asociadas.";
+	private static final String UN_ALUMNO = "No se puede eliminar el grupo porque tiene 1 alumno, en el grupo o en sus "
+			+ "turnos. Quítalo antes de eliminarlo.";
+	private static final String REPITELO = "Vuelve a eliminarlo para confirmarlo; si no te lo pregunta, recarga la página.";
+	private static final String UNA_LISTA = "El grupo tiene 1 lista de asistencia que se borraría con él. " + REPITELO;
+	private static final String LUNES = "2026-10-26";
 
 	@Autowired ObjectMapper json;
 	@Autowired TemporadaService temporadas;
@@ -228,7 +236,178 @@ class BorrarTurnoGrupoEnUsoIntegrationTest extends CrucesDeFicha {
 		assertEquals(404, estado(borrarTurno(turno)));
 	}
 
+	// ------------------------------------------------------------------ listas de asistencia del grupo
+
+	/** Las mismas que se lleva la cascada: con su turno, con el turno borrado, con el turno en otro grupo y sin alumnos. */
+	@Test
+	void elTotalCuentaTodasLasListasDelGrupo_ySoloLasSuyas() throws Exception {
+		long grupo = grupo();
+		long otro = grupo();
+		assertEquals("{\"total\":0}", total(grupo));
+		long turno = turno(grupo);
+		long borrado = turno(grupo);
+		long movido = turno(grupo);
+		lista(grupo, turno, LUNES);
+		conAlumno(lista(grupo, turno, "2026-10-19"));
+		lista(grupo, borrado, LUNES);
+		lista(grupo, movido, LUNES);
+		assertEquals(204, estado(borrarTurno(borrado)));
+		jdbc.update("UPDATE turno SET grupo_id = ? WHERE id = ?", otro, movido);
+		lista(otro, movido, "2026-10-19");
+
+		assertEquals("{\"total\":4}", total(grupo));
+		assertEquals("{\"total\":1}", total(otro));
+		assertEquals("{\"total\":0}", total(Long.MAX_VALUE), "un grupo que no existe");
+
+		assertEquals(204, estado(borrarGrupo(grupo, 4)));
+		assertEquals(0, listas(grupo));
+		assertEquals("{\"total\":1}", total(otro));
+	}
+
+	@Test
+	void grupoConListas_soloSeBorraConfirmandoCuantas() throws Exception {
+		long grupo = grupo();
+		long turno = turno(grupo);
+		conAlumno(lista(grupo, turno, LUNES));
+		for (MockHttpServletRequestBuilder sinConfirmar : List.of(borrarGrupo(grupo), borrarGrupo(grupo, 0),
+				borrarGrupo(grupo, 2), borrarGrupo(grupo, -1), delete("/api/grupos/" + grupo + "?listas="))) {
+			rechazado(sinConfirmar, UNA_LISTA);
+		}
+		lista(grupo, turno, "2026-10-19");
+		rechazado(borrarGrupo(grupo, 1), listasSinConfirmar(2));
+		for (int i = 1; i <= 11; i++) {
+			lista(grupo, turno, "2026-06-" + String.format("%02d", i));
+		}
+		rechazado(borrarGrupo(grupo), listasSinConfirmar(13));
+
+		assertEquals(204, estado(borrarGrupo(grupo, 13)));
+		assertFalse(existe("grupo", grupo));
+		assertFalse(existe("turno", turno));
+		assertEquals(0, listas(grupo));
+	}
+
+	/** Lo que diga {@code listas} no importa si no hay ninguna que perder. */
+	@Test
+	void grupoSinListas_seBorraConCualquierNumero() throws Exception {
+		for (Integer confirmadas : new Integer[] { null, 0, 1, 13 }) {
+			long grupo = grupo();
+			long turno = turno(grupo);
+			assertEquals(204, estado(confirmadas == null ? borrarGrupo(grupo) : borrarGrupo(grupo, confirmadas)));
+			assertFalse(existe("grupo", grupo));
+			assertFalse(existe("turno", turno));
+		}
+		assertEquals(204, estado(borrarGrupo(Long.MAX_VALUE, 1)), "un grupo que no existe, como sin parámetro");
+	}
+
+	/** El motivo que impide borrar va antes que la confirmación, aunque el número sea el correcto. */
+	@Test
+	void conAlumnosOPreinscripcionesYListas_saleSuMotivo() throws Exception {
+		long conAlumnos = grupo();
+		long turno = turno(conAlumnos);
+		alumnoEn(conAlumnos, turno);
+		lista(conAlumnos, turno, LUNES);
+		long conPreinscripcion = grupo();
+		preinscripcion("PENDIENTE", conPreinscripcion, null, null);
+		lista(conPreinscripcion, turno(conPreinscripcion), LUNES);
+		long conAntigua = grupo();
+		preinscripcion("FINALIZADA", conAntigua, null, null);
+		lista(conAntigua, turno(conAntigua), LUNES);
+
+		rechazado(borrarGrupo(conAlumnos), UN_ALUMNO);
+		rechazado(borrarGrupo(conAlumnos, 1), UN_ALUMNO);
+		for (MockHttpServletRequestBuilder borrar : List.of(borrarGrupo(conPreinscripcion),
+				borrarGrupo(conPreinscripcion, 1))) {
+			rechazado(borrar, ACTIVAS_DEL_GRUPO);
+		}
+		for (MockHttpServletRequestBuilder borrar : List.of(borrarGrupo(conAntigua), borrarGrupo(conAntigua, 1))) {
+			rechazado(borrar, antiguas("el grupo", "1 preinscripción antigua"));
+		}
+	}
+
+	/** Borrar solo un turno conserva las listas del grupo: no pide confirmación. */
+	@Test
+	void borrarUnTurnoConListas_noPideConfirmacion() throws Exception {
+		long grupo = grupo();
+		long turno = turno(grupo);
+		lista(grupo, turno, LUNES);
+		assertEquals(204, estado(borrarTurno(turno)));
+		assertEquals(1, listas(grupo));
+	}
+
 	// ------------------------------------------------------------------ a la vez
+
+	/**
+	 * Una lista que se guarda mientras el borrado espera al turno o al grupo: no se pierde sin confirmar. Con el grupo
+	 * retenido, la lista va sin turno: tomarlo después del grupo es el orden contrario al de la aplicación.
+	 */
+	@Test
+	void unaListaGuardadaMientrasElBorradoEspera_seConserva() throws Exception {
+		for (String retenida : List.of("turno", "grupo")) {
+			boolean elTurno = "turno".equals(retenida);
+			sinInterbloqueos("lista mientras el borrado espera al " + retenida, () -> {
+				long grupo = grupo();
+				long turno = turno(grupo);
+				lista(grupo, turno, "2026-10-19");
+				try (Cruce cruce = new Cruce(retenida, elTurno ? turno : grupo)) {
+					Future<Integer> borrar = cruce.lanzar(borrarGrupo(grupo, 1));
+					cruce.escribir("INSERT INTO clase_asistencia (organizacion_id, grupo_id, turno_id, fecha, hora_inicio, "
+							+ "hora_fin, registrado_en) VALUES (" + e.org + ", " + grupo + ", " + (elTurno ? turno : "NULL") + ", '" + LUNES
+							+ "', '18:00', '19:00', NOW(6))");
+					cruce.soltar();
+					int estado = resultado(borrar);
+					return cruce.resultado(estado == 409 && existe("grupo", grupo) && existe("turno", turno)
+							&& listas(grupo) == 2, estado);
+				}
+			});
+		}
+	}
+
+	/**
+	 * Pasar lista de verdad y borrar el grupo, con el alumno quitado justo después de que se lea la lista. Gana quien
+	 * llega antes al turno: o la lista queda guardada y el borrado da 409, o el grupo se borra y no hay lista.
+	 */
+	@Test
+	void pasarListaYBorrarElGrupo_unoDetrasDeOtro() throws Exception {
+		for (boolean listaPrimero : new boolean[] { true, false }) {
+			sinInterbloqueos("pasar lista y borrar el grupo, " + (listaPrimero ? "antes" : "después"), () -> {
+				long grupo = grupo();
+				long turno = turno(grupo);
+				long alumno = alumnoEn(grupo, turno);
+				try (Cruce cruce = new Cruce("grupo", grupo)) {
+					Future<Integer> primera = cruce.lanzar(listaPrimero ? pasarLista(grupo, turno, alumno)
+							: borrarGrupo(grupo, 0));
+					cruce.escribir("DELETE FROM alumno_turno WHERE alumno_id = " + alumno);
+					cruce.escribir("DELETE FROM alumno_grupo WHERE alumno_id = " + alumno);
+					Future<Integer> segunda = cruce.lanzar(listaPrimero ? borrarGrupo(grupo, 0)
+							: pasarLista(grupo, turno, alumno));
+					boolean sinListaTodavia = listas(grupo) == 0;
+					cruce.soltar();
+					int una = resultado(primera);
+					int otra = resultado(segunda);
+					boolean bien = listaPrimero ? una == 200 && otra == 409 && existe("grupo", grupo) && listas(grupo) == 1
+							: una == 204 && otra == 404 && !existe("grupo", grupo) && listas(grupo) == 0;
+					return cruce.resultado(sinListaTodavia && bien, una, otra);
+				}
+			});
+		}
+	}
+
+	/** Las tres peticiones a la vez, en el orden que salga. Quien borra recibe 204 o 409. */
+	@Test
+	void pasarListaQuitarAlAlumnoYBorrarElGrupo() throws Exception {
+		sinInterbloqueos("pasar lista, quitar al alumno y borrar el grupo, a la vez", () -> {
+			long grupo = grupo();
+			long turno = turno(grupo);
+			long alumno = alumnoEn(grupo, turno);
+			List<Integer> estados = aLaVez(pasarLista(grupo, turno, alumno),
+					delete("/api/alumnos/" + alumno + "/grupos/" + grupo), borrarGrupo(grupo, 0));
+			boolean guardada = estados.get(0) == 200;
+			boolean borrado = estados.get(2) == 204;
+			return veredicto((borrado || estados.get(2) == 409) && !(guardada && borrado)
+					&& existe("grupo", grupo) == !borrado && existe("turno", turno) == !borrado
+					&& listas(grupo) == (guardada ? 1 : 0), estados);
+		});
+	}
 
 	@Test
 	void unaPreinscripcionCreadaMientrasEspera_seConserva() throws Exception {
@@ -380,6 +559,25 @@ class BorrarTurnoGrupoEnUsoIntegrationTest extends CrucesDeFicha {
 		return delete("/api/grupos/" + grupo);
 	}
 
+	/** Confirmando que se pierden esas listas de asistencia. */
+	private static MockHttpServletRequestBuilder borrarGrupo(long grupo, int listas) {
+		return delete("/api/grupos/" + grupo + "?listas=" + listas);
+	}
+
+	private static MockHttpServletRequestBuilder pasarLista(long grupo, long turno, long alumno) {
+		return cuerpoJson(put("/api/grupos/" + grupo + "/clases/" + turno + "/" + LUNES), "{\"presentes\":[" + alumno + "]}");
+	}
+
+	private String total(long grupo) throws Exception {
+		MvcResult r = peticion(get("/api/grupos/" + grupo + "/listas-asistencia"));
+		assertEquals(200, r.getResponse().getStatus());
+		return cuerpo(r);
+	}
+
+	private static String listasSinConfirmar(int cuantas) {
+		return "El grupo tiene " + cuantas + " listas de asistencia que se borrarían con él. " + REPITELO;
+	}
+
 	private static String antiguas(String que, String cuantas) {
 		return "No se puede eliminar " + que + " porque aparece en " + cuantas
 				+ ". Se conserva para no perder ese historial.";
@@ -418,7 +616,27 @@ class BorrarTurnoGrupoEnUsoIntegrationTest extends CrucesDeFicha {
 		todo.put("preinscripcion_turno", jdbc.queryForList("SELECT x.* FROM preinscripcion_turno x "
 				+ "JOIN preinscripcion p ON p.id = x.preinscripcion_id WHERE p.organizacion_id = ? "
 				+ "ORDER BY x.preinscripcion_id, x.turno_id", e.org));
+		for (String tabla : List.of("clase_asistencia", "asistencia_alumno")) {
+			todo.put(tabla, jdbc.queryForList("SELECT * FROM " + tabla + " WHERE organizacion_id = ? ORDER BY id", e.org));
+		}
 		return todo;
+	}
+
+	private int listas(long grupo) {
+		return cuenta("SELECT COUNT(*) FROM clase_asistencia WHERE grupo_id = ?", grupo);
+	}
+
+	/** Una lista guardada de ese turno y ese día, sin alumnos. */
+	private long lista(long grupo, long turno, String fecha) {
+		jdbc.update("INSERT INTO clase_asistencia (organizacion_id, grupo_id, turno_id, fecha, hora_inicio, hora_fin, "
+				+ "registrado_en) VALUES (?, ?, ?, ?, '18:00', '19:00', NOW(6))", e.org, grupo, turno, fecha);
+		return jdbc.queryForObject("SELECT MAX(id) FROM clase_asistencia WHERE organizacion_id = ?", Long.class, e.org);
+	}
+
+	/** Pone en la lista a un alumno que ya no está en el grupo. */
+	private void conAlumno(long lista) {
+		jdbc.update("INSERT INTO asistencia_alumno (organizacion_id, clase_id, alumno_id, presente) VALUES (?, ?, ?, 1)",
+				e.org, lista, alumno().id());
 	}
 
 	private int gruposYTurnos() {
