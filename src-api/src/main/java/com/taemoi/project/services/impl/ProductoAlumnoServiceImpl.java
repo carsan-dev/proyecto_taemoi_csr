@@ -1372,6 +1372,8 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 
 	static final String CARGO_CON_COBROS_NO_SE_BORRA = "Solo se borran cargos no pagados que nunca se cobraron. "
 			+ "Cancélelo en su lugar.";
+	static final String CARGO_DE_CONVOCATORIA_NO_SE_BORRA = "Este cargo es la inscripción del alumno a una "
+			+ "convocatoria: para borrarlo, quítelo de la convocatoria.";
 
 	/**
 	 * Borrado MANUAL de un cargo ({@code DELETE /api/productos-alumno/{id}}). Pieza 6b-2c (decisión del propietario,
@@ -1380,6 +1382,7 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 	 * en su lugar»). Con el cargo bloqueado, en una transacción, y queda en el registro de acciones. Los borrados
 	 * AUTOMÁTICOS (quitar a un alumno de una convocatoria, borrar la convocatoria o el alumno) no pasan por aquí. Pieza
 	 * 6c-5: el cargo de un encargo en curso → 409 {@code ENCARGO_EN_CURSO} (se rechaza el encargo desde Solicitudes).
+	 * El cargo unido a una inscripción a convocatoria → 409: se borra al quitar al alumno de la convocatoria.
 	 */
 	@Override
 	public void eliminarProductoAlumno(Long id) {
@@ -1390,6 +1393,9 @@ public class ProductoAlumnoServiceImpl implements ProductoAlumnoService {
 			exigirSinEncargoEnCurso(id);
 			if (Boolean.TRUE.equals(cargo.getPagado()) || !cobroRepository.findByProductoAlumnoIdOrderByIdAsc(id).isEmpty()) {
 				throw new IllegalStateException(CARGO_CON_COBROS_NO_SE_BORRA);
+			}
+			if (alumnoConvocatoriaRepository.findByProductoAlumnoId(id).isPresent()) {
+				throw new IllegalStateException(CARGO_DE_CONVOCATORIA_NO_SE_BORRA);
 			}
 			// Sin cobros: no anula nada; se mantiene como red de seguridad (409 si alguno va en una entrega).
 			cobros.alBorrarCargo(cargo);

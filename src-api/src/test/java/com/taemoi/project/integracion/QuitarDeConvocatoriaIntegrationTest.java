@@ -313,7 +313,10 @@ class QuitarDeConvocatoriaIntegrationTest extends MySqlIntegrationTest {
 
 		Examen delCargo = examen("OTROCARGO");
 		List<Map<String, Object>> antes = filas(delCargo);
-		assertEquals(409, estado(delete("/api/productos-alumno/" + delCargo.cargo())));
+		MvcResult rechazo = peticion(delete("/api/productos-alumno/" + delCargo.cargo()));
+		assertEquals(409, rechazo.getResponse().getStatus());
+		assertEquals("Este cargo es la inscripción del alumno a una convocatoria: para borrarlo, quítelo de la convocatoria.",
+				mensaje(rechazo));
 		assertEquals(antes, filas(delCargo));
 
 		Examen delProducto = examen("OTROPRODUCTO");

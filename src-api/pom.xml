@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.5.9</version>
+		<version>3.5.16</version>
 		<relativePath />
 	</parent>
 	<groupId>com.taemoi</groupId>
@@ -19,6 +19,10 @@
 		<!-- El verify local salta los tests de migraciones antiguas (ya desplegadas). La CI las pasa todas con
 		     -Dgroups= (vacío). -Dgroups=migracion corre todas las de migración; -DexcludedGroups=… sigue igual. -->
 		<groups>!migracion-antigua</groups>
+		<!-- Parches de seguridad por delante de los que trae Spring Boot 3.5.16 (Tomcat 10.1.55 y Jackson 2.21.4),
+		     en la misma línea menor. Quitar cuando Spring Boot traiga estas versiones o posteriores. -->
+		<tomcat.version>10.1.63</tomcat.version>
+		<jackson-bom.version>2.21.10</jackson-bom.version>
 	</properties>
 	<dependencies>
 		<dependency>
