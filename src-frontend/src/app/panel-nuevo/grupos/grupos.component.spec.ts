@@ -1020,17 +1020,41 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     expect(el().querySelectorAll('.grupos__tarjeta').length).toBe(3);
   });
 
-  it('eliminar grupo: el error, en un aviso con el texto de hoy', async () => {
-    crear();
-    responder();
-    boton(tarjeta(1), 'Eliminar grupo Taekwondo Infantil').click();
-    pintar();
-    botonDialogo('Sí, eliminarlo').click();
-    await esperar();
-    http.expectOne(`${API}/grupos/1`).flush({}, { status: 500, statusText: 'Error' });
-    await esperar();
-    expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo eliminar el grupo' }]);
-    http.expectNone(`${API}/grupos/resumen`);
+  describe('eliminar grupo rechazado por el servidor', () => {
+    /** Pulsa eliminar en el grupo 1 y confirma; devuelve el `DELETE`, sin responder. */
+    async function eliminar(): Promise<TestRequest> {
+      crear();
+      responder();
+      boton(tarjeta(1), 'Eliminar grupo Taekwondo Infantil').click();
+      pintar();
+      botonDialogo('Sí, eliminarlo').click();
+      await esperar();
+      const r = http.expectOne(`${API}/grupos/1`);
+      expect(r.request.method).toBe('DELETE');
+      // El error lo dice la pantalla: el interceptor no abre además su diálogo.
+      expect(r.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      return r;
+    }
+
+    it('409, tiene alumnos: el mensaje del servidor, una sola vez, y el grupo sigue en la lista', async () => {
+      const mensaje =
+        'No se puede eliminar el grupo porque tiene 3 alumnos, en el grupo o en sus turnos. Quítalos antes de eliminarlo.';
+      const r = await eliminar();
+      r.flush({ mensaje }, { status: 409, statusText: 'Conflict' });
+      await esperar();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: mensaje }]);
+      expect(tarjeta(1)).not.toBeNull();
+      http.expectNone(`${API}/grupos/resumen`);
+    });
+
+    it('un fallo sin mensaje: el aviso de reserva, una sola vez, y el grupo sigue en la lista', async () => {
+      const r = await eliminar();
+      r.flush({}, { status: 500, statusText: 'Error' });
+      await esperar();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo eliminar el grupo' }]);
+      expect(tarjeta(1)).not.toBeNull();
+      http.expectNone(`${API}/grupos/resumen`);
+    });
   });
 
   it('turnos sin grupo: bloque al final con cada turno y «Editar» a la ruta de hoy', () => {
