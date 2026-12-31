@@ -282,7 +282,6 @@ public class GrupoServiceImpl implements GrupoService {
 			throw new IllegalStateException(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
 		}
 
-		turnos.forEach(this::validarSinPreinscripcionesActivas);
 		if (preinscripcionRepository.contarDelGrupo(id, ESTADOS_PREINSCRIPCION_ACTIVA) > 0) {
 			throw new IllegalStateException(
 					"No se puede eliminar el grupo porque existen preinscripciones activas asociadas.");

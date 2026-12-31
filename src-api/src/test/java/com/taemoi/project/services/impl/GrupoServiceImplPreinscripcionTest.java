@@ -88,9 +88,11 @@ class GrupoServiceImplPreinscripcionTest {
 	@Test
 	void bloqueaEliminarGrupoConTurnoUsadoPorPreinscripcionActiva() {
 		grupoConTurno();
-		when(preinscripciones.countActivasByTurnoId(eq(11L), anyCollection())).thenReturn(1L);
+		when(preinscripciones.contarDelGrupo(7L, ACTIVAS)).thenReturn(1L);
 
-		noSeElimina("No se puede modificar el turno porque existen preinscripciones activas asociadas.");
+		noSeElimina("No se puede eliminar el grupo porque existen preinscripciones activas asociadas.");
+		// El recuento del grupo ya cubre sus turnos: no se pregunta turno a turno, que daría el texto de modificarlo.
+		verify(preinscripciones, never()).countActivasByTurnoId(eq(11L), anyCollection());
 	}
 
 	@Test

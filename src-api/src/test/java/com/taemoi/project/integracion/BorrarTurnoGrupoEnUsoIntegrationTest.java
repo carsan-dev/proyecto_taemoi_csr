@@ -29,6 +29,7 @@ import jakarta.servlet.ServletException;
 class BorrarTurnoGrupoEnUsoIntegrationTest extends CrucesDeFicha {
 
 	private static final String ACTIVAS = "No se puede modificar el turno porque existen preinscripciones activas asociadas.";
+	private static final String ACTIVAS_DEL_GRUPO = "No se puede eliminar el grupo porque existen preinscripciones activas asociadas.";
 
 	@Autowired ObjectMapper json;
 	@Autowired TemporadaService temporadas;
@@ -170,15 +171,26 @@ class BorrarTurnoGrupoEnUsoIntegrationTest extends CrucesDeFicha {
 		rechazado(borrarGrupo(grupo), antiguas("el grupo", "1 preinscripción antigua"));
 		preinscripcion("PENDIENTE", grupo, null, turno);
 		rechazado(borrarTurno(turno), ACTIVAS);
-		rechazado(borrarGrupo(grupo), ACTIVAS);
+		rechazado(borrarGrupo(grupo), ACTIVAS_DEL_GRUPO);
 	}
 
 	@Test
 	void grupoConPreinscripcionActivaSoloPorElGrupo_noLaLlamaAntigua() throws Exception {
 		long grupo = grupo();
 		preinscripcion("PENDIENTE", grupo, null, null);
-		rechazado(borrarGrupo(grupo),
-				"No se puede eliminar el grupo porque existen preinscripciones activas asociadas.");
+		rechazado(borrarGrupo(grupo), ACTIVAS_DEL_GRUPO);
+	}
+
+	/** El turno es del grupo, pero quien se borra es el grupo: el mensaje habla de él. */
+	@Test
+	void grupoConPreinscripcionActivaSoloPorSuTurno_hablaDelGrupo() throws Exception {
+		long porElTurnoUnico = grupo();
+		preinscripcion("PENDIENTE", null, turno(porElTurnoUnico), null);
+		rechazado(borrarGrupo(porElTurnoUnico), ACTIVAS_DEL_GRUPO);
+
+		long porSuLista = grupo();
+		preinscripcion("PENDIENTE", null, null, turno(porSuLista));
+		rechazado(borrarGrupo(porSuLista), ACTIVAS_DEL_GRUPO);
 	}
 
 	/** Una solicitud en espera con plaza libre: solo un borrado hecho la pasa a pendiente. */
