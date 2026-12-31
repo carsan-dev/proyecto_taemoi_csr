@@ -50,6 +50,8 @@ public class SecurityConfiguration {
 			"/api/alumnos/{id}/completo", "/api/alumnos/{alumnoId}/salud", "/api/alumnos/{alumnoId}/tutores",
 			"/api/alumnos/{alumnoId}/consentimientos",
 			"/api/grupos/resumen", "/api/grupos/{id}",
+			// Listas de asistencia que se borrarían con el grupo: quien puede borrarlo (@acceso.grupoEnSede).
+			"/api/grupos/{id}/listas-asistencia",
 			// Pieza 9-5: alumnos por tipo de la pantalla Grupos, solo los de su alcance (en el servicio).
 			"/api/grupos/tipo/{tipo}/alumnos",
 			// Decisión 324: pasar lista en los grupos de sus sedes (@acceso.grupoEnSede).

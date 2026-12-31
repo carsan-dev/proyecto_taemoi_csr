@@ -40,6 +40,7 @@ import com.taemoi.project.exceptions.grupo.GrupoNoEncontradoException;
 import com.taemoi.project.exceptions.turno.TurnoNoEncontradoException;
 import com.taemoi.project.repositories.AlumnoDeporteRepository;
 import com.taemoi.project.repositories.AlumnoRepository;
+import com.taemoi.project.repositories.ClaseAsistenciaRepository;
 import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.PreinscripcionRepository;
 import com.taemoi.project.repositories.SedeRepository;
@@ -88,6 +89,9 @@ public class GrupoServiceImpl implements GrupoService {
 
 	@Autowired
 	private PreinscripcionRepository preinscripcionRepository;
+
+	@Autowired
+	private ClaseAsistenciaRepository claseAsistenciaRepository;
 
 	@Autowired
 	private com.taemoi.project.services.CatalogoDisciplinasService catalogoDisciplinas;
@@ -256,21 +260,29 @@ public class GrupoServiceImpl implements GrupoService {
 		return new IllegalStateException(String.format(NOMBRE_REPETIDO_EN_SEDE, sede));
 	}
 
+	@Override
+	public long contarListasAsistencia(@NonNull Long id) {
+		return claseAsistenciaRepository.countByGrupoId(id);
+	}
+
 	/**
 	 * Elimina un grupo por su ID, con sus turnos, si no tienen alumnos ni aparecen en ninguna preinscripción. Si el grupo
 	 * no existe, no hace nada.
 	 *
-	 * <p>Bloquea los turnos y después el grupo, en el orden en que los toman las preinscripciones, la asistencia y
-	 * {@link #agregarTurnoAGrupo}; así nadie más puede apuntarse. READ COMMITTED deja ver lo que se guardó mientras se
-	 * esperaban los bloqueos.
+	 * <p>Sus listas de asistencia se borran con él (en cascada): solo si {@code listas} dice cuántas son.
 	 *
-	 * @param id El ID del grupo a eliminar.
+	 * <p>Bloquea los turnos y después el grupo, en el orden en que los toman las preinscripciones, la asistencia y
+	 * {@link #agregarTurnoAGrupo}; así nadie más puede apuntarse ni guardar una lista. READ COMMITTED deja ver lo que se
+	 * guardó mientras se esperaban los bloqueos.
+	 *
+	 * @param id     El ID del grupo a eliminar.
+	 * @param listas Las listas de asistencia que quien borra ha confirmado perder; sin listas, no se mira.
 	 * @throws IllegalStateException Si está en uso (409); no cambia nada.
 	 */
 	@Override
 	@org.springframework.transaction.annotation.Transactional(
 			isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-	public void eliminarGrupo(@NonNull Long id) {
+	public void eliminarGrupo(@NonNull Long id, Long listas) {
 		List<Long> turnoIds = turnoRepository.findIdsDelGrupo(id);
 		List<Turno> turnos = turnoIds.isEmpty() ? List.of() : turnoRepository.findAllByIdForUpdate(turnoIds);
 		Optional<Grupo> grupo = grupoRepository.findByIdForUpdate(id);
@@ -290,6 +302,7 @@ public class GrupoServiceImpl implements GrupoService {
 				preinscripcionRepository.contarDelGrupo(id, MotivosDeNoBorrar.ANTIGUAS));
 		MotivosDeNoBorrar.exigirSinAlumnos("el grupo", alumnoRepository.contarDelGrupo(id),
 				", en el grupo o en sus turnos");
+		MotivosDeNoBorrar.exigirListasConfirmadas(claseAsistenciaRepository.countByGrupoId(id), listas);
 
 		for (Turno turno : turnos) {
 			turno.setGrupo(null);

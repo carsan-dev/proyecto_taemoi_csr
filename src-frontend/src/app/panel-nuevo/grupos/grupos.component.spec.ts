@@ -175,6 +175,30 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     fixture.detectChanges();
   }
 
+  /** Las lecturas del total de listas de asistencia de un grupo que siguen en vuelo. */
+  function lecturasListas(id: number): TestRequest[] {
+    return http.match(`${API}/grupos/${id}/listas-asistencia`).filter((r) => !r.cancelled);
+  }
+
+  /** Pulsa la papelera de un grupo, sin responder a la lectura del total. */
+  function pulsarPapelera(id: number): void {
+    tarjeta(id).querySelector<HTMLButtonElement>('.grupos__papelera')!.click();
+    pintar();
+  }
+
+  /** Pulsa la papelera de un grupo y responde a la lectura con su total de listas: queda abierta la confirmación. */
+  function pedirEliminar(id: number, total = 0): void {
+    pulsarPapelera(id);
+    const [lectura, ...resto] = lecturasListas(id);
+    expect(resto.length).toBe(0);
+    lectura.flush({ total });
+    pintar();
+  }
+
+  function mensajeDialogo(): string {
+    return texto(dialogo()!.querySelector('.pn-dialogo__mensaje'));
+  }
+
   beforeEach(async () => {
     quitarTokens = ponerTokensDePrueba();
     loading = jasmine.createSpyObj('LoadingService', ['show', 'hide']);
@@ -989,8 +1013,7 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
   it('eliminar grupo: diálogo destructivo con los textos de hoy, foco en «Cancelar»; cancelar no envía', async () => {
     crear();
     responder();
-    boton(tarjeta(1), 'Eliminar grupo Taekwondo Infantil').click();
-    pintar();
+    pedirEliminar(1);
     expect(dialogo()!.classList).toContain('pn-dialogo--peligro');
     expect(texto(dialogo()!.querySelector('.pn-dialogo__titulo'))).toBe('¿Estás seguro?');
     expect(texto(dialogo()!.querySelector('.pn-dialogo__mensaje'))).toBe('No podrás revertir esto');
@@ -1003,11 +1026,10 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
   it('eliminar grupo: DELETE /grupos/{id}, aviso y vuelve a leer grupos y turnos como hoy', async () => {
     crear();
     responder();
-    boton(tarjeta(1), 'Eliminar grupo Taekwondo Infantil').click();
-    pintar();
+    pedirEliminar(1);
     botonDialogo('Sí, eliminarlo').click();
     await esperar();
-    const r = http.expectOne(`${API}/grupos/1`);
+    const r = http.expectOne(`${API}/grupos/1?listas=0`);
     expect(r.request.method).toBe('DELETE');
     r.flush({});
     await esperar();
@@ -1025,11 +1047,10 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     async function eliminar(): Promise<TestRequest> {
       crear();
       responder();
-      boton(tarjeta(1), 'Eliminar grupo Taekwondo Infantil').click();
-      pintar();
+      pedirEliminar(1);
       botonDialogo('Sí, eliminarlo').click();
       await esperar();
-      const r = http.expectOne(`${API}/grupos/1`);
+      const r = http.expectOne(`${API}/grupos/1?listas=0`);
       expect(r.request.method).toBe('DELETE');
       // El error lo dice la pantalla: el interceptor no abre además su diálogo.
       expect(r.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
@@ -1054,6 +1075,145 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
       expect(avisos()).toEqual([{ tipo: 'error', texto: 'No se pudo eliminar el grupo' }]);
       expect(tarjeta(1)).not.toBeNull();
       http.expectNone(`${API}/grupos/resumen`);
+    });
+  });
+
+  describe('eliminar grupo: avisa de las listas de asistencia que se borrarían', () => {
+    const VARIAS = 'Se borrarán también sus 12 listas de asistencia. No podrás recuperarlas.';
+
+    beforeEach(() => {
+      crear();
+      responder();
+    });
+
+    it('lee el total antes de abrir la confirmación, sin cargador global ni diálogo del interceptor', () => {
+      pulsarPapelera(1);
+      expect(dialogo()).toBeNull();
+      const [lectura] = lecturasListas(1);
+      expect(lectura.request.method).toBe('GET');
+      expect(lectura.request.withCredentials).toBeTrue();
+      expect(lectura.request.headers.get('X-Skip-Loading')).toBe('true');
+      expect(lectura.request.context.get(ERROR_HANDLED_LOCALLY)).toBeTrue();
+      lectura.flush({ total: 12 });
+      pintar();
+      expect(dialogo()).not.toBeNull();
+    });
+
+    for (const [total, mensaje] of [
+      [0, 'No podrás revertir esto'],
+      [1, 'Se borrará también su lista de asistencia. No podrás recuperarla.'],
+      [12, VARIAS],
+      [1_234, 'Se borrarán también sus 1.234 listas de asistencia. No podrás recuperarlas.'],
+    ] as [number, string][]) {
+      it(`con ${total}: solo cambia el mensaje, y el DELETE manda listas=${total}`, async () => {
+        pedirEliminar(1, total);
+        expect(texto(dialogo()!.querySelector('.pn-dialogo__titulo'))).toBe('¿Estás seguro?');
+        expect(mensajeDialogo()).toBe(mensaje);
+        expect(dialogo()!.classList).toContain('pn-dialogo--peligro');
+        expect(document.activeElement).toBe(botonDialogo('Cancelar'));
+        botonDialogo('Sí, eliminarlo').click();
+        await esperar();
+        const r = http.expectOne((p) => p.method === 'DELETE');
+        expect(r.request.urlWithParams).toBe(`${API}/grupos/1?listas=${total}`);
+        r.flush({});
+        await esperar();
+        expect(avisos()).toEqual([{ tipo: 'otro', texto: 'Grupo eliminado correctamente' }]);
+      });
+    }
+
+    it('cancelar no borra y devuelve el foco a la papelera', async () => {
+      const papelera = tarjeta(1).querySelector<HTMLButtonElement>('.grupos__papelera')!;
+      papelera.focus();
+      pedirEliminar(1, 12);
+      botonDialogo('Cancelar').click();
+      await esperar();
+      expect(dialogo()).toBeNull();
+      expect(document.activeElement).toBe(papelera);
+      http.expectNone((r) => r.method === 'DELETE');
+    });
+
+    for (const [caso, cuerpo, aviso] of [
+      ['con mensaje', { mensaje: 'El grupo no existe.' }, 'El grupo no existe.'],
+      ['sin mensaje', {}, 'No se pudo eliminar el grupo'],
+    ] as [string, object, string][]) {
+      it(`si no se puede leer el total (${caso}): un solo aviso, sin confirmación ni borrado; se puede repetir`, async () => {
+        pulsarPapelera(1);
+        lecturasListas(1)[0].flush(cuerpo, { status: 500, statusText: 'Error' });
+        await esperar();
+        expect(avisos()).toEqual([{ tipo: 'error', texto: aviso }]);
+        expect(dialogo()).toBeNull();
+        http.expectNone((r) => r.method === 'DELETE');
+        pedirEliminar(1, 12);
+        expect(mensajeDialogo()).toBe(VARIAS);
+      });
+    }
+
+    it('409 porque el total ha cambiado: el mensaje del servidor, y al repetir se vuelve a leer el total', async () => {
+      const mensaje = 'El grupo tiene 13 listas de asistencia que se borrarían con él. Vuelve a eliminarlo para confirmarlo.';
+      pedirEliminar(1, 12);
+      botonDialogo('Sí, eliminarlo').click();
+      await esperar();
+      http.expectOne(`${API}/grupos/1?listas=12`).flush({ mensaje }, { status: 409, statusText: 'Conflict' });
+      await esperar();
+      expect(avisos()).toEqual([{ tipo: 'error', texto: mensaje }]);
+      expect(tarjeta(1)).not.toBeNull();
+      pedirEliminar(1, 13);
+      expect(mensajeDialogo()).toContain('sus 13 listas');
+    });
+
+    it('dos papeleras seguidas: se cancela la primera lectura y solo se confirma el último grupo', async () => {
+      pulsarPapelera(1);
+      const primera = http.expectOne(`${API}/grupos/1/listas-asistencia`);
+      pulsarPapelera(2);
+      expect(primera.cancelled).toBeTrue();
+      lecturasListas(2)[0].flush({ total: 12 });
+      pintar();
+      expect(document.querySelectorAll('dialog.pn-dialogo').length).toBe(1);
+      botonDialogo('Sí, eliminarlo').click();
+      await esperar();
+      expect(http.expectOne((r) => r.method === 'DELETE').request.urlWithParams).toBe(`${API}/grupos/2?listas=12`);
+    });
+
+    it('la misma papelera dos veces: una sola lectura viva y una sola confirmación', () => {
+      pulsarPapelera(1);
+      pulsarPapelera(1);
+      const vivas = lecturasListas(1);
+      expect(vivas.length).toBe(1);
+      vivas[0].flush({ total: 12 });
+      pintar();
+      expect(document.querySelectorAll('dialog.pn-dialogo').length).toBe(1);
+    });
+
+    it('salir de la pantalla mientras se lee: se cancela y no se abre nada', () => {
+      pulsarPapelera(1);
+      const lectura = http.expectOne(`${API}/grupos/1/listas-asistencia`);
+      fixture.destroy();
+      expect(lectura.cancelled).toBeTrue();
+      expect(dialogo()).toBeNull();
+    });
+
+    it('cambiar de disciplina o de sede mientras se lee: se cancela', () => {
+      for (const cambiar of [
+        () => segmentos()[1].click(),
+        () => segmentos()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })),
+        () => fixture.componentInstance.elegirSede(2),
+      ]) {
+        pulsarPapelera(1);
+        const lectura = http.expectOne(`${API}/grupos/1/listas-asistencia`);
+        cambiar();
+        expect(lectura.cancelled).toBeTrue();
+        fixture.detectChanges();
+      }
+    });
+
+    it('si mientras se lee se abre otro diálogo, la confirmación no se le pone encima', () => {
+      pulsarPapelera(1);
+      boton(tarjeta(2), 'Rango de edad').click();
+      pintar();
+      lecturasListas(1)[0].flush({ total: 12 });
+      pintar();
+      expect(document.querySelectorAll('dialog.pn-dialogo').length).toBe(1);
+      expect(texto(dialogo()!.querySelector('.pn-dialogo__titulo'))).toBe('Rango de edad del grupo');
     });
   });
 
@@ -1102,11 +1262,10 @@ describe('GruposComponent (8b-3c, Grupos del panel nuevo)', () => {
     expect(opcion).toBeTruthy();
     opcion.click();
     fixture.detectChanges();
-    boton(tarjeta(9), 'Eliminar grupo Suelto').click();
-    pintar();
+    pedirEliminar(9);
     botonDialogo('Sí, eliminarlo').click();
     await esperar();
-    http.expectOne(`${API}/grupos/9`).flush({});
+    http.expectOne(`${API}/grupos/9?listas=0`).flush({});
     await esperar();
     http.expectOne(`${API}/grupos/resumen`).flush(datosGrupos());
     http.expectOne(`${API}/turnos/resumen`).flush(datosTurnos());

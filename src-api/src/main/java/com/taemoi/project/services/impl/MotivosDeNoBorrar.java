@@ -35,6 +35,15 @@ final class MotivosDeNoBorrar {
 		}
 	}
 
+	/** Borrar el grupo borra sus listas de asistencia: quien borra tiene que haber confirmado cuántas son. */
+	static void exigirListasConfirmadas(long total, Long confirmadas) {
+		if (total > 0 && (confirmadas == null || confirmadas != total)) {
+			throw new IllegalStateException("El grupo tiene " + total
+					+ (total == 1 ? " lista de asistencia que se borraría" : " listas de asistencia que se borrarían")
+					+ " con él. Vuelve a eliminarlo para confirmarlo; si no te lo pregunta, recarga la página.");
+		}
+	}
+
 	/** El panel no enseña en el grupo a los alumnos de baja: sin este dato, el número no cuadra con lo que se ve. */
 	private static String deBaja(long total, long bajas) {
 		if (bajas == 0) {

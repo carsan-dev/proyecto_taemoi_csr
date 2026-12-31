@@ -1195,10 +1195,25 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
-  /** `errorLocal`: el que llama dice el error (sin el aviso genérico del interceptor). */
-  eliminarGrupo(id: number, errorLocal = false): Observable<any> {
+  /** Cuántas listas de asistencia se borrarían con el grupo. El fallo lo enseña la pantalla que lo pide. */
+  obtenerTotalListasAsistencia(grupoId: number): Observable<{ total: number }> {
+    return this.http
+      .get<{ total: number }>(`${this.urlBase}/grupos/${grupoId}/listas-asistencia`, {
+        withCredentials: true,
+        headers: new HttpHeaders({ 'X-Skip-Loading': 'true' }),
+        context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true),
+      })
+      .pipe(catchError(this.manejarError));
+  }
+
+  /**
+   * `listas`: las listas de asistencia que el usuario ha aceptado borrar; si ya no son esas, la API responde 409.
+   * `errorLocal`: el que llama dice el error (sin el aviso genérico del interceptor).
+   */
+  eliminarGrupo(id: number, listas: number, errorLocal = false): Observable<any> {
     return this.http
       .delete<any>(`${this.urlBase}/grupos/${id}`, {
+        params: new HttpParams().set('listas', listas),
         withCredentials: true,
         ...(errorLocal ? { context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) } : {}),
       })
