@@ -388,6 +388,23 @@ public interface AlumnoRepository
 	@Query("SELECT MAX(a.numeroExpediente) FROM Alumno a")
 	Integer findMaxNumeroExpediente();
 
+	/** Alumnos distintos, y cuántos de ellos no están de baja. */
+	interface RecuentoAlumnos {
+		long getTotal();
+
+		long getActivos();
+	}
+
+	/** Todos los alumnos del turno, también los de baja. */
+	@Query("SELECT COUNT(DISTINCT a.id) AS total, COUNT(DISTINCT CASE WHEN a.activo = true THEN a.id END) AS activos "
+			+ "FROM Alumno a JOIN a.turnos t WHERE t.id = :turnoId")
+	RecuentoAlumnos contarDelTurno(@Param("turnoId") Long turnoId);
+
+	/** Todos los alumnos que están en el grupo o en alguno de sus turnos, también los de baja; cada uno, una vez. */
+	@Query("SELECT COUNT(DISTINCT a.id) AS total, COUNT(DISTINCT CASE WHEN a.activo = true THEN a.id END) AS activos "
+			+ "FROM Alumno a LEFT JOIN a.grupos g LEFT JOIN a.turnos t WHERE g.id = :grupoId OR t.grupo.id = :grupoId")
+	RecuentoAlumnos contarDelGrupo(@Param("grupoId") Long grupoId);
+
 	@Query("SELECT COUNT(a) FROM Alumno a JOIN a.grupos g WHERE g.nombre = :nombreGrupo")
 	Long contarAlumnosPorGrupo(@Param("nombreGrupo") String nombreGrupo);
 

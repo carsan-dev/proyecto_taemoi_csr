@@ -21,8 +21,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.taemoi.project.dtos.TurnoDTO;
 import com.taemoi.project.dtos.response.TurnoPublicoDTO;
 import com.taemoi.project.legado.Deporte;
+import com.taemoi.project.entities.EstadoPreinscripcion;
 import com.taemoi.project.entities.Grupo;
 import com.taemoi.project.entities.Turno;
+import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.PreinscripcionRepository;
 import com.taemoi.project.repositories.TurnoRepository;
@@ -36,6 +38,7 @@ class TurnoServiceImplTest {
 	@Mock AforoPreinscripcionService aforo;
 	@Mock TemporadaService temporadas;
 	@Mock PreinscripcionRepository preinscripciones;
+	@Mock AlumnoRepository alumnos;
 	/** Entrega 6-1: sin sedes (lista vacía) el reparto por día mira todos los grupos, como siempre. */
 	@Mock com.taemoi.project.repositories.SedeRepository sedes;
 	@Mock com.taemoi.project.acceso.GestionPorSede gestionPorSede;
@@ -185,9 +188,37 @@ class TurnoServiceImplTest {
 	}
 
 	@Test
-	void permiteEliminarTurnoSinPreinscripcionesActivas() {
+	void bloqueaEliminarTurnoConPreinscripcionesAntiguas() {
+		when(turnoRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(turno(11L, "Lunes", grupo(7L))));
+		when(preinscripciones.countActivasByTurnoId(11L, java.util.Set.of(EstadoPreinscripcion.PENDIENTE,
+				EstadoPreinscripcion.EN_LISTA_ESPERA))).thenReturn(0L);
+		when(preinscripciones.countActivasByTurnoId(11L, java.util.Set.of(EstadoPreinscripcion.FINALIZADA,
+				EstadoPreinscripcion.CANCELADA))).thenReturn(3L);
+
+		IllegalStateException error = assertThrows(IllegalStateException.class, () -> service.eliminarTurno(11L));
+
+		assertEquals("No se puede eliminar el turno porque aparece en 3 preinscripciones antiguas. Se conserva para no perder "
+				+ "ese historial.", error.getMessage());
+		verify(turnoRepository, never()).deleteById(11L);
+	}
+
+	@Test
+	void bloqueaEliminarTurnoConAlumnos() {
+		when(turnoRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(turno(11L, "Lunes", grupo(7L))));
+		when(alumnos.contarDelTurno(11L)).thenReturn(GrupoServiceImplPreinscripcionTest.alumnos(3, 0));
+
+		IllegalStateException error = assertThrows(IllegalStateException.class, () -> service.eliminarTurno(11L));
+
+		assertEquals("No se puede eliminar el turno porque tiene 3 alumnos (todos de baja). Quítalos antes de eliminarlo.",
+				error.getMessage());
+		verify(turnoRepository, never()).deleteById(11L);
+	}
+
+	@Test
+	void permiteEliminarTurnoSinPreinscripcionesNiAlumnos() {
 		Turno turno = turno(11L, "Lunes", grupo(7L));
 		when(turnoRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(turno));
+		when(alumnos.contarDelTurno(11L)).thenReturn(GrupoServiceImplPreinscripcionTest.alumnos(0, 0));
 
 		assertTrue(service.eliminarTurno(11L));
 		verify(turnoRepository).deleteById(11L);

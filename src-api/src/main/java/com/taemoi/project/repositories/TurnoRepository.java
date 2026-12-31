@@ -43,6 +43,10 @@ public interface TurnoRepository extends JpaRepository<Turno, Long>, JpaSpecific
 			+ "ORDER BY t.id")
 	List<Object[]> findResumenPorGrupos(@Param("ids") java.util.Collection<Long> ids);
 
+	/** Los turnos del grupo que hay en la base, por id: solo los ids, así que no los devuelve la sesión. */
+	@Query("SELECT t.id FROM Turno t WHERE t.grupo.id = :grupoId ORDER BY t.id")
+	List<Long> findIdsDelGrupo(@Param("grupoId") Long grupoId);
+
 	/** Bloquea (FOR UPDATE) solo la fila del turno, con o sin grupo; R2-P3: sin JOIN FETCH, el grupo (EAGER) se lee aparte, sin bloqueo. */
 	@Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT t FROM Turno t WHERE t.id = :id")

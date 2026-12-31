@@ -34,6 +34,7 @@ import com.taemoi.project.entities.EstadoPreinscripcion;
 import com.taemoi.project.entities.Grupo;
 import com.taemoi.project.entities.Sede;
 import com.taemoi.project.entities.Turno;
+import com.taemoi.project.exceptions.GlobalExceptionHandler;
 import com.taemoi.project.exceptions.alumno.AlumnoNoEncontradoEnGrupoException;
 import com.taemoi.project.exceptions.grupo.GrupoNoEncontradoException;
 import com.taemoi.project.exceptions.turno.TurnoNoEncontradoException;
@@ -256,26 +257,46 @@ public class GrupoServiceImpl implements GrupoService {
 	}
 
 	/**
-	 * Elimina un grupo por su ID.
+	 * Elimina un grupo por su ID, con sus turnos, si no tienen alumnos ni aparecen en ninguna preinscripción. Si el grupo
+	 * no existe, no hace nada.
+	 *
+	 * <p>Bloquea los turnos y después el grupo, en el orden en que los toman las preinscripciones, la asistencia y
+	 * {@link #agregarTurnoAGrupo}; así nadie más puede apuntarse. READ COMMITTED deja ver lo que se guardó mientras se
+	 * esperaban los bloqueos.
 	 *
 	 * @param id El ID del grupo a eliminar.
+	 * @throws IllegalStateException Si está en uso (409); no cambia nada.
 	 */
 	@Override
-	@Transactional
+	@org.springframework.transaction.annotation.Transactional(
+			isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public void eliminarGrupo(@NonNull Long id) {
-		grupoRepository.findById(id).ifPresent(grupo -> {
-			List<Long> turnoIds = grupo.getTurnos().stream().map(Turno::getId).sorted().toList();
-			List<Turno> turnosBloqueados = turnoIds.isEmpty()
-					? List.of()
-					: turnoRepository.findAllByIdForUpdate(turnoIds);
-			turnosBloqueados.forEach(this::validarSinPreinscripcionesActivas);
-			for (Turno turno : turnosBloqueados) {
-				turno.setGrupo(null);
-				turnoRepository.delete(turno);
-			}
+		List<Long> turnoIds = turnoRepository.findIdsDelGrupo(id);
+		List<Turno> turnos = turnoIds.isEmpty() ? List.of() : turnoRepository.findAllByIdForUpdate(turnoIds);
+		Optional<Grupo> grupo = grupoRepository.findByIdForUpdate(id);
+		if (grupo.isEmpty()) {
+			return;
+		}
+		// Con el grupo bloqueado ya no entran más turnos: si alguno llegó o se fue antes, no se borra a ciegas.
+		if (!turnoRepository.findIdsDelGrupo(id).equals(turnos.stream().map(Turno::getId).toList())) {
+			throw new IllegalStateException(GlobalExceptionHandler.MENSAJE_CONCURRENCIA);
+		}
 
-			grupoRepository.delete(grupo);
-		});
+		turnos.forEach(this::validarSinPreinscripcionesActivas);
+		if (preinscripcionRepository.contarDelGrupo(id, ESTADOS_PREINSCRIPCION_ACTIVA) > 0) {
+			throw new IllegalStateException(
+					"No se puede eliminar el grupo porque existen preinscripciones activas asociadas.");
+		}
+		MotivosDeNoBorrar.exigirSinAntiguas("el grupo",
+				preinscripcionRepository.contarDelGrupo(id, MotivosDeNoBorrar.ANTIGUAS));
+		MotivosDeNoBorrar.exigirSinAlumnos("el grupo", alumnoRepository.contarDelGrupo(id),
+				", en el grupo o en sus turnos");
+
+		for (Turno turno : turnos) {
+			turno.setGrupo(null);
+			turnoRepository.delete(turno);
+		}
+		grupoRepository.delete(grupo.get());
 	}
 
 	/**
