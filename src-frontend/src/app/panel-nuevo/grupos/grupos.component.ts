@@ -20,6 +20,7 @@ import { FiltroSedeComponent } from '../filtro-sede/filtro-sede.component';
 import { ConfirmacionService } from '../dialogo/confirmacion.service';
 import { ErrorCampo, ValoresDialogo } from '../dialogo/dialogo.component';
 import { frasePlural, numero } from '../formato/formato-es';
+import { mensajeDelServidor } from '../mis-grupos/profesor-textos';
 import { AlumnosTipoPanelComponent } from './alumnos-tipo-panel.component';
 import { CrearGrupoPanelComponent } from './crear-grupo-panel.component';
 import { TurnoPanelComponent } from './turno-panel.component';
@@ -530,15 +531,16 @@ export class GruposComponent implements OnInit, OnDestroy {
     if (!confirmado) {
       return;
     }
-    this.endpoints.eliminarGrupo(grupo.id).subscribe({
+    this.endpoints.eliminarGrupo(grupo.id, true).subscribe({
       next: () => {
         this.avisos.exito('Grupo eliminado correctamente');
         this.abiertas.delete(grupo.id);
         this.cargarGrupos(true);
         this.cargarTurnos(true);
       },
-      error: () => {
-        this.avisoError('No se pudo eliminar el grupo');
+      error: (e) => {
+        // El 409 dice el motivo (tiene alumnos, en el grupo o en sus turnos).
+        this.avisoError(mensajeDelServidor(e, 'No se pudo eliminar el grupo'));
       },
     });
   }

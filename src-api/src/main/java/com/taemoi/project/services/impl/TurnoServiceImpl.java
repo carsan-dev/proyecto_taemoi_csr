@@ -22,6 +22,7 @@ import com.taemoi.project.entities.Grupo;
 import com.taemoi.project.entities.EstadoPreinscripcion;
 import com.taemoi.project.entities.Turno;
 import com.taemoi.project.exceptions.turno.TurnoNoEncontradoException;
+import com.taemoi.project.repositories.AlumnoRepository;
 import com.taemoi.project.repositories.GrupoRepository;
 import com.taemoi.project.repositories.PreinscripcionRepository;
 import com.taemoi.project.repositories.TurnoRepository;
@@ -55,6 +56,7 @@ public class TurnoServiceImpl implements TurnoService {
 	@Autowired private AforoPreinscripcionService aforoPreinscripcionService;
 	@Autowired private TemporadaService temporadaService;
 	@Autowired private PreinscripcionRepository preinscripcionRepository;
+	@Autowired private AlumnoRepository alumnoRepository;
 	/** Entrega 6: alcance y comprobaciones del responsable de sede (sin efecto para la gestión). */
 	@Autowired private com.taemoi.project.acceso.GestionPorSede gestionPorSede;
 	@Autowired private TiposGrupoService tiposGrupoService;
@@ -250,18 +252,24 @@ public class TurnoServiceImpl implements TurnoService {
 	}
 
 	/**
-	 * Elimina un turno por su ID.
+	 * Elimina un turno por su ID, si no tiene alumnos ni aparece en ninguna preinscripción. Con el turno bloqueado nadie
+	 * más puede apuntarse a él, y READ COMMITTED deja ver lo que se guardó mientras se esperaba el bloqueo.
 	 *
 	 * @param turnoId El ID del turno a eliminar.
-	 * @throws TurnoNoEncontradoException Si no se encuentra el turno con el ID
-	 *                                    especificado.
+	 * @return {@code false} si el turno no existe.
+	 * @throws IllegalStateException Si está en uso (409); no cambia nada.
 	 */
 	@Override
-	@Transactional
+	@org.springframework.transaction.annotation.Transactional(
+			isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 	public boolean eliminarTurno(@NonNull Long turnoId) {
 		Optional<Turno> turnoOptional = turnoRepository.findByIdForUpdate(turnoId);
 		if (turnoOptional.isPresent()) {
 			validarSinPreinscripcionesActivas(turnoOptional.get());
+			// La consulta vale para cualquier estado: aquí, las que ya no están activas.
+			MotivosDeNoBorrar.exigirSinAntiguas("el turno",
+					preinscripcionRepository.countActivasByTurnoId(turnoId, MotivosDeNoBorrar.ANTIGUAS));
+			MotivosDeNoBorrar.exigirSinAlumnos("el turno", alumnoRepository.contarDelTurno(turnoId), "");
 			turnoRepository.deleteById(turnoId);
 			return true;
 		} else {

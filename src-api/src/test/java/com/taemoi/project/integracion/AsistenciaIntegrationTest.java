@@ -1180,6 +1180,7 @@ class AsistenciaIntegrationTest extends MySqlIntegrationTest {
 		Fijo f = grupoConDosAlumnos(e.sA, profA);
 		leer(guardar("/api/profesor/grupos/" + f.grupo, f.turno, LUNES, f.a), tProfA, 200);
 		jdbc.update("DELETE FROM alumno_turno WHERE turno_id = ?", f.turno);
+		jdbc.update("DELETE FROM alumno_grupo WHERE grupo_id = ?", f.grupo);
 		jdbc.update("DELETE FROM asignacion_profesor WHERE grupo_id = ?", f.grupo);
 
 		assertEquals(204, estado(delete("/api/grupos/" + f.grupo), tGestor));

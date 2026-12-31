@@ -434,6 +434,11 @@ class ProfesorFotoAlumnoIntegrationTest extends MySqlIntegrationTest {
 		foto(e, alumno, "image/png", "png", png);
 		assertEquals(200, respuesta(get(fotoProfesor(alumno)), token).getStatus());
 
+		// Con un alumno dentro no se borra, y el profesor sigue como estaba.
+		assertEquals(409, respuesta(delete("/api/grupos/" + grupo), tPropietario).getStatus());
+		assertEquals(200, respuesta(get(fotoProfesor(alumno)), token).getStatus());
+
+		assertEquals(204, respuesta(delete("/api/grupos/" + grupo + "/alumnos/" + alumno), tPropietario).getStatus());
 		assertEquals(204, respuesta(delete("/api/grupos/" + grupo), tPropietario).getStatus());
 
 		assertEquals(403, respuesta(get(fotoProfesor(alumno)), token).getStatus());

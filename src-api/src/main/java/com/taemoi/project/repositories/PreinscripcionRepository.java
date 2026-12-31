@@ -10,6 +10,9 @@ public interface PreinscripcionRepository extends JpaRepository<Preinscripcion,L
  long countDistinctByTurnosContainingAndTemporadaAndEstado(Turno turno,String temporada,EstadoPreinscripcion estado);
  @Query("select count(distinct p.id) from Preinscripcion p left join p.turnos t left join p.turno turnoLegacy where p.estado in :estados and (t.id=:turnoId or turnoLegacy.id=:turnoId)")
  long countActivasByTurnoId(@org.springframework.data.repository.query.Param("turnoId") Long turnoId,@org.springframework.data.repository.query.Param("estados") Collection<EstadoPreinscripcion> estados);
+ /** Solicitudes en esos estados que apuntan al grupo ({@code grupo_id}) o a alguno de sus turnos (por {@code turno_id} o {@code preinscripcion_turno}); cada una, una vez. */
+ @Query("select count(distinct p.id) from Preinscripcion p left join p.turnos t left join p.turno unico where p.estado in :estados and (p.grupo.id=:grupoId or t.grupo.id=:grupoId or unico.grupo.id=:grupoId)")
+ long contarDelGrupo(@org.springframework.data.repository.query.Param("grupoId") Long grupoId,@org.springframework.data.repository.query.Param("estados") Collection<EstadoPreinscripcion> estados);
  List<Preinscripcion> findByTemporadaAndEstadoOrderByCreadaEnAscIdAsc(String temporada,EstadoPreinscripcion estado);
  /** R2-P3 (aforo por lotes): por turno, solicitudes distintas de la temporada en ese estado ({@code preinscripcion_turno}). Filas {@code [turnoId, número]}. */
  @Query("select t.id, count(distinct p.id) from Preinscripcion p join p.turnos t where t.id in :turnoIds and p.temporada=:temporada and p.estado=:estado group by t.id")

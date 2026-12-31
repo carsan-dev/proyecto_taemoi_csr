@@ -1195,10 +1195,12 @@ export class EndpointsService {
       .pipe(catchError(this.manejarError));
   }
 
-  eliminarGrupo(id: number): Observable<any> {
+  /** `errorLocal`: el que llama dice el error (sin el aviso genérico del interceptor). */
+  eliminarGrupo(id: number, errorLocal = false): Observable<any> {
     return this.http
       .delete<any>(`${this.urlBase}/grupos/${id}`, {
         withCredentials: true,
+        ...(errorLocal ? { context: new HttpContext().set(ERROR_HANDLED_LOCALLY, true) } : {}),
       })
       .pipe(catchError(this.manejarError));
   }
