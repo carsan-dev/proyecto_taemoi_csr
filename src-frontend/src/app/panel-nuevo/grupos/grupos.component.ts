@@ -10,7 +10,7 @@ import { TurnoResumen } from '../../interfaces/turno-resumen';
 import { EndpointsService } from '../../servicios/endpoints/endpoints.service';
 import { AcentoEscuelaDirective } from '../acento-escuela.directive';
 import { AvisosService } from '../avisos/avisos.service';
-import { cerrarSweetAlertAbierto } from '../capas/capa-modal';
+import { PilaCapas, cerrarSweetAlertAbierto } from '../capas/capa-modal';
 import { BloqueErrorComponent } from '../carga/bloque-error.component';
 import { BloqueVacioComponent } from '../carga/bloque-vacio.component';
 import { BotonOcupadoComponent } from '../carga/boton-ocupado.component';
@@ -66,6 +66,7 @@ export class GruposComponent implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly permisos = inject(PermisosSesionService);
+  private readonly capas = inject(PilaCapas);
 
   /** Tipos de grupo de la escuela (decisión P-6), en el orden de `GET /api/grupos/tipos`. */
   tipos: string[] = [];
@@ -113,6 +114,8 @@ export class GruposComponent implements OnInit, OnDestroy {
   private cargaTurnos?: Subscription;
   private cargaConteo?: Subscription;
   private cargaTipos?: Subscription;
+  /** Lectura de las listas de asistencia del grupo de la última papelera pulsada. */
+  private lecturaListas?: Subscription;
 
   get subtitulo(): string {
     const partes: string[] = [];
@@ -191,6 +194,7 @@ export class GruposComponent implements OnInit, OnDestroy {
     this.cargaTurnos?.unsubscribe();
     this.cargaConteo?.unsubscribe();
     this.cargaTipos?.unsubscribe();
+    this.lecturaListas?.unsubscribe();
   }
 
   // ------------------------------------------------------------------ lecturas
@@ -359,10 +363,12 @@ export class GruposComponent implements OnInit, OnDestroy {
   // ------------------------------------------------------------------ filtro (radiogroup con tabindex itinerante)
 
   elegirFiltro(codigo: string | null): void {
+    this.lecturaListas?.unsubscribe();
     this.filtro = codigo;
   }
 
   elegirSede(sedeId: number | null): void {
+    this.lecturaListas?.unsubscribe();
     this.sedeId = sedeId;
     this.cargarGrupos();
   }
@@ -393,7 +399,7 @@ export class GruposComponent implements OnInit, OnDestroy {
         return;
     }
     evento.preventDefault();
-    this.filtro = opciones[siguiente].codigo;
+    this.elegirFiltro(opciones[siguiente].codigo);
     this.cdr.detectChanges();
     this.host.nativeElement.querySelectorAll<HTMLElement>('.grupos__filtro [role="radio"]')[siguiente]?.focus();
   }
@@ -518,11 +524,35 @@ export class GruposComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** `DELETE /api/grupos/{id}` tras la confirmación de hoy; después vuelve a leer grupos y turnos, como hoy. */
-  async eliminarGrupo(grupo: GrupoResumen): Promise<void> {
+  /**
+   * Lee cuántas listas de asistencia se borrarían con el grupo y abre la confirmación. Manda la última papelera pulsada:
+   * el diálogo no dice el grupo, así que nunca puede ser de otro. Sin el total no se confirma ni se borra nada.
+   */
+  eliminarGrupo(grupo: GrupoResumen): void {
+    this.lecturaListas?.unsubscribe();
+    this.lecturaListas = this.endpoints.obtenerTotalListasAsistencia(grupo.id).subscribe({
+      next: ({ total }) => {
+        // Mientras se leía se abrió otra capa: la confirmación no se le pone encima.
+        if (!this.capas.arriba()) {
+          void this.confirmarEliminarGrupo(grupo, total);
+        }
+      },
+      error: (e) => this.avisoError(mensajeDelServidor(e, 'No se pudo eliminar el grupo')),
+    });
+  }
+
+  /** `DELETE /api/grupos/{id}` con las listas enseñadas; después vuelve a leer grupos y turnos, como hoy. */
+  private async confirmarEliminarGrupo(grupo: GrupoResumen, listas: number): Promise<void> {
     const { confirmado } = await this.confirmacion.confirmar({
       titulo: '¿Estás seguro?',
-      mensaje: 'No podrás revertir esto',
+      mensaje:
+        listas === 0
+          ? 'No podrás revertir esto'
+          : frasePlural(
+              listas,
+              'Se borrará también su lista de asistencia. No podrás recuperarla.',
+              'Se borrarán también sus {n} listas de asistencia. No podrás recuperarlas.'
+            ),
       accion: 'Sí, eliminarlo',
       cancelar: 'Cancelar',
       destructivo: true,
@@ -531,7 +561,7 @@ export class GruposComponent implements OnInit, OnDestroy {
     if (!confirmado) {
       return;
     }
-    this.endpoints.eliminarGrupo(grupo.id, true).subscribe({
+    this.endpoints.eliminarGrupo(grupo.id, listas, true).subscribe({
       next: () => {
         this.avisos.exito('Grupo eliminado correctamente');
         this.abiertas.delete(grupo.id);
@@ -539,7 +569,7 @@ export class GruposComponent implements OnInit, OnDestroy {
         this.cargarTurnos(true);
       },
       error: (e) => {
-        // El 409 dice el motivo (tiene alumnos, en el grupo o en sus turnos).
+        // El 409 dice el motivo (tiene alumnos, o sus listas de asistencia ya no son las enseñadas).
         this.avisoError(mensajeDelServidor(e, 'No se pudo eliminar el grupo'));
       },
     });
